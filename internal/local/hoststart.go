@@ -41,6 +41,12 @@ type HostStarter struct {
 	Binary  string
 	Environ []string
 	Out     io.Writer
+	// ServeOutput is the live surface the started server's own stdout and
+	// stderr are streamed to — the serve panel's tail. Only a server this
+	// session starts and owns can be piped: an adopted user server is not
+	// kolk's to read, and a persistent runtime's stdio is the null device by
+	// design, so its output must never be parent pipes.
+	ServeOutput io.Writer
 	// Persistent is fixed for this session. Only persistent runtimes publish
 	// an endpoint; a session-owned server must never be shared with another.
 	Persistent bool
@@ -258,6 +264,14 @@ func (h *HostStarter) ensure(ctx context.Context, setup bool) (string, error) {
 	start := h.Start
 	if start == nil {
 		start = managedStart
+		if h.ServeOutput != nil {
+			// The production start with a live surface attached: the server's
+			// own output reaches the panel instead of the null device.
+			serveOutput := h.ServeOutput
+			start = func(ctx context.Context, executable string, args, env []string) (Process, error) {
+				return shell.StartManagedProcessLogged(ctx, executable, args, env, serveOutput)
+			}
+		}
 	}
 	if h.Persistent {
 		start = h.DetachedStart

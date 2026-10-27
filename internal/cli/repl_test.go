@@ -175,7 +175,7 @@ func TestSlashModeSwitchesToAgent(t *testing.T) {
 func TestSlashHelpListsAllReleaseModes(t *testing.T) {
 	a, ag, out := replFixture(t, "")
 	a.slash(context.Background(), ag, "/help")
-	if !strings.Contains(out.String(), "/mode <chat|code|agent>") {
+	if !strings.Contains(out.String(), "/mode [chat|code|agent]") {
 		t.Fatalf("slash help does not list all three release modes: %q", out.String())
 	}
 	if !strings.Contains(out.String(), "agent = orchestrated") {

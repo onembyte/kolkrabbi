@@ -30,15 +30,16 @@ func words(list ...string) []tui.Choice { return []tui.Choice{{Words: list}} }
 
 var slashCommandTable = []slashCommand{
 	{"key", "[<provider>] | - | --why [<provider>] | --backend <keychain|file> [<provider>]", "add an API key (read hidden, never from the line); --why shows where it comes from; --backend moves it", []tui.Choice{{Words: []string{"-", "--why", "--backend"}}, {After: []string{"--backend"}, Words: []string{"keychain", "file"}}}},
-	{"mode", "<chat|code|agent>", "switch mode (agent = orchestrated; code is default)", words("chat", "code", "agent")},
+	{"mode", "[chat|code|agent]", "pick or switch mode (agent = orchestrated; bare opens a picker)", words("chat", "code", "agent")},
 	{"effort", "[low|medium|high|max|ultra]", "pick effort (bare opens a picker in a terminal) or set reasoning and tool-round allowance", words("low", "medium", "high", "max", "ultra")},
 	{"model", "[id | alias] [effort]", "pick or switch this session's model (bare opens a picker in a terminal)", nil},
 	{"models", "[--refresh] [filter]", "list model catalogs; --refresh asks the gateway and signed-in vendors again", words("--refresh")},
 	{"plans", "[filter] | login <provider> <plan>", "list plans or start provider-owned login", words("login")},
 	{"plogin", "[filter]", "search plans and start provider-owned login", nil},
 	{"pmodels", "[filter]", "list models and effort levels exposed by plan connectors", nil},
+	{"pmodels-refresh", "[filter]", "refresh signed-in provider catalogs and list plan models", nil},
 	{"agents", "", "what the agents of this run, or the last one, did — model, effort, task and every step", nil},
-	{"localia", "[setup | stop | models [filter] | plan <model> | pull [--yes] <model> | add <name> <host:port> | rm <name> | list | use <name> [model] | direct [--yes] <command…>]", "local models: this machine's native setup, hardware and pulls, and endpoints on the LAN or at one address", []tui.Choice{{Words: []string{"setup", "stop", "models", "plan", "pull", "add", "rm", "list", "use", "direct"}}, {After: []string{"pull"}, Words: []string{"--yes"}}, {After: []string{"direct"}, Words: []string{"--yes"}}}},
+	{"localia", "[setup | serve | stop | models [filter] | plan <model> | pull [--yes] <model> | add <name> <host:port> | rm <name> | list | use <name> [model] | direct [--yes] <command…>]", "local models: this machine's native setup, hardware and pulls, and endpoints on the LAN or at one address", []tui.Choice{{Words: []string{"setup", "serve", "stop", "models", "plan", "pull", "add", "rm", "list", "use", "direct"}}, {After: []string{"pull"}, Words: []string{"--yes"}}, {After: []string{"direct"}, Words: []string{"--yes"}}}},
 	{"compact", "[undo]", "shrink the conversation now, or put back the last one", words("undo")},
 	{"remember", "[--project] <note>", "add one line of standing guidance", words("--project")},
 	{"config", "[get <k> | set <k> <v> | unset <k> | show]", "read and write saved settings", words("get", "set", "unset", "show")},
@@ -47,8 +48,8 @@ var slashCommandTable = []slashCommand{
 	{"dash", "[--addr 127.0.0.1:0]", "open the local usage dashboard in a browser", words("--addr")},
 	{"version", "[--json]", "print the running build", words("--json")},
 	{"rate", "<1-5>", "rate the last turn for local stats", words("1", "2", "3", "4", "5")},
-	{"permissions", "[ask|auto-approve|full-auto]", "see or choose how much may happen without asking", words("ask", "auto-approve", "full-auto")},
-	{"sandbox", "[on|off]", "confine bash commands to the project and temp (OS sandbox); off by default", words("on", "off")},
+	{"permissions", "[ask|auto-approve|full-auto]", "choose permissions (bare opens a picker in a terminal)", words("ask", "auto-approve", "full-auto")},
+	{"sandbox", "[on|off]", "choose OS sandbox (bare opens a picker in a terminal); off by default", words("on", "off")},
 	{"ask", "", "confirm before changing a file or running a command", nil},
 	{"auto-approve", "", "edit inside the project without asking; still ask before commands", nil},
 	{"full-auto", "", "stop asking; the floor still refuses", nil},
@@ -65,7 +66,7 @@ var slashCommandTable = []slashCommand{
 	{"commit", "", "draft a commit message from the staged diff, and stop", nil},
 	{"pr", "", "draft a pull request title and body, and hand over `gh pr create`", nil},
 	{"doctor", "", "check keys, directories, terminal and network", nil},
-	{"theme", "[kolkrabbi|nord|quiet]", "change the look for this session; /config set theme keeps it", nil},
+	{"theme", "[kolkrabbi|nord|quiet]", "pick a theme (bare opens a picker in a terminal); /config set theme keeps it", nil},
 	{"mcp", "add <name> <command> [args…] | rm <name> | list | tools", "tool servers: their tools appear as <name>__<tool> and answer to `allow mcp(<name>__*)`", words("add", "rm", "list", "tools")},
 	{"resume", "[discard]", "continue saved work; discard abandons the request and keeps files/history", words("discard")},
 	{"continue", "[n]", "switch to the nth equivalent model the pause recommended and re-send the turn", nil},
@@ -273,7 +274,8 @@ func (a *app) slash(ctx context.Context, ag *engine.Agent, line string) bool {
 			}
 			fmt.Fprintf(a.stdout, "%-42s %s\n", "/"+command.Name, summary)
 		}
-		fmt.Fprintln(a.stdout, "\nKeys: ↑ last message · Shift+Enter newline · Ctrl+C clear input (twice exits)")
+		fmt.Fprintln(a.stdout, "\nIn the TUI, bare commands with choices open a searchable picker; type to filter, ↑/↓ navigate, Enter choose, Esc cancel.")
+		fmt.Fprintln(a.stdout, "Keys: ↑ last message · Shift+Enter newline · Ctrl+C clear input (twice exits)")
 	case "/mode":
 		if arg == "" {
 			fmt.Fprintf(a.stdout, "mode: %s (chat|code|agent)\n", ag.Mode)
@@ -617,6 +619,10 @@ func (a *app) slash(ctx context.Context, ag *engine.Agent, line string) bool {
 	case "/pmodels":
 		if err := a.runPlanModels(ctx, strings.Fields(arg)); err != nil {
 			fmt.Fprintf(a.stderr, "pmodels error: %v\n", err)
+		}
+	case "/pmodels-refresh":
+		if err := a.refreshPlanModels(ctx, strings.Fields(arg)); err != nil {
+			fmt.Fprintf(a.stderr, "pmodels refresh error: %v\n", err)
 		}
 	case "/key":
 		if err := a.runKey(ctx, strings.Fields(arg)); err != nil {

@@ -597,6 +597,17 @@ type questionReply struct {
 // loop keeps running, so the picker responds to keys and the session can still
 // be interrupted.
 //
+// controllerHoldsPicker reports whether the controller is showing the command
+// palette — the one overlay it opens on its own, from the idle composer's
+// blank Enter. The runtime owns no reply channel for that picker: nothing
+// blocks on its answer, so the channel guards cannot see it. The surface's
+// keys are still taken, and anything that would take them over — a foreign
+// ask, an automatic submission — must stand down while the person is
+// mid-choice, exactly as it would behind a runtime-owned overlay.
+func (r *Runtime) controllerHoldsPicker() bool {
+	return r.modelPick == nil && r.controller.ModelPicker() != nil
+}
+
 // ok is false when the question was dismissed. A second question arriving while
 // one is open is refused rather than queued -- the model should be working on
 // the first answer, not stacking questions in front of the person.
@@ -606,7 +617,7 @@ func (r *Runtime) Ask(ctx context.Context, question Question) (string, bool) {
 	}
 	reply := make(chan questionReply, 1)
 	r.mu.Lock()
-	if r.question != nil || r.approval != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil {
+	if r.question != nil || r.approval != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil || r.controllerHoldsPicker() {
 		r.mu.Unlock()
 		return "", false
 	}
@@ -644,7 +655,7 @@ func (r *Runtime) AskModel(ctx context.Context, entries []ModelPickEntry) (strin
 	}
 	reply := make(chan string, 1)
 	r.mu.Lock()
-	if r.question != nil || r.approval != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil {
+	if r.question != nil || r.approval != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil || r.controllerHoldsPicker() {
 		r.mu.Unlock()
 		return "", false
 	}
@@ -684,7 +695,7 @@ func (r *Runtime) AskConfig(ctx context.Context, entries []SettingSpec) (string,
 	}
 	reply := make(chan string, 1)
 	r.mu.Lock()
-	if r.question != nil || r.approval != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil {
+	if r.question != nil || r.approval != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil || r.controllerHoldsPicker() {
 		r.mu.Unlock()
 		return "", false
 	}
@@ -723,7 +734,7 @@ func (r *Runtime) Confirm(ctx context.Context, approval Approval) bool {
 func (r *Runtime) Decide(ctx context.Context, approval Approval) Decision {
 	reply := make(chan Decision, 1)
 	r.mu.Lock()
-	if r.approval != nil || r.secret != nil || r.question != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil {
+	if r.approval != nil || r.secret != nil || r.question != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil || r.controllerHoldsPicker() {
 		r.mu.Unlock()
 		return DecisionDeny
 	}
@@ -786,6 +797,35 @@ func (r *Runtime) RecoveryWarning(message string) {
 	status := r.controller.status
 	status.RecoveryWarning = sanitizeTerminalLine(message)
 	r.controller.SetStatus(status)
+	r.renderLocked()
+}
+
+// ShowServePanel opens or closes the serve side panel, the live view of the
+// session's own `ollama serve`. Safe from any goroutine: it renders under the
+// same lock that owns the frame.
+func (r *Runtime) ShowServePanel(open bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.controller.ShowServePanel(open)
+	r.renderLocked()
+}
+
+// ToggleServePanel flips the serve side panel and reports its new state.
+func (r *Runtime) ToggleServePanel() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	open := r.controller.ToggleServePanel()
+	r.renderLocked()
+	return open
+}
+
+// SetServeOutput replaces the serve panel's state header and output tail. The
+// writer goroutine feeding a started server's stream calls this; the render
+// pacing keeps a chatty server from flooding the terminal.
+func (r *Runtime) SetServeOutput(header string, lines []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.controller.SetServeOutput(header, lines)
 	r.renderLocked()
 }
 
@@ -1013,7 +1053,7 @@ type secretReply struct {
 func (r *Runtime) ReadSecret(ctx context.Context, prompt string) (string, bool) {
 	reply := make(chan secretReply, 1)
 	r.mu.Lock()
-	if r.approval != nil || r.secret != nil || r.question != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil {
+	if r.approval != nil || r.secret != nil || r.question != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil || r.controllerHoldsPicker() {
 		r.mu.Unlock()
 		return "", false
 	}
@@ -1086,6 +1126,13 @@ func (r *Runtime) submit(delivery deliveryValues, prompt string, allowQueue bool
 		return false
 	}
 	if delivery.values != nil && delivery.values.Err() != nil {
+		return false
+	}
+	// The command palette owns the idle surface while it is up. An automatic
+	// submission would tear it down and start a turn behind the person's
+	// keystrokes; the caller keeps its claim and may try again once the
+	// palette is resolved.
+	if r.controllerHoldsPicker() {
 		return false
 	}
 	if r.activeStop != nil {

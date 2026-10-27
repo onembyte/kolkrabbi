@@ -25,9 +25,9 @@ func (a *app) runPlanModels(_ context.Context, args []string) error {
 	models := a.planModels(strings.TrimSpace(strings.Join(args, " ")))
 	if len(models) == 0 {
 		fmt.Fprintf(a.stdout, "no plan models match %q\n", strings.Join(args, " "))
-		return nil
+	} else {
+		fmt.Fprintln(a.stdout, "PROVIDER     PLAN                 CONNECTOR       MODEL                 STATUS       EFFORTS              CTX     AUTH")
 	}
-	fmt.Fprintln(a.stdout, "PROVIDER     PLAN                 CONNECTOR       MODEL                 STATUS       EFFORTS              CTX     AUTH")
 	for _, model := range models {
 		status := model.Access
 		if status != "unsupported subscription" {
@@ -49,8 +49,24 @@ func (a *app) runPlanModels(_ context.Context, args []string) error {
 			model.Provider, model.Plan, model.Connector, model.Model,
 			known, effortsLabel(model.Efforts), contextWindowLabel(model.Context), status)
 	}
+	// Public catalog rows are discovery metadata, not plan entitlement. Keep
+	// them separate from the conservative, plan-qualified matrix above.
+	a.printVendorModels(strings.TrimSpace(strings.Join(args, " ")))
 	vendorCatalogFooter(a.stdout, a.vendorCatalogs(), time.Now())
 	return nil
+}
+
+func (a *app) refreshPlanModels(ctx context.Context, args []string) error {
+	dirs, err := a.resolve()
+	if err != nil {
+		return err
+	}
+	for _, result := range a.discoverVendorModels(ctx, provider.CachedCatalog(dirs.CatalogFile()), discoveryRequest{force: true}) {
+		if result.Err != nil {
+			fmt.Fprintln(a.stderr, describeVendorDiscovery(result))
+		}
+	}
+	return a.runPlanModels(ctx, args)
 }
 
 // printPlanModelChoices is the compact, command-oriented view used by bare

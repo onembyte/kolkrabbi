@@ -101,6 +101,9 @@ func cloudModelAlias(name string) string {
 	return name + ":cloud"
 }
 
+// CloudModelAlias converts a public catalog name into Ollama's cloud selector.
+func CloudModelAlias(name string) string { return cloudModelAlias(name) }
+
 // ErrNotCloudModel is the server's own answer that a name is not a Cloud
 // model: it knows no such model, or knows it without a remote host.
 var ErrNotCloudModel = errors.New("not an Ollama Cloud model")

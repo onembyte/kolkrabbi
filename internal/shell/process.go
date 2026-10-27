@@ -22,17 +22,24 @@ type ManagedProcess struct {
 // StartManagedProcess starts an executable with exactly the supplied
 // environment. It is intended for isolated local runtimes, not user tools.
 func StartManagedProcess(ctx context.Context, executable string, args, env []string) (*ManagedProcess, error) {
-	return startRuntimeProcess(ctx, executable, args, env, false)
+	return startRuntimeProcess(ctx, executable, args, env, false, nil)
+}
+
+// StartManagedProcessLogged is StartManagedProcess with the child's combined
+// stdout and stderr streamed to out — the live surface a managed runtime's
+// own terminal output belongs on. nil keeps the discarded default.
+func StartManagedProcessLogged(ctx context.Context, executable string, args, env []string, out io.Writer) (*ManagedProcess, error) {
+	return startRuntimeProcess(ctx, executable, args, env, false, out)
 }
 
 // StartDetachedProcess starts a runtime that may outlive Kolk. Close remains
 // available to roll back a failed startup. Its stdio is attached to the null
 // device, never pipes serviced by the parent, and it has no parent-death signal.
 func StartDetachedProcess(ctx context.Context, executable string, args, env []string) (*ManagedProcess, error) {
-	return startRuntimeProcess(ctx, executable, args, env, true)
+	return startRuntimeProcess(ctx, executable, args, env, true, nil)
 }
 
-func startRuntimeProcess(ctx context.Context, executable string, args, env []string, detached bool) (*ManagedProcess, error) {
+func startRuntimeProcess(ctx context.Context, executable string, args, env []string, detached bool, out io.Writer) (*ManagedProcess, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -47,6 +54,10 @@ func startRuntimeProcess(ctx context.Context, executable string, args, env []str
 	cmd.Env = append([]string(nil), env...)
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
+	if out != nil && !detached {
+		cmd.Stdout = out
+		cmd.Stderr = out
+	}
 	// Its own process group, so stopping it stops the workers it spawned —
 	// an inference server forks runners, and a Kill on the parent alone
 	// leaves them holding the GPU. On Linux the group also dies with kolk.

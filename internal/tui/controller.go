@@ -194,6 +194,30 @@ func (c *Controller) HandleKey(key Key) Effect {
 	if effect, handled := c.handleSuggestionKey(key); handled {
 		return effect
 	}
+	// Enter on a blank, idle composer opens the command palette: every slash
+	// command from the same registry the completions use, searchable the way
+	// the model picker is. Every row is draft-only — choosing one puts the
+	// command in the composer and stops there — so nothing, least of all a
+	// destructive command, can run off a single Enter from an empty prompt.
+	if !c.busy && key.Kind == KeyEnter && strings.TrimSpace(c.editor.Draft()) == "" && len(c.commands) > 0 {
+		entries := make([]ModelPickEntry, 0, len(c.commands))
+		for _, command := range c.commands {
+			// The saga marker is an inline protocol detail, not a command a
+			// person runs; offering it as one would be a lie in the list.
+			if command.Name == "" || command.Name == "saga" {
+				continue
+			}
+			entries = append(entries, ModelPickEntry{ID: "/" + command.Name, Name: command.Summary, Draft: "/" + command.Name, PickerTitle: "commands"})
+		}
+		if len(entries) > 0 {
+			// Whitespace drafts read as blank but must not survive into the
+			// picker's filter, where they would look like typed text.
+			c.editor.clearDraft()
+			c.screen.SetDraft("")
+			c.RequestModelPicker(entries)
+			return Effect{}
+		}
+	}
 	// A second request may be drafted while a turn streams. It cannot be
 	// submitted concurrently into the stateful engine session, so Enter queues
 	// it instead of doing nothing: the draft is taken, acknowledged on the

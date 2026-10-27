@@ -23,6 +23,12 @@ import (
 type ModelPickEntry struct {
 	ID   string
 	Name string
+	// Command and PickerTitle allow host-owned option menus to reuse the same
+	// searchable picker. Empty values retain the original model behavior.
+	Command     string
+	PickerTitle string
+	Current     bool
+	Draft       string
 	// Efforts is ordered least to most. Empty means the row has no effort to
 	// cycle, and left and right are dead keys for it.
 	Efforts []string
@@ -58,8 +64,14 @@ func (c *Controller) RequestModelPicker(entries []ModelPickEntry) {
 		}
 	}
 	c.modelIndex = 0
+	for index, entry := range c.modelPicker {
+		if entry.Current {
+			c.modelIndex = index
+			break
+		}
+	}
 	c.modelFilter = filterBox{}
-	c.modelTop = 0
+	c.modelTop = scrollWindow(c.modelIndex, 0, c.windowSize())
 	c.beforeQuestion = c.status.Lifecycle
 	c.setLifecycle("question")
 }
@@ -132,6 +144,13 @@ func (c *Controller) handleModelPickerKey(key Key) Effect {
 		}
 		return c.resolveModelPicker("")
 	case KeyText, KeyPaste:
+		// The earlier effort picker accepted 1–5 as immediate choices. Keep
+		// those shortcuts while retaining normal text filtering everywhere else.
+		if key.Kind == KeyText && c.modelFilter.String() == "" && len(c.modelPicker) > 0 && c.modelPicker[0].PickerTitle == "effort" && len(key.Text) == 1 {
+			if index := int(key.Text[0] - '1'); index >= 0 && index < len(indices) {
+				return c.resolveModelPicker(modelPickAnswer(c.modelPicker[indices[index]]))
+			}
+		}
 		c.modelFilter.insert(key.Text)
 		c.modelIndex = 0
 		c.modelTop = 0
@@ -174,7 +193,17 @@ func (c *Controller) handleModelPickerKey(key Key) Effect {
 		if count == 0 {
 			return Effect{}
 		}
-		return c.resolveModelPicker(modelPickAnswer(c.modelPicker[indices[c.modelIndex]]))
+		entry := c.modelPicker[indices[c.modelIndex]]
+		if entry.Draft != "" {
+			if c.editor.Draft() != "" {
+				c.AppendTranscript("Finish or clear the current input before inserting a command.\n")
+			} else {
+				c.editor.setDraft(entry.Draft)
+				c.screen.SetDraft(entry.Draft)
+			}
+			return c.resolveModelPicker("")
+		}
+		return c.resolveModelPicker(modelPickAnswer(entry))
 	}
 	return Effect{}
 }
@@ -182,6 +211,9 @@ func (c *Controller) handleModelPickerKey(key Key) Effect {
 // modelPickAnswer is the whole line the selection turns into: one command,
 // ready to run, so the picker's answer needs no second interpretation.
 func modelPickAnswer(entry ModelPickEntry) string {
+	if entry.Command != "" {
+		return entry.Command
+	}
 	command := "/model " + entry.ID
 	if len(entry.Efforts) > 0 {
 		command += " " + entry.Efforts[entry.Effort]
@@ -193,9 +225,15 @@ func modelPickAnswer(entry ModelPickEntry) string {
 // left and right doing something here — where they do nothing in the rest of
 // the composer — is a fact nobody would guess.
 func (c *Controller) modelPickerLines(width int) []string {
+	title := "model"
+	hint := "switch model — type to filter, ↑/↓ choose, ←/→ effort, Enter to switch"
+	if len(c.modelPicker) > 0 && c.modelPicker[0].PickerTitle != "" {
+		title = sanitizeTerminalLine(c.modelPicker[0].PickerTitle)
+		hint = "choose " + title + " — type to filter, ↑/↓ navigate, Enter to choose"
+	}
 	lines := []string{
-		horizontalRule("model", width),
-		clipLine("switch model — type to filter, ↑/↓ choose, ←/→ effort, Enter to switch", width),
+		horizontalRule(title, width),
+		clipLine(hint, width),
 	}
 	filter := c.modelFilter.String()
 	if filter == "" {

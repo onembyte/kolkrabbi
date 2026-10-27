@@ -949,6 +949,11 @@ func (a *app) warmHostModel(ctx context.Context, ag *engine.Agent, model string)
 	if !ok {
 		return
 	}
+	// Cloud selection is metadata only: warming it would start a remote
+	// generation before the user submits a request.
+	if prefix == local.SidecarName && local.IsCloudModelName(wire) {
+		return
+	}
 	warmer, ok := ag.Routes[prefix].(modelWarmer)
 	if !ok {
 		return

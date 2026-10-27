@@ -321,8 +321,8 @@ type command struct {
 //
 // Amended 2026-09-02 (docs/plan/09 §"the outside-session surface is closed"):
 // the session is the product, so a verb out here has to be something a session
-// cannot do. Four are. Everything else that used to live here — key, model,
-// effort, mode, config, models, plans, pmodels, localia, update, stats, dash,
+// cannot do. The owner later restored update here too. Other commands — key, model,
+// effort, mode, config, models, plans, pmodels, localia, stats, dash,
 // devices, version, doctor, completion — is a slash command and only a slash
 // command.
 //
@@ -330,9 +330,8 @@ type command struct {
 // `kolk -r`, `kolk "<prompt>"` and the flags are the ways in, and dispatch
 // reaches them by falling through.
 //
-// **Nothing may be added here.** A fifth verb fails
-// TestOutsideSessionSurfaceIsClosed, and the owner is to be asked twice before
-// that test is ever edited.
+// The owner restored outside-session update on 2026-10-27. All other retired
+// verbs stay inside the session.
 func commandTable() []command {
 	return []command{
 		{"sessions", "[search <text> | rename <id> <title> | fork <id> | export <id> [--json] | rm <id> | clear]",
@@ -340,6 +339,7 @@ func commandTable() []command {
 		{"serve", "[--addr <addr>] [--pair] [--stdio]",
 			"host a session for a client: pick one to serve, or start a new one", (*app).runServe},
 		{"uninstall", "[--keep-data] [--yes]", "remove kolk and everything it stored", (*app).runUninstall},
+		{"update", "", "check for updates and install the current release", (*app).runUpdate},
 		{"help", "", "what Kolkrabbi is, and every command inside and outside a session", (*app).runHelp},
 	}
 }
@@ -371,7 +371,7 @@ func lookupCommand(name string) *command {
 var retiredVerbs = map[string]string{
 	"key": "/key", "model": "/model", "effort": "/effort", "mode": "/mode",
 	"config": "/config", "models": "/models", "plans": "/plans", "pmodels": "/pmodels",
-	"localia": "/localia", "update": "/update", "stats": "/stats", "dash": "/dash",
+	"localia": "/localia", "stats": "/stats", "dash": "/dash",
 	"devices": "/devices", "version": "/version", "doctor": "/doctor", "resume": "/resume", "continue": "/continue", "theme": "/theme", "mcp": "/mcp",
 }
 
@@ -496,8 +496,7 @@ Inside the session, everything is a /command:
 	writeSlashTable(a.stdout, "  ")
 
 	fmt.Fprint(a.stdout, `
-Outside a session there are four commands and no more, because only these are
-things a session cannot do:
+Outside a session, these commands are available:
 `)
 	// Name and summary only: `kolk sessions` grammar is long enough to push
 	// every summary off the right edge, and `kolk help <command>` is where a
@@ -544,7 +543,7 @@ Env:
   KOLK_CONFIG_DIR / _DATA_DIR / _CACHE_DIR
                                 override where settings, sessions and caches live
 
-Run 'kolk help <command>' for one of the four commands above; inside a session,
+Run 'kolk help <command>' for an outside command above; inside a session,
 /help lists every command with its arguments.
 `)
 }

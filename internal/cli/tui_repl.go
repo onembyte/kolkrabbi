@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -178,9 +179,9 @@ func (a *app) tuiRepl(ctx context.Context, ag *engine.Agent) error {
 			sagaRequest := markedSaga && goal != ""
 			if looksLikeSlashCommand(trimmedPrompt) && !sagaRequest {
 				prompt = trimmedPrompt
-				if picked, shown := tuiEffortPickerCommand(turnContext, screen.Ask, ag, prompt); shown {
+				if picked, shown := tuiCommandPickerCommand(turnContext, screen.AskModel, ag, prompt); shown {
 					if picked == "" {
-						return nil // dismissed without changing effort
+						return nil
 					}
 					prompt = picked
 				}
@@ -197,6 +198,11 @@ func (a *app) tuiRepl(ctx context.Context, ag *engine.Agent) error {
 					// The picker either filled the composer's draft with a
 					// chosen setting or was dismissed; either way there is
 					// nothing here to run.
+					return nil
+				} else if tuiServePanelCommand(ctx, screen, a, prompt) {
+					// The toggle consumed the command; a server started on
+					// open runs on the session's context, not this turn's,
+					// which dies the moment the prompt returns.
 					return nil
 				}
 				shouldExit := a.slash(turnContext, ag, prompt)
@@ -232,6 +238,9 @@ func (a *app) tuiRepl(ctx context.Context, ag *engine.Agent) error {
 		a.localRuntime.SetOutput(screen)
 		defer a.localRuntime.SetOutput(originalStdout)
 	}
+	// A host-model session brings its own `ollama serve` up now, not at the
+	// first turn's convenience, and its output is the side panel's to stream.
+	a.startServePanel(ctx, screen, ag)
 	// `/agents` reads the screen's own record of the run (V40.4).
 	previousReport := a.agentReport
 	a.agentReport = screen.AgentReport
@@ -285,6 +294,107 @@ func (a *app) tuiRepl(ctx context.Context, ag *engine.Agent) error {
 		a.finishSession(ctx, ag)
 	}
 	return errors.Join(runErr, restoreErr)
+}
+
+// Fixed-choice commands share the model picker's searchable keyboard UI.
+// Commands with typed arguments or side effects retain their existing paths.
+func tuiCommandPickerCommand(ctx context.Context, ask func(context.Context, []tui.ModelPickEntry) (string, bool), ag *engine.Agent, prompt string) (string, bool) {
+	prompt = strings.TrimSpace(prompt)
+	var choices []string
+	current := ""
+	switch prompt {
+	case "/mode":
+		choices, current = engine.Modes, ag.Mode
+	case "/effort":
+		choices = engine.CanonicalEfforts
+		current, _ = engine.NormalizeEffort(ag.Effort)
+	case "/permissions":
+		choices, current = []string{"ask", "auto-approve", "full-auto"}, string(ag.Permission)
+	case "/sandbox":
+		choices, current = []string{"off", "on"}, "off"
+		if ag.Sandbox != nil {
+			current = "on"
+		}
+	case "/theme":
+		choices, current = tui.Themes(), tui.ActiveTheme()
+	default:
+		entries := tuiCommandMenu(prompt)
+		if len(entries) == 0 {
+			return "", false
+		}
+		answer, ok := ask(ctx, entries)
+		if !ok {
+			return "", true
+		}
+		return answer, true
+	}
+	entries := make([]tui.ModelPickEntry, 0, len(choices))
+	for _, choice := range choices {
+		name := ""
+		if choice == current {
+			name = "current"
+		}
+		entries = append(entries, tui.ModelPickEntry{ID: choice, Name: name, Command: prompt + " " + choice, PickerTitle: strings.TrimPrefix(prompt, "/"), Current: choice == current})
+	}
+	answer, ok := ask(ctx, entries)
+	if !ok {
+		return "", true
+	}
+	return answer, true
+}
+
+// Entries needing an argument insert a draft; selecting them never executes an
+// incomplete or destructive command. Complete actions still use slash dispatch.
+func tuiCommandMenu(prompt string) []tui.ModelPickEntry {
+	type option struct{ id, description, command, draft string }
+	var options []option
+	switch prompt {
+	case "/models":
+		options = []option{{"list", "show the cached catalog", "/models", ""}, {"refresh", "fetch catalogs again", "/models --refresh", ""}, {"filter", "search by name", "", "/models "}}
+	case "/pmodels":
+		options = []option{{"list", "show plan models", "/pmodels", ""}, {"refresh", "refresh signed-in providers", "/pmodels-refresh", ""}, {"filter", "search plan models", "", "/pmodels "}}
+	case "/plans":
+		options = []option{{"list", "show provider plans", "/plans", ""}, {"login", "choose provider and plan", "", "/plans login "}, {"filter", "search plans", "", "/plans "}}
+	case "/plogin":
+		options = []option{{"login", "enter provider and plan", "", "/plogin "}}
+	case "/localia":
+		options = []option{{"status", "show local runtime", "/localia", ""}, {"models", "list local models", "/localia models", ""}, {"endpoints", "list endpoints", "/localia list", ""}, {"setup", "start or install the runtime (may download)", "/localia setup", ""}, {"stop", "stop the managed runtime", "/localia stop", ""}, {"plan", "enter a model", "", "/localia plan "}, {"pull", "enter a model to pull", "", "/localia pull "}, {"add", "enter a name and address", "", "/localia add "}, {"remove", "enter an endpoint name", "", "/localia rm "}, {"use", "enter an endpoint name", "", "/localia use "}, {"direct", "enter a runtime command", "", "/localia direct "}}
+	case "/mcp":
+		options = []option{{"list", "list servers", "/mcp list", ""}, {"tools", "list tools", "/mcp tools", ""}, {"add", "enter a server and command", "", "/mcp add "}, {"remove", "enter a server name", "", "/mcp rm "}}
+	case "/devices":
+		options = []option{{"list", "list paired devices", "/devices", ""}, {"revoke", "enter a device ID", "", "/devices revoke "}}
+	case "/key":
+		options = []option{{"add", "enter a key in the hidden prompt", "/key", ""}, {"provider", "choose a provider before hidden entry", "", "/key "}, {"why", "show where the key comes from", "/key --why", ""}, {"backend", "choose credential storage", "", "/key --backend "}}
+	case "/stats", "/version":
+		options = []option{{"show", "show the current information", prompt, ""}, {"json", "show JSON", prompt + " --json", ""}}
+	case "/dash":
+		options = []option{{"open", "open the local dashboard", "/dash", ""}, {"address", "enter a loopback address", "", "/dash --addr "}}
+	case "/rate":
+		for _, score := range []string{"1", "2", "3", "4", "5"} {
+			options = append(options, option{score, "rate the last turn", "/rate " + score, ""})
+		}
+	case "/compact":
+		options = []option{{"compact", "shrink the conversation", "/compact", ""}, {"undo", "restore the last compaction", "/compact undo", ""}}
+	case "/plan":
+		options = []option{{"on", "enter read-only plan mode", "/plan", ""}, {"off", "leave plan mode", "/plan off", ""}}
+	case "/undo":
+		options = []option{{"last", "undo the last turn", "/undo", ""}, {"task", "enter a task number", "", "/undo task "}}
+	case "/resume":
+		options = []option{{"resume", "resume saved work", "/resume", ""}, {"discard", "abandon the pending request", "/resume discard", ""}}
+	case "/continue":
+		options = []option{{"recommended", "continue with the recommended model", "/continue", ""}, {"number", "enter a recommendation number", "", "/continue "}}
+	case "/remember":
+		options = []option{{"personal", "enter a standing note", "", "/remember "}, {"project", "enter a project note", "", "/remember --project "}}
+	case "/diff":
+		options = []option{{"all", "show all session changes", "/diff", ""}, {"path", "enter a path", "", "/diff "}}
+	default:
+		return nil
+	}
+	entries := make([]tui.ModelPickEntry, 0, len(options))
+	for _, opt := range options {
+		entries = append(entries, tui.ModelPickEntry{ID: opt.id, Name: opt.description, Command: opt.command, Draft: opt.draft, PickerTitle: strings.TrimPrefix(prompt, "/")})
+	}
+	return entries
 }
 
 // tuiModels feeds the picker from the snapshot startup already loaded. It used
@@ -446,41 +556,6 @@ func tuiModelPickerCommand(ctx context.Context, screen *tui.Runtime, a *app, ag 
 	return picked, true
 }
 
-// Bare /effort is an option overlay only on the interactive screen. Selection
-// dispatches the existing command so persistence and provider restarts have
-// one owner; dismissal consumes the bare command without a legacy status dump.
-func tuiEffortPickerCommand(ctx context.Context, ask func(context.Context, tui.Question) (string, bool), ag *engine.Agent, prompt string) (string, bool) {
-	if strings.TrimSpace(prompt) != "/effort" {
-		return "", false
-	}
-	current, _ := engine.NormalizeEffort(ag.Effort)
-	question := tui.Question{
-		Title: "effort", Prompt: "Choose Kolk effort — ↑/↓ select, Enter apply, Esc cancel",
-	}
-	descriptions := map[string]string{
-		engine.EffortLow: "quick checks", engine.EffortMedium: "balanced",
-		engine.EffortHigh: "deeper analysis", engine.EffortMax: "thorough work",
-		engine.EffortUltra: "extended reasoning",
-	}
-	for index, effort := range engine.CanonicalEfforts {
-		label := effort + " · " + descriptions[effort]
-		if effort == current {
-			question.InitialIndex = index
-			label += " (current)"
-		}
-		question.Options = append(question.Options, label)
-	}
-	selected, ok := ask(ctx, question)
-	if ok {
-		for index, label := range question.Options {
-			if selected == label {
-				return "/effort " + engine.CanonicalEfforts[index], true
-			}
-		}
-	}
-	return "", true
-}
-
 // tuiModelPickEntries is the /model suggestion list, one row per model with
 // the effort dial of its plan where the plan offers one. The dial starts at
 // the level the session already runs at — mapped down onto whatever the plan
@@ -526,7 +601,7 @@ func tuiWelcome(messageCount int) string {
 	// way to discover and the thing that makes the three dials worth having.
 	// A resumed session has met them already, and repeating it every time is
 	// how an orientation becomes noise.
-	welcome.WriteString("Switch anytime with /mode, /effort or /model. Bare /model and /effort open pickers.\n")
+	welcome.WriteString("Switch anytime with /mode, /effort or /model. Bare commands with choices open searchable pickers.\n")
 	return welcome.String()
 }
 
@@ -842,13 +917,16 @@ func (a *app) hostModelRows(ctx context.Context, manifest provider.ConnectorMani
 		models = append(models, local.HostModel{Name: entry.Name, Parameters: entry.Parameters, Quantization: entry.Quantization, NotPulled: true})
 	}
 
-	cloudVerified, plan := false, "Ollama Pro"
+	cloudEnabled, cloudVerified, plan := false, false, "Ollama Pro"
 	for _, connector := range manifest.Connectors {
-		if connector.Name == local.SidecarName && connector.Enabled {
-			cloudVerified = connector.Verified
-			if connector.Plan != "" {
-				plan = connector.Plan
+		if connector.Provider == "ollama" && connector.Name == local.SidecarName && connector.Enabled {
+			cloudEnabled = true
+			if connector.Verified || !cloudVerified {
+				if connector.Plan != "" {
+					plan = connector.Plan
+				}
 			}
+			cloudVerified = cloudVerified || connector.Verified
 		}
 	}
 	// The same bounded probe `kolk localia` uses; 112 µs on the owner's
@@ -898,6 +976,32 @@ func (a *app) hostModelRows(ctx context.Context, manifest provider.ConnectorMani
 			name += " · chat only, no tools"
 		}
 		rows = append(rows, tui.ModelSpec{ID: id, Cost: cost, Rank: tui.ModelRank(cost), Name: name})
+	}
+	// Catalog rows that the local server has not confirmed remain selectable,
+	// with their status explicit. They use Ollama's cloud selector, never the
+	// gateway route; proven host rows above remain authoritative and win dedup.
+	if cloudEnabled {
+		seen := make(map[string]bool, len(rows))
+		for _, row := range rows {
+			seen[row.ID] = true
+		}
+		if catalog, ok := a.vendorCatalogs().Vendors[local.SidecarName]; ok {
+			for _, entry := range catalog.Visible() {
+				name := local.CloudModelAlias(entry.ID)
+				id := local.HostPrefix + name
+				if seen[id] || validateLocalModelName(name) != nil {
+					continue
+				}
+				seen[id] = true
+				cost := tui.CostSubscription
+				label := "cloud catalog · host availability unverified · " + plan
+				if !cloudVerified {
+					cost = tui.CostSubscriptionLogin
+					label += " · sign in not yet verified: /plans login ollama " + strconv.Quote(plan)
+				}
+				rows = append(rows, tui.ModelSpec{ID: id, Cost: cost, Rank: tui.ModelRank(cost), Name: label})
+			}
+		}
 	}
 	return rows
 }

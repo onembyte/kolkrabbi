@@ -83,7 +83,7 @@ func TestHelpIsTheFrontDoor(t *testing.T) {
 		"Open a session",                 // the normal way in
 		"kolk -r",                        // resume
 		"Inside the session, everything is a /command", // where the commands are
-		"Outside a session there are four commands and no more",
+		"Outside a session, these commands are available:",
 		"What it can do:",
 		"three modes", "an effort dial", "any provider", "permission tiers",
 		"local accounting", "checkpoints", "project memory",

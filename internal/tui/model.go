@@ -89,6 +89,13 @@ type Model struct {
 	suggestionWindow  int
 	suggestionTotal   int
 	selected          int
+	// The serve panel: the session's own `ollama serve`, its state and live
+	// output tail in a right-side column. Not an overlay — the composer keeps
+	// every key while it is open, the way a browser's inspect pane never
+	// takes the page's keyboard.
+	serveOpen   bool
+	serveHeader string
+	serveLines  []string
 }
 
 // New returns an empty screen with the supplied session state.
@@ -590,6 +597,22 @@ func (m *Model) layoutWithComposer(width, height, cursor int) ([]viewRow, int, i
 			rows[i].text = clipLine(rows[i].text, inner)
 			rows[i].right = window[i].text
 			rows[i].rightStyle = window[i].style
+		}
+	}
+	// The serve panel docks at the bottom of that same column: the server's
+	// newest output nearest the composer, never over the agents window's
+	// rows. A transcript too short for both keeps the agents' glance and
+	// shows what fits of the panel's tail — the newest lines, always.
+	if serve := m.servePanelLines(width, height); len(serve) > 0 {
+		inner := width - agentWindowWidth(width) - 1
+		start := max(len(window), len(rows)-len(serve))
+		if available := len(rows) - start; available > 0 {
+			serve = serve[len(serve)-available:]
+			for index, row := range serve {
+				rows[start+index].text = clipLine(rows[start+index].text, inner)
+				rows[start+index].right = row.text
+				rows[start+index].rightStyle = row.style
+			}
 		}
 	}
 	rows = append(rows, activity...)

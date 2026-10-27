@@ -71,19 +71,10 @@ func TestTheLongVerbListDoesNotRot(t *testing.T) {
 // TestOutsideSessionSurfaceIsClosed is the enforcement of the owner's decision
 // of 2026-09-02 (docs/plan/09, "the outside-session surface is closed").
 //
-// The session is the product. A verb out here has to be something a session
-// cannot do, and exactly four are: `sessions` lists what you consult before
-// opening one, `serve` hosts sessions rather than running inside one,
-// `uninstall` deletes the binary and the state a session is writing, and `help`
-// is the front door.
-//
-// **Adding a fifth fails this test on purpose.** The failure mode being guarded
-// is not a bad command — it is a surface that grows one reasonable verb at a
-// time until the session is no longer the product. If a new one is genuinely
-// needed, the plan says to put it to the owner twice before this list is
-// touched.
+// The owner restored `update` outside the session on 2026-10-27. The explicit
+// table still guards against unintentionally reintroducing other retired verbs.
 func TestOutsideSessionSurfaceIsClosed(t *testing.T) {
-	want := []string{"sessions", "serve", "uninstall", "help"}
+	want := []string{"sessions", "serve", "uninstall", "update", "help"}
 	var got []string
 	for _, cmd := range commandTable() {
 		got = append(got, cmd.name)
@@ -98,7 +89,7 @@ func TestOutsideSessionSurfaceIsClosed(t *testing.T) {
 // lives, so the removal moved the door rather than the room.
 func TestRetiredVerbsAreGoneFromTheCLIAndPresentInTheSession(t *testing.T) {
 	retired := []string{"key", "model", "effort", "mode", "config", "models", "plans",
-		"pmodels", "localia", "update", "stats", "dash", "devices", "version", "doctor"}
+		"pmodels", "localia", "stats", "dash", "devices", "version", "doctor"}
 	slash := map[string]bool{}
 	for _, sc := range slashCommandTable {
 		slash[sc.name] = true

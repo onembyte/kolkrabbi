@@ -11,6 +11,13 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/session"
 )
 
+func (a *app) runUpdate(ctx context.Context, args []string) error {
+	if len(args) != 0 {
+		return usagef("usage: kolk update")
+	}
+	return a.applyUpdate(ctx, false)
+}
+
 func (a *app) applyUpdate(ctx context.Context, inSession bool) error {
 	if a.update == nil {
 		return fmt.Errorf("updater is not configured")

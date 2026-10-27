@@ -173,7 +173,11 @@ func (e *Editor) Update(key Key) EditResult {
 			return EditResult{Changed: true}
 		}
 	case KeyUp:
-		if len(e.draft) == 0 || e.historyIndex >= 0 {
+		// A single-line draft has no vertical move to make, so Up belongs to
+		// history — the recall every shell offers — whether the draft is
+		// empty or holds a command the palette just placed. Only a draft that
+		// spans lines keeps Up for the cursor.
+		if e.historyIndex >= 0 || !draftSpansLines(e.draft) {
 			return EditResult{Changed: e.historyUp()}
 		}
 		return EditResult{Changed: e.moveVertical(-1)}
@@ -222,6 +226,17 @@ func (e *Editor) leaveHistory() {
 		e.historyIndex = -1
 		e.pending = ""
 	}
+}
+
+// draftSpansLines reports whether the draft has more than one line for the
+// cursor to move through.
+func draftSpansLines(draft []rune) bool {
+	for _, r := range draft {
+		if r == '\n' {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *Editor) addHistory(value string) {

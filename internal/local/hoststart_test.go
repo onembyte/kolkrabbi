@@ -3,6 +3,7 @@ package local
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -227,5 +228,45 @@ func TestEnsureDoesNotTieTheServerToTheRequestThatStartedIt(t *testing.T) {
 	}
 	if f.process.closed.Load() {
 		t.Fatal("the server was closed when the first request ended")
+	}
+}
+
+// A server this session starts owns its terminal output to the session's live
+// surface: the serve panel shows what the server itself says. The production
+// start (no injected Start seam) must pipe the child's output to ServeOutput.
+func TestEnsureStreamsTheStartedServerOwnOutput(t *testing.T) {
+	log := NewServeLog(20)
+	starter := &HostStarter{
+		Binary:      "sh",
+		Environ:     []string{"PATH=/usr/bin:/bin"},
+		Out:         io.Discard,
+		ServeOutput: log,
+		Ready:       func(context.Context, string) bool { return true },
+		Port:        func() (int, error) { return 43112, nil },
+		ReadyBudget: time.Second,
+	}
+	addr, err := starter.Ensure(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if addr != "127.0.0.1:43112" {
+		t.Fatalf("addr = %q", addr)
+	}
+	defer func() { _ = starter.Close() }()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		saw := false
+		for _, line := range log.Snapshot() {
+			if strings.Contains(line, "serve") {
+				saw = true
+			}
+		}
+		if saw {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the started server's own output never reached ServeOutput; snapshot = %q", log.Snapshot())
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

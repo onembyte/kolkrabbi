@@ -42,6 +42,121 @@ this stays a step a person takes, and is written into the contract rather than l
 
 ## Active group — V43 product polish (2026-09-14)
 
+2026-10-27 owner request: Codex owns Ollama cloud discovery visibility and
+`/pmodels-refresh` first, followed by restoring outside-session `kolk update`.
+The latter explicitly supersedes the historical four-verb decision. Each leaf
+requires behavioral tests and independent review; release remains separate.
+Owner addition: extend model-style keyboard navigation to the other slash
+commands. Inventory each command's choices, typed inputs and confirmations;
+implement and verify the interaction in small command groups after the current
+Ollama and updater leaves, without silently executing destructive operations.
+
+Ollama selection leaf (2026-10-27): [x] initial scoped implementation and independent
+review passed; a further unverified-login edge and shared full gate are pending review.
+`/pmodels-refresh` forces signed-in catalogs,
+retains stale rows on errors and `/pmodels` shows discovered catalog metadata.
+The verified Ollama account's `/model` picker includes unconfirmed catalog
+rows with cloud selectors, keeps confirmed host rows authoritative, routes an
+actual fixture turn to Ollama, and never warms cloud models on selection.
+Behavioral RED covered missing refresh/picker, cloud warm and wrong-provider
+identity. Focused race GREEN; non-author login/selection/routing/failure race
+×10 CLEAN: `/Users/francomichetti/dev/temp/kolk-ollama-review.GnBiUR/REVIEW.md`.
+An enabled but unverified login now still shows catalog choices marked sign-in
+needed; RED/GREEN focused check used an isolated overlay while the parallel
+Localia test was being built. Independent review of this edge is pending.
+Cloud availability is account/server-dependent and has not been verified via
+a real paid inference. Disk is near full (~1.1 GiB free); avoid large builds.
+
+Outside-update leaf (2026-10-27): [x] scoped implementation and independent
+review; shared full gate pending. `kolk update` now reaches the existing updater
+without a session or credential, and rejects extra arguments before any action;
+`/update` remains available. Behavioral RED reproduced the old retired-verb
+refusal. Focused race, site 474, surface 25 and plan 110 GREEN; non-author
+success/failure/argument/no-restart probes race ×10 CLEAN:
+`/Users/francomichetti/dev/temp/kolk-ollama-review.GnBiUR/UPDATE-REVIEW.md`.
+Next active leaf: keyboard navigation for slash commands.
+
+Navigation group A (2026-10-27): [x] scoped implementation/review; shared
+gate pending. Bare `/mode`, `/effort`, `/permissions`, `/sandbox`, `/theme`
+use the searchable `/model` picker, highlight the current choice, and preserve
+explicit-argument and plain REPL behavior. Escape clears a filter then closes;
+effort 1–5 shortcuts
+remain. Actual TUI mode filter/Enter and effort arrow/cancel tests, controller
+tests and focused race GREEN; non-author race ×5 / adversarial ×10 CLEAN:
+`/Users/francomichetti/dev/temp/kolk-ollama-review.GnBiUR/NAVIGATION-REVIEW.md`.
+Continue command-by-command with input-requiring menus and single-action verbs.
+
+Navigation group B (2026-10-27): [x] scoped implementation/review; shared
+gate pending. Searchable menus cover catalog/plan, local-runtime, key, device,
+MCP, dashboard, status, rating and session-operation choices. Entries requiring
+arguments fill the composer without executing; existing drafts are preserved.
+Complete actions run only after their row is chosen; single-action commands keep
+their direct behavior. Actual TUI localia draft and masked-key/cancel tests,
+focused race ×5 and non-author review CLEAN:
+`/Users/francomichetti/dev/temp/kolk-ollama-review.GnBiUR/NAVIGATION-B-REVIEW.md`.
+The parallel Localia panel owns controller/runtime; blank-Enter palette remains
+to coordinate against that work, not claimed complete.
+Controller-owner handoff: idle blank Enter should open a draft-only searchable
+palette from the existing `c.commands`, excluding the inline `saga` marker;
+no row executes a command on selection. A behavioral RED and a scratch-overlay
+GREEN against the present controller are at `/Users/francomichetti/dev/temp/kolk-palette-x4JCvS/palette_test.go`
+and `/Users/francomichetti/dev/temp/kolk-palette-x4JCvS/controller.go` (`/Users/francomichetti/dev/temp/kolk-palette-x4JCvS/overlay.json`).
+Please coordinate the hook with the Localia panel owner before touching its
+controller; busy Enter and typed submissions remain unchanged. The scratch
+prototype is incomplete: independent review found that a controller-owned
+palette is not registered in Runtime's overlay bookkeeping, so automatic
+submission or another picker could overlap it. Runtime ownership/submit guards
+and adversarial tests are required before integration.
+
+Closeout (2026-10-27 evening): Codex hit its session limit and the owner asked
+the Claude Code session — the serve-panel leaf's owner — to continue its job
+and finish the unfinished leaves one by one. All leaves below are complete and
+the shared full gate is GREEN.
+
+- **Unverified-login edge, independent review (non-author: Claude Code session).
+  CLEAN.** The enabled-but-unverified rows keep their honest labels because
+  Verified mirrors the server's own ollama.com sign-in state
+  (`refreshOllamaConnector`), and the suggested `/plans login ollama "<plan>"`
+  is the command that actually starts `ollama signin` against the running
+  server. Two adversarial probes added as permanent tests
+  (`internal/cli/pmodels_refresh_test.go`): an unverified catalog row stays
+  selectable and its turn still routes to Ollama's cloud selector without
+  warming anything, and `Enabled` — not `Verified` — is the gate that unlocks
+  catalog rows (a disabled connector hides them even verified). Ollama cloud
+  tests race ×3 GREEN.
+- **Serve side panel, complete.** The session's own `ollama serve` starts at
+  session open for a host-model session (cloud selectors included: the local
+  server is the Ollama Cloud client), its output streams through a bounded
+  `ServeLog` into the right-side inspect-style panel, and `/localia serve`
+  toggles it; an adopted user server is never opened or stopped, and the
+  plain REPL keeps a state line. Wiring: `startServePanel` at session open,
+  the `/localia serve` intercept in the Turn callback (session context, not
+  the turn's), `serve` in the localia slash row. RED→GREEN across
+  internal/local, internal/shell, internal/tui and internal/cli with race;
+  evidence in `docs/build-log.md`.
+- **Blank-Enter command palette, complete (the handoff above).** Idle blank
+  Enter (whitespace counts as blank) opens a searchable palette over the same
+  command registry the completions use, `saga` excluded, every row draft-only:
+  Enter on a row puts `/name` in the composer and stops there, so nothing —
+  destructive or not — runs off one Enter. The controller owns it; the Runtime
+  got the ownership contract the scratch prototype lacked: `submit` and all
+  five overlay guards (Ask, AskModel, AskConfig, Decide, ReadSecret) stand
+  down while it is up, so no automatic submission or foreign ask can run
+  behind or replace it. Up now recalls history from a single-line draft
+  (multi-line drafts keep vertical cursor movement), so a chosen draft is
+  walked past and back like any typed line. Busy Enter, typed submissions and
+  open overlays keep their Enter. RED (the handoff's behavioral contract)
+  confirmed before implementation; `internal/tui/command_palette_test.go`
+  GREEN, plus an actual-TUI end-to-end
+  (`internal/cli/tui_command_palette_test.go`): blank Enter opens the palette,
+  choosing `/exit` drafts without exiting, the second Enter submits it for
+  real. tui + cli suites race GREEN.
+- **Shared full gate.** `make check` exit 0 (2026-10-27 evening): 5,242 tests
+  over the floor 4,662, fmt/vet/arch/purity/platforms/lint/budgets green,
+  site 474, surface 25, installer 72, spec 29, release 24 + workflow 41 +
+  verifier 30, smoke 18, plan 110, workflow pins 57. Every "shared gate
+  pending" note above is resolved by this gate.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

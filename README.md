@@ -48,9 +48,14 @@ benefits from decomposition and isolated working contexts.
 /effort low | medium | high | max | ultra
 ```
 
-In the interactive TUI, bare `/effort` opens a purple picker with your current
-level selected. Use Up/Down and Enter to apply, or Esc to cancel. Explicit
-commands such as `/effort high` still work; the plain REPL keeps its status output.
+In the interactive TUI, bare `/mode`, `/effort`, `/permissions`, `/sandbox`,
+and `/theme` open searchable pickers with the current choice selected. Type to
+filter and use Up/Down and Enter to choose. Esc clears a filter first, then
+closes the picker. Explicit commands such as `/effort high` still work; the
+plain REPL keeps its status output.
+Other commands with multiple actions offer the same picker. When a choice needs
+more information, Kolk places a partial command in the input box for you to
+finish; selecting it does not run the action. Single-action commands run directly.
 
 `ultrathink` scales thinking on one vendor's model. Kolkrabbi's effort scales
 across providers: each level maps to a model tier you choose, and it also sets
@@ -119,9 +124,8 @@ The credential-free setup surface is the next correctness checkpoint; see
 [the current release checklist](docs/october-release-checklist.md).
 
 Commands live **inside** the session: `kolk` opens one and `/key`, `/model`, `/config`,
-`/stats` and the rest work there. Only four things run outside a session — `kolk
-sessions`, `kolk serve`, `kolk uninstall` and `kolk help` — because only those are
-things a session cannot do.
+`/stats` and the rest work there. `kolk sessions`, `kolk serve`, `kolk uninstall`,
+`kolk update` and `kolk help` are also available outside a session.
 
 The install script picks a writable directory on your `PATH` (override with
 `KOLK_INSTALL_DIR`), pins a version with `KOLK_VERSION`, and verifies the download's
@@ -153,7 +157,7 @@ people will try both. Plain `brew install kolkrabbi`, with no tap at all, would 
 homebrew-core, whose bar for a repository owner submitting their own project is 90 forks, 90
 watchers or 225 stars, and an age over 30 days. Not yet.
 
-`/update` replaces the running binary with the current release, verifying its
+`kolk update` outside a session or `/update` inside one replaces the running binary with the current release, verifying its
 checksum first. Nothing checks for updates on its own — no background poll, no startup
 nudge. kolk contacts the release server when you ask it to and not otherwise.
 
@@ -189,13 +193,14 @@ kolk -m ollama/qwen2.5-coder:7b # local session; no remote API key required
 kolk --base-url http://localhost:11434/v1 -m qwen2.5-coder:14b "..."  # Ollama — keyless; the OpenRouter key never leaves openrouter.ai
 ```
 
-Outside a session, there are four commands and no more:
+Outside a session, these commands are available:
 
 ```bash
 kolk sessions                      # this folder's saved conversations (--all for the machine)
 kolk sessions search <text>        # …and search, rename, fork, export or rm one
 kolk serve --addr 127.0.0.1:7777   # host a session for a client — it asks which one, or start a new one
 kolk uninstall                     # remove kolk and everything it stored
+kolk update                        # check for and install the latest release
 kolk help                          # what kolk is, and every command in and out of a session
 ```
 
@@ -205,7 +210,7 @@ machine. `kolk serve` asks which saved session to host before it binds anything 
 `--session <id>` or `--new` answer it up front, and a piped stdin is never blocked.
 
 Everything else is in-session: `/key`, `/model`, `/config`, `/stats`, `/dash`,
-`/sandbox`, `/localia`, `/plans`, `/pmodels`, `/update`, `/doctor`, `/devices`, `/version`,
+`/sandbox`, `/localia`, `/plans`, `/pmodels`, `/pmodels-refresh`, `/update`, `/doctor`, `/devices`, `/version`,
 `/mode`, `/effort`, `/rate 1-5`, `/diff`, `/changes`,
 `/undo`, `/rewind`, `/plan`, `/compact`, `/remember`, `/new`,
 `/permissions [ask|auto-approve|full-auto]`, `/help` — `/help` lists all of

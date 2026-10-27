@@ -33,6 +33,14 @@ func (a *app) runLocaliaWith(ctx context.Context, ag *engine.Agent, args []strin
 				return usagef("usage: /localia stop")
 			}
 			return a.stopLocalRuntime(ctx)
+		case "serve":
+			if len(args) != 1 {
+				return usagef("usage: /localia serve")
+			}
+			// On the interactive screen a bare /localia serve is consumed
+			// before dispatch, toggling the live side panel; this is the
+			// state line everywhere else.
+			return a.serveStateLine(ctx)
 		case "setup":
 			if len(args) != 1 {
 				return usagef("usage: /localia setup")

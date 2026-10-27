@@ -79,6 +79,34 @@ closed September 5. Native Bash confinement is opt-in Seatbelt/Landlock;
 unsupported platforms and vendor-owned tool loops must not be advertised as
 universally confined by Kolk.
 
+## Parallel build split — 2026-10-27
+
+Owner request, same evening: build side by side. **Codex keeps its active
+navigation leaf** (the remaining command groups; a full inventory plus the
+Enter-on-blank command-palette design is ready for it in
+`docs/navigation-inventory.md` — written by the Claude session, no production
+code in it). **The Claude Code session owns a separate leaf: the Localia serve
+side panel** — automatic `ollama serve` for host-model TUI sessions, its output
+streamed into a right-side inspect-style panel. Its files: `internal/local/`
+(servelog, hoststart output), `internal/shell/process.go`, `internal/tui/`
+(model/controller/runtime panel), `internal/cli/cmd_localia.go`, plus minimal
+wiring in `internal/cli/tui_repl.go` and the `localia` row of the slash table —
+the last two are Codex-hot right now; the Claude session edits them only when
+their mtimes have gone quiet, and never rewrites Codex's uncommitted hunks.
+
+**Closeout, later the same evening:** Codex hit its session limit and the owner
+asked the Claude Code session to continue its job and finish the unfinished
+leaves one by one. That is done: the serve panel wired and green, Codex's
+unverified-login edge independently reviewed CLEAN with two permanent
+adversarial tests, the blank-Enter command palette built to the handoff
+contract (draft-only, Runtime ownership guards), and `make check` exit 0
+(5,242 tests) as the shared gate all leaves were waiting on. Records:
+`CHECKPOINTS.md` active group, `docs/build-log.md`. One local commit, no push.
+Next open leaves for whoever picks the tree up: fresh credential-free startup
+(do not claim the current `/key` onboarding works), the remaining navigation
+groups in `docs/navigation-inventory.md`, and the owner questions for bare
+`/compact` and `/plan` menus.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

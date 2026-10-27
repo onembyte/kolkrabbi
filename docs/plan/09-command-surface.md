@@ -213,6 +213,11 @@ the four names above; adding a fifth fails the build. §1.1's parity rule now re
 only: an outside-session verb must justify itself against this table, while a slash command needs no
 CLI twin and never did.
 
+**Owner amendment, 2026-10-27:** `kolk update` is restored as a fifth outside
+command, alongside `/update`. Extra arguments are rejected before contacting a
+provider or updating. The earlier four-command list and the update-specific
+retirement claim above are historical; other retired verbs remain in-session.
+
 ## Rationale
 
 1. **Muscle memory unification**: Switching between the shell and the REPL should not require translating verbs (e.g. remembering whether it's `kolk set-model` vs `/model`). One verb behaves identically in both.
@@ -232,7 +237,8 @@ CLI twin and never did.
 ## Risks & open questions
 
 - **Risk: Ambiguity between prompts and commands**: A user running `kolk update the dependencies` might accidentally trigger the `update` command.
-  *Mitigation*: The command dispatcher strictly matches command verbs only when positional argument grammar matches. Furthermore, `update` takes no arguments; any following words route to a prompt turn.
+  *Mitigation*: `update` accepts no arguments and rejects extra words without
+  updating or starting a model turn. Quote a sentence to send it as a prompt.
 - **Risk: Terminal raw mode conflicts in piped execution**:
   *Mitigation*: Piped execution disables raw mode, ANSI styling, and interactive loops completely, streaming plain text or NDJSON directly to stdout.
 

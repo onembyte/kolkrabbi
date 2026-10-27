@@ -8703,3 +8703,91 @@ patch: /tmp/kolk-surfaces-peer-build.patch, backed by source hashes. An isolated
 copy with those corrections is at /tmp/kolk-surfaces-gate; its result does not certify
 the shared tree. Surfaces stays unchecked pending the shared full gate. No commit,
 push, release, or takeover of Vendor recovery in this iteration.
+
+
+## Serve side panel — core leaves RED→GREEN, wiring and shared gate pending, 2026-10-27
+
+Owner leaf (AGENTS.md "Parallel build split", same evening): automatic `ollama serve`
+for a host-model TUI session, its own output streaming into a right-side inspect-style
+panel, toggleable with `/localia serve`. Codex concurrently owns the navigation leaf;
+this leaf's files were disjoint except the two-line wiring in tui_repl.go and the
+localia row of the slash table, both deferred until that tree goes quiet.
+
+ServeLog (internal/local/servelog.go): bounded line tail implementing io.Writer, with
+coalesced change signalling. RED: undefined NewServeLog → green `go test
+./internal/local/ -run TestServeLog -race -count=1` (split-across-writes, bound,
+non-blocking signal, concurrent write/snapshot ×4/×2).
+
+Logged managed start (internal/shell/process.go): StartManagedProcessLogged pipes the
+child's combined stdout/stderr to a writer; the detached default keeps the null device.
+RED: undefined function → green `go test ./internal/shell/ -run TestStartManagedProcess
+-count=1`; full package with race green.
+
+Starter wiring (internal/local/hoststart.go): HostStarter.ServeOutput — the production
+default start pipes a session-owned server's output to it; injected Start seams are
+untouched. RED: unknown field → green via `sh serve`'s own stderr reaching the log
+(`go test ./internal/local/ -count=1`, full package).
+
+Panel (internal/tui/serve_panel.go + model layout): non-modal right column docked at
+the bottom of the agents window's column, boxed rows, budget-capped, sanitised child
+text, bounded tail, closed below the two-column width, never over the agents window.
+RED: missing API → six green tests (render/tail order, absent-until-open, narrow
+screen, sanitisation+bound, agents coexistence, controller toggle) plus the full
+internal/tui suite — the layout change broke nothing.
+
+Session wiring (internal/cli/serve_panel_wire.go): eager start decision from the
+session's model, feed goroutine with state header, auto-open only for a server this
+session started (an adopted user server keeps its terminal), `/localia serve` toggle
+consumed on the interactive screen, state line in the plain REPL (cmd_localia.go).
+RED: undefined symbols → green `go test ./internal/cli/ -run
+'ServePanel|TuiServePanelCommand|LocaliaServe' -count=1 -race` (feed, eager
+start+open, remote session and adopted server left alone deterministically, toggle,
+state line, argument rejection). Seam proven: `var _ servePanelScreen =
+(*tui.Runtime)(nil)`.
+
+Pending: the tui_repl.go wiring (startServePanel call + intercept) and the slash-table
+`serve` word, both Codex-hot at write time; then the shared full gate and the
+CHECKPOINTS record. No commit or push yet.
+
+## Serve panel wiring, palette, and the closeout gate — 2026-10-27 evening
+
+Codex hit its session limit; the owner asked this session to continue its job and
+finish the unfinished leaves one by one. Sequence and evidence:
+
+Hot-file wiring (internal/cli/tui_repl.go, internal/cli/slash.go): startServePanel
+at session open (session context, off the turn path), the `/localia serve` intercept
+after the config-picker branch (session context again — the toggle's Ensure must
+outlive the turn), `serve` in the localia slash row's Words and grammar. Green
+`go test ./internal/cli/ -count=1` (full suite, 34 s) with Codex's in-flight leaf
+tests in the same run.
+
+Unverified-login edge, independent review (non-author; the leaf's last open item):
+read the edge against the product's own definitions — Verified mirrors the server's
+ollama.com sign-in state (refreshOllamaConnector), so "sign in first" is honest;
+`/plans login ollama "<plan>"` is the real command (starts `ollama signin` against
+the running server, then verifies). Two adversarial probes added as permanent tests
+in pmodels_refresh_test.go: unverified selection still routes its turn to Ollama's
+cloud selector and never warms; Enabled — not Verified — gates catalog rows
+(disabled+verified hides them). `go test ./internal/cli/ -run 'TestOllama|TestPlanModels'
+-count=3 -race` GREEN. Verdict CLEAN; no fixes needed.
+
+Blank-Enter command palette (Codex's handoff, scratch at
+~/dev/temp/kolk-palette-x4JCvS): the behavioral contract from the handoff was
+written into internal/tui/command_palette_test.go first and confirmed RED on the
+unmodified tree (blank Enter was a silent no-op; chosen "draft" submitted as a
+prompt). Implementation: the controller hunk (idle blank Enter opens a searchable
+palette over c.commands, saga excluded, every row Draft-only), plus the ownership
+contract the scratch lacked — Runtime.controllerHoldsPicker() guards submit and
+all five overlay paths (Ask, AskModel, AskConfig, Decide, ReadSecret), so automatic
+submission stands down behind the palette and a foreign ask cannot replace it.
+Editor: Up recalls history from a single-line draft (pending preserved, Down
+returns to it); multi-line drafts keep Up for the cursor. GREEN full internal/tui;
+end-to-end actual-TUI test (internal/cli/tui_command_palette_test.go): blank Enter
+opens the palette, choosing /exit drafts without exiting, the second Enter submits.
+
+Closeout gate: `go test ./internal/tui/ ./internal/cli/ -count=1 -race` GREEN,
+then `make check` exit 0 — 5,242 tests (floor 4,662), site 474, surface 25,
+installer 72, spec 29, release 24/41/30, smoke 18, plan 110, pins 57. This is the
+shared gate the Ollama-selection, outside-update and navigation A/B leaves were
+waiting on; CHECKPOINTS.md carries the dated closeout. One local commit, staged
+by named paths, message with no trailers; no push without the owner.

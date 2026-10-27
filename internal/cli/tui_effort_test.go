@@ -19,12 +19,11 @@ func TestBareEffortPickerSelectsCurrentAndDispatchesExistingCommand(t *testing.T
 	a, out, _ := newTestApp(t, "")
 	ag := engine.New(engine.Options{Model: "mock/model", Mode: engine.ModeCode, Effort: "medium",
 		Sess: session.New(t.TempDir(), "mock/model")})
-	command, shown := tuiEffortPickerCommand(context.Background(), func(_ context.Context, q tui.Question) (string, bool) {
-		if q.Title != "effort" || q.InitialIndex != 1 || len(q.Options) != 5 ||
-			!strings.Contains(q.Options[1], "current") || !strings.Contains(q.Prompt, "Esc") {
-			t.Fatalf("effort overlay = %+v", q)
+	command, shown := tuiCommandPickerCommand(context.Background(), func(_ context.Context, rows []tui.ModelPickEntry) (string, bool) {
+		if len(rows) != 5 || !rows[1].Current || rows[1].ID != "medium" {
+			t.Fatalf("effort overlay = %+v", rows)
 		}
-		return q.Options[2], true
+		return rows[2].Command, true
 	}, ag, " /effort ")
 	if !shown || command != "/effort high" || ag.Effort != "medium" {
 		t.Fatalf("picker = %q, %v, effort %q", command, shown, ag.Effort)
@@ -38,9 +37,9 @@ func TestBareEffortPickerSelectsCurrentAndDispatchesExistingCommand(t *testing.T
 func TestEffortPickerCancelAndExplicitArgumentsDoNotChangeTheSession(t *testing.T) {
 	ag := engine.New(engine.Options{Model: "mock/model", Effort: "xhigh"})
 	before := ag.Effort
-	command, shown := tuiEffortPickerCommand(context.Background(), func(_ context.Context, q tui.Question) (string, bool) {
-		if q.InitialIndex != 3 {
-			t.Fatalf("xhigh did not select canonical max: %+v", q)
+	command, shown := tuiCommandPickerCommand(context.Background(), func(_ context.Context, rows []tui.ModelPickEntry) (string, bool) {
+		if len(rows) != 5 || !rows[3].Current || rows[3].ID != "max" {
+			t.Fatalf("xhigh did not select canonical max: %+v", rows)
 		}
 		return "", false
 	}, ag, "/effort")
@@ -48,7 +47,7 @@ func TestEffortPickerCancelAndExplicitArgumentsDoNotChangeTheSession(t *testing.
 		t.Fatalf("dismissal fell through or mutated effort: %q, %v, %q", command, shown, ag.Effort)
 	}
 	for _, prompt := range []string{"/effort high", "/effort 4", "/effort nonsense", "/model"} {
-		command, shown := tuiEffortPickerCommand(context.Background(), func(context.Context, tui.Question) (string, bool) {
+		command, shown := tuiCommandPickerCommand(context.Background(), func(context.Context, []tui.ModelPickEntry) (string, bool) {
 			t.Fatal("explicit command opened an overlay")
 			return "", false
 		}, ag, prompt)
@@ -83,7 +82,7 @@ func (w *effortFrameWriter) Write(p []byte) (int, error) {
 	defer w.mu.Unlock()
 	n, err := w.Buffer.Write(p)
 	frame := string(p)
-	if strings.Contains(frame, "Choose Kolk effort") {
+	if strings.Contains(frame, "choose effort") {
 		w.sawPicker = true
 		w.openOnce.Do(func() { close(w.opened) })
 	} else if w.sawPicker && strings.Contains(frame, "state ready") {

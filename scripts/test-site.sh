@@ -97,11 +97,11 @@ kolk_commands_are_real() {
   bad=$(grep -o "<code>kolk [a-z][a-z-]*\|\`kolk [a-z][a-z-]*" "$SITE/$file" 2>/dev/null \
     | sed -e "s/.*kolk //" \
     | sort -u \
-    | grep -vxE "sessions|serve|uninstall|help" || true)
+    | grep -vxE "sessions|serve|uninstall|update|help" || true)
   if [ -z "$bad" ]; then
     pass
   else
-    fail "$file documents a kolk subcommand outside the closed four: $(echo $bad | tr '\n' ' ')"
+    fail "$file documents an unsupported outside-session command: $(echo $bad | tr '\n' ' ')"
   fi
 }
 
@@ -427,9 +427,9 @@ contains capabilities.html '/update' "catalog does not cover self-update"
 contains capabilities.html '>DISCOVERY<' "catalog does not cover vendor model discovery"
 contains capabilities.html '>LANE<' "catalog does not cover the ceiling lane"
 contains capabilities.html '>NETWORK<' "catalog does not cover delegated network policy"
-contains capabilities.html 'Four commands outside, everything inside' "catalog does not state the closed outside-session surface"
+contains capabilities.html 'Commands inside and outside' "catalog does not describe the command surfaces"
 excludes capabilities.html '<code>kolk key' "catalog still teaches the retired outside-session key verb"
-excludes capabilities.html '<code>kolk update' "catalog still teaches the retired outside-session update verb"
+contains capabilities.html '<code>kolk update' "catalog does not teach the outside-session update verb"
 contains capabilities.html 'Careful long-running progression' "catalog does not cover the saga loop"
 contains capabilities.html 'Permission rules and path jail' "catalog does not cover permission rules"
 contains capabilities.html 'Local model dashboard' "catalog does not cover the local dashboard"

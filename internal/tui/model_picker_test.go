@@ -46,6 +46,53 @@ func TestModelPickerAnswersAReadyCommand(t *testing.T) {
 	}
 }
 
+func TestCommandPickerHighlightsCurrentAndReturnsItsCommand(t *testing.T) {
+	c := NewController(Status{}, defaultDraftSize)
+	c.RequestModelPicker([]ModelPickEntry{
+		{ID: "chat", Command: "/mode chat", PickerTitle: "mode"},
+		{ID: "code", Command: "/mode code", PickerTitle: "mode", Current: true},
+	})
+	if c.ModelPicker().Index != 1 {
+		t.Fatal("current option is not selected")
+	}
+	if !strings.Contains(strings.Join(c.modelPickerLines(80), "\n"), "choose mode") {
+		t.Fatal("missing command picker title")
+	}
+	if got := c.HandleKey(Key{Kind: KeyEnter}).PickModel; got != "/mode code" {
+		t.Fatalf("answer = %q", got)
+	}
+}
+
+func TestEffortPickerRetainsNumericShortcuts(t *testing.T) {
+	c := NewController(Status{}, defaultDraftSize)
+	c.RequestModelPicker([]ModelPickEntry{
+		{ID: "low", Command: "/effort low", PickerTitle: "effort"},
+		{ID: "medium", Command: "/effort medium", PickerTitle: "effort", Current: true},
+		{ID: "high", Command: "/effort high", PickerTitle: "effort"},
+	})
+	if got := c.HandleKey(Key{Kind: KeyText, Text: "3"}).PickModel; got != "/effort high" {
+		t.Fatalf("numeric shortcut returned %q", got)
+	}
+}
+
+func TestCommandPickerFillsArgumentsWithoutExecutingOrErasingDraft(t *testing.T) {
+	for _, existing := range []string{"", "unfinished request"} {
+		c := NewController(Status{}, defaultDraftSize)
+		if existing != "" {
+			c.HandleKey(Key{Kind: KeyText, Text: existing})
+		}
+		c.RequestModelPicker([]ModelPickEntry{{ID: "pull", PickerTitle: "localia", Draft: "/localia pull "}})
+		effect := c.HandleKey(Key{Kind: KeyEnter})
+		want := "/localia pull "
+		if existing != "" {
+			want = existing
+		}
+		if effect.PickModel != "" || c.Snapshot().Draft != want {
+			t.Fatalf("existing=%q effect=%+v draft=%q", existing, effect, c.Snapshot().Draft)
+		}
+	}
+}
+
 // Enter submits exactly the canonical model ID drawn on screen. Plan limits
 // are resolver metadata, not a second model identity hidden behind the row.
 func TestModelPickerDispatchesTheCanonicalIDItShows(t *testing.T) {
