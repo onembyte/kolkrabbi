@@ -157,6 +157,37 @@ the shared full gate is GREEN.
   verifier 30, smoke 18, plan 110, workflow pins 57. Every "shared gate
   pending" note above is resolved by this gate.
 
+- **Fresh credential-free startup, complete (2026-10-27 night; the October
+  checklist's next correctness leaf).** A first interactive `kolk` with no
+  key opens the session instead of exiting before the /key it names.
+  `newAgent` catches only the missing-key refusal — `credentialMissing` now
+  carries both wordings, the bounded exit for runs without a terminal and
+  the open-session banner — and only when the run is interactive (no -p,
+  stdin not a pipe). The banner lands in the TUI transcript (survives
+  repaints) or above the plain-REPL prompt. `/key`, `/help`, `/models`
+  (local rows with a keyless note) and `/exit` work in that session with no
+  provider call; `/key` attaches the provider to the same session in place
+  (`reconnectAfterKey`: only a provider-less session, only this endpoint's
+  provider, vendor terms said once on attach) and clears the banner. A turn
+  before the key is a bounded engine refusal — `sessionBackendOr` names /key
+  and /model — because `New` no longer installs the typed-nil `Client` as a
+  `Backend`; a pinned subagent provider overrides the refusal so an
+  orchestrated task with its own backend still runs. Single-shot and piped
+  runs keep the bounded guided exit, whose recovery path is now executable
+  ("run kolk, then /key") instead of a slash command with no session around
+  it; the old exact-text first-run test was rewritten to that contract.
+  Corrupt stores, credentialed URLs, environment precedence (incl.
+  GEMINI_API_KEY on the google origin), keyed-vendor endpoints (own banner,
+  own /key spelling and env var) and local/compatible endpoints are
+  unchanged. RED first: the no-provider engine turn panicked on the typed
+  nil; the PTY harness is this repo's first real-PTY session test
+  (`internal/term` OpenPTY): banner, turn refusal, /help, picker → hidden
+  read (canary never echoed), same-session ready, restart persistence
+  (canary carried by the restarted client), Esc cancellation leaving the
+  session in setup. Focused race cli/engine/tui GREEN; full `make check`
+  GREEN (evidence below). Release and packaged smoke remain gated on the
+  owner; no push, published tags untouched.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

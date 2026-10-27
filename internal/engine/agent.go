@@ -557,7 +557,12 @@ func (a *Agent) Close() error {
 // always current, and any dangling tool calls from an interrupted run are
 // repaired so the next API call is valid.
 func New(o Options) *Agent {
-	if o.Backend == nil {
+	// The typed nil matters: a Client of (*provider.Client)(nil) assigned to
+	// the ChatBackend interface is a non-nil interface holding nothing, and a
+	// turn routed there would call it and panic instead of refusing. A
+	// provider-less session keeps Backend truly nil — the fresh start before
+	// /key — so backendFor can tell it apart.
+	if o.Backend == nil && o.Client != nil {
 		o.Backend = o.Client
 	}
 	if o.Out == nil {

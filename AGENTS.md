@@ -107,6 +107,23 @@ Next open leaves for whoever picks the tree up: fresh credential-free startup
 groups in `docs/navigation-inventory.md`, and the owner questions for bare
 `/compact` and `/plan` menus.
 
+**Fresh credential-free startup, 2026-10-27 night (same Claude Code session):
+implemented and green.** A first interactive `kolk` with no key now opens the
+setup session (banner in the transcript, /key /help /models /exit work with no
+provider call, /key attaches the provider to the same session in place);
+single-shot/piped runs keep a bounded exit whose recovery path is executable.
+The old "exits before the session" behavior is gone — do not reintroduce it
+in either direction: corrupt stores, credentialed URLs and env precedence
+still abort or override exactly as before. Engine turns without a provider
+refuse bounded (`sessionBackendOr`); `New` no longer installs the typed-nil
+`Client` as a backend. Full `make check` GREEN; the repo's first real-PTY
+session tests live in `internal/cli/fresh_start_test.go`. Release and
+packaged smoke remain gated on the owner; no push, published tags untouched.
+Remaining open leaves: the navigation groups in
+`docs/navigation-inventory.md`, the owner questions for bare `/compact` and
+`/plan` menus, and the ordered optimization queue in
+`docs/optimization-resume-audit.md`.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

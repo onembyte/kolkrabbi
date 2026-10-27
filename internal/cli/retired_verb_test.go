@@ -23,7 +23,7 @@ func runRetiredVerb(t *testing.T, a *app, args ...string) int {
 	var err error
 	switch args[0] {
 	case "key":
-		err = a.runKey(ctx, rest)
+		err = a.runKey(ctx, nil, rest)
 	case "config":
 		err = a.runConfig(ctx, rest)
 	case "models":

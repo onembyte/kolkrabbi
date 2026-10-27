@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/keystore"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/redact"
@@ -49,8 +50,10 @@ func (a *app) initKeyDependencies() {
 // runKey is intentionally a small, non-interactive command. A single value
 // gets safe shape inference; a provider plus value is the explicit escape for
 // new key shapes. A literal dash is the only stdin spelling, so an accidental
-// pipe can never silently replace a credential.
-func (a *app) runKey(ctx context.Context, args []string) error {
+// pipe can never silently replace a credential. The agent, when a session is
+// running it, lets a stored key attach a provider to a not-ready session in
+// place; nil is every outside-session caller.
+func (a *app) runKey(ctx context.Context, ag *engine.Agent, args []string) error {
 	if len(args) >= 1 && args[0] == "--why" {
 		return a.runKeyWhy(ctx, args[1:])
 	}
@@ -184,7 +187,36 @@ func (a *app) runKey(ctx context.Context, args []string) error {
 	}
 	fmt.Fprintf(a.stdout, "%-12s %s   %s\n", ref.Provider, redact.Mask(raw), detail)
 	fmt.Fprintf(a.stdout, "saved to     %s   (owner-only plain text)\n", path)
+	a.reconnectAfterKey(ctx, ag)
 	return nil
+}
+
+// reconnectAfterKey attaches a provider to a session that opened without one,
+// now that a credential exists — the same session, ready in place. A session
+// that already has a provider, a key stored for some other endpoint's
+// provider, and every outside-session caller (ag nil) are left alone; the
+// store itself already succeeded, so none of those is an error.
+func (a *app) reconnectAfterKey(ctx context.Context, ag *engine.Agent) {
+	if ag == nil || ag.SessionBackend() != nil || a.sessionEndpoint == "" {
+		return
+	}
+	dirs, err := a.resolve()
+	if err != nil {
+		return
+	}
+	client, err := providerClientForEndpoint(ctx, a.sessionEndpoint, dirs.CredentialsFile())
+	if err != nil {
+		// Still nothing this endpoint can use — the session stays not-ready,
+		// and /key --why says why.
+		return
+	}
+	ag.SetSessionBackend(client)
+	a.pendingCredential = ""
+	// The vendor's terms were never said at startup — there was no provider
+	// to say them about — and the session is about to take its first turn on
+	// this vendor, so they are said here, once, in the terms' words.
+	printVendorNotice(a.stdout, client)
+	fmt.Fprintln(a.stdout, "session ready — model turns work now")
 }
 
 // scrubCredentialError protects both the provider shapes known globally and

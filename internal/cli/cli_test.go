@@ -346,18 +346,22 @@ func TestUnknownWordIsAPromptNotACommand(t *testing.T) {
 	}
 }
 
+// A single-shot run without a key is the bounded exit: it has no session to
+// run /key in, so its recovery path must be commands a person can actually
+// execute — start kolk, which now opens without a key, then /key there —
+// and the run must stay read-only.
 func TestFirstRunWithoutAKeyIsExactAndReadOnly(t *testing.T) {
 	d := isolateHome(t)
 	t.Setenv("OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	a, out, errOut := newTestApp(t, "")
 
-	code := a.main(context.Background(), nil)
+	code := a.main(context.Background(), []string{"-p", "hello"})
 	if code != ExitUsage {
 		t.Errorf("exit = %d, want %d", code, ExitUsage)
 	}
 	const want = "kolk needs an API key to use OpenRouter models.\n" +
-		"Add one:  /key   (it asks for the key, hidden)\n" +
-		"Then run: kolk\n" +
+		"No session was started. Run kolk — the session opens without a key — then use /key (it asks for the key, hidden).\n" +
+		"Or export OPENROUTER_API_KEY and retry.\n" +
 		"Or start locally, without a key: kolk -m ollama/qwen2.5-coder:7b\n"
 	if got := errOut.String(); got != want {
 		t.Errorf("first-run guidance:\n%s\nwant exactly:\n%s", got, want)

@@ -2,10 +2,36 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
+
+// credentialMissing marks the one guided refusal an interactive session can
+// resolve from inside itself: no key is stored for this endpoint yet. Every
+// other failure — a corrupt store, a credentialed URL — keeps aborting the
+// run; only this one may open a not-ready session instead, because only this
+// one has a command (/key) that works there. guided is the bounded exit a
+// run without a terminal takes; banner is what the open session says instead
+// — it has a session, so it points at /key here rather than at a restart.
+type credentialMissing struct {
+	guided error
+	banner string
+}
+
+func (e *credentialMissing) Error() string { return e.guided.Error() }
+func (e *credentialMissing) Unwrap() error { return e.guided }
+
+// credentialMissingBanner reports the open-session wording when err is the
+// missing-key refusal, and whether it is.
+func credentialMissingBanner(err error) (string, bool) {
+	var missing *credentialMissing
+	if errors.As(err, &missing) {
+		return missing.banner, true
+	}
+	return "", false
+}
 
 // providerClientForEndpoint resolves credential requirements from the endpoint
 // before touching OpenRouter's credential store. Compatible endpoints are
@@ -25,9 +51,14 @@ func providerClientForEndpoint(ctx context.Context, endpoint, credentialPath str
 			return nil, err
 		}
 		if apiKey.IsZero() {
-			return nil, guidedAction(fmt.Sprintf("kolk needs your %s API key before it can use %s.\n"+
-				"Add one:  /key %s   (it asks for the key, hidden)\n"+
-				"Or export %s. Then run: kolk", vendor, endpoint, vendor, provider.VendorKeyEnv(vendor)))
+			return nil, &credentialMissing{
+				guided: guidedAction(fmt.Sprintf("kolk needs your %s API key before it can use %s.\n"+
+					"No session was started. Run kolk — the session opens without a key — then use /key %s (it asks for the key, hidden).\n"+
+					"Or export %s and retry", vendor, endpoint, vendor, provider.VendorKeyEnv(vendor))),
+				banner: fmt.Sprintf("kolk has no %s API key yet, so %s cannot answer.\n"+
+					"/key %s adds it here (it asks for the key, hidden).\n"+
+					"Or restart with %s exported", vendor, endpoint, vendor, provider.VendorKeyEnv(vendor)),
+			}
 		}
 		return provider.NewVendorClient(vendor, apiKey.Reveal())
 	}
@@ -40,10 +71,15 @@ func providerClientForEndpoint(ctx context.Context, endpoint, credentialPath str
 		return nil, err
 	}
 	if apiKey.IsZero() {
-		return nil, guidedAction("kolk needs an API key to use OpenRouter models.\n" +
-			"Add one:  /key   (it asks for the key, hidden)\n" +
-			"Then run: kolk\n" +
-			"Or start locally, without a key: kolk -m ollama/qwen2.5-coder:7b")
+		return nil, &credentialMissing{
+			guided: guidedAction("kolk needs an API key to use OpenRouter models.\n" +
+				"No session was started. Run kolk — the session opens without a key — then use /key (it asks for the key, hidden).\n" +
+				"Or export OPENROUTER_API_KEY and retry.\n" +
+				"Or start locally, without a key: kolk -m ollama/qwen2.5-coder:7b"),
+			banner: "kolk has no OpenRouter API key yet, so cloud models cannot answer.\n" +
+				"/key adds it here (it asks for the key, hidden).\n" +
+				"Or restart with OPENROUTER_API_KEY exported, or start locally, without a key: kolk -m ollama/qwen2.5-coder:7b",
+		}
 	}
 	return provider.NewOpenRouterClient(endpoint, apiKey.Reveal())
 }

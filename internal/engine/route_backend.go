@@ -29,7 +29,7 @@ var ownedPrefixes = map[string]string{
 func (a *Agent) backendFor(model string) (ChatBackend, string, error) {
 	prefix, rest, found := strings.Cut(model, "/")
 	if !found {
-		return a.sessionBackend(), model, nil
+		return a.sessionBackendOr(model)
 	}
 	// Any attached route owns its prefix: a local endpoint's name is the
 	// prefix, and the names are the user's (plan 37). The table below is
@@ -39,7 +39,18 @@ func (a *Agent) backendFor(model string) (ChatBackend, string, error) {
 	}
 	what, owned := ownedPrefixes[prefix]
 	if !owned {
-		return a.sessionBackend(), model, nil
+		return a.sessionBackendOr(model)
 	}
 	return nil, "", fmt.Errorf("%s needs %s and this session has none attached; `/model` lists what can answer", model, what)
+}
+
+// sessionBackendOr is the session's own backend, refusing when the session has
+// no provider attached at all — a first run opened before /key exists. A turn
+// there must be a bounded refusal that names the way in, never a call into a
+// backend that is not there.
+func (a *Agent) sessionBackendOr(model string) (ChatBackend, string, error) {
+	if backend := a.sessionBackend(); backend != nil {
+		return backend, model, nil
+	}
+	return nil, "", fmt.Errorf("no provider is attached to this session yet: /key adds an API key (it asks for the key, hidden), /model lists what can answer")
 }

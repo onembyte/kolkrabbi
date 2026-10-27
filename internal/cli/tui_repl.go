@@ -241,6 +241,12 @@ func (a *app) tuiRepl(ctx context.Context, ag *engine.Agent) error {
 	// A host-model session brings its own `ollama serve` up now, not at the
 	// first turn's convenience, and its output is the side panel's to stream.
 	a.startServePanel(ctx, screen, ag)
+	// A first run with no key opens the session anyway; the banner says what
+	// is missing and the way in, as part of the transcript so it stays put
+	// through every repaint.
+	if a.pendingCredential != "" {
+		a.printPendingCredential(screen)
+	}
 	// `/agents` reads the screen's own record of the run (V40.4).
 	previousReport := a.agentReport
 	a.agentReport = screen.AgentReport

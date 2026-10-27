@@ -8791,3 +8791,57 @@ installer 72, spec 29, release 24/41/30, smoke 18, plan 110, pins 57. This is th
 shared gate the Ollama-selection, outside-update and navigation A/B leaves were
 waiting on; CHECKPOINTS.md carries the dated closeout. One local commit, staged
 by named paths, message with no trailers; no push without the owner.
+
+Fresh credential-free startup (2026-10-27 night; October checklist's next
+correctness leaf — "exits before the session in which /key runs").
+
+RED first, two seams: internal/engine/no_provider_test.go — a turn with no
+attached provider panicked in provider.Client.StreamChat, because engine.New
+assigned the nil *provider.Client Options field into the ChatBackend interface:
+a non-nil interface holding nothing. internal/cli/fresh_start_test.go — this
+repo's first real-PTY session test (term.OpenPTY master/slave, raw mode, real
+sizing): a fresh profile with OPENROUTER_BASE_URL at the real endpoint shape
+must open the session and say why, not exit.
+
+Engine: New installs Client only when it is not nil, so a provider-less session
+has a truly nil Backend; backendFor's two session paths go through
+sessionBackendOr, which returns the bounded refusal ("no provider is attached
+to this session yet: /key … /model …") when nothing is attached. retry.go's
+pinned backend now overrides the refusal (an orchestrated task opened its own
+provider for exactly that model — the fresh-start refusal must not kill it);
+wire ids and every other consumer (window, fastlane, recovery resume, compact
+child window) keep their existing behavior, all verified error-bounded.
+
+CLI: credentialMissing gained a second wording — guided (bounded exit for
+single-shot/piped runs, whose recovery path is now executable: "run kolk, then
+/key" rather than a slash command with no session around it) and banner (the
+open session's own words). newAgent catches only that refusal and only when
+runIsInteractive (no -p, stdin not a pipe); pendingCredential carries the
+banner to the TUI transcript (tui_repl, survives repaints) or above the plain
+prompt (runDefault). /key's runKey takes the live agent; reconnectAfterKey
+attaches this endpoint's provider to the provider-less session in place, says
+the vendor terms once (they were never said at startup — there was no provider
+to say them about), and clears the note. Every other failure class — corrupt
+store, credentialed URL — still aborts the run.
+
+Tests: the PTY test walks the whole contract — banner, plain-turn refusal,
+/help, /key picker (the navigation surface) → hidden read with the canary
+never echoed, "saved to", "session ready", /exit, and restart persistence
+asserting the restarted client carries the stored canary against the real
+endpoint (an earlier draft resolved an empty endpoint, which silently passed
+via the keyless compatible path — fixed). Esc cancels the hidden prompt: no
+store, no readiness, /key opens again, session still in setup. Focused
+same-session test for reconnect; keyed-vendor (google origin) gets its own
+banner and refusal naming /key google and GEMINI_API_KEY, with the env
+override still winning; TestFirstRunWithoutAKeyIsExactAndReadOnly rewritten
+to the single-shot contract it now actually serves; the retired-verb harness
+passes the new nil agent argument.
+
+Two PTY-harness gotchas worth remembering: consecutive master writes can land
+in one runtime read ("\x1b/" decodes as Alt-slash, not Esc then text — a
+settle pause separates them), and a probe string must match the banner that
+exists ("no OpenRouter API key yet", not "no API key yet").
+
+Focused race `go test ./internal/cli/ ./internal/engine/ ./internal/tui/
+-count=1 -race` GREEN. Full `make check` exit 0. Release and packaged smoke
+gated on the owner; no push, published tags untouched.

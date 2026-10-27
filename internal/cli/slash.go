@@ -625,7 +625,7 @@ func (a *app) slash(ctx context.Context, ag *engine.Agent, line string) bool {
 			fmt.Fprintf(a.stderr, "pmodels refresh error: %v\n", err)
 		}
 	case "/key":
-		if err := a.runKey(ctx, strings.Fields(arg)); err != nil {
+		if err := a.runKey(ctx, ag, strings.Fields(arg)); err != nil {
 			fmt.Fprintf(a.stderr, "key error: %v\n", err)
 		}
 	case "/config":

@@ -173,7 +173,11 @@ type app struct {
 	// TUI owns the terminal; nil everywhere else.
 	readHidden    func(ctx context.Context, prompt string) (string, bool)
 	probeHardware func(context.Context, string) local.Hardware
-	catalog       []provider.ModelInfo
+	// pendingCredential is the guidance a first interactive session opened
+	// without: the session runs not-ready — /key works inside it — and the
+	// note is cleared once a key attaches a provider.
+	pendingCredential string
+	catalog           []provider.ModelInfo
 	// ratings is this machine's own 1–5 ratings per model, folded once per
 	// process. Startup folded the whole usage log twice — once for the
 	// engine's slot selection and once for the continuity candidates

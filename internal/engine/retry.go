@@ -110,14 +110,15 @@ func (a *Agent) streamChatOnObserved(ctx context.Context, pinned pinnedBackend, 
 		// Resolved every attempt, not once: rotation and the metered fallback
 		// change `model` inside this loop, and the backend has to follow it.
 		backend, wire, routeErr := a.backendFor(model)
-		if routeErr != nil {
-			return provider.Message{}, provider.Meta{Model: model}, routeErr
-		}
 		// Still the model this provider was opened for? Then use it. Once the
 		// loop has moved on, the route is the only thing that knows where the
-		// new model lives.
+		// new model lives. A pinned provider also stands on its own: a subagent
+		// opened it for exactly this model, so a provider-less session — the
+		// fresh start before /key — cannot refuse its turn.
 		if own := pinned.forModel(model); own != nil {
 			backend = own
+		} else if routeErr != nil {
+			return provider.Message{}, provider.Meta{Model: model}, routeErr
 		}
 		_, vendorOwned := backend.(interface{ ProviderHandle() string })
 		messageSeen, toolReported := false, false

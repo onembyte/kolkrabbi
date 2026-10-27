@@ -127,6 +127,12 @@ func (a *app) runDefault(ctx context.Context, args []string) (err error) {
 	if o.outputFormat == "stream-json" {
 		return usagef("stream-json requires a prompt or piped input")
 	}
+	// The not-ready session's banner. On the TUI path the screen owns the
+	// transcript and renders the note itself; everywhere else it prints above
+	// the prompt.
+	if a.pendingCredential != "" && !a.canUseTUI() {
+		a.printPendingCredential(a.stderr)
+	}
 	if a.canUseTUI() {
 		return a.tuiRepl(ctx, ag)
 	}
@@ -143,6 +149,24 @@ func (a *app) attachInteractiveActivity(ag *engine.Agent, repl bool) {
 		return
 	}
 	ag.Activity = a.newActivity(a.stdout)
+}
+
+// runIsInteractive reports a run with no prompt to answer — a session the
+// person will type into, where /key can run. Piped stdin is a single-shot run
+// in disguise: its prompt arrives on the pipe, so it must keep the bounded
+// refusal.
+func (a *app) runIsInteractive(o *options) bool {
+	if o.prompt != "" {
+		return false
+	}
+	return a.isStdinPiped == nil || !a.isStdinPiped() || a.in == nil
+}
+
+// printPendingCredential says what a not-ready session is missing, the way in,
+// and that the session is open anyway — the banner of a first run.
+func (a *app) printPendingCredential(w io.Writer) {
+	fmt.Fprintln(w, a.pendingCredential)
+	fmt.Fprintln(w, "this session is open anyway: /help lists what works meanwhile, /exit quits")
 }
 
 // newAgent resolves config, key, session and model into a ready engine.
@@ -193,7 +217,18 @@ func (a *app) newAgent(ctx context.Context, o *options) (*engine.Agent, error) {
 	if !localStartup {
 		client, err = providerClientForEndpoint(ctx, endpoint, d.CredentialsFile())
 		if err != nil {
-			return nil, err
+			// The one refusal an interactive session can resolve from inside
+			// itself: a first run with no key yet. The session opens
+			// not-ready — /key works there, turns refuse bounded until one
+			// does — instead of exiting before the /key it tells the person
+			// to run (the gap this closes). Single-shot and piped runs keep
+			// the bounded refusal: they have no session to run /key in.
+			if banner, missing := credentialMissingBanner(err); missing && a.runIsInteractive(o) {
+				a.pendingCredential = banner
+				client = nil
+			} else {
+				return nil, err
+			}
 		}
 	}
 	// Before the first turn, what the vendor's terms say about this key.
