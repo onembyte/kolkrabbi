@@ -29,11 +29,10 @@ func round4WaitExit(t *testing.T, backend *ClaudeBackend) {
 	if session == nil {
 		t.Fatal("setup: no live session")
 	}
-	exited := session.process.(interface{ Exited() bool })
-	for deadline := time.Now().Add(5 * time.Second); !exited.Exited() && time.Now().Before(deadline); {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if !exited.Exited() {
+	exited := session.process.(interface{ ExitedChan() <-chan struct{} })
+	select {
+	case <-exited.ExitedChan():
+	case <-time.After(5 * time.Second):
 		t.Fatal("setup: the child never exited")
 	}
 }
@@ -201,7 +200,7 @@ func TestRound4ClaudeOneShotProofs(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 		_, _, err := backend.StreamChat(ctx, "opus", []provider.Message{{Role: "user", Content: "hi"}}, nil, nil)
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(100 * time.Millisecond) // the window a leaked process would need to touch the disk
 		_, statErr := os.Stat(marker)
 		t.Logf("err=%v neverStarted=%v ran=%v", err, backend.TurnNeverStarted(), statErr == nil)
 		if statErr == nil && backend.TurnNeverStarted() {
@@ -489,7 +488,7 @@ cat > /dev/null
 	if _, err := oneTurn(t, backend, "one"); err != nil {
 		t.Fatalf("setup: %v", err)
 	}
-	time.Sleep(500 * time.Millisecond)
+	time.Sleep(500 * time.Millisecond) // let the child park in its read between turns: the scenario, not synchronization
 	msg, err := oneTurn(t, backend, "continue")
 	spawns := round4Spawns(t, argv)
 	t.Logf("msg=%q err=%v delivered=%v closed=%v spawns=%q", msg.Content, err, !backend.TurnNeverStarted(), backend.TurnClosed(), spawns)

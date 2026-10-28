@@ -22,14 +22,13 @@ func r3WaitExited(t *testing.T, backend *ClaudeBackend) {
 	if session == nil {
 		t.Fatal("setup: no live session to wait on")
 	}
-	exited, ok := session.process.(interface{ Exited() bool })
+	exited, ok := session.process.(interface{ ExitedChan() <-chan struct{} })
 	if !ok {
 		t.Fatal("setup: the real process cannot say whether it exited")
 	}
-	for deadline := time.Now().Add(5 * time.Second); !exited.Exited() && time.Now().Before(deadline); {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if !exited.Exited() {
+	select {
+	case <-exited.ExitedChan():
+	case <-time.After(5 * time.Second):
 		t.Fatal("setup: the child never exited")
 	}
 }

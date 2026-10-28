@@ -152,9 +152,29 @@ built fails loudly, never silently served. All four guarantees keep their
 shapes; the boundary tests, including the deliberate collusion probes,
 live in `internal/bus/spill_tail_test.go`. Full `make check` GREEN (5,279
 tests); records: `CHECKPOINTS.md` active group, `docs/build-log.md`,
-`OPTIMIZATION_PLAN.md` O7 done. No push, published tags untouched. The
-next ordered optimization leaves are O10.1 (slow and timing-flaky tests)
-and then O4 (delta-watermark design, with the owner).
+`OPTIMIZATION_PLAN.md` O7 done. No push, published tags untouched.
+
+**O10.1, 2026-10-28 (same Claude Code session): the synchronization sleeps
+are measured and converted to readiness; O10.1 is done.** Remeasured first:
+the slowest tests are real work, not sleeps — a 30,060-entry fixture walk,
+a real `go test` run inside the sandbox, children walking the kill ladder —
+and wall variance moves them more than any sleep did. What was actually a
+synchronization sleep is gone: `ManagedProcess` and `LinesProcess` gained
+`ExitedChan() <-chan struct{}` (close-once on the reap; RED-first test
+walks a shortened `closeGrace` kill) and six exit-poll loops select on it;
+the new-session sleeps became both-drew readiness channels or were removed
+as provably dead — `QuiesceResume` joins the one goroutine that runs
+`ResumeWait`, `ProbeLimit` and the pause restoration, so `ReplaceSession`
+returning already made them final. The scenario windows stayed, documented:
+round4's leak-detection 100 ms and parked-reader 500 ms, WholeLifetime's
+deliberate no-ordering 50 ms, and capture_followup's 100 ms decision window
+(the O7 flake class) — its causal chain is now spelled out in-test:
+admission closes before Close is entered, the sibling can only finish after
+that, so the window provably never fires in the green path. Full `make
+check` GREEN (5,282 tests); records: `OPTIMIZATION_PLAN.md` O10.1 done,
+`CHECKPOINTS.md`, `docs/build-log.md`. No push, published tags untouched.
+The next ordered optimization leaf is O10.2 (parallelize pure tests one
+package at a time), then O4 (delta-watermark design, with the owner).
 
 ## Project pointers
 

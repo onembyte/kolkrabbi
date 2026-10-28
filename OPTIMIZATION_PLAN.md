@@ -704,7 +704,7 @@ push; coverage number in the build log.
 **Risk / rollback.** Parallel tests expose real races — that is the point; each one found is a
 finding for the ledger, not a reason to serialise. Rollback per package by removing `t.Parallel()`.
 
-- [ ] O10.1 sleeps · [ ] O10.2 parallel · [x] O10.3 race job · [x] O10.4 coverage · [x] O10.5 cmd tests
+- [x] O10.1 sleeps · [ ] O10.2 parallel · [x] O10.3 race job · [x] O10.4 coverage · [x] O10.5 cmd tests
 
 **2026-10-07 partial closeout.** Ubuntu CI now runs the full root-module race suite with coverage
 and uploads a 14-day report through a SHA-pinned action. Local race+coverage passed, total 83.6%.
@@ -714,6 +714,31 @@ and the mock's tool-call/final-reply sequence on an ephemeral loopback port (O17
 The new contract was red (5 missing checks) before CI wiring and now passes 57 checks.
 Independent review verified the workflow and instrumented disk-failure helper. Sleep removal,
 package-by-package parallelization and the wall-time target remain open; no halving is claimed.
+
+**O10.1 done 2026-10-28: synchronization sleeps became readiness; scenario windows stayed,
+documented.** Remeasured first, and the remeasure says the slowest tests are real work, not
+sleeps: the top three (TestListStopsAtTheWalkBudgetInsteadOfTraversingAHomeDirectory 23.09 s on
+a 30,060-entry fixture walk — 17.48 s in the O7 baseline, so variance moves it more than any
+sleep did; TestEscape8_GoTestInsideRootPasses 12.65 s running a real `go test`;
+TestRound4CancelledTurnKilledByCloseIsNotRetired 10.33 s driving real children through the
+kill ladder) contain no synchronization sleep. What was synchronization is now structural:
+`ManagedProcess` and `LinesProcess` gained `ExitedChan() <-chan struct{}` — close-once on the
+reap, nil contracts mirroring each type's own `Exited`, RED-first test that walks a shortened
+`closeGrace` kill — and six exit-poll loops select on it instead of sampling (the three agentcli
+roundN waits, round2's inline wait — which now fails loudly at its deadline where the old loop
+proceeded blindly — and three shell polls). The new-session sleeps became readiness or proof:
+the 20 ms drawer sleep is both-drew channels closed before the swap, and the two 50 ms
+post-swap sleeps are removed as provably dead, because `ResumeWait`, `ProbeLimit` and the pause
+restoration all run on the one goroutine `QuiesceResume` cancels and joins inside
+`ReplaceSession`. Kept, each with its why in-test: round4's 100 ms leak-detection and 500 ms
+parked-reader windows, WholeLifetime's deliberate 50 ms no-ordering window, and
+capture_followup's 100 ms decision window — the O7 flake class — whose causal chain is now
+spelled out: admission closes before Close is entered, the sibling can only finish after that,
+so the window provably never fires in the green path, and no signal marks the scheduler's
+decision point, so the window stays time. Measured: StopsThePreviousPausesWatch 0.07→0.00 s,
+JoinsADeliveryInFlight 0.05→0.00 s, KilledOnAFailedRead 0.71→0.61 s. Focused race
+shell+agentcli+engine GREEN; full `make check` exit 0: 5,282 tests over the floor 4,662.
+O10.2 carries the halving target; nothing here claims it.
 
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.

@@ -8978,3 +8978,91 @@ installer 72, spec 29, release 24/41/30, smoke 18, plan 110, workflow pins
 full-suite load and passed standalone and in every later full run; O10.1
 targets that class. No push, published tags untouched; verification was the
 author's own run — no second agent was active in the tree.
+
+## O10.1 — the synchronization sleeps became readiness; the scenario windows stayed, documented (2026-10-28)
+
+The queue item said: remeasure today's slow tests, replace synchronization
+sleeps with readiness channels/clocks individually, keep failure-path
+timeouts. The remeasure came first and set the finding: the slowest tests
+are real work, not sleeps. The fresh full-gate list has
+TestListStopsAtTheWalkBudgetInsteadOfTraversingAHomeDirectory at 23.09 s
+(a 30,060-entry fixture walk; it was 17.48 s in the O7 baseline, so
+variance moves the top more than any sleep did),
+TestEscape8_GoTestInsideRootPasses at 12.65 s (it runs a real `go test`
+inside the sandbox) and TestRound4CancelledTurnKilledByCloseIsNotRetired at
+10.33 s (real children walking the kill ladder). None contains a
+synchronization sleep. The wall-time halving the O10 success line names
+belongs to O10.2's parallelization, and nothing here claims it.
+
+What was synchronization is now readiness. `ManagedProcess` and
+`LinesProcess` each gained `ExitedChan() <-chan struct{}` — the close-once
+channel of the process's death, so a waiter reacts the instant the reap
+lands instead of sampling `Exited()`. The nil contracts mirror each type's
+own `Exited`: `LinesProcess` answers nil with an already-closed channel
+(`Exited` answers true), `ManagedProcess` has no nil guard, exactly as its
+`Exited` does. RED first: the test failed to compile against both types
+before the accessors existed. Its `lines` subtest then failed at exactly
+5.00 s, and the investigation is the leaf's best catch — not a reap bug but
+a semantics one: `LinesProcess.Close` walks its full `closeGrace` (5 s) for
+a child that ignores stdin-close before killing the group, and the test's
+own 5 s deadline was racing the grace, not the exit. The subtest now
+shortens `closeGrace` to 100 ms the way `close_bound_test.go` does and
+costs 0.10 s; a killed child's signal stays `Close`'s diagnosis, not the
+test's subject. Six exit-poll loops select on the channel with their
+deadline on the failure path only: the three agentcli `roundNWaitExit`
+helpers, round2's inline wait, and the shell polls in
+`lines_not_started_test.go` (the kill report), `lines_process_queue_test.go`
+and `stop_unix_test.go`. One deliberate strengthening: round2's old loop
+had no check after its deadline — a child still alive at 5 s proceeded
+blindly into the next turn — the channel wait fails loudly instead.
+
+`new_session_test.go`'s three sleeps were judged individually against the
+engine code, not by class. The 20 ms post-swap drawer sleep became
+both-drew readiness: each status-line reader closes a channel on its first
+draw, the test waits for both before `ReplaceSession`, and the readers keep
+looping until `stop` closes after the swap — drawing across the swap is
+structural (the swap spends its middle joining the old watch), not a matter
+of a sleep landing them there. The two 50 ms post-swap sleeps are removed
+as provably dead: `ResumeWait`, `ProbeLimit` and the pause restoration all
+run on the single goroutine `QuiesceResume` cancels and joins
+(`a.resumeRunning.Wait()` in `internal/engine/new_session.go:86`), so by
+the time `ReplaceSession` returns, `withdrawn` is closed, the probe count
+is final, and the old session's pause is already back where it belongs.
+
+The kept windows, each now documented in-test with its why. round4's
+100 ms after a cancelled-context turn is the leak-detection window — the
+time a leaked process would need to touch the disk; its 500 ms lets the
+child park in its read between turns, which is the scenario under test, not
+synchronization. WholeLifetime's 50 ms keeps its "long enough to look
+finished; no ordering" purpose: it exists to race the swap against a watch
+that seems done, which is the bug shape the test guards.
+capture_followup's 100 ms is the window O7's flake report named, and the
+analysis says it stays: `TestChildErrorsCloseAdmissionBeforeBackendClose`
+waits for the queued child to be wrongly admitted while the failed child's
+Close is blocked, and the invariant has no readiness signal — the
+scheduler's decision point (its admission sweep after the sibling's
+`finished`) is invisible from outside. The causal chain that makes the
+green path safe is spelled out in the new comment: `requestRecovery()`
+closes admission, then `release()` enters Close, then `entered` unblocks
+the sibling, so the sibling's `finished` can reach the scheduler only
+after the gate is shut — `early` provably never fires in the green path,
+which is why the one observed full-suite firing was load, not logic.
+Production code was swept for the same shape: the only non-test `Exited()`
+caller is `HostStarter.forgetExited`'s one-shot check per request, which is
+what `Exited` is for.
+
+Measured before (O7 baseline `.kolk-test.log`) → after (fresh focused
+runs): TestANewSessionStopsThePreviousPausesWatch 0.07 → 0.00 s,
+TestANewSessionJoinsADeliveryInFlight 0.05 → 0.00 s,
+TestAChildKilledOnAFailedReadIsAHardExit 0.71 → 0.61 s; the kept windows
+unchanged (WholeLifetime 0.05 s, capture_followup 0.20 s); the new
+accessor test costs 0.10 s of shortened grace.
+
+Gates: focused race on shell + agentcli + engine GREEN (19.7 s / 23.0 s /
+10.2 s); gofmt, vet, gofmt-clean across all eleven touched files; full
+`make check` exit 0 (2026-10-28): 5,282 tests over the floor 4,662, site
+474, surface 25, installer 72, spec 29, release 24/41/30, smoke 18, plan
+110, workflow pins 57. No push, published tags untouched; verification was
+the author's own run — no second agent was active in the tree. Next queue
+item: O10.2, parallelize independently owned pure tests one package at a
+time; then O4, the delta-watermark design decision with the owner.

@@ -150,7 +150,10 @@ func TestANewSessionStopsThePreviousPausesWatch(t *testing.T) {
 	// other's unlocked read and hide it from the race detector.
 	stop := make(chan struct{})
 	var drawing sync.WaitGroup
+	drawingBy := make([]chan struct{}, 0, 2)
 	for _, read := range []func(){func() { _ = a.Context() }, func() { _ = a.Session() }} {
+		drew := make(chan struct{})
+		drawingBy = append(drawingBy, drew)
 		drawing.Add(1)
 		go func() {
 			defer drawing.Done()
@@ -160,13 +163,28 @@ func TestANewSessionStopsThePreviousPausesWatch(t *testing.T) {
 					return
 				default:
 					read()
+					select {
+					case <-drew:
+					default:
+						close(drew)
+					}
 				}
 			}
 		}()
 	}
+	// Both readers provably in their loops before the swap begins. They keep
+	// drawing until stop closes below, so drawing across the swap is
+	// structural — the swap spends its middle joining the old watch — and
+	// not a matter of a sleep landing them there.
+	for _, drew := range drawingBy {
+		select {
+		case <-drew:
+		case <-time.After(5 * time.Second):
+			t.Fatal("a status-line reader never drew")
+		}
+	}
 	fresh := enginetest.NewFakeSession("s_new", "mock/model")
 	a.ReplaceSession(fresh, nil)
-	time.Sleep(20 * time.Millisecond) // the status line keeps drawing across the swap
 	close(stop)
 	drawing.Wait()
 	select {
@@ -181,7 +199,8 @@ func TestANewSessionStopsThePreviousPausesWatch(t *testing.T) {
 	if fresh.Paused() != nil {
 		t.Fatal("the new session starts paused")
 	}
-	time.Sleep(50 * time.Millisecond)
+	// The probe ran on the watch goroutine QuiesceResume joined inside
+	// ReplaceSession, so the count is final without waiting for it.
 	if probes.Load() != 0 {
 		t.Fatalf("the old watch probed %d times after /new", probes.Load())
 	}
@@ -249,7 +268,8 @@ func TestANewSessionJoinsADeliveryInFlight(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("ReplaceSession never returned: the delivery was not withdrawn")
 	}
-	time.Sleep(50 * time.Millisecond)
+	// ReplaceSession joined the delivery's whole life, so the pause a
+	// cancelled delivery leaves behind is already back on the old session.
 	if p := old.Paused(); p == nil || p.PendingTurn != "waiting" {
 		t.Fatalf("the old session's pause = %+v, want it back for a later /resume", p)
 	}

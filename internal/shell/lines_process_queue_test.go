@@ -14,10 +14,9 @@ func TestQueueSaysALineNeverReachedAnExitedChild(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer process.Close()
-	for deadline := time.Now().Add(5 * time.Second); !process.Exited() && time.Now().Before(deadline); {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if !process.Exited() {
+	select {
+	case <-process.ExitedChan():
+	case <-time.After(5 * time.Second):
 		t.Fatal("the child never exited")
 	}
 	for i := 0; i < 50; i++ {

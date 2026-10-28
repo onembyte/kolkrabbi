@@ -452,6 +452,13 @@ func testChildErrorClosesAdmissionBeforeCleanup(t *testing.T, landing bool) {
 	done := make(chan error, 1)
 	go func() { _, err := a.runTasks(ctx, "test", tasks); done <- err }()
 	early := false
+	// The window in which the bug would show: the sibling has come back and
+	// its slot is free while the failed child's Close is still blocked, so a
+	// gate that closed admission too late would admit the queued child here.
+	// No signal marks the scheduler's decision point, so the window is time,
+	// not readiness; in the green path the causal chain through entered —
+	// admission closes, then Close is entered, only then may the sibling
+	// finish — makes this fire provably never.
 	select {
 	case <-third:
 		early = true

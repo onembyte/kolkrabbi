@@ -61,10 +61,12 @@ func TestAChildKilledOnAFailedReadIsAHardExit(t *testing.T) {
 	if _, err := process.Next(ctx); err == nil {
 		t.Fatal("a line past the bound was accepted")
 	}
-	for deadline := time.Now().Add(5 * time.Second); !process.Exited() && time.Now().Before(deadline); {
-		time.Sleep(5 * time.Millisecond)
+	select {
+	case <-process.ExitedChan():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the killed child never exited")
 	}
-	if !process.Exited() || !process.HardExit() {
-		t.Fatalf("exited %v, hard exit %v; want the kill reported", process.Exited(), process.HardExit())
+	if !process.HardExit() {
+		t.Fatal("the kill was not reported as a hard exit")
 	}
 }

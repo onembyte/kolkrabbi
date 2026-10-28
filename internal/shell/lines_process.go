@@ -249,6 +249,17 @@ func (p *LinesProcess) Exited() bool {
 	}
 }
 
+// ExitedChan returns the close-once channel of the process's death, so a
+// caller can block for the exit instead of polling Exited.
+func (p *LinesProcess) ExitedChan() <-chan struct{} {
+	if p == nil {
+		closed := make(chan struct{})
+		close(closed)
+		return closed
+	}
+	return p.exited
+}
+
 // Queue is Send that says whether the line was handed over. It is false only
 // when the child had already exited, so the line provably never reached it;
 // true says the line was queued for a live child, which may still die before

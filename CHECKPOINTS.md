@@ -258,6 +258,43 @@ the shared full gate is GREEN.
   No push, published tags untouched; verification was the author's own run
   — no second agent was active.
 
+- **O10.1 — the synchronization sleeps measured and converted to readiness;
+  scenario windows kept and documented (2026-10-28, same session as O7).**
+  Remeasure first, per the queue item: the slowest tests are real work —
+  TestListStopsAtTheWalkBudget 23.09 s on a 30,060-entry fixture walk
+  (17.48 s in the O7 baseline: variance, not sleeps, moves the top),
+  TestEscape8_GoTestInsideRootPasses 12.65 s running a real `go test`,
+  TestRound4CancelledTurnKilledByCloseIsNotRetired 10.33 s on real child
+  processes — no synchronization sleep among them. The conversions:
+  `ExitedChan() <-chan struct{}` on `ManagedProcess` and `LinesProcess`
+  (close-once on the reap, nil contracts mirroring each type's `Exited`),
+  TDD RED first (the test's `lines` subtest exposed that `Close` walks its
+  full 5 s `closeGrace` for a stdin-ignoring child — the test now walks a
+  shortened grace like the bound tests, 0.10 s); six exit-poll loops select
+  on it: the three agentcli roundN waits, round2's inline wait (strengthened
+  — the old loop proceeded blindly past its deadline, the channel wait
+  fails loudly), and three shell polls. new_session_test.go: the 20 ms
+  drawer sleep became both-drew readiness channels closed before the swap;
+  the 50 ms post-swap sleeps are removed as provably dead — `ResumeWait`,
+  `ProbeLimit` and the pause restoration run on the one goroutine
+  `QuiesceResume` cancels and joins inside `ReplaceSession`. Kept windows,
+  each documented in-test with its why: round4's 100 ms leak-detection and
+  500 ms parked-reader scenarios, WholeLifetime's deliberate 50 ms
+  no-ordering window, and capture_followup's 100 ms decision window — the
+  flake class O7 named — with the causal chain spelled out: admission
+  closes before Close is entered, the sibling can only finish after that,
+  so `early` provably never fires in the green path; no readiness signal
+  marks the scheduler's decision point, so the window stays time.
+  Measured: StopsThePreviousPausesWatch 0.07→0.00 s,
+  JoinsADeliveryInFlight 0.05→0.00 s, KilledOnAFailedRead 0.71→0.61 s.
+  Focused race shell+agentcli+engine GREEN. Full `make check` exit 0
+  (2026-10-28): 5,282 tests over the floor 4,662, site 474, surface 25,
+  installer 72, spec 29, release 24 + workflow 41 + verifier 30, smoke 18,
+  plan 110, workflow pins 57. No push, published tags untouched;
+  verification was the author's own run — no second agent was active.
+  Next: O10.2 (parallelize pure tests one package at a time), then O4
+  (delta-watermark design, with the owner).
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

@@ -94,6 +94,10 @@ func (p *ManagedProcess) Exited() bool {
 	}
 }
 
+// ExitedChan returns the close-once channel of the process's death, so a
+// caller can block for the exit instead of polling Exited.
+func (p *ManagedProcess) ExitedChan() <-chan struct{} { return p.exited }
+
 // Close terminates the process and waits for its exit. It is idempotent.
 func (p *ManagedProcess) Close() error {
 	if p == nil {

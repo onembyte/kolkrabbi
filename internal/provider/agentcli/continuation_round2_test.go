@@ -88,12 +88,14 @@ cat > /dev/null
 	// Signing in again takes the person a while; by then the refusing child
 	// has long exited. Wait for that, as the next turn would. (A turn sent in
 	// the instant the child dies counts as delivered, and fails safe.)
-	exited, ok := backend.session.process.(interface{ Exited() bool })
+	exited, ok := backend.session.process.(interface{ ExitedChan() <-chan struct{} })
 	if !ok {
 		t.Fatal("the real process cannot say whether it exited")
 	}
-	for deadline := time.Now().Add(5 * time.Second); !exited.Exited() && time.Now().Before(deadline); {
-		time.Sleep(5 * time.Millisecond)
+	select {
+	case <-exited.ExitedChan():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the child never exited")
 	}
 	msg, err := oneTurn(t, backend, "after")
 	spawns, _ := os.ReadFile(argv)

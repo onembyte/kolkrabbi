@@ -23,12 +23,9 @@ func TestSignalManagedProcessGroupStopsDetachedChild(t *testing.T) {
 	if err := SignalManagedProcessGroup(context.Background(), child.Pid()); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.After(2 * time.Second)
-	for !child.Exited() {
-		select {
-		case <-deadline:
-			t.Fatal("signalled process did not exit")
-		case <-time.After(time.Millisecond):
-		}
+	select {
+	case <-child.ExitedChan():
+	case <-time.After(2 * time.Second):
+		t.Fatal("signalled process did not exit")
 	}
 }
