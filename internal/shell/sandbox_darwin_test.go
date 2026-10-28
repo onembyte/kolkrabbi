@@ -13,6 +13,7 @@ import (
 const osRefusalPhrase = "Operation not permitted"
 
 func TestProbeReportsSeatbeltWhereSandboxExecExists(t *testing.T) {
+	t.Parallel()
 	name, err := mechanism()
 	if err != nil || name != "seatbelt" {
 		t.Fatalf("mechanism() = %q, %v; want seatbelt on this machine", name, err)
@@ -20,6 +21,8 @@ func TestProbeReportsSeatbeltWhereSandboxExecExists(t *testing.T) {
 }
 
 func TestProbeFailsClosedWhenSandboxExecIsMissing(t *testing.T) {
+	// Serial: it swaps sandboxExecPath, a package-global; a parallel test
+	// would race on it.
 	previous := sandboxExecPath
 	sandboxExecPath = filepath.Join(t.TempDir(), "no-such-sandbox-exec")
 	defer func() { sandboxExecPath = previous }()
@@ -36,6 +39,7 @@ func TestProbeFailsClosedWhenSandboxExecIsMissing(t *testing.T) {
 // The profile must name real paths (Seatbelt matches on them), put the
 // denylist after the allows (last match wins), and survive a quote in a path.
 func TestSeatbeltProfileResolvesSymlinksAndDeniesLast(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	realRoot := filepath.Join(home, "real-project")
 	link := filepath.Join(home, "project-link")
@@ -81,6 +85,7 @@ func TestSeatbeltProfileResolvesSymlinksAndDeniesLast(t *testing.T) {
 }
 
 func TestSeatbeltProfileRefusesARootThatDoesNotExist(t *testing.T) {
+	t.Parallel()
 	_, err := seatbeltProfile(Sandbox{Root: filepath.Join(t.TempDir(), "gone"), Temp: t.TempDir()})
 	if err == nil || !strings.Contains(err.Error(), "cannot be resolved") {
 		t.Fatalf("want a refusal naming the unresolvable root, got %v", err)
@@ -88,6 +93,7 @@ func TestSeatbeltProfileRefusesARootThatDoesNotExist(t *testing.T) {
 }
 
 func TestSeatbeltProfileDeniesTheNetworkWhenAsked(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	deny, err := seatbeltProfile(Sandbox{Root: root, Temp: t.TempDir(), Network: NetworkDeny})
 	if err != nil {

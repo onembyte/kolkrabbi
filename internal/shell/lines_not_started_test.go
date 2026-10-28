@@ -16,6 +16,7 @@ import (
 // the system refuses to start. A process that ran and failed may have acted
 // on what it was given, and must never be reported as unstarted.
 func TestRunLinesSaysWhenAProcessNeverRan(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	unrunnable := filepath.Join(dir, "unrunnable")
 	// Executable, but not a program: no interpreter line, no binary format.
@@ -51,6 +52,7 @@ func TestRunLinesSaysWhenAProcessNeverRan(t *testing.T) {
 // kill is reported as one: the vendor's turn was cut off, not ended, so its
 // conversation must not be continued as if it were whole.
 func TestAChildKilledOnAFailedReadIsAHardExit(t *testing.T) {
+	t.Parallel()
 	process, err := StartLinesProcess(context.Background(), "sh", []string{"-c", "head -c 17000000 /dev/zero | tr '\\0' x; sleep 30"})
 	if err != nil {
 		t.Fatal(err)

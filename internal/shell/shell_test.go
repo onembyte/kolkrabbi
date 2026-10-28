@@ -11,6 +11,7 @@ import (
 )
 
 func TestRunCapturesOutput(t *testing.T) {
+	t.Parallel()
 	res, err := New().Run(context.Background(), Cmd{Command: echo("hello_kolk")})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -29,6 +30,7 @@ func TestRunCapturesOutput(t *testing.T) {
 // stderr must come back too. A tool result that silently drops the error
 // message is worse than no tool result: the model retries the same command.
 func TestRunInterleavesStderr(t *testing.T) {
+	t.Parallel()
 	cmd := "echo out; echo err 1>&2"
 	if runtime.GOOS == "windows" {
 		cmd = "Write-Output out; [Console]::Error.WriteLine('err')"
@@ -45,6 +47,7 @@ func TestRunInterleavesStderr(t *testing.T) {
 }
 
 func TestRunReportsAFailingExitCode(t *testing.T) {
+	t.Parallel()
 	res, err := New().Run(context.Background(), Cmd{Command: "exit 3"})
 	if err != nil {
 		t.Fatalf("a non-zero exit is a result, not an error from Run: %v", err)
@@ -58,6 +61,7 @@ func TestRunReportsAFailingExitCode(t *testing.T) {
 }
 
 func TestRunHonoursTheWorkingDirectory(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "marker.txt"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
@@ -76,6 +80,7 @@ func TestRunHonoursTheWorkingDirectory(t *testing.T) {
 }
 
 func TestRunPassesExtraEnv(t *testing.T) {
+	t.Parallel()
 	cmd := "echo $KOLK_TEST_VAR"
 	if runtime.GOOS == "windows" {
 		cmd = "Write-Output $env:KOLK_TEST_VAR"
@@ -116,6 +121,7 @@ func TestRunDoesNotInheritCredentialEnvironment(t *testing.T) {
 // A timeout must say it timed out. "signal: killed" sends whoever reads it
 // looking for the wrong bug.
 func TestRunTimesOutWithAReadableMessage(t *testing.T) {
+	t.Parallel()
 	start := time.Now()
 	res, err := New().Run(context.Background(), Cmd{Command: sleepCmd(), Timeout: 150 * time.Millisecond})
 	if err != nil {
@@ -135,6 +141,7 @@ func TestRunTimesOutWithAReadableMessage(t *testing.T) {
 // A cancelled turn is not a failed command, and the caller has to be able to
 // tell the difference — that is what makes Ctrl+C different from a broken tool.
 func TestRunReportsCancellation(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() {
 		time.Sleep(100 * time.Millisecond)
@@ -154,6 +161,7 @@ func TestRunReportsCancellation(t *testing.T) {
 }
 
 func TestLookPathExplainsItself(t *testing.T) {
+	t.Parallel()
 	_, err := LookPath("kolk-definitely-not-installed")
 	if err == nil {
 		t.Fatal("LookPath found a command that should not exist")
@@ -164,6 +172,7 @@ func TestLookPathExplainsItself(t *testing.T) {
 }
 
 func TestNameReportsTheInterpreter(t *testing.T) {
+	t.Parallel()
 	name := New().Name()
 	if name == "" {
 		t.Fatal("Name() is empty; /doctor and every error message need it")

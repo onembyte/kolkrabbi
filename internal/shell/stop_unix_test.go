@@ -11,6 +11,7 @@ import (
 )
 
 func TestSignalManagedProcessGroupStopsDetachedChild(t *testing.T) {
+	t.Parallel()
 	sleep, err := exec.LookPath("sleep")
 	if err != nil {
 		t.Skip("sleep unavailable")

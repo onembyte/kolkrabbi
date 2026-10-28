@@ -9170,3 +9170,61 @@ pins 57. No push, published tags untouched; verification was the author's
 own run — no second agent was active in the tree. Next: the remaining
 O10.2 packages, one at a time; the isolation redesign goes to the owner
 at the O4 gate.
+
+## O10.2 part 3 — shell converted: the race gate caught the one writer the hazard list missed (2026-10-28)
+
+shell was the part-2 entry's named next: a 30.831 s focused wall whose
+tests spawn real children, swap package globals and walk the kill
+ladder. The same rebuilt machinery classified per test over the full
+helper closure — every top-level func collected, bodies comment-stripped,
+hazards closed over the call graph — with a shell hazard set: the
+env/cwd classes (`t.Setenv`, `t.Chdir`, `os.Setenv`, `os.Chdir`),
+std-stream and `os.Args` swaps, `signal.Notify`, and the named
+package-global writers (`closeGrace`, `sandboxExecPath`,
+`landlockABIProbe`, `overrideMechanism` calls). Order-independence was
+proven before touching anything: green `-shuffle=on` on the untouched
+package. Verdict: 81 clean of 102, holding 23.77 s (slowest 9.36 s)
+against the serial pool's 6.77 s.
+
+The 81 inserts went in across 28 files, diff-matched 1:1 against the
+clean list, two further files took why-comments on their serial
+global-swappers, and the first plain run halved the wall: 30.831 →
+14.578 s. The race gate then did exactly what it exists for and caught
+what the classification missed. `-race -shuffle=on -count=2` went RED
+with one DATA RACE — a single pair, both reports the same two words —
+and all eight failing tests wore the same label, "race detected during
+execution of test": cascade, not eight defects. The pair: `groupChild`
+reads `sigintGrace`/`sigtermGrace` at exec_unix.go:62 as it captures
+the ladder schedule at spawn (the capture-at-spawn read its production
+comment already documents), racing a write in `shortLadder`
+(ladder_test.go:22) from
+`TestLinesProcessCancelKillsTheWholeProcessGroup`. The hazard list had
+named `closeGrace`, `sandboxExecPath` and `landlockABIProbe` but not
+the two ladder graces. The other four `shortLadder`/`patientLadder`
+callers were already serial by a different route — their `startMock`
+call carries `t.Setenv` — and this one builds its own `sh` grandchild,
+so nothing tainted it. The fix is one reclassification: serial, with
+the why-comment at the func; 80 inserts remain.
+
+The writer set was then proven complete rather than trusted: every
+package-level var in the non-test shell files was enumerated and every
+test-file write swept. `gitIdentity` — the worktree tests failed in the
+RED run and it is a `[]string` global, so slice-element writes that
+evade `name =` regexes were the live suspicion — has zero test-file
+mentions; those two failures were pure race cascade. Seven
+global-swapping serial tests now carry why-comments naming their
+global. The lesson for the remaining packages is structural: derive
+each package's hazard set from its production globals,
+helper-mediated writes included, not from the names a previous package
+happened to teach.
+
+Gates: plain exit 0 at 11.991 s (the 14.578 s first run and this one
+are the package in its variance class, roughly halved from 30.831 s);
+`-race -shuffle=on -count=2` exit 0 at 23.236 s — the gate that caught
+the writer now green, twice over and shuffled; full `make check` exit
+0 (2026-10-28): 5,282 tests over the floor 4,662, release verifier 30,
+plan 110, workflow pins 57. No push, published tags untouched;
+verification was the author's own run — no second agent was active in
+the tree. Next in O10.2: agentcli, projectfiles, local, engine,
+checkpoint, keystore, arch, one package per firing; then the O4 gate
+with the owner.

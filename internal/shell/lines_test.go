@@ -9,6 +9,7 @@ import (
 )
 
 func TestRunLinesDeliversCompleteLines(t *testing.T) {
+	t.Parallel()
 	var got []string
 	err := RunLines(context.Background(), "printf", []string{"alpha\\nbeta\\n"}, nil, func(line []byte) error {
 		got = append(got, string(line))
@@ -23,6 +24,7 @@ func TestRunLinesDeliversCompleteLines(t *testing.T) {
 }
 
 func TestRunLinesAcceptsAProviderLineLargerThanOneMiB(t *testing.T) {
+	t.Parallel()
 	const size = 12 * 1024 * 1024
 	var got int
 	err := RunLines(context.Background(), "sh", []string{"-c", `head -c 12582912 /dev/zero | tr '\000' x; printf '\n'`}, nil, func(line []byte) error {
@@ -38,6 +40,7 @@ func TestRunLinesAcceptsAProviderLineLargerThanOneMiB(t *testing.T) {
 }
 
 func TestRunLinesRejectsAnUnboundedProviderLine(t *testing.T) {
+	t.Parallel()
 	err := RunLines(context.Background(), "sh", []string{"-c", `head -c 16777217 /dev/zero | tr '\000' x; printf '\n'`}, nil, func([]byte) error {
 		t.Fatal("an oversized provider line was delivered")
 		return nil

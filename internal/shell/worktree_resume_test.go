@@ -8,6 +8,7 @@ import (
 )
 
 func TestWorktreeResumeVerifiesOwnerAndDirectory(t *testing.T) {
+	t.Parallel()
 	root, _ := testRepo(t)
 	other, _ := testRepo(t)
 	store := t.TempDir()

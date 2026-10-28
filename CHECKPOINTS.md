@@ -359,6 +359,31 @@ the shared full gate is GREEN.
   workflow pins 57. No push, published tags untouched; verification
   was the author's own run — no second agent active.
 
+- **O10.2 part 3 — shell converted; the race gate caught the one
+  writer the hazard list missed (2026-10-28, same session).** The
+  30.831 s focused wall classified per test over the full helper
+  closure with a shell hazard set (env/cwd/std-stream/Args/signals
+  plus the named global writers closeGrace, sandboxExecPath,
+  landlockABIProbe, overrideMechanism); order-independence proven
+  first on untouched `-shuffle=on`. Verdict: 81 clean of 102 (23.77 s,
+  slowest 9.36 s) vs 21 serial (6.77 s); inserts diff-matched 1:1
+  across 28 files plus why-comments on the serial global-swappers,
+  and the plain wall halved to 14.578 s. `-race -shuffle=on -count=2`
+  then went RED with one DATA RACE: groupChild's grace read at
+  exec_unix.go:62 against shortLadder's write from
+  TestLinesProcessCancelKillsTheWholeProcessGroup — the only
+  grace-writer startMock's t.Setenv taint didn't also cover, because
+  it builds its own sh grandchild. All eight failures were
+  "race detected during execution" cascade. Fix: that one test
+  reclassified serial with a why-comment (80 inserts remain) and the
+  writer set proven complete by enumerating every production package
+  var — gitIdentity, the suspected slice-writer, has zero test
+  mentions; the worktree failures were cascade. Green after: plain
+  11.991 s; `-race -shuffle=on -count=2` 23.236 s; full `make check`
+  exit 0: 5,282 tests, floor 4,662, release verifier 30, plan 110,
+  workflow pins 57. No push, published tags untouched; verification
+  was the author's own run — no second agent active.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

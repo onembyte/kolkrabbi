@@ -210,6 +210,26 @@ projectfiles, local, engine, checkpoint and the rest, one package at a
 time; they speed focused per-package runs, not `make check`'s wall. Then
 O4 (delta-watermark design with the owner, plus the isolation decision).
 
+**O10.2 part 3, 2026-10-28 (same session): shell's clean tests run
+parallel, and the race gate caught the one writer the classification
+missed.** 80 tests open with `t.Parallel()` across 28 files (30 test
+files changed; the other two carry why-comments on serial
+global-swappers), and the seven global-swapping serial tests name
+their global in comments. The `-race -shuffle=on -count=2` gate went
+RED on first run: groupChild reads the ladder graces at
+exec_unix.go:62, and the one `shortLadder` caller not also tainted by
+`startMock`'s `t.Setenv` —
+TestLinesProcessCancelKillsTheWholeProcessGroup — was writing them in
+parallel. Reclassified serial; the writer set proven complete against
+every production package var. Focused wall roughly halved (30.831 s →
+11.991–14.578 s across green runs); full `make check` GREEN (5,282
+tests). No push, published tags untouched. Next in O10.2: agentcli,
+projectfiles, local, engine, checkpoint, keystore, arch — one package
+per firing, and each package's hazard set derived from its production
+globals, helper-mediated writes included, not from remembered names.
+Then the O4 gate (delta-watermark design plus the cli isolation
+decision) with the owner.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

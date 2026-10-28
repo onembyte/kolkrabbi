@@ -15,6 +15,7 @@ import (
 // vendor's login, so each part must hold: the command runs exactly as given,
 // its exit status decides the message, and the window closes without help.
 func TestLoginScriptRunsTheLoginAndPreservesItsStatus(t *testing.T) {
+	t.Parallel()
 	script := loginScript("claude", []string{"auth", "login"})
 	if !strings.HasPrefix(script, "'claude' 'auth' 'login'\nst=$?") {
 		t.Fatalf("script = %q, want the quoted login as its first command", script)
@@ -32,6 +33,7 @@ func TestLoginScriptRunsTheLoginAndPreservesItsStatus(t *testing.T) {
 // An executable name is data, never syntax: no argument may turn the script
 // from a login into something else.
 func TestLoginScriptQuotesItsWords(t *testing.T) {
+	t.Parallel()
 	script := loginScript("weird-'emulator", []string{"login", "as'; rm -rf ~"})
 	if !strings.HasPrefix(script, `'weird-'\''emulator' `) {
 		t.Fatalf("script = %q, want the quote in the name quoted away", script)

@@ -24,6 +24,7 @@ import (
 // runner noise reaches and any real regression (a forked wrapper, a profile
 // that stopped compiling quickly) does. Over budget is a finding to record.
 func TestSandboxWrapperOverheadStaysUnderTheColdStartBudget(t *testing.T) {
+	t.Parallel()
 	if _, err := mechanism(); err != nil {
 		t.Skipf("no sandbox mechanism here: %v", err)
 	}

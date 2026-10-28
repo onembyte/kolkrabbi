@@ -13,6 +13,9 @@ import (
 // the poll loops waits on it, so a test reacts the instant a child dies
 // instead of sampling every few milliseconds, and the deadline stays on the
 // failure path only.
+//
+// Serial: the lines subtest shortens closeGrace, a package-global; a
+// parallel test touching the same grace would race on it.
 func TestExitedChanClosesWhenTheProcessIsReaped(t *testing.T) {
 	t.Run("managed", func(t *testing.T) {
 		process, err := StartManagedProcess(context.Background(), "sh", []string{"-c", "sleep 30"}, nil)

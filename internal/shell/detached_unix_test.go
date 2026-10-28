@@ -12,6 +12,7 @@ import (
 )
 
 func TestDetachedRuntimeSurvivesParentExit(t *testing.T) {
+	t.Parallel()
 	if dir := os.Getenv("KOLK_DETACH_TEST_DIR"); dir != "" {
 		// Only the outer test writes release, after this launcher exited.
 		// A sleep alone is insufficient under race's delayed process exit.
@@ -44,6 +45,7 @@ func TestDetachedRuntimeSurvivesParentExit(t *testing.T) {
 }
 
 func TestManagedCloseDoesNotSignalAnAlreadyReapedPID(t *testing.T) {
+	t.Parallel()
 	finished, err := StartManagedProcess(context.Background(), "true", nil, []string{"PATH=/usr/bin:/bin"})
 	if err != nil {
 		t.Fatal(err)

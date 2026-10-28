@@ -21,6 +21,7 @@ import (
 // something runs out of file descriptors. This is the test that makes Setpgid
 // in exec_unix.go load-bearing rather than decorative.
 func TestTimeoutKillsTheWholeProcessGroup(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	pidFile := filepath.Join(dir, "child.pid")
 
@@ -71,6 +72,7 @@ func TestTimeoutKillsTheWholeProcessGroup(t *testing.T) {
 // the command timeout no longer helps after the direct child has exited.
 // This is the exact shape used by local mock-server rehearsals.
 func TestSuccessfulBackgroundListCannotFreezeOutputCapture(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	script := fmt.Sprintf(
 		"cd %q && nohup sleep 3 > background.log 2>&1 & sleep 0.05; echo foreground-finished",

@@ -770,6 +770,24 @@ raise with O4. The remaining O10.2 packages (shell, agentcli, projectfiles, loca
 checkpoint, keystore, arch) are per-test classified next; they improve focused per-package runs,
 not `make check`'s wall, which stays cli's until that decision.
 
+**O10.2 part 3 done 2026-10-28: shell's clean tests run parallel; the race gate caught the one
+writer the hazard list missed.** Classification per test over the full helper closure with a
+shell hazard set naming the known global writers (closeGrace, sandboxExecPath, landlockABIProbe,
+overrideMechanism) proved 81 of 102 tests clean (23.77 s) against 21 serial (6.77 s);
+order-independence was green on `-shuffle=on` before the conversion, the 81 inserts
+diff-matched 1:1 across 28 files, and the plain focused wall halved: 30.831 → 14.578 s. The
+`-race -shuffle=on -count=2` gate then went RED with one race — groupChild's ladder-grace read
+at exec_unix.go:62 against shortLadder's write from TestLinesProcessCancelKillsTheWholeProcessGroup,
+the only grace-writer `startMock`'s `t.Setenv` taint didn't also cover — which is the gate doing
+its job: the fix reclassified that one test serial (80 inserts remain), and a sweep of every
+production package var proved the writer set complete (gitIdentity, the suspected slice-writer,
+has zero test mentions; all eight failing tests were "race detected during execution" cascade).
+Green after: plain 11.991 s, race/shuffle/count=2 23.236 s, full make check exit 0 (5,282
+tests). The structural lesson for the remaining packages (agentcli, projectfiles, local,
+engine, checkpoint, keystore, arch): derive each hazard set from the package's production
+globals, helper-mediated writes included. These speed focused runs only; `make check`'s wall
+stays cli's until the isolation decision.
+
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.
 

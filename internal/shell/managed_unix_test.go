@@ -13,6 +13,7 @@ import (
 // server forks runners, and killing the parent alone leaves them holding the
 // GPU.
 func TestManagedProcessCloseTakesTheWholeGroup(t *testing.T) {
+	t.Parallel()
 	process, err := StartManagedProcess(context.Background(), "sh", []string{"-c", "sleep 30; true"}, []string{"PATH=/usr/bin:/bin"})
 	if err != nil {
 		t.Skipf("cannot start sh: %v", err)

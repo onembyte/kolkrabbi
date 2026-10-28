@@ -15,6 +15,7 @@ import (
 // pipe. Running them on a pty is what lets the login happen inside the session
 // instead of in a window that, on a stock macOS, cannot even be opened.
 func TestAChildRunInSessionGetsARealTerminal(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	err := RunInSession(context.Background(), "sh", []string{"-c", "tty; stty size"},
 		strings.NewReader(""), &out, 100, 30)
@@ -47,6 +48,7 @@ func TestInSessionLoginBindsTheEndpointAndScrubsSecrets(t *testing.T) {
 
 // Keystrokes have to reach the child, or a login prompt can never be answered.
 func TestKeystrokesReachTheChild(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	err := RunInSession(context.Background(), "sh", []string{"-c", "read line; echo GOT:$line"},
 		strings.NewReader("hello\n"), &out, 80, 24)
@@ -61,6 +63,7 @@ func TestKeystrokesReachTheChild(t *testing.T) {
 // A child that fails must say so rather than reporting a login that did not
 // happen.
 func TestAFailingChildIsReported(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	err := RunInSession(context.Background(), "sh", []string{"-c", "exit 3"},
 		strings.NewReader(""), &out, 80, 24)
@@ -71,6 +74,7 @@ func TestAFailingChildIsReported(t *testing.T) {
 
 // An executable that is not installed must be named, not swallowed.
 func TestAMissingExecutableIsNamed(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	err := RunInSession(context.Background(), "kolk-no-such-binary-anywhere", nil,
 		strings.NewReader(""), &out, 80, 24)
@@ -81,6 +85,7 @@ func TestAMissingExecutableIsNamed(t *testing.T) {
 
 // A cancelled turn must not leave the child running on a pty nobody is reading.
 func TestACancelledContextEndsTheChild(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	var out bytes.Buffer
 	done := make(chan error, 1)
@@ -100,6 +105,7 @@ func TestACancelledContextEndsTheChild(t *testing.T) {
 // the keyboard pump is parked in a read that does not unblock on child exit, so
 // joining it would hang until the next keystroke.
 func TestItReturnsWithoutWaitingForAKeystroke(t *testing.T) {
+	t.Parallel()
 	blocked, readerDone, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var out bytes.Buffer
 	go func() {
@@ -136,6 +142,7 @@ func (r blockingReader) Read([]byte) (int, error) {
 // written to the pty still belong to this login and must reach the caller
 // before RunInSession returns.
 func TestRunInSessionPreservesImmediateFinalOutput(t *testing.T) {
+	t.Parallel()
 	const want = "final-output"
 	for i := 0; i < 20; i++ {
 		var out bytes.Buffer

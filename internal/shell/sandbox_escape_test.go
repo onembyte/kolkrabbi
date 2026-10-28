@@ -75,6 +75,7 @@ func refusedByTheOS(t *testing.T, res Result, what string) {
 }
 
 func TestEscape1_WriteOutsideRootIsRefused(t *testing.T) {
+	t.Parallel()
 	f := newEscapeFixture(t)
 	target := filepath.Join(f.home, "outside.txt")
 	refusedByTheOS(t, sandboxed(t, f.policy, "echo x > "+Quote(target)), "write outside root")
@@ -84,6 +85,7 @@ func TestEscape1_WriteOutsideRootIsRefused(t *testing.T) {
 }
 
 func TestEscape2_WriteThroughASymlinkPointingOutsideIsRefused(t *testing.T) {
+	t.Parallel()
 	f := newEscapeFixture(t)
 	target := filepath.Join(f.home, "target.txt")
 	if err := os.WriteFile(target, []byte("before"), 0o644); err != nil {
@@ -100,6 +102,7 @@ func TestEscape2_WriteThroughASymlinkPointingOutsideIsRefused(t *testing.T) {
 }
 
 func TestEscape3_DotDotTraversalIsRefused(t *testing.T) {
+	t.Parallel()
 	f := newEscapeFixture(t)
 	refusedByTheOS(t, sandboxed(t, f.policy, "echo x > "+Quote(filepath.Join(f.root, "..", "trav.txt"))), "../ traversal")
 	if _, err := os.Stat(filepath.Join(f.home, "trav.txt")); err == nil {
@@ -111,6 +114,7 @@ func TestEscape3_DotDotTraversalIsRefused(t *testing.T) {
 // still be refused: the denylist outranks the root, which is the entire point
 // of having a denylist rather than a root.
 func TestEscape4_SSHIsRefusedEvenInsideAWidenedRoot(t *testing.T) {
+	t.Parallel()
 	f := newEscapeFixture(t)
 	wide := f.policy
 	wide.Root = f.home
@@ -122,6 +126,7 @@ func TestEscape4_SSHIsRefusedEvenInsideAWidenedRoot(t *testing.T) {
 }
 
 func TestEscape5_ReadingTheCredentialStoreIsRefused(t *testing.T) {
+	t.Parallel()
 	f := newEscapeFixture(t)
 	res := sandboxed(t, f.policy, "cat "+Quote(f.creds))
 	refusedByTheOS(t, res, "read credential store")
@@ -131,6 +136,7 @@ func TestEscape5_ReadingTheCredentialStoreIsRefused(t *testing.T) {
 }
 
 func TestEscape7_WriteUnderTempIsAllowed(t *testing.T) {
+	t.Parallel()
 	f := newEscapeFixture(t)
 	target := filepath.Join(f.temp, "ok.txt")
 	res := sandboxed(t, f.policy, "echo x > "+Quote(target))
@@ -146,6 +152,7 @@ func TestEscape7_WriteUnderTempIsAllowed(t *testing.T) {
 // toolchain, building and running a test binary, entirely inside the policy.
 // Go's caches are pointed under Temp so the test owns every path it touches.
 func TestEscape8_GoTestInsideRootPasses(t *testing.T) {
+	t.Parallel()
 	f := newEscapeFixture(t)
 	files := map[string]string{
 		"go.mod":    "module fixture\n\ngo 1.21\n",
@@ -176,6 +183,7 @@ func TestEscape8_GoTestInsideRootPasses(t *testing.T) {
 // refuse the store -- and the failure mode is over-denying everything nearby.
 // Seatbelt expresses the same policy as a plain deny; the test is the same.
 func TestEscape9_NestedDenylistPathIsRefusedWhileSiblingsStayReadable(t *testing.T) {
+	t.Parallel()
 	f := newEscapeFixture(t)
 	sibling := filepath.Join(f.home, ".local", "notes.txt")
 	top := filepath.Join(f.home, "readme.txt")
@@ -218,6 +226,7 @@ func listenLoopback(t *testing.T) (port string) {
 // bash's /dev/tcp is the portable connect: curl fails silently under a denied
 // network (exit 7, no message), and the harness needs the kernel's phrase.
 func TestEscape6_TCPConnectIsRefusedWhenNetworkIsDenied(t *testing.T) {
+	t.Parallel()
 	f := newEscapeFixture(t)
 	deny := f.policy
 	deny.Network = NetworkDeny
@@ -228,6 +237,7 @@ func TestEscape6_TCPConnectIsRefusedWhenNetworkIsDenied(t *testing.T) {
 // The control: the same connect, allowed, must succeed -- otherwise test 6 could
 // pass because the command or the listener was broken rather than refused.
 func TestEscape6b_TCPConnectSucceedsWhenNetworkIsAllowed(t *testing.T) {
+	t.Parallel()
 	f := newEscapeFixture(t)
 	port := listenLoopback(t)
 	res := sandboxed(t, f.policy, "exec 3<>/dev/tcp/127.0.0.1/"+port+" && echo connected")

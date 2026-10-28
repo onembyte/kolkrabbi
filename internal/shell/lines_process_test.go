@@ -21,6 +21,7 @@ import (
 // is the string the user actually reads. A chatty vendor could therefore turn
 // one failed turn into a megabyte of terminal output.
 func TestLinesProcessBoundsStderrAndKeepsTheTail(t *testing.T) {
+	t.Parallel()
 	const script = `i=0
 while [ $i -lt 3000 ]; do echo "noise line $i" >&2; i=$((i+1)); done
 echo "the real cause" >&2
@@ -104,6 +105,7 @@ func TestLinesProcessWithOptionsUsesExplicitWorkspace(t *testing.T) {
 }
 
 func TestLinesProcessWithOptionsRejectsInvalidWorkspace(t *testing.T) {
+	t.Parallel()
 	for _, workspace := range []string{"relative/workspace", "/path/that/does/not/exist"} {
 		if _, err := StartLinesProcessWithOptions(context.Background(), "sh", []string{"-c", "exit 0"}, ProcessOptions{Dir: workspace}); err == nil {
 			t.Fatalf("workspace %q was accepted", workspace)
@@ -137,6 +139,7 @@ func TestRunLinesWithOptionsUsesExplicitWorkspace(t *testing.T) {
 }
 
 func TestRunLinesWithOptionsRejectsInvalidWorkspace(t *testing.T) {
+	t.Parallel()
 	for _, workspace := range []string{"relative/workspace", "/path/that/does/not/exist"} {
 		err := RunLinesWithOptions(context.Background(), "sh", []string{"-c", "exit 0"}, nil, func([]byte) error { return nil }, ProcessOptions{Dir: workspace})
 		if err == nil {
@@ -153,6 +156,9 @@ func TestRunLinesWithOptionsRejectsInvalidWorkspace(t *testing.T) {
 // same defect TestTimeoutKillsTheWholeProcessGroup exists to prevent on the
 // Run path, on the path that is actually long-lived.
 func TestLinesProcessCancelKillsTheWholeProcessGroup(t *testing.T) {
+	// Serial: shortLadder writes the package-global ladder graces, and every
+	// parallel test that spawns a child reads them in groupChild; a parallel
+	// writer races the readers.
 	// The grandchild here is `sleep 30 &`, and POSIX makes a background job in
 	// a non-interactive shell ignore SIGINT — so this one genuinely survives
 	// rung 1 and dies on rung 2. Shortening the graces keeps that a test about
@@ -196,6 +202,7 @@ func TestLinesProcessCancelKillsTheWholeProcessGroup(t *testing.T) {
 // and throws away the child's own explanation. The user is told about a pipe
 // when they should be told about the flag.
 func TestALargePromptToADeadChildReportsTheChildsOwnReason(t *testing.T) {
+	t.Parallel()
 	process, err := StartLinesProcess(context.Background(), "sh",
 		[]string{"-c", `echo "claude: unknown flag --nope" >&2; exit 2`})
 	if err != nil {
@@ -220,6 +227,7 @@ func TestALargePromptToADeadChildReportsTheChildsOwnReason(t *testing.T) {
 }
 
 func TestLinesProcessReusesOneChildForMultipleLines(t *testing.T) {
+	t.Parallel()
 	process, err := StartLinesProcess(context.Background(), "cat", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -240,6 +248,7 @@ func TestLinesProcessReusesOneChildForMultipleLines(t *testing.T) {
 }
 
 func TestLinesProcessAcceptsALargeProviderLine(t *testing.T) {
+	t.Parallel()
 	process, err := StartLinesProcess(context.Background(), "cat", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -277,6 +286,7 @@ func withinTimeout(t *testing.T, what string, call func()) {
 }
 
 func TestLinesProcessReportsExitRepeatablyWithoutBlocking(t *testing.T) {
+	t.Parallel()
 	process, err := StartLinesProcess(context.Background(), "sh", []string{"-c", "exit 0"})
 	if err != nil {
 		t.Fatal(err)
@@ -307,6 +317,7 @@ func TestLinesProcessReportsExitRepeatablyWithoutBlocking(t *testing.T) {
 }
 
 func TestLinesProcessCloseIsRepeatableAfterAFailedChild(t *testing.T) {
+	t.Parallel()
 	process, err := StartLinesProcess(context.Background(), "sh", []string{"-c", "exit 3"})
 	if err != nil {
 		t.Fatal(err)
@@ -324,6 +335,7 @@ func TestLinesProcessCloseIsRepeatableAfterAFailedChild(t *testing.T) {
 }
 
 func TestLinesProcessCloseUnblocksUnreadOutput(t *testing.T) {
+	t.Parallel()
 	// The provider writes a response and then stays alive. With an unbuffered
 	// lines channel and no Next caller, the reader parks trying to deliver the
 	// response; Close must cancel that delivery before waiting for the child.

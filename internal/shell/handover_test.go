@@ -11,6 +11,7 @@ import (
 )
 
 func TestHandoverRejectsMissingProviderCLI(t *testing.T) {
+	t.Parallel()
 	err := Handover(context.Background(), "kolk-provider-does-not-exist", nil, "")
 	if err == nil || !strings.Contains(err.Error(), "not installed") {
 		t.Fatalf("Handover error = %v, want missing executable", err)
@@ -18,6 +19,7 @@ func TestHandoverRejectsMissingProviderCLI(t *testing.T) {
 }
 
 func TestHandoverHonoursCancelledContextBeforeStarting(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := Handover(ctx, "kolk-provider-does-not-exist", nil, ""); !errors.Is(err, context.Canceled) {

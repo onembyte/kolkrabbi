@@ -52,6 +52,7 @@ func requireGrandchildGone(t *testing.T, pidFile string) {
 }
 
 func TestSandboxedTimeoutKillsTheWholeProcessGroup(t *testing.T) {
+	t.Parallel()
 	if _, err := mechanism(); err != nil {
 		t.Skipf("no sandbox mechanism here: %v", err)
 	}
@@ -72,6 +73,7 @@ func TestSandboxedTimeoutKillsTheWholeProcessGroup(t *testing.T) {
 }
 
 func TestSandboxedCancelKillsTheWholeProcessGroup(t *testing.T) {
+	t.Parallel()
 	if _, err := mechanism(); err != nil {
 		t.Skipf("no sandbox mechanism here: %v", err)
 	}

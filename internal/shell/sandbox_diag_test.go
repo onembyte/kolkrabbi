@@ -9,6 +9,7 @@ import (
 // the kernel's refusal phrase in its output, naming what is confined and the
 // one switch -- and never a claim about cause.
 func TestSandboxDiagnosticIsOneLineOnlyOnAKernelRefusal(t *testing.T) {
+	t.Parallel()
 	p := Sandbox{Root: "/w/proj", Temp: "/tmp/k", Network: NetworkAllow}
 	refused := Result{Output: "bash: /etc/x: Operation not permitted\n", ExitCode: 1, Failure: "exit status 1"}
 	got := SandboxDiagnostic(p, refused)
@@ -31,6 +32,7 @@ func TestSandboxDiagnosticIsOneLineOnlyOnAKernelRefusal(t *testing.T) {
 }
 
 func TestSandboxDiagnosticStaysSilentOtherwise(t *testing.T) {
+	t.Parallel()
 	p := Sandbox{Root: "/w", Temp: "/t", Network: NetworkAllow}
 	for name, res := range map[string]Result{
 		"success":             {Output: "ok\n", ExitCode: 0},

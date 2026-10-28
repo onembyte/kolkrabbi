@@ -14,6 +14,7 @@ import (
 // build log's beginning names the failing step -- and the count of what was
 // dropped travels with the result so nothing downstream has to guess.
 func TestChildOutputIsBoundedBeforeItIsKept(t *testing.T) {
+	t.Parallel()
 	if _, err := New().Run(context.Background(), Cmd{Command: "command -v head >/dev/null && command -v tr >/dev/null", Timeout: 5 * time.Second}); err != nil {
 		t.Skip("head/tr unavailable")
 	}
@@ -42,6 +43,7 @@ func TestChildOutputIsBoundedBeforeItIsKept(t *testing.T) {
 
 // Ordinary output is untouched: no note, no count, byte for byte.
 func TestSmallOutputIsNeitherBoundedNorCounted(t *testing.T) {
+	t.Parallel()
 	res, err := New().Run(context.Background(), Cmd{Command: "printf 'hello'", Timeout: 5 * time.Second})
 	if err != nil {
 		t.Fatal(err)

@@ -13,6 +13,9 @@ import (
 // in a read that will never return, so it never reaches Wait, so `exited` never
 // closes, so Close never returns. Close must come back within a bound that does
 // not depend on what the grandchild does.
+//
+// Serial: closeGrace is a package-global this test shortens; a parallel
+// test touching the same grace would race on it.
 func TestCloseReturnsWithinItsBoundWhenAGrandchildHoldsThePipes(t *testing.T) {
 	if _, err := exec.LookPath("python3"); err != nil {
 		t.Skip("python3 is the portable way to setsid a grandchild")

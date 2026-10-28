@@ -11,6 +11,8 @@ import (
 // not run. It is a Result the model can read, not an error that aborts the
 // turn, because "I refused to run this" is information the conversation needs.
 func TestRunRefusesASandboxedCommandWhenNoMechanismExists(t *testing.T) {
+	// Serial: overrideMechanism swaps the package-global probe; a parallel
+	// test would race on it.
 	restore := overrideMechanism(func() (string, error) { return "", ErrSandboxUnsupported })
 	defer restore()
 
@@ -36,6 +38,8 @@ func TestRunRefusesASandboxedCommandWhenNoMechanismExists(t *testing.T) {
 
 // Off by default means exactly that: no policy attached, nothing changes.
 func TestRunWithoutASandboxPolicyIsUnaffected(t *testing.T) {
+	// Serial: overrideMechanism swaps the package-global probe; a parallel
+	// test would race on it.
 	restore := overrideMechanism(func() (string, error) { return "", ErrSandboxUnsupported })
 	defer restore()
 
@@ -49,6 +53,7 @@ func TestRunWithoutASandboxPolicyIsUnaffected(t *testing.T) {
 }
 
 func TestRefusalNamesTheReasonAndTheSwitch(t *testing.T) {
+	t.Parallel()
 	got := Refusal(errors.New("/usr/bin/sandbox-exec is not present"))
 	want := "the sandbox could not be established: /usr/bin/sandbox-exec is not present.\n" +
 		"Commands will not run unconfined while the sandbox is on. To run them anyway: /sandbox off"
@@ -60,6 +65,7 @@ func TestRefusalNamesTheReasonAndTheSwitch(t *testing.T) {
 // The denylist is plan 13 §3's hardline paths, so the kernel refuses what the
 // blocklist used to string-match.
 func TestCredentialDenylistCoversTheHardlinePaths(t *testing.T) {
+	t.Parallel()
 	got := CredentialDenylist("/home/ada", "/home/ada/.local/share/kolk/credentials.json")
 	for _, want := range []string{
 		"/home/ada/.ssh", "/home/ada/.aws", "/home/ada/.gnupg",

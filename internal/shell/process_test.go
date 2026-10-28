@@ -9,6 +9,7 @@ import (
 )
 
 func TestStartManagedProcessUsesExplicitEnvironmentAndCloses(t *testing.T) {
+	t.Parallel()
 	process, err := StartManagedProcess(context.Background(), "echo", []string{"kolk-local-runtime"}, []string{"KOLK_TEST_VAR=managed"})
 	if err != nil {
 		t.Fatal(err)
@@ -22,6 +23,7 @@ func TestStartManagedProcessUsesExplicitEnvironmentAndCloses(t *testing.T) {
 }
 
 func TestStartManagedProcessLoggedStreamsCombinedOutput(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var output strings.Builder
 	process, err := StartManagedProcessLogged(context.Background(), "sh",

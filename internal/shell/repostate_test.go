@@ -11,6 +11,7 @@ import (
 // The branch and the count of changed paths from a real repository; a plain
 // directory reports nothing rather than a guess.
 func TestRepoStateReadsBranchAndDirtyCount(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}

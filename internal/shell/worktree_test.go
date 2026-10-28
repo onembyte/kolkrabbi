@@ -59,6 +59,7 @@ func read(t *testing.T, path string) string {
 // subagent then does in it comes back as a patch of its own work alone, and
 // lands in the user's tree without touching the user's index.
 func TestAWorktreeCarriesTheUncommittedTreeAndItsWorkLandsBack(t *testing.T) {
+	t.Parallel()
 	repo, git := testRepo(t)
 	ctx := context.Background()
 	write(t, filepath.Join(repo, "a.txt"), "edited\n")
@@ -136,6 +137,7 @@ func TestAWorktreeCarriesTheUncommittedTreeAndItsWorkLandsBack(t *testing.T) {
 // A patch that does not fit is refused, never forced, and the refusal names
 // the file so the run can say which earlier task it collided with.
 func TestApplyPatchRefusesAConflictAndNamesTheFile(t *testing.T) {
+	t.Parallel()
 	repo, _ := testRepo(t)
 	ctx := context.Background()
 	wt := filepath.Join(t.TempDir(), "task-2")
@@ -160,6 +162,7 @@ func TestApplyPatchRefusesAConflictAndNamesTheFile(t *testing.T) {
 // An empty patch is nothing to apply, and a plain directory is nothing to
 // isolate: both are answered, neither runs git against the wrong place.
 func TestWorktreePlumbingRefusesWhatIsNotARepository(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
 	}
@@ -180,6 +183,7 @@ func TestWorktreePlumbingRefusesWhatIsNotARepository(t *testing.T) {
 // directory, work landed back, a patch that will not fit kept on disk and
 // named in the refusal, and a plain directory refused before any git runs.
 func TestTheWorktreeIsolatorIsolatesLandsAndKeepsARefusedPatch(t *testing.T) {
+	t.Parallel()
 	repo, git := testRepo(t)
 	ctx := context.Background()
 	store := filepath.Join(t.TempDir(), "worktrees")

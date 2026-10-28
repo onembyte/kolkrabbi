@@ -11,6 +11,7 @@ import (
 const osRefusalPhrase = "Permission denied"
 
 func TestProbeReportsLandlockWithAnABI(t *testing.T) {
+	t.Parallel()
 	name, err := mechanism()
 	if err != nil {
 		t.Skipf("no Landlock on this kernel: %v", err)
@@ -23,6 +24,8 @@ func TestProbeReportsLandlockWithAnABI(t *testing.T) {
 // A kernel below ABI 4 cannot enforce a TCP deny. The plan says refuse, never
 // approximate: the parent declines before any child exists and names ABI 4.
 func TestNetworkDenyIsRefusedBelowLandlockABI4(t *testing.T) {
+	// Serial: it swaps landlockABIProbe, a package-global; a parallel test
+	// would race on it.
 	previous := landlockABIProbe
 	landlockABIProbe = func() (int, error) { return 3, nil }
 	defer func() { landlockABIProbe = previous }()

@@ -8,6 +8,7 @@ import (
 // The policy crosses the process boundary as JSON in the environment. It holds
 // paths and a network word -- nothing secret -- and it has to come back exactly.
 func TestLandlockPolicyRoundTripsThroughTheEnvironment(t *testing.T) {
+	t.Parallel()
 	in := Sandbox{Root: "/w/p", Temp: "/tmp/k", Writable: []string{"/home/a/.cache", "/home/a/go"},
 		Deny: []string{"/home/a/.ssh", "/home/a/creds.json"}, Network: NetworkAllow}
 	encoded, err := encodeLandlockPolicy(in)
@@ -24,6 +25,7 @@ func TestLandlockPolicyRoundTripsThroughTheEnvironment(t *testing.T) {
 }
 
 func TestDecodeLandlockPolicyRefusesGarbage(t *testing.T) {
+	t.Parallel()
 	if _, err := decodeLandlockPolicy("not json"); err == nil {
 		t.Fatal("garbage decoded to a policy")
 	}
@@ -35,6 +37,7 @@ func TestDecodeLandlockPolicyRefusesGarbage(t *testing.T) {
 // The child must not hand its own trigger to the command it runs: a `kolk`
 // started inside the sandbox would otherwise believe it is the child.
 func TestStripLandlockEnvRemovesExactlyTheTwoNames(t *testing.T) {
+	t.Parallel()
 	env := []string{"PATH=/bin", landlockChildEnv + "=1", "HOME=/h", landlockPolicyEnv + "={}", "KOLK_LANDLOCK_CHILDISH=keep"}
 	got := stripLandlockEnv(env)
 	want := []string{"PATH=/bin", "HOME=/h", "KOLK_LANDLOCK_CHILDISH=keep"}
@@ -45,6 +48,7 @@ func TestStripLandlockEnvRemovesExactlyTheTwoNames(t *testing.T) {
 
 // The wrapper re-executes kolk itself in front of the command, unchanged.
 func TestLandlockArgvPutsSelfFirstAndKeepsTheCommand(t *testing.T) {
+	t.Parallel()
 	got := landlockArgv("/opt/kolk", []string{"bash", "-c", "echo hi"})
 	want := []string{"/opt/kolk", "bash", "-c", "echo hi"}
 	if !reflect.DeepEqual(got, want) {
