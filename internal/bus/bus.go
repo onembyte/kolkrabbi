@@ -205,6 +205,10 @@ func New(session string, options Options) (*Bus, error) {
 			return nil, err
 		}
 
+		// The decoded records index every frame the open proved, so the index
+		// beside the file can be reconciled with the truth just decoded. A
+		// fresh session decodes nothing and gets a header-only index.
+		var decoded []spillIndexRecord
 		if info, err := os.Stat(spillPath); err == nil && !info.IsDir() {
 			f, err := os.Open(spillPath)
 			if err != nil {
@@ -212,28 +216,26 @@ func New(session string, options Options) (*Bus, error) {
 			}
 			defer func() { _ = f.Close() }()
 
-			err = protocol.DecodeStream(f, protocol.StreamNDJSON, func(env protocol.Envelope) error {
+			err = protocol.DecodeNDJSONFrames(f, func(frame []byte, offset int64, env protocol.Envelope) error {
 				if env.Session != session {
 					return fmt.Errorf("bus: spill session mismatch: %q != %q", env.Session, session)
 				}
 				b.latest = env.Seq
 				b.lastTime = env.Timestamp
-				frame, err := protocol.EncodeNDJSON(env)
-				if err != nil {
-					return err
-				}
 				b.retained = append(b.retained, retainedEvent{
 					envelope: cloneEnvelope(env),
 					bytes:    len(frame),
 				})
 				b.retainedSize += len(frame)
 				b.trim()
+				decoded = append(decoded, newSpillIndexRecord(env.Seq, offset, frame))
 				return nil
 			})
 			if err != nil && !errors.Is(err, io.EOF) {
 				return nil, fmt.Errorf("bus: recover spill file: %w", err)
 			}
 		}
+		reconcileSpillIndex(spillPath, session, decoded)
 
 		sf, err := os.OpenFile(spillPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 		if err != nil {
@@ -244,13 +246,26 @@ func New(session string, options Options) (*Bus, error) {
 			_ = sf.Close()
 			return nil, err
 		}
+		idx, idxErr := os.OpenFile(spillIndexPath(spillPath), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+		if idxErr != nil {
+			// The index is disposable: without it the session journals exactly
+			// as before, and the next open rebuilds it.
+			idx = nil
+		}
 		b.spillPath = spillPath
 		b.spillBytes = info.Size()
 		b.spill = &spillWriter{
-			path: spillPath,
-			file: sf,
-			ops:  make(chan spillOp, spillQueueDepth),
-			done: make(chan struct{}),
+			path:    spillPath,
+			file:    sf,
+			ops:     make(chan spillOp, spillQueueDepth),
+			done:    make(chan struct{}),
+			idxPath: spillIndexPath(spillPath),
+			idx:     idx,
+			offset:  info.Size(),
+			session: session,
+		}
+		if idx != nil {
+			b.spill.idxBuf = bufio.NewWriter(idx)
 		}
 		go b.spill.run()
 	}
@@ -318,7 +333,7 @@ func (b *Bus) Publish(event Event) (protocol.Envelope, error) {
 	b.trim()
 
 	if b.spill != nil {
-		b.enqueueSpill(frame, envelope.Type)
+		b.enqueueSpill(frame, envelope.Seq, envelope.Type)
 	}
 
 	for subscriber := range b.subscribers {
@@ -345,8 +360,8 @@ func (b *Bus) Publish(event Event) (protocol.Envelope, error) {
 // The window handed over shares its payload bytes with the retained events. No
 // code path mutates a payload after Publish clones it, and trim only zeroes the
 // bus's own slice element, not this copy of it.
-func (b *Bus) enqueueSpill(frame []byte, eventType protocol.EventType) {
-	op := spillOp{frame: frame, sync: b.syncsOn(eventType)}
+func (b *Bus) enqueueSpill(frame []byte, seq uint64, eventType protocol.EventType) {
+	op := spillOp{frame: frame, seq: seq, sync: b.syncsOn(eventType)}
 	if b.spillBytes+int64(len(frame)) > b.maxSpillBytes && int64(b.retainedSize) < b.spillBytes+int64(len(frame)) {
 		op.frame = nil
 		op.rewrite = append([]retainedEvent(nil), b.retained...)
@@ -541,18 +556,26 @@ func (s *Subscription) finish(err error) {
 // combination, and the empty op with only done set is the barrier alone.
 type spillOp struct {
 	frame   []byte
+	seq     uint64
 	rewrite []retainedEvent
 	sync    bool
 	done    chan struct{}
 }
 
-// spillWriter owns the spill file. Exactly one goroutine runs it, so the handle
-// needs no lock; only the error it has to hand back to publishers does.
+// spillWriter owns the spill file and the frame index beside it. Exactly one
+// goroutine runs it, so the handles need no lock; only the error it has to hand
+// back to publishers does.
 type spillWriter struct {
 	path string
 	file *os.File
 	ops  chan spillOp
 	done chan struct{}
+
+	idxPath string
+	idx     *os.File
+	idxBuf  *bufio.Writer
+	offset  int64
+	session string
 
 	mu  sync.Mutex
 	err error
@@ -575,6 +598,7 @@ func (w *spillWriter) run() {
 				w.fail(fmt.Errorf("bus: write spill: %w", err))
 			} else {
 				dirty = true
+				w.indexFrame(op.seq, op.frame)
 			}
 		}
 		if op.sync && dirty {
@@ -584,6 +608,9 @@ func (w *spillWriter) run() {
 			dirty = false
 		}
 		if op.done != nil {
+			// The barrier a reader waits on means everything published so far
+			// is readable from the file, so it is indexed too.
+			w.flushIndex()
 			close(op.done)
 		}
 	}
@@ -597,11 +624,14 @@ func (w *spillWriter) run() {
 	if err := w.file.Close(); err != nil {
 		w.fail(fmt.Errorf("bus: close spill: %w", err))
 	}
+	w.closeIndex()
 }
 
 // rewriteFrom rebuilds the file from the retained window and swaps it in with a
 // rename, so a reader either sees the whole old file or the whole new one. The
 // temporary file becomes the spill file, so its handle becomes the writer's.
+// The index is rebuilt with it: a crash between the two renames leaves an index
+// that disagrees with the file, which the next open discards and rebuilds.
 func (w *spillWriter) rewriteFrom(window []retainedEvent) error {
 	temp := w.path + ".rewrite"
 	f, err := os.OpenFile(temp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY|os.O_APPEND, 0600)
@@ -615,6 +645,10 @@ func (w *spillWriter) rewriteFrom(window []retainedEvent) error {
 	}
 
 	buffered := bufio.NewWriter(f)
+	var (
+		offset  int64
+		records []spillIndexRecord
+	)
 	for _, retained := range window {
 		frame, err := protocol.EncodeNDJSON(retained.envelope)
 		if err != nil {
@@ -623,6 +657,10 @@ func (w *spillWriter) rewriteFrom(window []retainedEvent) error {
 		if _, err := buffered.Write(frame); err != nil {
 			return abandon(err)
 		}
+		if w.idx != nil {
+			records = append(records, newSpillIndexRecord(retained.envelope.Seq, offset, frame))
+		}
+		offset += int64(len(frame))
 	}
 	if err := buffered.Flush(); err != nil {
 		return abandon(err)
@@ -635,6 +673,10 @@ func (w *spillWriter) rewriteFrom(window []retainedEvent) error {
 	}
 	_ = w.file.Close()
 	w.file = f
+	w.offset = offset
+	if w.idx != nil {
+		w.rebuildIndex(w.session, records)
+	}
 	return nil
 }
 

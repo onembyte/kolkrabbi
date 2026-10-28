@@ -10,6 +10,126 @@ import (
 	"time"
 )
 
+// TestDecodeNDJSONFramesReportsExactOffsetsAndBytes pins the indexed-reader
+// contract the O7 spill index is built on: every frame arrives with the exact
+// bytes the writer wrote (LF included), the byte offset of its first byte, and
+// the decoded envelope. Offsets are what a journal needs to build an index
+// without re-deriving the framing; the bytes are what it digests.
+func TestDecodeNDJSONFramesReportsExactOffsetsAndBytes(t *testing.T) {
+	envelopes := streamGoldenEnvelopes(t)
+	// One frame larger than the reader's buffer, so the multi-read path has to
+	// keep its offset arithmetic honest across bufio.ErrBufferFull too.
+	envelopes = append(envelopes, streamEnvelopeAtSize(t, 12_000))
+
+	var stream bytes.Buffer
+	var frames [][]byte
+	for _, envelope := range envelopes {
+		frame, err := EncodeNDJSON(envelope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		frames = append(frames, frame)
+		stream.Write(frame)
+	}
+	total := int64(stream.Len())
+
+	type delivery struct {
+		frame    []byte
+		offset   int64
+		envelope Envelope
+	}
+	var got []delivery
+	err := DecodeNDJSONFrames(&stream, func(frame []byte, offset int64, envelope Envelope) error {
+		delivered := cloneGoldenBytes(frame)
+		// The frame must be the reader's own copy: scribbling over it must not
+		// corrupt the stream the reader continues from.
+		if len(frame) > 0 {
+			frame[0] = ' '
+		}
+		got = append(got, delivery{frame: delivered, offset: offset, envelope: envelope})
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("DecodeNDJSONFrames: %v", err)
+	}
+	if len(got) != len(frames) {
+		t.Fatalf("DecodeNDJSONFrames delivered %d frames, want %d", len(got), len(frames))
+	}
+	var offset int64
+	for i, delivery := range got {
+		if !bytes.Equal(delivery.frame, frames[i]) {
+			t.Fatalf("frame[%d] = %q, want the exact bytes EncodeNDJSON wrote including LF", i, delivery.frame)
+		}
+		if delivery.offset != offset {
+			t.Fatalf("frame[%d] offset = %d, want %d", i, delivery.offset, offset)
+		}
+		if delivery.envelope.Seq != envelopes[i].Seq {
+			t.Fatalf("frame[%d] seq = %d, want %d", i, delivery.envelope.Seq, envelopes[i].Seq)
+		}
+		offset += int64(len(frames[i]))
+	}
+	if offset != total {
+		t.Fatalf("final offset = %d, want the stream's %d bytes", offset, total)
+	}
+}
+
+// TestDecodeNDJSONFramesMatchesTheStreamGrammar keeps the indexed reader from
+// drifting from DecodeStream: the same malformed transports are refused, with
+// the same error, and a callback error stops delivery.
+func TestDecodeNDJSONFramesMatchesTheStreamGrammar(t *testing.T) {
+	valid := streamGoldenNDJSON(t)
+	for name, input := range map[string][]byte{
+		"blank line":          append([]byte{'\n'}, valid...),
+		"carriage return":     bytes.Replace(valid, []byte{'\n'}, []byte{'\r', '\n'}, 1),
+		"leading whitespace":  append([]byte{' '}, valid...),
+		"trailing whitespace": bytes.Replace(valid, []byte{'\n'}, []byte{' ', '\n'}, 1),
+		"unterminated frame":  bytes.TrimSuffix(valid, []byte{'\n'}),
+		"invalid envelope":    []byte("{}\n"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			called := false
+			err := DecodeNDJSONFrames(bytes.NewReader(input), func([]byte, int64, Envelope) error {
+				called = true
+				return nil
+			})
+			if err == nil {
+				t.Fatal("DecodeNDJSONFrames accepted malformed NDJSON")
+			}
+			if called {
+				t.Fatal("callback ran for malformed first frame")
+			}
+			// The grammar check is the same one DecodeStream runs, so the error
+			// must be indistinguishable from it.
+			streamErr := DecodeStream(bytes.NewReader(input), StreamNDJSON, func(Envelope) error { return nil })
+			if streamErr == nil || streamErr.Error() != err.Error() {
+				t.Fatalf("DecodeNDJSONFrames error = %v, want DecodeStream's %v", err, streamErr)
+			}
+		})
+	}
+
+	if err := DecodeNDJSONFrames(strings.NewReader(""), func([]byte, int64, Envelope) error {
+		t.Fatal("callback ran for empty input")
+		return nil
+	}); err != nil {
+		t.Fatalf("DecodeNDJSONFrames(empty) = %v, want nil", err)
+	}
+
+	sentinel := errors.New("stop")
+	err := DecodeNDJSONFrames(bytes.NewReader(valid), func([]byte, int64, Envelope) error {
+		return sentinel
+	})
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("DecodeNDJSONFrames callback error = %v, want %v", err, sentinel)
+	}
+	if err := DecodeNDJSONFrames(nil, nil); err == nil {
+		t.Fatal("DecodeNDJSONFrames accepted a nil reader and callback")
+	}
+}
+
+func cloneGoldenBytes(frame []byte) []byte {
+	return append([]byte(nil), frame...)
+}
+
 func TestDecodeNDJSONStreamDeliversEnvelopesInOrder(t *testing.T) {
 	envelopes := streamGoldenEnvelopes(t)
 	var stream bytes.Buffer

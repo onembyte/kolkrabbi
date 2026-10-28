@@ -1,12 +1,17 @@
 package bus
 
 import (
+	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"crypto/sha256"
 
 	"github.com/onembyte/kolkrabbi/protocol"
 )
@@ -76,6 +81,145 @@ func BenchmarkPublish(b *testing.B) {
 		}
 		b.ReportMetric(float64(info.Size())/float64(b.N), "spill-bytes/op")
 	})
+}
+
+// fillSpillToJustUnderItsCap publishes ~1 KiB deltas until the spill file sits
+// just under its cap without triggering the retained-window rewrite, so the
+// file a resume actually faces is the largest one the existing cap admits.
+func fillSpillToJustUnderItsCap(tb testing.TB, spillPath string) (frames int, size int64) {
+	tb.Helper()
+	bus, err := New(testSession, Options{SpillPath: spillPath, Clock: fixedClock()})
+	if err != nil {
+		tb.Fatalf("New: %v", err)
+	}
+	defer func() {
+		if err := bus.Close(); err != nil {
+			tb.Fatalf("Close: %v", err)
+		}
+	}()
+	payload := benchDeltaPayload(tb)
+	for {
+		bus.mu.Lock()
+		next := bus.spillBytes + int64(len(payload)) + 200
+		bus.mu.Unlock()
+		if next > bus.maxSpillBytes {
+			break
+		}
+		if _, err := bus.Publish(Event{Turn: testTurn, Type: protocol.EventMessageDelta, Data: payload}); err != nil {
+			tb.Fatalf("Publish: %v", err)
+		}
+		frames++
+	}
+	if err := bus.flushSpill(); err != nil {
+		tb.Fatalf("flushSpill: %v", err)
+	}
+	info, err := os.Stat(spillPath)
+	if err != nil {
+		tb.Fatalf("stat spill: %v", err)
+	}
+	if frames == 0 {
+		tb.Fatal("no frames published")
+	}
+	return frames, info.Size()
+}
+
+// BenchmarkSpillReopen is the O7 measurement: what a resume pays today to open
+// a spill file at the existing cap. New decodes every frame from byte zero to
+// rebuild latest, lastTime and the retained window, so the cost scales with
+// the whole file while the answer it needs is the last window. The hash and
+// tail sub-benchmarks are the design data points, not shipped code: hashing
+// the same bytes is what a digest check of the prefix would cost, and decoding
+// only the last MaxBytes window is what a validated frame index would let the
+// next leaf skip to.
+func BenchmarkSpillReopen(b *testing.B) {
+	spill := filepath.Join(b.TempDir(), "events.ndjson")
+	frames, size := fillSpillToJustUnderItsCap(b, spill)
+	b.Logf("spill file at the cap: %d frames, %d bytes (%.1f MiB)", frames, size, float64(size)/(1<<20))
+	b.ReportMetric(float64(size)/(1<<20), "file-MiB")
+	b.ReportMetric(float64(frames), "frames-total")
+
+	b.Run("decode", func(b *testing.B) {
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			bus, err := New(testSession, Options{SpillPath: spill, Clock: fixedClock()})
+			if err != nil {
+				b.Fatalf("New: %v", err)
+			}
+			if err := bus.Close(); err != nil {
+				b.Fatalf("Close: %v", err)
+			}
+		}
+	})
+
+	b.Run("hash", func(b *testing.B) {
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			f, err := os.Open(spill)
+			if err != nil {
+				b.Fatalf("Open: %v", err)
+			}
+			digest := sha256.New()
+			if _, err := io.Copy(digest, f); err != nil {
+				b.Fatalf("hash: %v", err)
+			}
+			_ = f.Close()
+			if digest.Size() == 0 {
+				b.Fatal("no digest")
+			}
+		}
+	})
+
+	b.Run("tail", func(b *testing.B) {
+		window := int64(DefaultMaxBytes)
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			f, err := os.Open(spill)
+			if err != nil {
+				b.Fatalf("Open: %v", err)
+			}
+			info, err := f.Stat()
+			if err != nil {
+				b.Fatalf("Stat: %v", err)
+			}
+			offset := info.Size() - window
+			if offset < 0 {
+				offset = 0
+			}
+			if _, err := f.Seek(offset, io.SeekStart); err != nil {
+				b.Fatalf("Seek: %v", err)
+			}
+			decoded, err := decodeTailWindow(f)
+			if err != nil {
+				b.Fatalf("decodeTailWindow: %v", err)
+			}
+			_ = f.Close()
+			if decoded == 0 {
+				b.Fatal("the tail window decoded no frames")
+			}
+		}
+	})
+}
+
+// decodeTailWindow decodes the frames that start after the reader's current
+// position, dropping the partial first line a mid-frame seek lands on. It is
+// the shape a validated frame index would let open jump to.
+func decodeTailWindow(r io.Reader) (int, error) {
+	buffered := bufio.NewReader(r)
+	if _, err := buffered.ReadString('\n'); err != nil && err != io.EOF {
+		return 0, err
+	}
+	decoded := 0
+	err := protocol.DecodeStream(buffered, protocol.StreamNDJSON, func(protocol.Envelope) error {
+		decoded++
+		return nil
+	})
+	if err != nil && !errors.Is(err, io.EOF) {
+		return 0, err
+	}
+	return decoded, nil
 }
 
 // BenchmarkPublishTurn is the same cost expressed the way a person feels it:

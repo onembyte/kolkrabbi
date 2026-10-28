@@ -124,6 +124,21 @@ Remaining open leaves: the navigation groups in
 `/plan` menus, and the ordered optimization queue in
 `docs/optimization-resume-audit.md`.
 
+**O7 leaf 1, 2026-10-28 (same Claude Code session): measured and the spill
+frame index/integrity scheme built and validated; read paths unchanged.**
+Reopening a capped spill journal (56,545 frames, 64 MiB) decodes the whole
+file — 0.69 s now, was 1.22 s, measured by `BenchmarkSpillReopen`; hashing
+the file is 26 ms and decoding only the window is 82 ms. Per
+`docs/spill-index-design.md`, the writer now maintains `<spill>.idx` (one
+`seq|offset|length|SHA-256` record per frame) and open reconciles it against
+the decoded frames — any doubt discards and rebuilds it; it can never fail the
+journal. Open and replay still decode the whole file: the tail scan is the
+next leaf and waits on the owner's answer to the design doc's final question
+(hash-check the deep prefix at open, recommended, or verify only at use).
+Do not mark O7 implemented; the baseline pins (corrupt prefix, foreign
+session, torn tail refuse open) and the index's adversarial guarantees live
+in `internal/bus/spillindex_test.go`.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

@@ -187,6 +187,39 @@ the shared full gate is GREEN.
   session in setup. Focused race cli/engine/tui GREEN; full `make check`
   GREEN (evidence below). Release and packaged smoke remain gated on the
   owner; no push, published tags untouched.
+- **O7 leaf 1 — spill reopen measured, frame index/integrity scheme built and
+  validated (2026-10-28, the ordered optimization queue's first leaf;
+  read paths unchanged per the plan's own disposition).**
+  Measurement: `BenchmarkSpillReopen` (internal/bus/bench_test.go) at the
+  existing cap — 56,545 ~1 KiB frames, 64 MiB, Apple M3 — reopening decodes
+  the whole file (1.22 s before, **0.69 s** after: the recovery loop's
+  per-frame `EncodeNDJSON` existed only to learn frame lengths, and the
+  indexed reader supplies the real bytes), one SHA-256 pass over the file
+  costs **26 ms**, decoding only the last 8 MiB window **82 ms**. Scheme
+  (docs/spill-index-design.md): `<spill>.idx` — KSPX header naming the
+  session, then 52-byte records `seq|offset|length|SHA-256(frame incl. LF)`;
+  the writer goroutine appends one record per frame; open reconciles against
+  the frames it just decoded — complete ⇒ untouched (mtime-proven), lagging
+  ⇒ truncated to intact records and extended, absent/torn/garbage/foreign/
+  disagreeing ⇒ rewritten whole; an index ahead of its file is never trusted;
+  rotation rebuilds it with the rewritten window; an index that cannot be
+  maintained never fails the journal; a reader's barrier flushes it too.
+  TDD: protocol reader pinned first (exact bytes/offsets incl. a
+  >buffer frame, error parity with `DecodeStream`, yield-slice isolation) —
+  compile-RED → green; bus index tests runtime-RED → green with their own
+  doc-derived parser (maintained, rebuilt when absent/torn/garbage/foreign,
+  extended when lagging, rebuilt on an edited covered frame or tampered
+  record, rebuilt when the file lost frames the index still describes,
+  rotation-consistent); the baseline is now explicitly pinned — corrupt
+  prefix, foreign session, torn tail each refuse the open, green before and
+  after. Race bus+protocol GREEN; full `make check` exit 0 (2026-10-28):
+  5,273 tests over the floor 4,662, fmt/vet/arch/purity/platforms/lint/
+  budgets green, site 474, surface 25, installer 72, spec 29, release 24 +
+  workflow 41 + verifier 30, smoke 18, plan 110, workflow pins 57.
+  **Not O7 implemented**: open and replay still decode the whole file; the
+  tail scan waits on the owner's answer to the design doc's last question —
+  26 ms hash check of the deep prefix at open (recommended) or verify only
+  at use.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -8845,3 +8845,68 @@ exists ("no OpenRouter API key yet", not "no API key yet").
 Focused race `go test ./internal/cli/ ./internal/engine/ ./internal/tui/
 -count=1 -race` GREEN. Full `make check` exit 0. Release and packaged smoke
 gated on the owner; no push, published tags untouched.
+
+## O7 leaf 1 — spill reopen measured; frame index/integrity scheme built and validated (2026-10-28)
+
+The ordered queue in docs/optimization-resume-audit.md names O7 first. Per the
+plan's own disposition ("keep the current implementation until a validated
+index/integrity design preserves those guarantees"), this leaf measures the
+resume cost and lands the validated scheme with **no read path changed**;
+the tail scan stays a later leaf. Design, format and the guarantee analysis:
+docs/spill-index-design.md.
+
+Measured (BenchmarkSpillReopen, internal/bus/bench_test.go; 56,545 ~1 KiB
+delta frames at the 64 MiB cap, Apple M3): reopening a session decodes the
+whole file — **1.22 s** before the leaf, **0.69 s** after it (the recovery
+loop's per-frame EncodeNDJSON, which existed only to learn frame lengths, is
+gone; the indexed reader hands over the real bytes) — while one SHA-256 pass
+over the same file costs **26 ms** and decoding only the last 8 MiB window
+costs **82 ms**. Those two are the design data points the tail scan targets.
+
+Built: protocol.DecodeNDJSONFrames (protocol/codec.go) — the indexed NDJSON
+reader sharing DecodeStream's exact framing path and error strings, yielding
+frame bytes (LF included, a fresh copy), offset and envelope; the spill frame
+index (internal/bus/spillindex.go, <spill>.idx: KSPX header naming the
+session + 52-byte records seq|offset|length|SHA-256), maintained by the
+writer goroutine after each frame, reconciled at open against the just-
+decoded frames (complete ⇒ untouched, lagging ⇒ truncated to intact records
+and extended, absent/torn/garbage/foreign/disagreeing ⇒ rewritten whole via
+temp+rename; an index ahead of its file is never trusted), rebuilt with the
+window on rotation, and never able to fail the journal — an unwritable index
+drops maintenance and the next open rebuilds. A reader's flushSpill barrier
+now also flushes the index, so "readable from the file" implies "indexed".
+
+TDD trail: protocol tests pinned the reader first (exact bytes/offsets, a
+>buffer frame for the ErrBufferFull path, error parity with DecodeStream,
+mutation-during-yield isolation) — compile-RED to green. The bus index tests
+(internal/bus/spillindex_test.go) were written against the design doc with
+their own format parser and were runtime-RED (no index existed) through:
+maintained across reopen; rebuilt when absent, torn, garbage or foreign;
+extended when lagging (crash lost buffered records); rebuilt when a covered
+frame is edited in place or a record is tampered; rebuilt when the file lost
+frames the index still describes (crash truncated the file); rotation-
+consistent, leaving exactly the spill and its index. Two honest test bugs
+found on the way: the corrupt-prefix pin first corrupted frame 2 while
+checking frame 1 (baseline was fine; the test mis-targeted), and the rotation
+assertion demanded ≤window records where the file legitimately holds the
+window plus frames published since the last rotation — the invariant is
+"index agrees with the file exactly", which the parser asserts. The baseline
+the disposition names is now pinned explicitly: corrupt prefix, foreign
+session and torn tail each refuse the open (green before and after).
+TestSpillFileIsRewrittenFromTheRetainedWindowWhenItPassesItsCap now expects
+the spill plus its index — the one deliberate companion — instead of the
+spill alone.
+
+Guarantees unchanged by construction: open and replay still decode the whole
+file, session identity is checked per decoded frame, cursor expiry still
+refuses instead of skipping, replay returns exactly the on-disk frames. The
+one design decision left to the owner (design doc's last section): does the
+deep prefix get the 26 ms hash check at open — recommended — or is the
+writer's attestation trusted with verification only at use. The tail-scan
+leaf flips open and replay to the index only after that answer.
+
+Focused race `go test ./internal/bus ./protocol -count=1 -race` GREEN. Full
+`make check` exit 0 (2026-10-28): 5,273 tests over the floor 4,662, site 474,
+surface 25, installer 72, spec 29, release 24/41/30, smoke 18, plan 110,
+workflow pins 57. No push, published tags untouched; verification was the
+author's own run — no second agent was active in the tree.

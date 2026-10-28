@@ -236,8 +236,9 @@ func TestSpillFileIsRewrittenFromTheRetainedWindowWhenItPassesItsCap(t *testing.
 		t.Fatalf("Subscribe(%d) error = %v, want ErrCursorExpired", oldest-2, err)
 	}
 
-	// The rewrite leaves no temporary file behind, and the session resumes from
-	// the rewritten file with its sequence intact.
+	// The rewrite leaves the spill and its frame index, and nothing else — no
+	// temporary file, no third artifact. (O7: the index is the one deliberate
+	// companion the journal keeps beside the file.)
 	if err := b.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
 	}
@@ -245,8 +246,18 @@ func TestSpillFileIsRewrittenFromTheRetainedWindowWhenItPassesItsCap(t *testing.
 	if err != nil {
 		t.Fatalf("ReadDir: %v", err)
 	}
-	if len(entries) != 1 || entries[0].Name() != "events.ndjson" {
-		t.Fatalf("spill directory holds %d entries, want the spill file alone", len(entries))
+	wantEntries := map[string]bool{"events.ndjson": true, "events.ndjson.idx": true}
+	if len(entries) != len(wantEntries) {
+		names := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			names = append(names, entry.Name())
+		}
+		t.Fatalf("spill directory holds %v, want exactly the spill and its index", names)
+	}
+	for _, entry := range entries {
+		if !wantEntries[entry.Name()] {
+			t.Fatalf("the rewrite left %q behind", entry.Name())
+		}
 	}
 
 	resumed, err := New(testSession, Options{MaxEvents: window, MaxSpillBytes: capBytes, SpillPath: spillPath, Clock: fixedClock()})

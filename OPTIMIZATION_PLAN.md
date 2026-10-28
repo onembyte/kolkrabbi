@@ -565,7 +565,32 @@ chunk, drop the partial first line, decode the rest.
 
 **Files.** `internal/bus/bus.go:152-180`, `internal/bus/spill_test.go`.
 
-- [ ] O7.1
+- [x] O7.1 — measured and the index/integrity scheme built and validated, 2026-10-28 (below); the tail scan is the remaining step and stays open.
+
+**Result (2026-10-28).** `BenchmarkSpillReopen` puts numbers on the resume cost at
+the existing cap (56,545 frames, 64 MiB, Apple M3): opening the journal decodes
+the whole file — 1.22 s before the leaf, 0.69 s after it, because the recovery
+loop now takes frame bytes from the new indexed reader instead of re-encoding
+every envelope to learn its length — while hashing the same file once costs 26 ms
+and decoding only the last 8 MiB window costs 82 ms. The design, format and
+guarantee analysis live in `docs/spill-index-design.md`. The scheme is now
+maintained and validated everywhere with **no read path changed**: the writer
+appends one 52-byte record per frame (`seq | offset | length | SHA-256`) beside
+the spill file, open reconciles the index against the frames it just decoded
+(complete ⇒ untouched, lagging ⇒ extended, torn/foreign/absent/disagreeing ⇒
+rebuilt; records for bytes the file no longer has are never trusted), rotation
+rebuilds it with the rewritten window, and an index that cannot be maintained
+never fails the journal. Its guarantees are held by adversarial tests in
+`internal/bus/spillindex_test.go` — maintained across reopen, rebuilt when
+missing/torn/garbage/foreign, extended when lagging, rebuilt when a covered
+frame or a record is edited, rebuilt when the file lost frames the index still
+describes, rotation-consistent — plus the first explicit pins of the baseline:
+a corrupt prefix, a foreign session and a torn tail still refuse the open
+(`internal/bus/spill_test.go`, `spillindex_test.go`). The tail scan itself is
+**not** implemented: open and replay still decode the whole file, and flipping
+them to the index waits on the owner's decision the design doc ends with —
+whether the deep prefix gets the 26 ms hash check at open (recommended) or is
+trusted to the writer's attestation and verified only at use.
 
 ### O8 — Discover vendors when it matters, not on every start  ·  P2  ·  **done 2026-09-09**
 

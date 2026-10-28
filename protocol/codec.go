@@ -125,22 +125,72 @@ func DecodeStream(reader io.Reader, format StreamFormat, yield func(Envelope) er
 	}
 }
 
+// DecodeNDJSONFrames reads validated NDJSON frames one at a time and delivers
+// each with the exact bytes the writer wrote and the offset of its first byte,
+// so a journal can index a stream without re-deriving the framing. The frame
+// slice is a fresh copy with the LF terminator included, valid indefinitely;
+// offset+len(frame) is the next frame's offset, and the final offset is the
+// stream's length. The grammar and every error are DecodeStream's, because
+// both readers share one framing path.
+func DecodeNDJSONFrames(reader io.Reader, yield func(frame []byte, offset int64, envelope Envelope) error) error {
+	if reader == nil {
+		return errors.New("protocol: stream reader is nil")
+	}
+	if yield == nil {
+		return errors.New("protocol: stream callback is nil")
+	}
+
+	buffered := bufio.NewReader(reader)
+	var offset int64
+	for {
+		line, done, err := readNDJSONFrame(buffered)
+		if err != nil {
+			return err
+		}
+		if done {
+			return nil
+		}
+		envelope, err := Decode(line)
+		if err != nil {
+			return fmt.Errorf("protocol: decode NDJSON frame: %w", err)
+		}
+		frame := make([]byte, len(line)+1)
+		copy(frame, line)
+		frame[len(line)] = '\n'
+		if err := yield(frame, offset, envelope); err != nil {
+			return err
+		}
+		offset += int64(len(frame))
+	}
+}
+
 func decodeNDJSONEnvelope(reader *bufio.Reader) (Envelope, bool, error) {
-	line, err := readStreamLine(reader, MaxStreamFrameBytes)
-	if errors.Is(err, io.EOF) {
-		return Envelope{}, true, nil
-	}
-	if err != nil {
-		return Envelope{}, false, fmt.Errorf("protocol: read NDJSON frame: %w", err)
-	}
-	if err := validateFrameWhitespace(line); err != nil {
-		return Envelope{}, false, fmt.Errorf("protocol: invalid NDJSON frame: %w", err)
+	line, done, err := readNDJSONFrame(reader)
+	if done || err != nil {
+		return Envelope{}, done, err
 	}
 	envelope, err := Decode(line)
 	if err != nil {
 		return Envelope{}, false, fmt.Errorf("protocol: decode NDJSON frame: %w", err)
 	}
 	return envelope, false, nil
+}
+
+// readNDJSONFrame reads one LF-terminated line and applies the transport
+// framing rules without decoding the envelope, so both stream readers enforce
+// exactly the same grammar.
+func readNDJSONFrame(reader *bufio.Reader) (line []byte, done bool, err error) {
+	line, err = readStreamLine(reader, MaxStreamFrameBytes)
+	if errors.Is(err, io.EOF) {
+		return nil, true, nil
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("protocol: read NDJSON frame: %w", err)
+	}
+	if err := validateFrameWhitespace(line); err != nil {
+		return nil, false, fmt.Errorf("protocol: invalid NDJSON frame: %w", err)
+	}
+	return line, false, nil
 }
 
 func decodeSSEEnvelope(reader *bufio.Reader) (Envelope, bool, error) {
