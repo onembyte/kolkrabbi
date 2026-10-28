@@ -19,6 +19,7 @@ import (
 // and keeps closure and the handle, but a tool the vendor started there never
 // reaches observe, so the journal cannot know it is unfinished.
 func TestRound2ADrainedToolReachesTheObserver(t *testing.T) {
+	t.Parallel()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -71,6 +72,7 @@ func realStart(path string) startLineProcess {
 // exited child (it drops the line and returns nil). Driven through a real
 // process, the same scenario: does the first turn after a re-login answer?
 func TestRound2ExpiredLoginWithARealProcess(t *testing.T) {
+	t.Parallel()
 	path, argv := fakeClaudeScript(t, `IFS= read -r line
 if [ "$n" = "1" ]; then
   printf '%s\n' '{"type":"result","subtype":"error_during_execution","is_error":true,"result":"Invalid API key · Please run /login"}'
@@ -108,6 +110,7 @@ cat > /dev/null
 // the turn fails without resending, and the next turn opens a fresh
 // conversation (no wedge).
 func TestRound2DeadResumeWithARealProcessDoesNotWedge(t *testing.T) {
+	t.Parallel()
 	path, argv := fakeClaudeScript(t, `if [ "$n" = "1" ]; then
   echo "No conversation found with session ID" >&2
   exit 1

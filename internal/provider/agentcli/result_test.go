@@ -7,6 +7,7 @@ import (
 )
 
 func TestCollectBuildsProviderMessageAndMetadata(t *testing.T) {
+	t.Parallel()
 	message, meta, err := Collect([]Event{
 		{Kind: EventInit, Model: "opus"},
 		{Kind: EventMessageDelta, Model: "opus", Text: "hello "},
@@ -24,6 +25,7 @@ func TestCollectBuildsProviderMessageAndMetadata(t *testing.T) {
 }
 
 func TestCollectReturnsTranslatedProviderError(t *testing.T) {
+	t.Parallel()
 	_, _, err := Collect([]Event{{Kind: EventError, Error: "login required"}}, 0)
 	if err == nil || !strings.Contains(err.Error(), "login required") {
 		t.Fatalf("error = %v", err)
@@ -31,6 +33,7 @@ func TestCollectReturnsTranslatedProviderError(t *testing.T) {
 }
 
 func TestCollectCarriesCacheTokens(t *testing.T) {
+	t.Parallel()
 	_, meta, err := Collect([]Event{
 		{Kind: EventMessageCompleted, Text: "done"},
 		{Kind: EventUsage, Model: "opus", InputTokens: 100, OutputTokens: 10,

@@ -8,6 +8,7 @@ import (
 )
 
 func TestObserveProviderEventKeepsTypedBoundaries(t *testing.T) {
+	t.Parallel()
 	pending := make(map[string]string)
 	var got []provider.ProgressEvent
 	observe := func(event provider.ProgressEvent) { got = append(got, event) }
@@ -45,6 +46,7 @@ func TestObserveProviderEventKeepsTypedBoundaries(t *testing.T) {
 }
 
 func TestUnpairedVendorWarningUsesAWarningRecord(t *testing.T) {
+	t.Parallel()
 	var got []provider.ProgressEvent
 	observeProviderEvent(func(event provider.ProgressEvent) { got = append(got, event) }, Event{Kind: EventTool, ToolName: "codex-warning", ToolInput: "metadata unavailable"}, map[string]string{})
 	if len(got) != 1 || got[0].Kind != provider.ProgressWarning || got[0].Input != "metadata unavailable" {

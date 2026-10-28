@@ -10,6 +10,7 @@ import (
 // Every window the vendor reports rides on the reply's Meta, the latest
 // reading per window, so the session can show where the plan stands.
 func TestCollectCarriesThePlanWindows(t *testing.T) {
+	t.Parallel()
 	_, meta, err := Collect([]Event{
 		{Kind: EventLimit, LimitWindow: "seven_day", LimitUtilization: 0.4, LimitResets: 1788220800},
 		{Kind: EventLimit, LimitWindow: "five_hour", LimitUtilization: 0.8, LimitResets: 1788000000},
@@ -31,6 +32,7 @@ func TestCollectCarriesThePlanWindows(t *testing.T) {
 // A plain reading is not a warning: nothing is written into the transcript
 // and no progress step says "plan limit" for it.
 func TestAPlainLimitReadingIsQuiet(t *testing.T) {
+	t.Parallel()
 	var seen []provider.ProgressEvent
 	observe := func(event provider.ProgressEvent) { seen = append(seen, event) }
 	observeProviderEvent(observe, Event{Kind: EventLimit, LimitWindow: "seven_day", LimitUtilization: 0.4}, map[string]string{})

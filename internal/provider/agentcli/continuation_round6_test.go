@@ -16,6 +16,7 @@ import (
 // continuation is refused (delivered, not closed) and never reaches another
 // conversation. What must never happen is a move or a continuable read.
 func TestRound6KillAfterResultWithATrailingFrameNeverMovesTheContinuation(t *testing.T) {
+	t.Parallel()
 	retired, runs := 0, 5
 	for i := 0; i < runs; i++ {
 		path, argv := fakeClaudeScript(t, round4Sid+`IFS= read -r line

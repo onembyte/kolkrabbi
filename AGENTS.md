@@ -230,6 +230,22 @@ globals, helper-mediated writes included, not from remembered names.
 Then the O4 gate (delta-watermark design plus the cli isolation
 decision) with the owner.
 
+**O10.2 part 4, 2026-10-28 (same session): agentcli's clean tests run
+parallel — gates green on the first run.** 158 of 164 tests open with
+`t.Parallel()` across 25 files; the six serial are exactly the direct
+`t.Setenv` PATH vendor-stub tests. The shell lesson applied: the
+hazard set was derived mechanically from the package's production
+globals (zero test writes — all static tables) rather than from
+remembered names. Order-independence proven before the conversion
+(untouched `-shuffle=on` green 21.544 s); pools measured — 157 passing
+clean tests hold 21.11 s vs 0.60 s serial, and the new wall floor is
+`TestRound4CancelledTurnKilledByCloseIsNotRetired` at 10.25 s. Wall
+halved: 22.030 → 11.214 s; `-race -shuffle=on -count=2` green at
+23.777 s; full `make check` GREEN (5,282 tests). No push, published
+tags untouched. Next in O10.2: projectfiles, local, engine,
+checkpoint, keystore, arch — one package per firing, globals-derived
+hazard sets. Then the O4 gate with the owner.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

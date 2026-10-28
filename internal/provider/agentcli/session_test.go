@@ -47,6 +47,7 @@ func (p *fakeLineProcess) Next(context.Context) ([]byte, error) {
 func (p *fakeLineProcess) Close() error { return nil }
 
 func TestClaudeSessionReusesProcessAndStreamsTurn(t *testing.T) {
+	t.Parallel()
 	process := &fakeLineProcess{lines: [][]byte{
 		[]byte(`{"type":"assistant","message":{"model":"opus","content":[{"type":"text","text":"hello"}]}}`),
 		[]byte(`{"type":"result","result":"hello","subtype":"success"}`),
@@ -76,6 +77,7 @@ func TestClaudeSessionReusesProcessAndStreamsTurn(t *testing.T) {
 // tool, so the trail is a record of what happened — streamed live, and counted
 // in the turn's meta — while the final message keeps only the answer text.
 func TestClaudeSessionStreamsTheVendorToolLoopAsATrail(t *testing.T) {
+	t.Parallel()
 	process := &fakeLineProcess{lines: [][]byte{
 		[]byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Read","input":{"path":"README.md"}}]}}`),
 		[]byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"README.md: 12 lines"}]}}`),
@@ -110,6 +112,7 @@ func TestClaudeSessionStreamsTheVendorToolLoopAsATrail(t *testing.T) {
 }
 
 func TestClaudeSessionObservedStreamKeepsProviderToolIdentity(t *testing.T) {
+	t.Parallel()
 	process := &fakeLineProcess{lines: [][]byte{
 		[]byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Read","input":{"path":"README.md"}}]}}`),
 		[]byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"README.md: 12 lines"}]}}`),
@@ -140,6 +143,7 @@ func TestClaudeSessionObservedStreamKeepsProviderToolIdentity(t *testing.T) {
 // A failing tool is still part of the record: the trail marks it as an error
 // and quotes the vendor's complaint.
 func TestClaudeSessionTrailMarksAFailedToolRun(t *testing.T) {
+	t.Parallel()
 	process := &fakeLineProcess{lines: [][]byte{
 		[]byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_2","name":"Bash","input":{"command":"npm test"}}]}}`),
 		[]byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_2","content":"2 tests failed","is_error":true}]}}`),
@@ -168,6 +172,7 @@ func TestClaudeSessionTrailMarksAFailedToolRun(t *testing.T) {
 // A warning surfaces while the turn can still make something of it; a
 // rejection turns the failure that follows into "when can I go again".
 func TestClaudeSessionWarnsThenClassifiesThePlanLimit(t *testing.T) {
+	t.Parallel()
 	process := &fakeLineProcess{lines: [][]byte{
 		[]byte(`{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","rateLimitType":"seven_day","utilization":0.78,"resetsAt":1788220800}}`),
 		[]byte(`{"type":"result","result":"fine","subtype":"success"}`),
@@ -256,6 +261,7 @@ func claudeTurnFrames(text string) [][]byte {
 }
 
 func TestClaudeSessionDoesNotServeAnInterruptedTurnToTheNextOne(t *testing.T) {
+	t.Parallel()
 	process := &stallingLineProcess{
 		lines:   append(claudeTurnFrames("one"), claudeTurnFrames("two")...),
 		stallAt: 1,
@@ -283,6 +289,7 @@ func TestClaudeSessionDoesNotServeAnInterruptedTurnToTheNextOne(t *testing.T) {
 }
 
 func TestClaudeSessionReportsItselfUnusableWhenItCannotResynchronize(t *testing.T) {
+	t.Parallel()
 	// Only the interrupted turn's opening frame is ever available, so the
 	// completion frame that would resynchronize the stream never arrives.
 	process := &stallingLineProcess{lines: claudeTurnFrames("one")[:1], stallAt: 1}
@@ -323,6 +330,7 @@ func TestClaudeSessionReportsItselfUnusableWhenItCannotResynchronize(t *testing.
 // abandoned turn's tokens and cost. B12.11 exists to stop exactly that, and
 // cancellation walked around it.
 func TestAnAbandonedTurnIsAccountedAndDoesNotChargeTheNextOne(t *testing.T) {
+	t.Parallel()
 	process := &stallingLineProcess{
 		stallAt: 1,
 		lines: [][]byte{
@@ -364,6 +372,7 @@ func TestAnAbandonedTurnIsAccountedAndDoesNotChargeTheNextOne(t *testing.T) {
 }
 
 func TestClaudeSessionExplainsAProviderThatExitsMidTurn(t *testing.T) {
+	t.Parallel()
 	session, err := newClaudeSession(context.Background(), "opus", "code", "high", func(context.Context, string, []string) (lineProcess, error) {
 		return &fakeLineProcess{}, nil
 	})
@@ -391,6 +400,7 @@ func TestClaudeSessionExplainsAProviderThatExitsMidTurn(t *testing.T) {
 // running totals for the whole session. Recording them verbatim makes every
 // turn contain all the turns before it, so a cost chart grows quadratically.
 func TestClaudeSessionReportsPerTurnUsageFromCumulativeTotals(t *testing.T) {
+	t.Parallel()
 	process := &fakeLineProcess{lines: [][]byte{
 		[]byte(`{"type":"assistant","message":{"model":"opus","content":[{"type":"text","text":"one"}],"usage":{"input_tokens":100,"output_tokens":10}}}`),
 		[]byte(`{"type":"result","result":"one","subtype":"success","total_cost_usd":0.10,"usage":{"input_tokens":100,"output_tokens":10}}`),
@@ -428,6 +438,7 @@ func TestClaudeSessionReportsPerTurnUsageFromCumulativeTotals(t *testing.T) {
 }
 
 func TestClaudeSessionRebasesWhenTheProviderResetsItsTotals(t *testing.T) {
+	t.Parallel()
 	process := &fakeLineProcess{lines: [][]byte{
 		[]byte(`{"type":"result","result":"one","subtype":"success","total_cost_usd":0.50,"usage":{"input_tokens":500,"output_tokens":50}}`),
 		[]byte(`{"type":"result","result":"two","subtype":"success","total_cost_usd":0.05,"usage":{"input_tokens":40,"output_tokens":4}}`),
@@ -454,6 +465,7 @@ func TestClaudeSessionRebasesWhenTheProviderResetsItsTotals(t *testing.T) {
 }
 
 func TestClaudeSessionDiffsCacheTokensToo(t *testing.T) {
+	t.Parallel()
 	process := &fakeLineProcess{lines: [][]byte{
 		[]byte(`{"type":"result","result":"one","subtype":"success","usage":{"input_tokens":100,"output_tokens":10,"cache_read_input_tokens":1000,"cache_creation_input_tokens":200}}`),
 		[]byte(`{"type":"result","result":"two","subtype":"success","usage":{"input_tokens":150,"output_tokens":15,"cache_read_input_tokens":2500,"cache_creation_input_tokens":200}}`),
@@ -487,6 +499,7 @@ func TestClaudeSessionDiffsCacheTokensToo(t *testing.T) {
 // the reason missing from it. That is the specific way this fails while still
 // looking like it works, so it is asserted rather than left to the next edit.
 func TestClaudeSessionClassifiesAWrappedProviderCause(t *testing.T) {
+	t.Parallel()
 	session := &ClaudeSession{rejectedLimit: Event{
 		Kind:        EventLimit,
 		LimitWindow: "seven_day",

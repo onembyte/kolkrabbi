@@ -8,6 +8,7 @@ import (
 )
 
 func TestRunClaudeStreamsTranslatedEventsAndPromptOnStdin(t *testing.T) {
+	t.Parallel()
 	invocation, err := BuildClaudeInvocation("opus", "code", "high", "say hello")
 	if err != nil {
 		t.Fatal(err)

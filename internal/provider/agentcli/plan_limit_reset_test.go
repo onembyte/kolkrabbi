@@ -42,6 +42,7 @@ func claudeRejection(t *testing.T, resets int64) error {
 // session waits for the reset once instead of re-sending the turn every
 // fifteen minutes into the same wall, and says "reset at", not "retry at".
 func TestAClaudePlanLimitCarriesTheVendorsReset(t *testing.T) {
+	t.Parallel()
 	resets := time.Now().Add(72 * time.Hour).Truncate(time.Second)
 	turnErr := claudeRejection(t, resets.Unix())
 
@@ -77,6 +78,7 @@ func TestAClaudePlanLimitCarriesTheVendorsReset(t *testing.T) {
 // A rejection that names no reset is still the plan's limit; the pause then
 // makes its own estimate, as before.
 func TestAClaudePlanLimitWithoutAResetStaysAnAllowance(t *testing.T) {
+	t.Parallel()
 	limit, ok := provider.Classify(claudeRejection(t, 0))
 	if !ok || limit.Kind != provider.LimitSubscriptionAllowance {
 		t.Fatalf("limit = %+v %v, want a subscription allowance", limit, ok)
@@ -90,6 +92,7 @@ func TestAClaudePlanLimitWithoutAResetStaysAnAllowance(t *testing.T) {
 // is, so whatever the vendor's cause carried is scrubbed here, where the
 // sentence is built, whichever path handed the cause in.
 func TestAPlanLimitsMessageIsScrubbed(t *testing.T) {
+	t.Parallel()
 	session := &ClaudeSession{rejectedLimit: Event{Kind: EventLimit, LimitWindow: "five_hour"}}
 	leaked := "ghp_0123456789abcdefghijklmnopqrstuvwxyz"
 	err := session.classifyLimitFailure(fmt.Errorf("stream ended: %w", &providerError{message: "token " + leaked + " was refused"}))
@@ -109,6 +112,7 @@ func TestAPlanLimitsMessageIsScrubbed(t *testing.T) {
 // account: every other Claude model stays usable, so the cooldown and the
 // pause belong to the model.
 func TestAPlanLimitOnAModelsOwnWindowIsThatModels(t *testing.T) {
+	t.Parallel()
 	for window, want := range map[string]provider.LimitScope{
 		"seven_day_opus":  provider.ScopeModel,
 		"five_hour_fable": provider.ScopeModel,
@@ -130,6 +134,7 @@ func TestAPlanLimitOnAModelsOwnWindowIsThatModels(t *testing.T) {
 // user has resumed (extra usage, a new window), a later turn's unrelated
 // failure is that failure, not the old plan limit with its days-away reset.
 func TestARejectionClassifiesOnlyItsOwnTurn(t *testing.T) {
+	t.Parallel()
 	resets := time.Now().Add(6 * 24 * time.Hour).Unix()
 	process := &fakeLineProcess{lines: [][]byte{
 		[]byte(fmt.Sprintf(`{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","rateLimitType":"seven_day","resetsAt":%d}}`, resets)),

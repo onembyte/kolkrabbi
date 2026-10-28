@@ -36,6 +36,7 @@ func anthropicGateway() []provider.ModelInfo {
 // each newest first; variants out; the vendor's efforts on; every row
 // unverified until a turn says otherwise.
 func TestClaudePreviewGroupsTheGatewayByTheCLIsFamilies(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	catalog, err := ClaudePreviewLister{Gateway: anthropicGateway(), Version: "2.1.258", Now: func() time.Time { return at }}.Discover(context.Background())
 	if err != nil {
@@ -81,6 +82,7 @@ func TestClaudePreviewGroupsTheGatewayByTheCLIsFamilies(t *testing.T) {
 }
 
 func TestClaudePreviewNeedsAGatewayAndAKnownFamily(t *testing.T) {
+	t.Parallel()
 	if _, err := (ClaudePreviewLister{}).Discover(context.Background()); err == nil {
 		t.Fatal("a preview with no gateway succeeded")
 	}
@@ -93,6 +95,7 @@ func TestClaudePreviewNeedsAGatewayAndAKnownFamily(t *testing.T) {
 // Only the vendor's own refusal phrasing retires a model; a network error or
 // a limit must not.
 func TestIsModelRefusalMatchesOnlyTheVendorsPhrasing(t *testing.T) {
+	t.Parallel()
 	for _, refused := range []error{
 		errModelRefused,
 		errors.New("claude exited unsuccessfully: [claude-code:unrecognized_model] {\"model\":\"nope\"}"),

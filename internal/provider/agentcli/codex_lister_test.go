@@ -25,6 +25,7 @@ func codexCatalogFixture(t *testing.T) []byte {
 // hidden ones hidden, not missing; `ultra` arrives without a code change; and
 // `gpt-5.6-pro`, which kolk's own table names, is not there.
 func TestCodexCatalogIsWhatTheVendorListsNotWhatKolkWroteDown(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	catalog, err := ParseCodexModelCatalog(codexCatalogFixture(t), "0.149.1", at)
 	if err != nil {
@@ -63,6 +64,7 @@ func TestCodexCatalogIsWhatTheVendorListsNotWhatKolkWroteDown(t *testing.T) {
 // A vendor that adds a field must not break discovery; a vendor that answers
 // with something else must not be mistaken for "nothing offered".
 func TestCodexCatalogToleratesNewFieldsAndRefusesTheWrongShape(t *testing.T) {
+	t.Parallel()
 	extended := []byte(`{"models":[{"slug":"gpt-7","display_name":"GPT-7","visibility":"list","priority":1,"context_window":1,"supported_reasoning_levels":[{"effort":"low","description":"x","brand_new_field":true}],"another_new_field":{"deep":1}}],"catalog_version":9}`)
 	catalog, err := ParseCodexModelCatalog(extended, "9.9.9", time.Now())
 	if err != nil {
@@ -85,6 +87,7 @@ func TestCodexCatalogToleratesNewFieldsAndRefusesTheWrongShape(t *testing.T) {
 // Discover runs the two vendor commands and records the version; a vendor
 // that will not run is an error with the reason, not an empty success.
 func TestCodexListerRunsTheVendorAndRecordsItsVersion(t *testing.T) {
+	t.Parallel()
 	var asked [][]string
 	lister := CodexLister{
 		Run: func(_ context.Context, args ...string) ([]byte, error) {
@@ -121,6 +124,7 @@ var _ provider.ModelLister = CodexLister{}
 // `KOLK_LIVE_VENDOR=1 go test ./internal/provider/agentcli -run Live -v` is
 // how an owner checks that today's codex still answers `debug models`.
 func TestLiveCodexCatalogAnswers(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("KOLK_LIVE_VENDOR") == "" {
 		t.Skip("set KOLK_LIVE_VENDOR=1 to ask the installed codex")
 	}

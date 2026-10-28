@@ -45,6 +45,7 @@ func translateAll(t *testing.T, lines [][]byte) []Event {
 // warning never reached the user and no rejection was ever recorded, so the
 // plan-limit classification could not fire on a real machine.
 func TestTranslateReplaysTheCapturedPlainStream(t *testing.T) {
+	t.Parallel()
 	events := translateAll(t, claudeFixtureLines(t, "claude-plain.ndjson"))
 
 	var limits []Event
@@ -78,6 +79,7 @@ func TestTranslateReplaysTheCapturedPlainStream(t *testing.T) {
 // flattenToolResult decodes a string and an array of blocks by different paths
 // and only one of them was ever exercised on real bytes.
 func TestTranslateKeepsControlCharactersInToolOutput(t *testing.T) {
+	t.Parallel()
 	events := translateAll(t, claudeFixtureLines(t, "synthetic/control-characters.ndjson"))
 
 	if len(events) != 3 {
@@ -101,6 +103,7 @@ func TestTranslateKeepsControlCharactersInToolOutput(t *testing.T) {
 }
 
 func TestTranslateAllowListsAssistantAndResult(t *testing.T) {
+	t.Parallel()
 	line := []byte(`{"type":"assistant","message":{"model":"claude-opus","content":[{"type":"text","text":"hello"}],"usage":{"input_tokens":2,"output_tokens":4}}}`)
 	events, err := Translate(line)
 	if err != nil {
@@ -113,6 +116,7 @@ func TestTranslateAllowListsAssistantAndResult(t *testing.T) {
 }
 
 func TestTranslateDropsHooksAndAuthFrames(t *testing.T) {
+	t.Parallel()
 	for _, line := range []string{
 		`{"type":"system","subtype":"hook_started","stderr":"sk-ant-secret"}`,
 		`{"type":"auth_status","access_token":"secret"}`,
@@ -128,6 +132,7 @@ func TestTranslateDropsHooksAndAuthFrames(t *testing.T) {
 }
 
 func TestTranslateRedactsDisplayText(t *testing.T) {
+	t.Parallel()
 	events, err := Translate([]byte(`{"type":"assistant","message":{"content":[{"type":"text","text":"token sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789"}]}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -141,6 +146,7 @@ func TestTranslateRedactsDisplayText(t *testing.T) {
 // ran — with string content, array-of-blocks content, an error mark, and a
 // scrub of whatever leaked into the output along the way.
 func TestTranslateProjectsProviderToolResults(t *testing.T) {
+	t.Parallel()
 	t.Run("string content", func(t *testing.T) {
 		events, err := Translate([]byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"README.md: 12 lines"}]}}`))
 		if err != nil {
@@ -184,6 +190,7 @@ func TestTranslateProjectsProviderToolResults(t *testing.T) {
 // Translate can only know the tool's name from the tool_use that preceded it;
 // a user frame's blocks repeat nothing but the id.
 func TestTranslateToolResultsNameOnlyTheId(t *testing.T) {
+	t.Parallel()
 	events, err := Translate([]byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_9","content":"ok"}]}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -197,6 +204,7 @@ func TestTranslateToolResultsNameOnlyTheId(t *testing.T) {
 // carries no news, a warning does, and a rejection is the cause of a failure
 // that arrives one frame later.
 func TestTranslateProjectsRateLimitEvents(t *testing.T) {
+	t.Parallel()
 	// Re-read 2026-09-08 (V38.2): "allowed" is a reading of the window —
 	// how much of it is used — which the status meters show; it is kept as
 	// an event that warns of nothing and pauses nothing.
@@ -247,6 +255,7 @@ func TestTranslateProjectsRateLimitEvents(t *testing.T) {
 // Error subtypes name their prose in errors[] and often have no result field
 // at all; error_max_turns is a truncated answer, not a broken turn.
 func TestTranslateErrorSubtypesUseTheErrorsField(t *testing.T) {
+	t.Parallel()
 	events, err := Translate([]byte(`{"type":"result","subtype":"error_max_turns","errors":["Reached maximum number of turns (8)"],"is_error":true}`))
 	if err != nil {
 		t.Fatal(err)
@@ -262,6 +271,7 @@ func TestTranslateErrorSubtypesUseTheErrorsField(t *testing.T) {
 }
 
 func TestTranslateProjectsProviderToolUseWithoutExecutingIt(t *testing.T) {
+	t.Parallel()
 	events, err := Translate([]byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Read","input":{"path":"README.md"}}]}}`))
 	if err != nil {
 		t.Fatal(err)
@@ -280,6 +290,7 @@ func TestTranslateProjectsProviderToolUseWithoutExecutingIt(t *testing.T) {
 // must not be lost either: the vendor repeats the reason in the tool_result
 // that follows, and that is the record the consumer sees.
 func TestAPermissionDeniedFrameIsToleratedAndItsReasonStillArrives(t *testing.T) {
+	t.Parallel()
 	lines := claudeFixtureLines(t, "claude-permission-denied.ndjson")
 	events := translateAll(t, lines) // a parse failure here is the bug
 	var denied []Event

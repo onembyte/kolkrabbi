@@ -22,6 +22,7 @@ func oneTurn(t *testing.T, backend *ClaudeBackend, text string) (provider.Messag
 // fail with a sentence naming the missing binary, not with a raw exec error
 // that leaves the reader guessing which of two providers went away.
 func TestAMissingVendorCLIIsNamedRatherThanRaw(t *testing.T) {
+	t.Parallel()
 	backend := &ClaudeBackend{start: func(context.Context, string, []string) (lineProcess, error) {
 		return nil, &exec.Error{Name: "claude", Err: exec.ErrNotFound}
 	}}
@@ -46,6 +47,7 @@ func TestAMissingVendorCLIIsNamedRatherThanRaw(t *testing.T) {
 // session must survive it, because signing in again in another terminal and
 // retrying is exactly what the user will do.
 func TestAnExpiredPlanLoginLeavesTheSessionUsable(t *testing.T) {
+	t.Parallel()
 	starts := 0
 	backend := &ClaudeBackend{start: func(context.Context, string, []string) (lineProcess, error) {
 		starts++
@@ -82,6 +84,7 @@ func TestAnExpiredPlanLoginLeavesTheSessionUsable(t *testing.T) {
 // that dies half-way is a different failure from one that never began, and
 // printing the first half twice is worse than the error.
 func TestAHalfStreamedTurnIsNotRetried(t *testing.T) {
+	t.Parallel()
 	starts := 0
 	backend := &ClaudeBackend{start: func(context.Context, string, []string) (lineProcess, error) {
 		starts++

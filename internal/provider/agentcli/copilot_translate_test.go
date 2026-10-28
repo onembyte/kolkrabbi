@@ -33,6 +33,7 @@ func copilotFixtureEvents(t *testing.T, name string) []Event {
 // in model.model_call_success; the terminal `result` carries the session id
 // and exit code; the model the vendor chose is in the events, not the argv.
 func TestTranslateCopilotReadsTheReplyUsageAndSessionFromTheStream(t *testing.T) {
+	t.Parallel()
 	events := copilotFixtureEvents(t, "pong.jsonl")
 	message, meta, err := Collect(events, 0)
 	if err != nil {
@@ -62,6 +63,7 @@ func TestTranslateCopilotReadsTheReplyUsageAndSessionFromTheStream(t *testing.T)
 // input and output, and the final assistant.message is the reply — the
 // earlier one that only carried the tool request is not.
 func TestTranslateCopilotCarriesToolCallsAndTheFinalReply(t *testing.T) {
+	t.Parallel()
 	events := copilotFixtureEvents(t, "tool.jsonl")
 	message, meta, err := Collect(events, 0)
 	if err != nil {
@@ -99,6 +101,7 @@ func TestTranslateCopilotCarriesToolCallsAndTheFinalReply(t *testing.T) {
 // Kolk must not swallow that: the denial is a visible tool error, and the
 // reply is not mistaken for success.
 func TestTranslateCopilotSurfacesADeniedToolInsteadOfSwallowingIt(t *testing.T) {
+	t.Parallel()
 	events := copilotFixtureEvents(t, "denied.jsonl")
 	message, _, err := Collect(events, 0)
 	if err != nil {

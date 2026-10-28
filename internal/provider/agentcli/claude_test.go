@@ -6,6 +6,7 @@ import (
 )
 
 func TestBuildClaudeInvocationKeepsPromptOutOfArgv(t *testing.T) {
+	t.Parallel()
 	invocation, err := BuildClaudeInvocation("opus", "code", "high", "inspect this repository")
 	if err != nil {
 		t.Fatal(err)
@@ -25,6 +26,7 @@ func TestBuildClaudeInvocationKeepsPromptOutOfArgv(t *testing.T) {
 }
 
 func TestBuildClaudeInvocationRejectsEmptyPrompt(t *testing.T) {
+	t.Parallel()
 	if _, err := BuildClaudeInvocation("opus", "code", "high", "  "); err == nil {
 		t.Fatal("empty prompt should be rejected")
 	}

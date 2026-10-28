@@ -13,6 +13,7 @@ import (
 )
 
 func TestNormalizeExecutionOptionsPinsTheNestedWorkspaceAndExplicitSiblingOnly(t *testing.T) {
+	t.Parallel()
 	parent := t.TempDir()
 	nested := filepath.Join(parent, "nested-checkout")
 	sibling := filepath.Join(parent, "sibling-checkout")
@@ -56,6 +57,7 @@ func TestNormalizeExecutionOptionsPinsTheNestedWorkspaceAndExplicitSiblingOnly(t
 }
 
 func TestNormalizeExecutionOptionsRejectsAFileAsWorkspace(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "not-a-directory")
 	if err := os.WriteFile(file, []byte("sentinel"), 0o600); err != nil {
 		t.Fatal(err)
@@ -74,6 +76,7 @@ func TestNormalizeExecutionOptionsRejectsAFileAsWorkspace(t *testing.T) {
 // to start, with the vendor's own error, which is the truthful place for it.
 // It is a claim that kolk does not pay for that check on every turn.
 func TestOptionsAreNormalizedOnceAtConstruction(t *testing.T) {
+	t.Parallel()
 	workspace := t.TempDir()
 	backend, err := NewCodexBackendFromHandleWithOptions("gpt-5.6-sol", "code", "high", "", false,
 		ExecutionOptions{Workspace: workspace})
@@ -107,6 +110,7 @@ func TestOptionsAreNormalizedOnceAtConstruction(t *testing.T) {
 // turn on it must not build the one-shot invocation — it was built and thrown
 // away, envelope validation and all, on every turn of every ordinary session.
 func TestPersistentClaudeTurnBuildsNoInvocation(t *testing.T) {
+	t.Parallel()
 	workspace := t.TempDir()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-fable", "code", "high", "", false,
 		ExecutionOptions{Workspace: workspace, NetworkAccess: true})

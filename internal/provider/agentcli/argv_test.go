@@ -12,6 +12,7 @@ import (
 )
 
 func TestBuildClaudeSessionArgsCarriesTheVendorModelAndEffort(t *testing.T) {
+	t.Parallel()
 	args, err := BuildClaudeSessionArgs("claude-opus", "code", "high", "0b5e0e2a-1111-4222-8333-444455556666", false)
 	if err != nil {
 		t.Fatal(err)
@@ -33,6 +34,7 @@ func TestBuildClaudeSessionArgsCarriesTheVendorModelAndEffort(t *testing.T) {
 }
 
 func TestBuildClaudeSessionArgsWithExecutionOptionsCarriesAdditionalDirectories(t *testing.T) {
+	t.Parallel()
 	workspace := t.TempDir()
 	additional := t.TempDir()
 	args, err := BuildClaudeSessionArgsWithOptions("claude-opus", "agent", "high", "handle", false, ExecutionOptions{
@@ -53,18 +55,21 @@ func TestBuildClaudeSessionArgsWithExecutionOptionsCarriesAdditionalDirectories(
 }
 
 func TestBuildClaudeSessionArgsWithExecutionOptionsRejectsUnverifiedAdditionalDirectory(t *testing.T) {
+	t.Parallel()
 	if _, err := BuildClaudeSessionArgsWithOptions("claude-opus", "agent", "high", "", false, ExecutionOptions{AdditionalDirs: []string{"relative/additional"}}); err == nil {
 		t.Fatal("relative additional directory was accepted")
 	}
 }
 
 func TestBuildClaudeSessionArgsWithExecutionOptionsFailsClosedWhenNetworkIsDisabled(t *testing.T) {
+	t.Parallel()
 	if _, err := BuildClaudeSessionArgsWithOptions("claude-opus", "agent", "high", "", false, ExecutionOptions{Workspace: t.TempDir()}); err == nil || !strings.Contains(err.Error(), "cannot prove network-disabled") {
 		t.Fatalf("network-disabled Claude envelope error = %v, want a fail-closed capability diagnosis", err)
 	}
 }
 
 func TestClaudeBackendStartsInTheDeclaredWorkspace(t *testing.T) {
+	t.Parallel()
 	workspace := t.TempDir()
 	additional := t.TempDir()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "agent", "high", "", false, ExecutionOptions{
@@ -106,6 +111,7 @@ func TestClaudeBackendStartsInTheDeclaredWorkspace(t *testing.T) {
 }
 
 func TestBuildClaudeSessionArgsOmitsAnEmptyModel(t *testing.T) {
+	t.Parallel()
 	args, err := BuildClaudeSessionArgs("", "code", "high", "", false)
 	if err != nil {
 		t.Fatal(err)
@@ -120,6 +126,7 @@ func TestBuildClaudeSessionArgsOmitsAnEmptyModel(t *testing.T) {
 // The vendor warn-and-runs on an unknown --effort value, which would leave the
 // effort dial silently doing nothing: Kolkrabbi refuses instead.
 func TestBuildClaudeSessionArgsRefusesAnUnknownEffort(t *testing.T) {
+	t.Parallel()
 	if _, err := BuildClaudeSessionArgs("opus", "code", "bogus", "", false); err == nil {
 		t.Fatal("an effort level outside the vendor's closed set must be refused")
 	}
@@ -137,6 +144,7 @@ func TestBuildClaudeSessionArgsRefusesAnUnknownEffort(t *testing.T) {
 // because the vendor replays no flag vector on resume and model and effort
 // must be re-passed alongside it every time.
 func TestBuildClaudeSessionArgsResumesWithTheSameModelAndEffort(t *testing.T) {
+	t.Parallel()
 	handle := "0b5e0e2a-1111-4222-8333-444455556666"
 	args, err := BuildClaudeSessionArgs("claude-opus", "code", "high", handle, true)
 	if err != nil {
@@ -159,6 +167,7 @@ func TestBuildClaudeSessionArgsResumesWithTheSameModelAndEffort(t *testing.T) {
 // Mode is structural on this backend: the vendor's own tool loop carries the
 // mode, because kolk runs no tool executor of its own here.
 func TestClaudeModeFlagsShapeTheVendorToolSet(t *testing.T) {
+	t.Parallel()
 	code, err := claudeModeFlags("code", false)
 	if err != nil {
 		t.Fatal(err)
@@ -197,6 +206,7 @@ func TestClaudeModeFlagsShapeTheVendorToolSet(t *testing.T) {
 // day `Task` becomes a default, or the day someone adds a tool to this list
 // without reading why the list exists, this test is what says so.
 func TestTheVendorNeverGetsItsOwnSubagentScheduler(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"", "code", "agent", "chat"} {
 		flags, err := claudeModeFlags(mode, false)
 		if err != nil {
@@ -212,6 +222,7 @@ func TestTheVendorNeverGetsItsOwnSubagentScheduler(t *testing.T) {
 }
 
 func TestClaudeSessionArgsCarryTheModeToolsAndPermission(t *testing.T) {
+	t.Parallel()
 	args, err := BuildClaudeSessionArgs("claude-opus", "chat", "high", "", false)
 	if err != nil {
 		t.Fatal(err)
@@ -232,6 +243,7 @@ func TestClaudeSessionArgsCarryTheModeToolsAndPermission(t *testing.T) {
 // The variadic flags consume every following bare token, so each one gets
 // exactly one comma-separated string and nothing ever rides unshielded.
 func TestClaudeModeAndHandleFlagsNeverExposeBareTokens(t *testing.T) {
+	t.Parallel()
 	args, err := BuildClaudeSessionArgs("claude-opus", "code", "high", "conv-handle", true)
 	if err != nil {
 		t.Fatal(err)
@@ -247,6 +259,7 @@ func TestClaudeModeAndHandleFlagsNeverExposeBareTokens(t *testing.T) {
 }
 
 func TestBuildClaudeSessionArgsMatchesTheOneShotSpine(t *testing.T) {
+	t.Parallel()
 	session, err := BuildClaudeSessionArgs("opus", "code", "high", "0b5e0e2a-1111-4222-8333-444455556666", false)
 	if err != nil {
 		t.Fatal(err)
@@ -273,6 +286,7 @@ func TestBuildClaudeSessionArgsMatchesTheOneShotSpine(t *testing.T) {
 }
 
 func TestClaudeVendorModelMapsCatalogNamesAndPassesFullIDsThrough(t *testing.T) {
+	t.Parallel()
 	for in, want := range map[string]string{
 		"claude-sonnet": "sonnet",
 		"claude-opus":   "opus",
@@ -287,6 +301,7 @@ func TestClaudeVendorModelMapsCatalogNamesAndPassesFullIDsThrough(t *testing.T) 
 }
 
 func TestClaudeEffortValidAcceptsTheVendorSet(t *testing.T) {
+	t.Parallel()
 	for _, level := range []string{"low", "medium", "high", "xhigh", "max", "", "High"} {
 		if !ClaudeEffortValid(level) {
 			t.Fatalf("%q is in the vendor's set but reported invalid", level)
@@ -303,6 +318,7 @@ func TestClaudeEffortValidAcceptsTheVendorSet(t *testing.T) {
 // backend was built for, not whatever the first turn happens to call a model:
 // a stream-json process cannot take a new argv later.
 func TestClaudeBackendSessionSpawnsWithItsConstructedModel(t *testing.T) {
+	t.Parallel()
 	var spawned []string
 	backend, err0 := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err0 != nil {
@@ -327,6 +343,7 @@ func TestClaudeBackendSessionSpawnsWithItsConstructedModel(t *testing.T) {
 
 // StreamChat with a fake process that answers one turn normally.
 func TestClaudeBackendHappyPathEndsCleanlyWithConstructedModel(t *testing.T) {
+	t.Parallel()
 	process := &fakeLineProcess{lines: claudeTurnFrames("hello")}
 	backend, err0 := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err0 != nil {
@@ -345,6 +362,7 @@ func TestClaudeBackendHappyPathEndsCleanlyWithConstructedModel(t *testing.T) {
 }
 
 func TestNewVendorHandleIsAWellFormedUUID(t *testing.T) {
+	t.Parallel()
 	handle := NewVendorHandle()
 	parts := strings.Split(handle, "-")
 	if len(parts) != 5 || len(parts[0]) != 8 || len(parts[1]) != 4 || len(parts[2]) != 4 || len(parts[3]) != 4 || len(parts[4]) != 12 {
@@ -359,6 +377,7 @@ func TestNewVendorHandleIsAWellFormedUUID(t *testing.T) {
 // every later process resumes that same conversation — otherwise each spawned
 // `claude` child would walk into its own empty history.
 func TestClaudeBackendMintsTheHandleOnceAndResumesEverAfter(t *testing.T) {
+	t.Parallel()
 	spawned := [][]string{}
 	backend, err0 := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err0 != nil {
@@ -404,6 +423,7 @@ func TestClaudeBackendMintsTheHandleOnceAndResumesEverAfter(t *testing.T) {
 // The vendor's own confirmation of the conversation id is the ground truth the
 // session file stores, so a later Kolkrabbi process can --resume it.
 func TestClaudeBackendReportsTheVendorConfirmedHandle(t *testing.T) {
+	t.Parallel()
 	minted := &ClaudeBackend{handle: "kolk-minted"}
 	if minted.ProviderHandle() == "" || minted.ProviderHandleConfirmed() {
 		t.Fatal("a locally minted Claude handle was treated as vendor-confirmed")
@@ -437,6 +457,7 @@ func TestClaudeBackendReportsTheVendorConfirmedHandle(t *testing.T) {
 // prompt that never arrived stays on the same handle, the turn fails, and the
 // next turn opens a fresh conversation.
 func TestClaudeBackendForgetsAStoredHandleThatResumesDead(t *testing.T) {
+	t.Parallel()
 	spawned := [][]string{}
 	backend, err0 := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "handle-the-vendor-forgot", true, ExecutionOptions{})
 	if err0 != nil {
@@ -471,6 +492,7 @@ func TestClaudeBackendForgetsAStoredHandleThatResumesDead(t *testing.T) {
 // it, so the prompt is not sent again in that turn. Its handle still goes: the
 // next turn opens a fresh conversation rather than resuming the dead one.
 func TestClaudeBackendForgetsADeadResumeWithoutResendingItsPrompt(t *testing.T) {
+	t.Parallel()
 	spawned := [][]string{}
 	backend, err0 := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "handle-the-vendor-forgot", true, ExecutionOptions{})
 	if err0 != nil {
@@ -503,6 +525,7 @@ func TestClaudeBackendForgetsADeadResumeWithoutResendingItsPrompt(t *testing.T) 
 // it dies in a later turn that turn is unfinished, not the handle dead: the
 // next turn goes on resuming it.
 func TestClaudeBackendKeepsAResumedConversationThatAnsweredBefore(t *testing.T) {
+	t.Parallel()
 	spawned := [][]string{}
 	backend, err0 := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "handle-alive", true, ExecutionOptions{})
 	if err0 != nil {
@@ -538,6 +561,7 @@ func TestClaudeBackendKeepsAResumedConversationThatAnsweredBefore(t *testing.T) 
 // without a word: that resume is dead, so its handle goes and the next turn
 // opens a fresh conversation, although the first process had answered.
 func TestClaudeBackendJudgesADeadResumeOnTheProcessThatFailed(t *testing.T) {
+	t.Parallel()
 	spawned := [][]string{}
 	backend, err0 := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err0 != nil {
@@ -575,6 +599,7 @@ func TestClaudeBackendJudgesADeadResumeOnTheProcessThatFailed(t *testing.T) {
 // `max` is the vendor's `max`, and the vendor's `xhigh` is accepted as an
 // input alias but never sent as something else.
 func TestMaxEffortReachesClaudeAsMaxOnFable(t *testing.T) {
+	t.Parallel()
 	args, err := BuildClaudeSessionArgs("claude-fable", "code", "max", "", false)
 	if err != nil {
 		t.Fatal(err)
@@ -598,6 +623,7 @@ func TestMaxEffortReachesClaudeAsMaxOnFable(t *testing.T) {
 // child that could edit files and run nothing. The spelling matters too: the
 // mode flag, never --dangerously-skip-permissions, so a debug log names it.
 func TestFullAutoReachesAClaudeChildAsBypassPermissions(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		mode   string
 		bypass bool

@@ -11,6 +11,7 @@ import (
 )
 
 func TestPromptFromMessagesPreservesConversationRoles(t *testing.T) {
+	t.Parallel()
 	got, err := promptFromMessages([]provider.Message{
 		{Role: "system", Content: "be concise"},
 		{Role: "user", Content: "hello"},
@@ -28,6 +29,7 @@ func TestPromptFromMessagesPreservesConversationRoles(t *testing.T) {
 // the vendor owns tool execution, and its argv takes names, not JSON Schema.
 // They must neither error the turn nor reach the process.
 func TestClaudeBackendIgnoresEngineToolSchemas(t *testing.T) {
+	t.Parallel()
 	backend := ClaudeBackend{
 		start: func(context.Context, string, []string) (lineProcess, error) {
 			return &fakeLineProcess{lines: claudeTurnFrames("hello")}, nil
@@ -60,6 +62,7 @@ func killedMidTurn(text string) *fakeLineProcess {
 }
 
 func TestAHardExitRetiresTheVendorConversation(t *testing.T) {
+	t.Parallel()
 	var argvs [][]string
 	backend := ClaudeBackend{
 		Model: "opus", Mode: "code", Effort: "high",
@@ -98,6 +101,7 @@ func TestAHardExitRetiresTheVendorConversation(t *testing.T) {
 // is intact — promptFromMessages replays it every turn — so the message says
 // what actually changed rather than raising an alarm about data loss.
 func TestARetiredConversationIsAnnounced(t *testing.T) {
+	t.Parallel()
 	backend := ClaudeBackend{
 		Model: "opus", Mode: "code", Effort: "high",
 		start: func(context.Context, string, []string) (lineProcess, error) {
@@ -124,6 +128,7 @@ func TestARetiredConversationIsAnnounced(t *testing.T) {
 // noise attached to the thing they deliberately did, and it would appear on
 // every single cancellation.
 func TestAUserCancelledTurnRetiresQuietly(t *testing.T) {
+	t.Parallel()
 	backend := ClaudeBackend{
 		Model: "opus", Mode: "code", Effort: "high",
 		start: func(context.Context, string, []string) (lineProcess, error) {
@@ -144,6 +149,7 @@ func TestAUserCancelledTurnRetiresQuietly(t *testing.T) {
 }
 
 func TestClaudeBackendStreamsTextThroughEngineCallback(t *testing.T) {
+	t.Parallel()
 	backend := ClaudeBackend{
 		run: func(_ context.Context, executable string, _ []string, stdin io.Reader, onLine func([]byte) error) error {
 			if executable != "claude" {
@@ -166,6 +172,7 @@ func TestClaudeBackendStreamsTextThroughEngineCallback(t *testing.T) {
 }
 
 func TestClaudeBackendObservedOneShotKeepsProviderToolIdentity(t *testing.T) {
+	t.Parallel()
 	backend := ClaudeBackend{
 		run: func(_ context.Context, _ string, _ []string, _ io.Reader, onLine func([]byte) error) error {
 			for _, line := range [][]byte{
@@ -194,6 +201,7 @@ func TestClaudeBackendObservedOneShotKeepsProviderToolIdentity(t *testing.T) {
 }
 
 func TestClaudeBackendReusesPersistentSession(t *testing.T) {
+	t.Parallel()
 	process := &fakeLineProcess{lines: [][]byte{
 		[]byte(`{"type":"assistant","message":{"model":"opus","content":[{"type":"text","text":"one"}]}}`),
 		[]byte(`{"type":"result","result":"one","subtype":"success"}`),
@@ -226,6 +234,7 @@ func TestClaudeBackendReusesPersistentSession(t *testing.T) {
 // whichever turn happened to start it. Binding it to a turn context means the
 // first Ctrl+C kills Claude for the rest of the session.
 func TestClaudeBackendSessionOutlivesOneTurnContext(t *testing.T) {
+	t.Parallel()
 	turn := func(text string) [][]byte {
 		return [][]byte{
 			[]byte(`{"type":"assistant","message":{"model":"opus","content":[{"type":"text","text":"` + text + `"}]}}`),
@@ -269,6 +278,7 @@ func TestClaudeBackendSessionOutlivesOneTurnContext(t *testing.T) {
 // of the Kolkrabbi session: the backend replaces the process and the next turn
 // works normally.
 func TestClaudeBackendReplacesAnUnusableSession(t *testing.T) {
+	t.Parallel()
 	starts := 0
 	backend := &ClaudeBackend{start: func(context.Context, string, []string) (lineProcess, error) {
 		starts++

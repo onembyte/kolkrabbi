@@ -9,6 +9,7 @@ import (
 )
 
 func TestClaudePreviewExposesEachVersionWithoutChangingFamilyAliases(t *testing.T) {
+	t.Parallel()
 	gateway := []provider.ModelInfo{
 		{ID: "anthropic/claude-opus-5", Name: "Claude Opus 5", ContextLength: 200000},
 		{ID: "anthropic/claude-opus-5.5", Name: "Claude Opus 5.5", ContextLength: 1000000},
@@ -49,6 +50,7 @@ func TestClaudePreviewExposesEachVersionWithoutChangingFamilyAliases(t *testing.
 }
 
 func TestClaudePinnedVersionsAreDiscoveredNotSeededAndDeduplicated(t *testing.T) {
+	t.Parallel()
 	catalog, err := (ClaudePreviewLister{Gateway: []provider.ModelInfo{
 		{ID: "anthropic/claude-opus-12.9", ContextLength: 900000},
 		{ID: "anthropic/claude-opus-12.9", ContextLength: 900000},

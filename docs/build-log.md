@@ -9228,3 +9228,46 @@ verification was the author's own run — no second agent was active in
 the tree. Next in O10.2: agentcli, projectfiles, local, engine,
 checkpoint, keystore, arch, one package per firing; then the O4 gate
 with the owner.
+
+## O10.2 part 4 — agentcli converted: the hazard set derived from the globals, gates green first run (2026-10-28)
+
+agentcli was the shell lesson's first beneficiary: instead of naming
+hazard globals from memory, the classifier's write regex was derived
+from the package's own production globals — every package-level var
+enumerated (claudeFamilies, the two family regexps, the effort and
+model tables, codexCatalogArgs, codexRungs, providerNetworkSwitch, the
+error sentinels) and any direct or element-wise write to one tainting.
+The sweep found zero test writes — agentcli's globals are static
+read-only tables — so the regex is belt-and-braces, and the live hazard
+surface is the standing classes alone: the six serial tests are exactly
+the direct `t.Setenv("PATH", …)` vendor-stub tests, which self-protect
+(`t.Setenv` panics under `t.Parallel`) and which the full helper
+closure caught without exception.
+
+Order-independence was proven before the conversion: untouched
+`-shuffle=on` green at 21.544 s against the 22.030 s plain baseline.
+The clean pool is 158 of 164 tests; 158 inserts went in across 25
+files (the twenty-sixth is benchmarks only), diff-matched 1:1 against
+the clean list with 0 missing and 0 extra, and every test file is
+untagged, so no platform-vet work was needed. The one load question
+was checked by hand rather than left to the gates: round4's 100 ms
+leak window lives inside a serial test (parallel load never touches
+it), and the 500 ms parked-reader window — clean, with its O10.1
+causal chain — held green through both gate runs.
+
+Measured pools: the 157 passing clean tests hold 21.11 s (the one
+remaining clean-classified test, TestLiveCodexCatalogAnswers, skips
+at 0.00 s without the real codex binary), against the serial pool's
+0.60 s. The wall's new floor is a single test —
+TestRound4CancelledTurnKilledByCloseIsNotRetired at 10.25 s of
+deliberate close-grace walking — and the converted plain run halved
+the wall: 22.030 → 11.214 s.
+
+Gates, green on the first run — no race, no flake: plain exit 0 at
+11.214 s; `-race -shuffle=on -count=2` exit 0 at 23.777 s; full
+`make check` exit 0 (2026-10-28): 5,282 tests over the floor 4,662,
+plan 110, workflow pins 57. No push, published tags untouched;
+verification was the author's own run — no second agent was active in
+the tree. Next in O10.2: projectfiles, then local, engine, checkpoint,
+keystore, arch, one package per firing; then the O4 gate with the
+owner.

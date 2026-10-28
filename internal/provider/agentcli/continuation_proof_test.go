@@ -18,6 +18,7 @@ import (
 // and say when the vendor itself closed a turn. Claude and codex can also
 // prove a turn's prompt never reached a process; Copilot cannot.
 func TestEachAdapterSaysWhatItCanProve(t *testing.T) {
+	t.Parallel()
 	claude, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -59,6 +60,7 @@ var claudeToolThenDeath = [][]byte{
 // it was never closed, whatever became of the process. An ordinary exit
 // keeps the conversation confirmed; a kill retires the handle.
 func TestADeliveredClaudeTurnIsNeverProvenUnstarted(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name          string
 		hard          bool
@@ -87,6 +89,7 @@ func TestADeliveredClaudeTurnIsNeverProvenUnstarted(t *testing.T) {
 
 // Claude's result frame closes its turn, even a limit's or an error's.
 func TestClaudesResultFrameClosesTheTurn(t *testing.T) {
+	t.Parallel()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -107,6 +110,7 @@ func TestClaudesResultFrameClosesTheTurn(t *testing.T) {
 // A turn whose process could not start never reached the vendor, and that is
 // provable.
 func TestAClaudeTurnWithNoProcessIsProvenUnstarted(t *testing.T) {
+	t.Parallel()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -127,6 +131,7 @@ func TestAClaudeTurnWithNoProcessIsProvenUnstarted(t *testing.T) {
 // that nothing happened. A delivered prompt the vendor acted on is not
 // retried with the same prompt.
 func TestClaudeDoesNotResendAPromptTheVendorTookUp(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name   string
 		handle string
@@ -159,6 +164,7 @@ func TestClaudeDoesNotResendAPromptTheVendorTookUp(t *testing.T) {
 // can be repeated, and that retry is what makes an expired login cost one
 // turn instead of two.
 func TestClaudeRetriesATurnWhosePromptNeverArrived(t *testing.T) {
+	t.Parallel()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -236,6 +242,7 @@ func (*lostOutputProcess) HardExit() bool { return false }
 // non-delivery: the process may have acted and lost its stdout. The prompt is
 // not sent again, and the turn is not proven unstarted.
 func TestADeliveredClaudePromptWithLostOutputIsUncertain(t *testing.T) {
+	t.Parallel()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -259,6 +266,7 @@ func TestADeliveredClaudePromptWithLostOutputIsUncertain(t *testing.T) {
 // still belong to the turn: its conversation is confirmed, the vendor's result
 // closed it, and it was not unstarted.
 func TestWhatTheDrainReadsStillCountsForTheTurn(t *testing.T) {
+	t.Parallel()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -280,6 +288,7 @@ func TestWhatTheDrainReadsStillCountsForTheTurn(t *testing.T) {
 // and lose its stdout: once it ran, the turn is not proven unstarted. Codex
 // closes a turn with turn.completed or turn.failed, and only then.
 func TestCodexProvesAndClosesTurnsOnlyFromWhatItSaw(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name       string
 		lines      []string
@@ -320,6 +329,7 @@ func TestCodexProvesAndClosesTurnsOnlyFromWhatItSaw(t *testing.T) {
 // Copilot's result frame, the only one that names its session, closes the
 // turn; without it the turn is open.
 func TestCopilotClosesATurnOnlyWithItsResultFrame(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name  string
 		lines []string
@@ -352,6 +362,7 @@ func TestCopilotClosesATurnOnlyWithItsResultFrame(t *testing.T) {
 // Claude's one-shot path, with no persistent process, closes its turn on
 // the result frame too, and only then.
 func TestClaudesOneShotTurnClosesOnItsResultFrame(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name  string
 		lines []string
@@ -388,6 +399,7 @@ func TestClaudesOneShotTurnClosesOnItsResultFrame(t *testing.T) {
 // Found as a surviving mutant by the round-2 verifier. Every turn starts
 // with nothing proven: a turn closed before is no proof about the next.
 func TestEveryClaudeTurnStartsUnclosed(t *testing.T) {
+	t.Parallel()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -425,6 +437,7 @@ func (sendFailingProcess) HardExit() bool                       { return false }
 // A process without Queue that fails the write never took the prompt: the
 // session is done for, and the turn is tried once more on a new one.
 func TestAFailedWriteWithoutQueueIsRetriedOnANewProcess(t *testing.T) {
+	t.Parallel()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -463,6 +476,7 @@ func TestClaudesOneShotTurnWithNoBinaryIsProvenUnstarted(t *testing.T) {
 // A turn whose prompt cannot even be built sends nothing; it does not carry
 // the facts of the turn before it.
 func TestATurnThatSendsNothingStartsWithNothingProven(t *testing.T) {
+	t.Parallel()
 	claude, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -503,6 +517,7 @@ func TestATurnThatSendsNothingStartsWithNothingProven(t *testing.T) {
 // Found as a surviving mutant by the round-4 verifier. Copilot's turns start
 // unclosed too: one closed before is no proof about the next.
 func TestEveryCopilotTurnStartsUnclosed(t *testing.T) {
+	t.Parallel()
 	backend, err := NewCopilotBackendWithOptions("gpt-5", "code", "high", "", ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -555,6 +570,7 @@ func (p *drainOnlyProcess) Next(ctx context.Context) ([]byte, error) {
 // whose only answer reached the drain after a cancellation did answer: its
 // conversation is alive, and the next turn goes on resuming it.
 func TestAnAnswerOnlyTheDrainSawIsNotADeadResume(t *testing.T) {
+	t.Parallel()
 	spawned := [][]string{}
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "handle-alive", true, ExecutionOptions{})
 	if err != nil {
@@ -586,6 +602,7 @@ func TestAnAnswerOnlyTheDrainSawIsNotADeadResume(t *testing.T) {
 // A new kolk session on the same backend leaves the old session's
 // conversation: the process ends, and the next turn opens a new one.
 func TestClaudeForgetsItsConversationWhenAsked(t *testing.T) {
+	t.Parallel()
 	spawned := [][]string{}
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "old-session-h", true, ExecutionOptions{})
 	if err != nil {
@@ -617,6 +634,7 @@ func TestClaudeForgetsItsConversationWhenAsked(t *testing.T) {
 }
 
 func TestCodexAndCopilotForgetTheirConversationsWhenAsked(t *testing.T) {
+	t.Parallel()
 	codex, err := NewCodexBackendFromHandleWithOptions("gpt-5.6-sol", "code", "", "th-old", true, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)

@@ -50,6 +50,7 @@ done
 // backend must still report H-saved as confirmed and the turn as delivered
 // and closed.
 func TestRound4IdleResumedExitKeepsHandle(t *testing.T) {
+	t.Parallel()
 	path, argv := fakeClaudeScript(t, round4Sid+`IFS= read -r line
 printf '%s\n' "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"opus\",\"session_id\":\"$sid\"}"
 printf '%s\n' "{\"type\":\"result\",\"result\":\"ok $n\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
@@ -81,6 +82,7 @@ cat > /dev/null
 // P-A2 (rebuild of N1, killed idle). The process (itself opened with
 // --resume) is SIGKILLed between turns. Spawn 2 must resume H-saved.
 func TestRound4IdleResumedKilledKeepsHandle(t *testing.T) {
+	t.Parallel()
 	path, argv := fakeClaudeScript(t, round4Sid+`IFS= read -r line
 printf '%s\n' "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"opus\",\"session_id\":\"$sid\"}"
 printf '%s\n' "{\"type\":\"result\",\"result\":\"ok $n\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
@@ -112,6 +114,7 @@ cat > /dev/null
 // replacement cannot be started (binary gone). Nothing was delivered, the
 // handle and its confirmation are unchanged.
 func TestRound4ReplacementCannotStartKeepsHandle(t *testing.T) {
+	t.Parallel()
 	path, _ := fakeClaudeScript(t, round4Sid+`IFS= read -r line
 printf '%s\n' "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"opus\",\"session_id\":\"$sid\"}"
 printf '%s\n' "{\"type\":\"result\",\"result\":\"ok\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
@@ -214,6 +217,7 @@ func TestRound4ClaudeOneShotProofs(t *testing.T) {
 // killed delivered turn is retired, because the vendor continues an
 // unfinished turn on the next --resume. Does that hold for the replacement?
 func TestRound4ReplacementKilledMidTurnRetiresHandle(t *testing.T) {
+	t.Parallel()
 	bin := t.TempDir()
 	side := filepath.Join(bin, "side.log")
 	path, argv := fakeClaudeScript(t, round4Sid+`IFS= read -r line
@@ -256,6 +260,7 @@ cat > /dev/null
 
 // P-A5 control: the same kill on the first (non-retry) process retires it.
 func TestRound4FirstProcessKilledMidTurnRetiresHandle(t *testing.T) {
+	t.Parallel()
 	path, argv := fakeClaudeScript(t, round4Sid+`IFS= read -r line
 printf '%s\n' "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"opus\",\"session_id\":\"$sid\"}"
 if [ "$n" = "1" ]; then
@@ -286,6 +291,7 @@ cat > /dev/null
 // name, which is what the journal and the session file record. When the
 // process exits idle, the retry respawns with b.handle instead.
 func TestRound4RetryUsesTheVendorsOwnName(t *testing.T) {
+	t.Parallel()
 	path, argv := fakeClaudeScript(t, `IFS= read -r line
 printf '%s\n' '{"type":"system","subtype":"init","model":"opus","session_id":"H-vendor"}'
 printf '%s\n' '{"type":"result","result":"ok","subtype":"success","session_id":"H-vendor"}'
@@ -346,6 +352,7 @@ printf '%s\n' '{"type":"result","sessionId":"cp-1","exitCode":0}'
 // counts as delivered (conservative), the handle is retired, and the next
 // turn is fresh (no wedge).
 func TestRound4DeadResumeAfterQueue(t *testing.T) {
+	t.Parallel()
 	path, argv := fakeClaudeScript(t, `if [ "$n" = "1" ]; then
   IFS= read -r line
   echo "No conversation found with session ID" >&2
@@ -377,6 +384,7 @@ cat > /dev/null
 // was judged before the kill, so the next turn resumes the conversation whose
 // turn was left unfinished.
 func TestRound4CancelledTurnKilledByCloseIsNotRetired(t *testing.T) {
+	t.Parallel()
 	bin := t.TempDir()
 	side := filepath.Join(bin, "side.log")
 	path, argv := fakeClaudeScript(t, round4Sid+`IFS= read -r line
@@ -416,6 +424,7 @@ cat > /dev/null
 // the turn (e.g. a plan limit): the adapter retires the conversation although
 // the vendor closed the turn, so the closed turn cannot be continued.
 func TestRound4KillAfterResultFrameRetiresAClosedTurn(t *testing.T) {
+	t.Parallel()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "H-saved", true, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -437,6 +446,7 @@ func TestRound4KillAfterResultFrameRetiresAClosedTurn(t *testing.T) {
 // second runs a tool and the process exits before its result. The second
 // turn must read open, whatever the first one said.
 func TestRound4SecondTurnOnTheSameProcessIsNotClosedByTheFirst(t *testing.T) {
+	t.Parallel()
 	path, _ := fakeClaudeScript(t, round4Sid+`IFS= read -r line
 printf '%s\n' "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"opus\",\"session_id\":\"$sid\"}"
 printf '%s\n' "{\"type\":\"result\",\"result\":\"one\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
@@ -470,6 +480,7 @@ exit 3
 // That is safe. What must never happen is the continuation reaching another
 // conversation.
 func TestRound4TrailingFrameAfterResultNeverMovesTheContinuation(t *testing.T) {
+	t.Parallel()
 	path, argv := fakeClaudeScript(t, round4Sid+`IFS= read -r line
 printf '%s\n' "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"opus\",\"session_id\":\"$sid\"}"
 printf '%s\n' "{\"type\":\"result\",\"result\":\"ok $n\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
@@ -505,6 +516,7 @@ cat > /dev/null
 // P-A13 (kills V4). The process exited idle; the next turn is cancelled
 // before it is sent. No replacement may be spawned and handed the prompt.
 func TestRound4CancelledTurnIsNotRetriedOnAFreshProcess(t *testing.T) {
+	t.Parallel()
 	path, argv := fakeClaudeScript(t, round4Sid+`IFS= read -r line
 printf '%s\n' "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"opus\",\"session_id\":\"$sid\"}"
 printf '%s\n' "{\"type\":\"result\",\"result\":\"ok $n\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"

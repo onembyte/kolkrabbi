@@ -384,6 +384,25 @@ the shared full gate is GREEN.
   workflow pins 57. No push, published tags untouched; verification
   was the author's own run — no second agent active.
 
+- **O10.2 part 4 — agentcli converted; the shell lesson applied and the
+  gates green on the first run (2026-10-28, same session).** Hazard set
+  derived mechanically from the package's production globals (zero test
+  writes — all static tables); the six serial tests are exactly the
+  direct t.Setenv PATH vendor-stub tests, caught by the full helper
+  closure. Order-independence proven first: untouched -shuffle=on
+  green 21.544 s vs 22.030 s plain baseline. 158 of 164 clean; 158
+  inserts across 25 files, diff-matched 1:1 (0 missing, 0 extra), every
+  file untagged. The 100 ms leak window sits in a serial test; the
+  500 ms parked-reader window (clean, O10.1 causal chain) held green
+  through both gate runs. Pools: 157 passing clean tests hold 21.11 s
+  (TestLiveCodexCatalogAnswers skips without the real codex binary)
+  vs 0.60 s serial; the new floor is TestRound4CancelledTurnKilledBy-
+  CloseIsNotRetired at 10.25 s. Wall halved: 22.030 → 11.214 s. Gates
+  green first run: plain 11.214 s; -race -shuffle=on -count=2 23.777 s;
+  full make check exit 0: 5,282 tests, floor 4,662, plan 110, workflow
+  pins 57. No push, published tags untouched; verification was the
+  author's own run — no second agent active.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

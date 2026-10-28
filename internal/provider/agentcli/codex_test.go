@@ -51,6 +51,7 @@ func translateCodexAll(t *testing.T, lines [][]byte) []Event {
 // turn's usage lands where the dashboard reads it, and turn.completed says
 // codex closed the turn.
 func TestTranslateCodexProjectsTheCapturedPlainStream(t *testing.T) {
+	t.Parallel()
 	events := translateCodexAll(t, codexFixtureLines(t, "codex-plain.jsonl"))
 
 	if len(events) != 5 {
@@ -81,6 +82,7 @@ func TestTranslateCodexProjectsTheCapturedPlainStream(t *testing.T) {
 // none of it — the events are a record, with the announcement paired to its
 // outcome by the item id.
 func TestTranslateCodexStreamsTheVendorToolLoop(t *testing.T) {
+	t.Parallel()
 	events := translateCodexAll(t, codexFixtureLines(t, "codex-tool-use.jsonl"))
 
 	var runs, outcomes, announcements int
@@ -153,6 +155,7 @@ func TestTranslateCodexStreamsTheVendorToolLoop(t *testing.T) {
 // is the real cause; and the vendor's JSON-encoded error is unwrapped to the
 // sentence a person can read.
 func TestTranslateCodexReadsTheVendorFailureUnderItsWrap(t *testing.T) {
+	t.Parallel()
 	lines := codexFixtureLines(t, "codex-error.jsonl")
 	var events []Event
 	var sawWarning bool
@@ -194,6 +197,7 @@ func TestTranslateCodexReadsTheVendorFailureUnderItsWrap(t *testing.T) {
 // codex notes on stderr are not frames. Skipping them is what keeps a real
 // machine's first turn from dying on line one.
 func TestTranslateCodexSkipsTheMachinesOwnNoise(t *testing.T) {
+	t.Parallel()
 	for _, noise := range []string{"mise ~/.config/mise/config.toml tools: codex@0.149.1", "", "   ", "Reading prompt from stdin..."} {
 		events, err := TranslateCodex([]byte(noise))
 		if err != nil || events != nil {
@@ -209,6 +213,7 @@ func TestTranslateCodexSkipsTheMachinesOwnNoise(t *testing.T) {
 }
 
 func TestBuildCodexInvocationShapesTheArgv(t *testing.T) {
+	t.Parallel()
 	invocation, err := BuildCodexInvocation("gpt-5.6-sol", "code", "high", "", false, "say hello")
 	if err != nil {
 		t.Fatal(err)
@@ -275,6 +280,7 @@ func TestBuildCodexInvocationShapesTheArgv(t *testing.T) {
 }
 
 func TestBuildCodexInvocationWithExecutionOptionsCarriesWorkspaceAndNetwork(t *testing.T) {
+	t.Parallel()
 	workspace := t.TempDir()
 	additional := t.TempDir()
 	invocation, err := BuildCodexInvocationWithOptions("gpt-5.6-sol", "agent", "high", "", false, "inspect the repository", ExecutionOptions{
@@ -308,6 +314,7 @@ func TestBuildCodexInvocationWithExecutionOptionsCarriesWorkspaceAndNetwork(t *t
 }
 
 func TestBuildCodexInvocationWithExecutionOptionsRejectsUnverifiedWorkspace(t *testing.T) {
+	t.Parallel()
 	for _, workspace := range []string{"relative/workspace", "/path/that/does/not/exist"} {
 		if _, err := BuildCodexInvocationWithOptions("gpt-5.6-sol", "agent", "high", "", false, "inspect", ExecutionOptions{Workspace: workspace}); err == nil {
 			t.Fatalf("workspace %q was accepted", workspace)
@@ -321,6 +328,7 @@ func TestBuildCodexInvocationWithExecutionOptionsRejectsUnverifiedWorkspace(t *t
 // line said "disabled". Only the bare, envelope-less invocation — the
 // session's own process — leaves the vendor's config to decide.
 func TestCodexNetworkDisabledIsExplicitNotOmitted(t *testing.T) {
+	t.Parallel()
 	invocation, err := BuildCodexInvocationWithOptions("gpt-5.6-sol", "agent", "high", "", false, "inspect", ExecutionOptions{Workspace: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
@@ -344,6 +352,7 @@ func TestCodexNetworkDisabledIsExplicitNotOmitted(t *testing.T) {
 }
 
 func TestRunCodexWithOptionsPassesTheDeclaredProcessDirectory(t *testing.T) {
+	t.Parallel()
 	workspace := t.TempDir()
 	wantWorkspace, err := filepath.EvalSymlinks(workspace)
 	if err != nil {
@@ -370,6 +379,7 @@ func TestRunCodexWithOptionsPassesTheDeclaredProcessDirectory(t *testing.T) {
 }
 
 func TestCodexBackendStoresCanonicalMaxAsProviderNativeXHigh(t *testing.T) {
+	t.Parallel()
 	backend, err := NewCodexBackendFromHandleWithOptions("gpt-5.6-sol", "code", "max", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -380,6 +390,7 @@ func TestCodexBackendStoresCanonicalMaxAsProviderNativeXHigh(t *testing.T) {
 }
 
 func TestCodexKnowsTheGPT56SubscriptionFamily(t *testing.T) {
+	t.Parallel()
 	for _, model := range []string{"gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"} {
 		if !CodexKnowsModel(model) {
 			t.Errorf("CodexKnowsModel(%q) = false, want the current GPT-5.6 subscription family", model)
@@ -396,6 +407,7 @@ func TestCodexKnowsTheGPT56SubscriptionFamily(t *testing.T) {
 // session's mode and effort, the answer and usage land, and the thread id the
 // vendor minted becomes the handle the next turn resumes.
 func TestCodexBackendLearnsTheThreadAndResumesIt(t *testing.T) {
+	t.Parallel()
 	var spawnArgs [][]string
 	var prompts []string
 	playback, err := NewCodexBackendFromHandleWithOptions("gpt-5.6-sol", "code", "high", "", false, ExecutionOptions{})
@@ -465,6 +477,7 @@ func TestCodexBackendLearnsTheThreadAndResumesIt(t *testing.T) {
 // tool run and its outcome, and the turn's answer is only the last thing codex
 // said, not every prose line between the tools.
 func TestCodexBackendStreamsTheToolLoopTrail(t *testing.T) {
+	t.Parallel()
 	backend, err := NewCodexBackendFromHandleWithOptions("gpt-5.6-sol", "code", "", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -498,6 +511,7 @@ func TestCodexBackendStreamsTheToolLoopTrail(t *testing.T) {
 }
 
 func TestCodexBackendObservedStreamKeepsProviderToolIdentity(t *testing.T) {
+	t.Parallel()
 	backend, err := NewCodexBackendFromHandleWithOptions("gpt-5.6-sol", "code", "", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -540,6 +554,7 @@ func TestCodexBackendObservedStreamKeepsProviderToolIdentity(t *testing.T) {
 
 // A failing turn reads as the vendor's own cause, not a wall of escaped JSON.
 func TestCodexBackendSurfacesTheVendorCause(t *testing.T) {
+	t.Parallel()
 	playback, err := NewCodexBackendFromHandleWithOptions("gpt-5.6-sol", "code", "", "", false, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -566,6 +581,7 @@ func TestCodexBackendSurfacesTheVendorCause(t *testing.T) {
 // An effort the vendor listed is accepted, one it did not is refused with the
 // vendor's set named; without a discovered set the seed applies.
 func TestCodexPreservesAnExactDiscoveredMaxEffort(t *testing.T) {
+	t.Parallel()
 	options := ExecutionOptions{Efforts: []string{"low", "high", "xhigh", "max"}}
 	inv, err := BuildCodexInvocationWithOptions("future-model", "code", "max", "", false, "test", options)
 	if err != nil {
@@ -577,6 +593,7 @@ func TestCodexPreservesAnExactDiscoveredMaxEffort(t *testing.T) {
 }
 
 func TestCodexEffortsFollowTheDiscoveredSet(t *testing.T) {
+	t.Parallel()
 	discovered := []string{"low", "medium", "high", "xhigh", "max", "ultra"}
 	if _, err := BuildCodexInvocationWithOptions("gpt-5.6-sol", "code", "ultra", "", false, "go", ExecutionOptions{Efforts: discovered}); err != nil {
 		t.Fatalf("a discovered effort was refused: %v", err)
@@ -605,6 +622,7 @@ func TestCodexEffortsFollowTheDiscoveredSet(t *testing.T) {
 // Kolk's fifth rung reaches the vendor's own `ultra` when the vendor lists it,
 // and is refused by name when the vendor does not — never silently lowered.
 func TestUltraReachesTheVendorsUltraOnlyWhenListed(t *testing.T) {
+	t.Parallel()
 	listed := []string{"low", "medium", "high", "xhigh", "ultra"}
 	backend, err := NewCodexBackendFromHandleWithOptions("gpt-5.6-sol", "code", "ultra", "", false, ExecutionOptions{Efforts: listed})
 	if err != nil || backend.Effort != "ultra" {
@@ -620,6 +638,7 @@ func TestUltraReachesTheVendorsUltraOnlyWhenListed(t *testing.T) {
 // failed or declined item may carry no exit code. The status is read as well
 // as the exit code, so a declined `rm -rf build` never reads as having run.
 func TestTranslateCodexReadsHowAnItemEnded(t *testing.T) {
+	t.Parallel()
 	command := func(status, exit, output string) string {
 		return `{"type":"item.completed","item":{"id":"c1","type":"command_execution","command":"rm -rf build","aggregated_output":` +
 			output + `,"exit_code":` + exit + `,"status":"` + status + `"}}`

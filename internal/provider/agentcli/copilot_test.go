@@ -20,6 +20,7 @@ import (
 // is), every tool allowed only under full-auto in a tool mode, and the
 // session resumed once the vendor has named one.
 func TestBuildCopilotInvocationShapesTheArgv(t *testing.T) {
+	t.Parallel()
 	privacy := "--no-remote-export --no-remote --no-auto-update --no-color"
 	invocation, err := BuildCopilotInvocationWithOptions("", "code", "", "", "say hello", ExecutionOptions{BypassPermissions: true})
 	if err != nil {
@@ -71,6 +72,7 @@ func TestBuildCopilotInvocationShapesTheArgv(t *testing.T) {
 // The workspace envelope: the process runs in the workspace, and every extra
 // directory is granted with the vendor's own --add-dir.
 func TestBuildCopilotInvocationCarriesTheWorkspace(t *testing.T) {
+	t.Parallel()
 	workspace := t.TempDir()
 	extra := t.TempDir()
 	invocation, err := BuildCopilotInvocationWithOptions("", "code", "", "", "list files", ExecutionOptions{Workspace: workspace, AdditionalDirs: []string{extra}})
@@ -90,6 +92,7 @@ func TestBuildCopilotInvocationCarriesTheWorkspace(t *testing.T) {
 // vendor's model and usage, the session id is kept for the next turn, and
 // a cancelled run ends with the context's error and nothing invented.
 func TestCopilotBackendTurnsTheStreamIntoOneReplyAndKeepsTheSession(t *testing.T) {
+	t.Parallel()
 	var seen []string
 	backend, err := NewCopilotBackendWithOptions("", "code", "medium", "", ExecutionOptions{BypassPermissions: true})
 	if err != nil {
@@ -124,6 +127,7 @@ func TestCopilotBackendTurnsTheStreamIntoOneReplyAndKeepsTheSession(t *testing.T
 }
 
 func TestCopilotBackendReportsADeniedToolAsTheTurnsError(t *testing.T) {
+	t.Parallel()
 	backend, err := NewCopilotBackendWithOptions("", "code", "", "", ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -138,6 +142,7 @@ func TestCopilotBackendReportsADeniedToolAsTheTurnsError(t *testing.T) {
 }
 
 func TestCopilotBackendCancellationEndsWithTheContextsError(t *testing.T) {
+	t.Parallel()
 	backend, err := NewCopilotBackendWithOptions("", "code", "", "", ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)

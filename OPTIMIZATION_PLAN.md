@@ -788,6 +788,19 @@ engine, checkpoint, keystore, arch): derive each hazard set from the package's p
 globals, helper-mediated writes included. These speed focused runs only; `make check`'s wall
 stays cli's until the isolation decision.
 
+**O10.2 part 4 done 2026-10-28: agentcli's clean tests run parallel; the hazard set is now derived
+from the package's globals, and the gates were green on the first run.** Classification with a
+write regex built from every production package var (zero test writes; agentcli's globals are
+static tables) plus the standing classes found 158 of 164 tests clean — the six serial are
+exactly the direct t.Setenv PATH vendor-stub tests. Order-independence proven first on untouched
+-shuffle=on (21.544 s vs 22.030 s plain baseline); 158 inserts across 25 files diff-matched 1:1,
+every file untagged. The 100 ms leak window sits in a serial test; the 500 ms parked-reader window
+held green through both gate runs. Pools: 157 passing clean tests hold 21.11 s vs 0.60 s serial;
+the new wall floor is TestRound4CancelledTurnKilledByCloseIsNotRetired at 10.25 s, and the
+converted wall halved: 22.030 → 11.214 s. Gates green first run — plain 11.214 s,
+-race -shuffle=on -count=2 23.777 s, full make check exit 0 (5,282 tests). Remaining packages:
+projectfiles, local, engine, checkpoint, keystore, arch — same discipline, one per firing.
+
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.
 

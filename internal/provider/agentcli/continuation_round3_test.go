@@ -40,6 +40,7 @@ func r3WaitExited(t *testing.T, backend *ClaudeBackend) {
 // new conversation. A continuation sent now reaches a conversation that
 // never saw the vendor's work.
 func TestRound3AnIdleResumedProcessThatExitedKeepsItsConversation(t *testing.T) {
+	t.Parallel()
 	path, argv := fakeClaudeScript(t, `sid=""
 prev=""
 for a in "$@"; do
@@ -82,6 +83,7 @@ cat > /dev/null
 // the next turn; HardExit retires the handle, and the Queue-false retry
 // opens a new conversation.
 func TestRound3AnIdleProcessKilledBetweenTurnsKeepsItsConversation(t *testing.T) {
+	t.Parallel()
 	path, argv := fakeClaudeScript(t, `sid=""
 prev=""
 for a in "$@"; do

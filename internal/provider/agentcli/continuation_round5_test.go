@@ -17,6 +17,7 @@ import (
 // replacement that closed the turn (plan limit) and was then killed retires
 // the closed conversation, so the journal can no longer continue it.
 func TestRound5ReplacementKilledAfterResultRetiresNothing(t *testing.T) {
+	t.Parallel()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "H-saved", true, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -64,6 +65,7 @@ func TestRound5ReplacementKilledAfterResultRetiresNothing(t *testing.T) {
 // frame and is SIGKILLed at once. Reports how often the closed conversation is
 // retired (timing-dependent).
 func TestRound5ReplacementKilledAfterResultRealProcess(t *testing.T) {
+	t.Parallel()
 	retired := 0
 	const runs = 10
 	for i := 0; i < runs; i++ {
@@ -105,6 +107,7 @@ kill -9 $$
 // the closed backend is refused by TurnObserved before the per-turn facts are
 // reset, and noteTurn copies the PREVIOUS turn's delivered/closed facts.
 func TestRound5ATurnOnAClosedBackendProvesNothingDelivered(t *testing.T) {
+	t.Parallel()
 	backend, err := NewClaudeBackendFromHandleWithOptions("claude-opus", "code", "high", "H-saved", true, ExecutionOptions{})
 	if err != nil {
 		t.Fatal(err)
