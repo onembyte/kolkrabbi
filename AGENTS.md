@@ -259,6 +259,34 @@ walk, so the gain is small and claimed small: 3.283 → 2.834 s.
 local, engine, checkpoint, keystore, arch — one package per firing.
 Then the O4 gate with the owner.
 
+**O10.2 part 6 — local BLOCKED on the sandbox-overhead budget; owner
+gate reached (2026-10-28, same session).** local classified 174
+tests: 173 clean / 1 serial (TestDiscoverHostIgnoresOLLAMAHOST,
+t.Setenv; the RLIMIT re-exec helper is child-process-scoped by its own
+design). Order-independence proven first (`-shuffle=on` green
+12.465 s); 173 inserts across all 27 test files, diff-matched 1:1;
+GOOS=linux vet green. Its own gates green: plain 12.382 → 5.197 s,
+`-race -shuffle=on -count=2` green 16.742 s. But full `make check`
+went RED outside local: shell's
+TestSandboxWrapperOverheadStaysUnderTheColdStartBudget measured
+overhead p50 **112.8 ms** (its 3×-line is 90 ms) under the suite's
+load — the same test alone measures **10.9 ms**, and the agentcli
+closeout's make check (agentcli's pool in, local's out) measured
+≤ 30 ms with the budgets job green. local's 173-parallel pool is the
+marginal load that poisons the measurement, and it fails twice over:
+the test tripwires at 3× AND check-budgets.sh hard-enforces the 30 ms
+line from the same in-suite log line (test.sh runs the root module's
+package binaries concurrently, so serializing the test in shell does
+not remove the contention). The inserts are **not committed** and
+local's leaf records are **not written**; `git checkout --
+internal/local` restores serial local if the owner prefers. The
+design fork — min-of-21 sampling instead of p50 (my recommendation:
+contention-immune, keeps O9's one-run budget and O10.2's speedups),
+a dedicated quiet budgets run (undoes part of O9), or capping suite
+parallelism — is with the owner. The remaining O10.2 queue (engine,
+checkpoint, keystore, arch) is paused behind it: every further
+conversion deepens the same collision.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:
