@@ -10,6 +10,7 @@ import (
 )
 
 func TestPermissionResolvedContractMatchesSchemaAndGolden(t *testing.T) {
+	t.Parallel()
 	if string(EventPermissionResolved) != "permission.resolved" {
 		t.Fatalf("event constant = %q, want schema and fixture name permission.resolved", EventPermissionResolved)
 	}
@@ -53,6 +54,7 @@ func TestPermissionResolvedContractMatchesSchemaAndGolden(t *testing.T) {
 }
 
 func TestPermissionResolvedRequiresIdentityAndKnownDecision(t *testing.T) {
+	t.Parallel()
 	valid := map[string]any{"id": "perm_1", "decision": "allow"}
 	for name, mutate := range map[string]func(map[string]any){
 		"id/missing":       func(data map[string]any) { delete(data, "id") },
@@ -78,6 +80,7 @@ func TestPermissionResolvedRequiresIdentityAndKnownDecision(t *testing.T) {
 }
 
 func TestPermissionResolvedAcceptsAllDecisionsOptionalReasonAndUnknownFields(t *testing.T) {
+	t.Parallel()
 	for _, decision := range []string{"allow", "allow_session", "deny"} {
 		t.Run(decision, func(t *testing.T) {
 			got, err := Decode(permissionResolvedFrame(t, map[string]any{
@@ -110,6 +113,7 @@ func TestPermissionResolvedAcceptsAllDecisionsOptionalReasonAndUnknownFields(t *
 }
 
 func TestPermissionResolvedTypedPayloadUsesSchemaOrderAndOmitsAbsentReason(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(PermissionResolvedData{
 		ID:       "perm_1",
 		Decision: PermissionDecisionDeny,

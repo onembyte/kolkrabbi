@@ -15,6 +15,7 @@ const (
 )
 
 func TestSubagentLifecycleContractsMatchSchemasAndGoldens(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		typeName EventType
@@ -83,6 +84,7 @@ func TestSubagentLifecycleContractsMatchSchemasAndGoldens(t *testing.T) {
 }
 
 func TestSubagentLifecycleRequiresCorrelationAndMode(t *testing.T) {
+	t.Parallel()
 	for _, event := range []EventType{EventSubagentStarted, EventSubagentFinished} {
 		valid := validSubagentData(event)
 		for _, field := range []string{"id", "child_turn", "mode"} {
@@ -129,6 +131,7 @@ func TestSubagentLifecycleRequiresCorrelationAndMode(t *testing.T) {
 }
 
 func TestSubagentStartedRequiresTaskAndValidOrdinal(t *testing.T) {
+	t.Parallel()
 	for name, mutate := range map[string]func(map[string]any){
 		"task/missing":      func(data map[string]any) { delete(data, "task") },
 		"task/empty":        func(data map[string]any) { data["task"] = "" },
@@ -155,6 +158,7 @@ func TestSubagentStartedRequiresTaskAndValidOrdinal(t *testing.T) {
 }
 
 func TestSubagentFinishedRequiresBooleanOutcome(t *testing.T) {
+	t.Parallel()
 	for name, value := range map[string]any{
 		"missing": nil,
 		"null":    nil,
@@ -188,6 +192,7 @@ func TestSubagentFinishedRequiresBooleanOutcome(t *testing.T) {
 }
 
 func TestSubagentLifecycleTypedPayloadOrderAndUnknownFields(t *testing.T) {
+	t.Parallel()
 	started, err := json.Marshal(SubagentStartedData{
 		ID: goldenTask, ChildTurn: goldenChildTurn, Task: "inspect Unicode 🐙", Mode: "task", Index: 2, Total: 3,
 	})

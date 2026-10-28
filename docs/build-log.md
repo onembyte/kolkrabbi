@@ -9066,3 +9066,47 @@ Gates: focused race on shell + agentcli + engine GREEN (19.7 s / 23.0 s /
 the author's own run — no second agent was active in the tree. Next queue
 item: O10.2, parallelize independently owned pure tests one package at a
 time; then O4, the delta-watermark design decision with the owner.
+
+## O10.2 part 1 — the pure packages run parallel (2026-10-28)
+
+Measured before converting, and the measurement set the strategy: the
+suite's critical path is `internal/cli` at **78.65 s** native; shell
+29.5 s, agentcli 24.1 s, projectfiles 20.9 s, local 18.7 s, engine 11.8 s
+run concurrently under it. The plan's seven pure packages hold 10.40 s
+together — every one of them finishes inside cli's shadow, so converting
+them establishes the pattern but cannot move the suite wall. The halving
+target in O10's success line therefore lives or dies in cli, whose
+env/cwd-mutating tests hold only 7.33 s of its 78.7 s; the other ~71 s is
+parallel candidates. cli's conversion, with per-test helper tracing
+across 124 files, is the leaf's next part.
+
+The conversion itself, package by package with the hazard sweep first:
+`t.Setenv`/`os.Setenv`, `t.Chdir`/`os.Chdir`, fixed ports, fixed temp
+paths, stdout capture, process-global knobs, `TestMain`, package-global
+writes, child processes. Two catches proved the sweep was worth doing by
+hand. First, the hazard grep for `os.Chdir` missed Go 1.24's testing-native
+`t.Chdir` in `session/cwd_test.go` — the panic "test using t.Setenv,
+t.Chdir ... can not use t.Parallel" named it, and that test now stays
+serial with the why-comment the plan's step requires (it moves the whole
+process). Second, the O0 audit's "0 `t.Parallel()` anywhere" note is
+stale: `provider/limit_test.go` already carried committed `t.Parallel()`
+calls, so the mechanical insert doubled them ("t.Parallel called multiple
+times") — the duplicates were collapsed to one. 597 top-level test
+functions across `protocol`, `provider`, `stats`, `session`, `bus`,
+`diff`, `redact` now open with `t.Parallel()`; every package green, then
+green again under `-race -shuffle=on -count=2` — parallel,
+order-independent, race-clean, twice over.
+
+Measured (native, before → after): the seven together 10.40 → 5.47 s —
+session 4.374 → 1.770, stats 2.496 → 1.696, bus 1.521 → 0.646, provider
+0.773 → 0.425, diff 0.479 → 0.253, protocol 0.474 → 0.413, redact 0.287
+→ 0.240. The suite wall is unchanged and no halving is claimed from this
+part; the `=== RUN` count is untouched at 5,282 because `t.Parallel`
+adds pause/continue lines, not run lines, and the count grep reads only
+`=== RUN`.
+
+Gates: full `make check` exit 0 (2026-10-28): 5,282 tests over the floor
+4,662, site 474, surface 25, installer 72, spec 29, release 24/41/30,
+smoke 18, plan 110, workflow pins 57. No push, published tags untouched;
+verification was the author's own run — no second agent was active in the
+tree. Next part: internal/cli, one file at a time.

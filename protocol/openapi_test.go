@@ -70,6 +70,7 @@ type openAPIMedia struct {
 }
 
 func TestOpenAPIContainsOnlyOwnerStableOperations(t *testing.T) {
+	t.Parallel()
 	document, raw := readOpenAPIDocument(t)
 
 	if document.OpenAPI != "3.1.0" {
@@ -108,6 +109,7 @@ func TestOpenAPIContainsOnlyOwnerStableOperations(t *testing.T) {
 }
 
 func TestOpenAPISecurityAndSharedResponses(t *testing.T) {
+	t.Parallel()
 	document, _ := readOpenAPIDocument(t)
 	wantSecurity := []map[string][]string{{"bearerAuth": {}}}
 	if !reflect.DeepEqual(document.Security, wantSecurity) {
@@ -151,6 +153,7 @@ func TestOpenAPISecurityAndSharedResponses(t *testing.T) {
 }
 
 func TestOpenAPIMutationsAreDerivedFromShippedCommands(t *testing.T) {
+	t.Parallel()
 	document, _ := readOpenAPIDocument(t)
 
 	turnSchema := readJSONMap(t, filepath.Join("..", "spec", "schemas", "commands", "turn.cancel.json"))

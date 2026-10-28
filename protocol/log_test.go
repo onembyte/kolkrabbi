@@ -10,6 +10,7 @@ import (
 )
 
 func TestLogContractMatchesSchemaAndGolden(t *testing.T) {
+	t.Parallel()
 	if string(EventLog) != "log" {
 		t.Fatalf("event constant = %q, want schema and fixture name log", EventLog)
 	}
@@ -50,6 +51,7 @@ func TestLogContractMatchesSchemaAndGolden(t *testing.T) {
 }
 
 func TestLogRequiresDefinedLevelAndCode(t *testing.T) {
+	t.Parallel()
 	for _, level := range allLogLevels() {
 		t.Run("level/"+string(level), func(t *testing.T) {
 			data := validLogData()
@@ -90,6 +92,7 @@ func TestLogRequiresDefinedLevelAndCode(t *testing.T) {
 }
 
 func TestLogOptionalContextValidatesWhenPresent(t *testing.T) {
+	t.Parallel()
 	for _, field := range []string{"field", "was", "became", "message"} {
 		t.Run(field+"/omitted", func(t *testing.T) {
 			data := validLogData()
@@ -135,6 +138,7 @@ func TestLogOptionalContextValidatesWhenPresent(t *testing.T) {
 }
 
 func TestLogTypedPayloadOrderAndUnknownFields(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(LogData{
 		Level: LogLevelWarn, Code: LogCodeDeltasDropped, Field: "message.delta",
 		Message: "3 delta frames dropped",

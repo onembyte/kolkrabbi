@@ -23,6 +23,7 @@ func writeSession(t *testing.T, dir, id string, body map[string]any) {
 }
 
 func TestOverviewListsWhatACardNeeds(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeSession(t, dir, validTestSessionID, map[string]any{
 		"id": validTestSessionID, "model": "vendor/model", "title": "fix the parser",
@@ -47,6 +48,7 @@ func TestOverviewListsWhatACardNeeds(t *testing.T) {
 }
 
 func TestOverviewDoesNotReadTheTranscript(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	// A card shows who and when, never what was said. Loading a megabyte of
 	// transcript to render one line is the difference between a list that can
@@ -70,6 +72,7 @@ func TestOverviewDoesNotReadTheTranscript(t *testing.T) {
 }
 
 func TestOverviewIsNewestFirst(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeSession(t, dir, validTestSessionID, map[string]any{"id": validTestSessionID, "updated_at": "2026-08-20T10:00:00Z"})
 	writeSession(t, dir, validTestSessionID2, map[string]any{"id": validTestSessionID2, "updated_at": "2026-08-26T10:00:00Z"})
@@ -82,6 +85,7 @@ func TestOverviewIsNewestFirst(t *testing.T) {
 }
 
 func TestOverviewSaysWhichSessionsAreRunning(t *testing.T) {
+	t.Parallel()
 	if !lockingWorks() {
 		t.Skip("advisory locks unsupported")
 	}
@@ -111,6 +115,7 @@ func TestOverviewSaysWhichSessionsAreRunning(t *testing.T) {
 }
 
 func TestOverviewSkipsWhatIsNotASession(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeSession(t, dir, validTestSessionID, map[string]any{"id": validTestSessionID, "updated_at": "2026-08-26T10:00:00Z"})
 	if err := os.WriteFile(filepath.Join(dir, "s_bad.json"), []byte("{not json"), 0o600); err != nil {
@@ -133,6 +138,7 @@ func TestOverviewSkipsWhatIsNotASession(t *testing.T) {
 }
 
 func TestOverviewOfNothingIsNothing(t *testing.T) {
+	t.Parallel()
 	cards, err := Overview(filepath.Join(t.TempDir(), "never-created"))
 	if err != nil {
 		t.Fatalf("a missing directory is not an error: %v", err)
@@ -143,6 +149,7 @@ func TestOverviewOfNothingIsNothing(t *testing.T) {
 }
 
 func TestASessionWithNoTitleStillIdentifiesItself(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeSession(t, dir, validTestSessionID, map[string]any{"id": validTestSessionID, "updated_at": "2026-08-26T10:00:00Z"})
 

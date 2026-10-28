@@ -17,6 +17,7 @@ import (
 )
 
 func TestRecoverySnapshotIsCompressedAndLoadsWithoutAJSONMirror(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "gateway/model")
 	s.AppendMessage(provider.Message{Role: "user", Content: strings.Repeat("the entire conversation ", 100)})
@@ -49,6 +50,7 @@ func TestRecoverySnapshotIsCompressedAndLoadsWithoutAJSONMirror(t *testing.T) {
 }
 
 func TestRecoveryLoadsNewestRevisionAndRetainsArchivedConversations(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "gateway/model")
 	archive, err := s.ArchiveMessages([]provider.Message{{Role: "assistant", Content: "full child history"}})
@@ -96,6 +98,7 @@ func TestRecoveryLoadsNewestRevisionAndRetainsArchivedConversations(t *testing.T
 }
 
 func TestRecoveryRefusesCorruptionAndArchiveEscape(t *testing.T) {
+	t.Parallel()
 	for _, defect := range []string{"version", "session checksum", "archive checksum", "archive path", "archive content", "trailing member", "parent symlink"} {
 		t.Run(defect, func(t *testing.T) {
 			dir := t.TempDir()
@@ -146,6 +149,7 @@ func TestRecoveryRefusesCorruptionAndArchiveEscape(t *testing.T) {
 }
 
 func TestRecoverySaveRejectsAMissingReferencedArchive(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	s.SetRunState(&continuity.Run{Version: 1, ID: "current", Phase: "tasks",
 		Tasks: []continuity.Task{{Title: "child", Archives: []string{filepath.Join(s.compactionDir(), "missing.json")}}}})
@@ -155,6 +159,7 @@ func TestRecoverySaveRejectsAMissingReferencedArchive(t *testing.T) {
 }
 
 func TestRecoverySnapshotMustContainEveryReferencedArchive(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "model")
 	path, err := s.ArchiveMessages([]provider.Message{{Role: "user", Content: "history"}})
@@ -176,6 +181,7 @@ func TestRecoverySnapshotMustContainEveryReferencedArchive(t *testing.T) {
 }
 
 func TestRecoveryListRejectsSidecarDirectory(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "model")
 	if err := os.Mkdir(recoveryPath(dir, s.ID), 0o700); err != nil {
@@ -187,6 +193,7 @@ func TestRecoveryListRejectsSidecarDirectory(t *testing.T) {
 }
 
 func TestRecoverySaveRejectsMissingHistoryInAnArchivedRun(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	s.SetRunState(&continuity.Run{Version: 1, ID: "previous", Phase: "done",
 		Tasks: []continuity.Task{{Title: "child", Archives: []string{filepath.Join(s.compactionDir(), "missing.json")}}}})
@@ -197,6 +204,7 @@ func TestRecoverySaveRejectsMissingHistoryInAnArchivedRun(t *testing.T) {
 }
 
 func TestRecoveryNeverWritesThroughAnExecutionArchiveSymlink(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	outside := t.TempDir()
 	if err := os.Symlink(outside, s.executionDir()); err != nil {
@@ -214,6 +222,7 @@ func TestRecoveryNeverWritesThroughAnExecutionArchiveSymlink(t *testing.T) {
 }
 
 func TestRecoveryReportsHeaderFailureAfterWritingTheRecoveryPoint(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "model")
 	if err := os.Mkdir(metaPath(dir, s.ID), 0o700); err != nil {
@@ -228,6 +237,7 @@ func TestRecoveryReportsHeaderFailureAfterWritingTheRecoveryPoint(t *testing.T) 
 }
 
 func TestRecoveryRevisionPrecedenceAndLifecycle(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "old-model")
 	if err := s.Save(); err != nil {
@@ -270,6 +280,7 @@ func TestRecoveryRevisionPrecedenceAndLifecycle(t *testing.T) {
 }
 
 func TestRecoveryMirrorRequiresCompleteHistoryWhenSidecarIsLost(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "model")
 	archive, err := s.ArchiveMessages([]provider.Message{{Role: "user", Content: "history"}})
@@ -295,6 +306,7 @@ func TestRecoveryMirrorRequiresCompleteHistoryWhenSidecarIsLost(t *testing.T) {
 }
 
 func TestRecoveryFailedReplacementPreservesThePreviousBoundary(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "model")
 	s.AppendMessage(provider.Message{Role: "user", Content: "saved boundary"})
@@ -325,6 +337,7 @@ func TestRecoveryFailedReplacementPreservesThePreviousBoundary(t *testing.T) {
 }
 
 func TestRecoveryRefusesRevisionOverflow(t *testing.T) {
+	t.Parallel()
 	for _, recovery := range []bool{false, true} {
 		s := New(t.TempDir(), "model")
 		s.Revision = ^uint64(0)
@@ -341,6 +354,7 @@ func TestRecoveryRefusesRevisionOverflow(t *testing.T) {
 }
 
 func TestRecoverySnapshotSerializesConcurrentStateChanges(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	var wg sync.WaitGroup
 	wg.Add(1)
@@ -362,6 +376,7 @@ func TestRecoverySnapshotSerializesConcurrentStateChanges(t *testing.T) {
 }
 
 func TestRecoveryEffortUpdateSharesTheSnapshotLock(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	s.messagesMu.Lock()
 	started := make(chan struct{})
@@ -426,6 +441,7 @@ func encodeRecoveryForTest(t *testing.T, e recoveryEnvelope) []byte {
 }
 
 func TestRecoveryLoadFailsClosedOnEitherCorruptCandidate(t *testing.T) {
+	t.Parallel()
 	for _, corrupt := range []string{"resume.json.gz", "json"} {
 		t.Run(corrupt, func(t *testing.T) {
 			dir := t.TempDir()

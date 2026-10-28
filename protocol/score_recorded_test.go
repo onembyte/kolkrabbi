@@ -10,6 +10,7 @@ import (
 )
 
 func TestScoreRecordedContractMatchesSchemaAndGolden(t *testing.T) {
+	t.Parallel()
 	if string(EventScoreRecorded) != "score.recorded" {
 		t.Fatalf("event constant = %q, want schema and fixture name score.recorded", EventScoreRecorded)
 	}
@@ -50,6 +51,7 @@ func TestScoreRecordedContractMatchesSchemaAndGolden(t *testing.T) {
 }
 
 func TestScoreRecordedRequiresIdentityTargetAndName(t *testing.T) {
+	t.Parallel()
 	for _, field := range []string{"id", "target_id", "name"} {
 		for _, variant := range []struct {
 			name  string
@@ -107,6 +109,7 @@ func TestScoreRecordedRequiresIdentityTargetAndName(t *testing.T) {
 }
 
 func TestScoreRecordedValueMatchesDeclaredType(t *testing.T) {
+	t.Parallel()
 	valid := []struct {
 		name     string
 		dataType ScoreDataType
@@ -170,6 +173,7 @@ func TestScoreRecordedValueMatchesDeclaredType(t *testing.T) {
 }
 
 func TestScoreRecordedSourceOwnsJudgeModel(t *testing.T) {
+	t.Parallel()
 	for _, source := range []ScoreSource{ScoreSourceHuman, ScoreSourceJudge, ScoreSourceImplicit} {
 		t.Run(string(source), func(t *testing.T) {
 			data := validScoreRecordedData()
@@ -225,6 +229,7 @@ func TestScoreRecordedSourceOwnsJudgeModel(t *testing.T) {
 }
 
 func TestScoreRecordedTypedPayloadOrderAndUnknownFields(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(ScoreRecordedData{
 		ID: "score_judge_01", TargetKind: ScoreTargetSpan, TargetID: "span_attempt_01",
 		Name: "correctness", DataType: ScoreDataCategorical, Value: json.RawMessage(`"pass"`),

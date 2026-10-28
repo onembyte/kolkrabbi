@@ -12,6 +12,7 @@ import (
 // is the plan's window, the other the endpoint's capacity, and the right next
 // move differs -- so does the cooldown, and so does what the user is told.
 func TestClassifyTellsTheLimitsApart(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		err   error
@@ -48,6 +49,7 @@ func TestClassifyTellsTheLimitsApart(t *testing.T) {
 // Not everything that fails is a limit. A 401, a malformed request, a nil: no
 // classification, so no cooldown is ever written for them.
 func TestClassifyRefusesWhatIsNotALimit(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -66,6 +68,7 @@ func TestClassifyRefusesWhatIsNotALimit(t *testing.T) {
 // The limit's message is scrubbed like every other error text, and the kind's
 // default cooldown is what the registry uses when the vendor gave no reset.
 func TestLimitDefaultsAreStatedPerKind(t *testing.T) {
+	t.Parallel()
 	for kind, want := range map[LimitKind]time.Duration{
 		LimitEndpointCapacity:      60 * time.Second,
 		LimitSubscriptionAllowance: 15 * time.Minute,

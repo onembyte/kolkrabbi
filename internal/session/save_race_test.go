@@ -13,6 +13,7 @@ import (
 // in practice, and without the same lock on both sides the snapshot on disk is
 // whatever the race produced. The race detector is the assertion.
 func TestSaveAndAppendShareOneSynchronization(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -39,6 +40,7 @@ func TestSaveAndAppendShareOneSynchronization(t *testing.T) {
 // appends, so the two meet exactly as Save and AppendMessage do, and the same
 // assertion applies (OPTIMIZATION_PLAN.md O3).
 func TestSaveInterimSharesTheSameSynchronizationAsSave(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	var wg sync.WaitGroup
 	wg.Add(3)

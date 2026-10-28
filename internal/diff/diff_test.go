@@ -6,12 +6,14 @@ import (
 )
 
 func TestNoChangeIsNoDiff(t *testing.T) {
+	t.Parallel()
 	if got := Unified("a\nb\nc\n", "a\nb\nc\n", 3); got != "" {
 		t.Fatalf("got %q, want nothing", got)
 	}
 }
 
 func TestAChangedLineShowsBothSides(t *testing.T) {
+	t.Parallel()
 	got := Unified("a\nb\nc\n", "a\nB\nc\n", 3)
 
 	if !strings.Contains(got, "-b") || !strings.Contains(got, "+B") {
@@ -24,6 +26,7 @@ func TestAChangedLineShowsBothSides(t *testing.T) {
 }
 
 func TestInsertionsAndDeletionsAreDistinguishable(t *testing.T) {
+	t.Parallel()
 	// Counted on body lines only: a hunk header contains both a - and a +.
 	inserted := Unified("a\nc\n", "a\nb\nc\n", 3)
 	if !strings.Contains(inserted, "+b") || bodyLines(inserted, "-") != 0 {
@@ -36,6 +39,7 @@ func TestInsertionsAndDeletionsAreDistinguishable(t *testing.T) {
 }
 
 func TestDistantChangesBecomeSeparateHunks(t *testing.T) {
+	t.Parallel()
 	before := strings.Repeat("x\n", 40) + "old\n" + strings.Repeat("y\n", 40) + "gone\n"
 	after := strings.Repeat("x\n", 40) + "new\n" + strings.Repeat("y\n", 40) + "kept\n"
 
@@ -51,6 +55,7 @@ func TestDistantChangesBecomeSeparateHunks(t *testing.T) {
 }
 
 func TestAHunkHeaderSaysWhereInTheFile(t *testing.T) {
+	t.Parallel()
 	before := "a\nb\nc\nd\ne\nf\ng\nh\n"
 	after := "a\nb\nc\nd\nE\nf\ng\nh\n"
 
@@ -63,6 +68,7 @@ func TestAHunkHeaderSaysWhereInTheFile(t *testing.T) {
 }
 
 func TestAFileWithNoTrailingNewlineIsNotMisreported(t *testing.T) {
+	t.Parallel()
 	got := Unified("a\nb", "a\nB", 3)
 	if !strings.Contains(got, "-b") || !strings.Contains(got, "+B") {
 		t.Fatalf("diff = %q", got)
@@ -74,6 +80,7 @@ func TestAFileWithNoTrailingNewlineIsNotMisreported(t *testing.T) {
 }
 
 func TestAHugeRewriteStillProducesSomething(t *testing.T) {
+	t.Parallel()
 	// Two files with nothing in common are the worst case for a line diff, and
 	// the one where an unbounded algorithm stops being a preview and becomes a
 	// hang in front of a person waiting to answer a prompt.
@@ -93,6 +100,7 @@ func TestAHugeRewriteStillProducesSomething(t *testing.T) {
 }
 
 func TestTruncationCutsTheMiddleAndSaysHowMuch(t *testing.T) {
+	t.Parallel()
 	var b strings.Builder
 	for i := range 100 {
 		b.WriteString("+line " + itoa(i) + "\n")
@@ -117,6 +125,7 @@ func TestTruncationCutsTheMiddleAndSaysHowMuch(t *testing.T) {
 }
 
 func TestShortDiffsAreNotTruncated(t *testing.T) {
+	t.Parallel()
 	short := "-a\n+b\n"
 	if got := Truncate(short, 20); got != short {
 		t.Fatalf("got %q, want it untouched", got)

@@ -8,6 +8,7 @@ import (
 )
 
 func TestASessionNobodyIsRunningIsIdle(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 
 	switch got := Live(dir, validTestSessionID); got {
@@ -22,6 +23,7 @@ func TestASessionNobodyIsRunningIsIdle(t *testing.T) {
 }
 
 func TestHoldingASessionMakesItLive(t *testing.T) {
+	t.Parallel()
 	if !lockingWorks() {
 		t.Skipf("advisory locks unsupported on %s", runtime.GOOS)
 	}
@@ -41,6 +43,7 @@ func TestHoldingASessionMakesItLive(t *testing.T) {
 }
 
 func TestReleasingASessionMakesItIdleAgain(t *testing.T) {
+	t.Parallel()
 	if !lockingWorks() {
 		t.Skipf("advisory locks unsupported on %s", runtime.GOOS)
 	}
@@ -63,6 +66,7 @@ func TestReleasingASessionMakesItIdleAgain(t *testing.T) {
 }
 
 func TestLivenessDoesNotStealTheLock(t *testing.T) {
+	t.Parallel()
 	if !lockingWorks() {
 		t.Skipf("advisory locks unsupported on %s", runtime.GOOS)
 	}
@@ -81,6 +85,7 @@ func TestLivenessDoesNotStealTheLock(t *testing.T) {
 }
 
 func TestTheLockFileIsPrivate(t *testing.T) {
+	t.Parallel()
 	if !lockingWorks() {
 		t.Skipf("advisory locks unsupported on %s", runtime.GOOS)
 	}
@@ -101,6 +106,7 @@ func TestTheLockFileIsPrivate(t *testing.T) {
 }
 
 func TestHoldingCreatesTheDirectory(t *testing.T) {
+	t.Parallel()
 	if !lockingWorks() {
 		t.Skipf("advisory locks unsupported on %s", runtime.GOOS)
 	}
@@ -114,6 +120,7 @@ func TestHoldingCreatesTheDirectory(t *testing.T) {
 }
 
 func TestASecondHolderIsRefused(t *testing.T) {
+	t.Parallel()
 	if !lockingWorks() {
 		t.Skipf("advisory locks unsupported on %s", runtime.GOOS)
 	}

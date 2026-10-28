@@ -20,6 +20,7 @@ const goodCall = `{"kind":"call","turn":"t1","model":"vendor/model","prompt_toke
 const otherCall = `{"kind":"call","turn":"t2","model":"vendor/model","prompt_tokens":20,"completion_tokens":4,"cost":0.002}`
 
 func TestLoadSkipsAMalformedLineAndCountsIt(t *testing.T) {
+	t.Parallel()
 	dir := writeStats(t, goodCall, `{"kind":"call",BROKEN`, otherCall)
 
 	records, skipped, err := LoadCounted(dir)
@@ -37,6 +38,7 @@ func TestLoadSkipsAMalformedLineAndCountsIt(t *testing.T) {
 }
 
 func TestLoadSurvivesALineTooLongToScan(t *testing.T) {
+	t.Parallel()
 	// A partial write or one enormous record used to make bufio return
 	// ErrTooLong, which failed the whole load: one bad line cost the user
 	// every record they had.
@@ -56,6 +58,7 @@ func TestLoadSurvivesALineTooLongToScan(t *testing.T) {
 }
 
 func TestLoadDoesNotCountBlankLinesAsLoss(t *testing.T) {
+	t.Parallel()
 	dir := writeStats(t, goodCall, "", "   ", otherCall)
 
 	records, skipped, err := LoadCounted(dir)
@@ -68,6 +71,7 @@ func TestLoadDoesNotCountBlankLinesAsLoss(t *testing.T) {
 }
 
 func TestLoadOnAMissingFileIsNotAnError(t *testing.T) {
+	t.Parallel()
 	records, skipped, err := LoadCounted(t.TempDir())
 	if err != nil || len(records) != 0 || skipped != 0 {
 		t.Fatalf("records %d skipped %d err %v", len(records), skipped, err)
@@ -75,6 +79,7 @@ func TestLoadOnAMissingFileIsNotAnError(t *testing.T) {
 }
 
 func TestLoadKeepsItsOriginalSignatureWorking(t *testing.T) {
+	t.Parallel()
 	dir := writeStats(t, goodCall, `not json at all`, otherCall)
 	records, err := Load(dir)
 	if err != nil || len(records) != 2 {

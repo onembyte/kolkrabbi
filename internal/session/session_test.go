@@ -14,6 +14,7 @@ import (
 // running at: those two lines of state are what "same session" means to a
 // subscription-backed run.
 func TestEffortAndConnectorRoundtrip(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "claude-opus")
 	s.SetEffort("high")
@@ -40,6 +41,7 @@ func TestEffortAndConnectorRoundtrip(t *testing.T) {
 // The provider-state field sits next to effort and connector in the same
 // compatibility class: absent in old files, empty rather than fatal on load.
 func TestOldSessionFileWithoutProviderStateLoadsEmpty(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	body := `{"id":"s_01J00000000000000000000000","model":"claude-opus","title":"t","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","messages":[]}`
 	if err := os.WriteFile(filepath.Join(dir, validTestSessionID+".json"), []byte(body), 0o600); err != nil {
@@ -56,6 +58,7 @@ func TestOldSessionFileWithoutProviderStateLoadsEmpty(t *testing.T) {
 
 // Sessions written before these fields existed must load exactly as before.
 func TestOldSessionFileWithoutEffortLoadsEmpty(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	body := `{"id":"s_01J00000000000000000000000","model":"claude-opus","title":"t","created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z","messages":[]}`
 	if err := os.WriteFile(filepath.Join(dir, validTestSessionID+".json"), []byte(body), 0o600); err != nil {
@@ -71,6 +74,7 @@ func TestOldSessionFileWithoutEffortLoadsEmpty(t *testing.T) {
 }
 
 func TestSaveLoadRoundtrip(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "test/model")
 	s.SetTitleFromInput("  fix   the\nlogin bug  ")
@@ -111,6 +115,7 @@ func TestSaveLoadRoundtrip(t *testing.T) {
 }
 
 func TestLoadV0SessionFixture(t *testing.T) {
+	t.Parallel()
 	body, err := os.ReadFile("testdata/v0-session.json")
 	if err != nil {
 		t.Fatal(err)
@@ -190,6 +195,7 @@ func TestLoadV0SessionFixture(t *testing.T) {
 }
 
 func TestLatestAndList(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 
 	older := New(dir, "m")
@@ -228,6 +234,7 @@ func TestLatestAndList(t *testing.T) {
 }
 
 func TestLatestEmptyDir(t *testing.T) {
+	t.Parallel()
 	got, err := Latest(t.TempDir())
 	if err != nil || got != nil {
 		t.Errorf("Latest on empty dir = (%v, %v), want (nil, nil)", got, err)
@@ -238,6 +245,7 @@ func TestLatestEmptyDir(t *testing.T) {
 // the effort dial: plan 06 §3 promised it and the F7.2 transcript showed it
 // missing, with /mode agent re-issued on every resumed wake.
 func TestModeRoundtrips(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "vendor/model")
 	s.SetMode("agent")
@@ -257,6 +265,7 @@ func TestModeRoundtrips(t *testing.T) {
 // session, loadable, with nothing half-written in it. What it gives up is the
 // directory fsync, which no reader can observe (OPTIMIZATION_PLAN.md O3).
 func TestSaveInterimWritesALoadableSession(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "vendor/model")
 	s.AppendMessage(provider.Message{Role: "user", Content: "coalesced"})

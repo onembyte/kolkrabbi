@@ -18,6 +18,7 @@ const (
 )
 
 func TestPublishAssignsContiguousOrderedEnvelopesConcurrently(t *testing.T) {
+	t.Parallel()
 	const count = 64
 	now := time.Date(2026, 8, 24, 3, 0, 0, 0, time.FixedZone("test", -3*60*60))
 	b := mustBus(t, Options{
@@ -73,6 +74,7 @@ func TestPublishAssignsContiguousOrderedEnvelopesConcurrently(t *testing.T) {
 }
 
 func TestRetentionCountAndCursorSemantics(t *testing.T) {
+	t.Parallel()
 	b := mustBus(t, Options{MaxEvents: 2, Clock: fixedClock()})
 	publishText(t, b, "one")
 	publishText(t, b, "two")
@@ -94,6 +96,7 @@ func TestRetentionCountAndCursorSemantics(t *testing.T) {
 }
 
 func TestRetentionUsesExactNDJSONBytesAndRejectsOversizedEvent(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 8, 24, 6, 0, 0, 0, time.UTC)
 	probe := mustBus(t, Options{Clock: func() time.Time { return now }})
 	first := publishText(t, probe, "one")
@@ -126,6 +129,7 @@ func TestRetentionUsesExactNDJSONBytesAndRejectsOversizedEvent(t *testing.T) {
 }
 
 func TestSubscribeAtomicallySeparatesReplayFromLiveEvents(t *testing.T) {
+	t.Parallel()
 	b := mustBus(t, Options{SubscriberBuffer: 2, Clock: fixedClock()})
 	publishText(t, b, "before one")
 	publishText(t, b, "before two")
@@ -142,6 +146,7 @@ func TestSubscribeAtomicallySeparatesReplayFromLiveEvents(t *testing.T) {
 }
 
 func TestSlowSubscriberIsIsolatedAndCanResumeWithoutAGap(t *testing.T) {
+	t.Parallel()
 	b := mustBus(t, Options{SubscriberBuffer: 1, Clock: fixedClock()})
 	slow := mustSubscribe(t, b, 0)
 	healthy := mustSubscribe(t, b, 0)
@@ -177,6 +182,7 @@ func TestSlowSubscriberIsIsolatedAndCanResumeWithoutAGap(t *testing.T) {
 }
 
 func TestPayloadOwnershipIsIsolatedAtEveryBoundary(t *testing.T) {
+	t.Parallel()
 	b := mustBus(t, Options{SubscriberBuffer: 2, Clock: fixedClock()})
 	one := mustSubscribe(t, b, 0)
 	two := mustSubscribe(t, b, 0)
@@ -208,6 +214,7 @@ func TestPayloadOwnershipIsIsolatedAtEveryBoundary(t *testing.T) {
 }
 
 func TestInvalidInputAndClockDoNotConsumeASequenceOrNotify(t *testing.T) {
+	t.Parallel()
 	if _, err := New("legacy-session", Options{}); !errors.Is(err, ErrInvalidSession) {
 		t.Fatalf("New(invalid session) error = %v, want ErrInvalidSession", err)
 	}
@@ -265,6 +272,7 @@ func TestInvalidInputAndClockDoNotConsumeASequenceOrNotify(t *testing.T) {
 }
 
 func TestSubscriptionCloseIsIdempotent(t *testing.T) {
+	t.Parallel()
 	b := mustBus(t, Options{Clock: fixedClock()})
 	sub := mustSubscribe(t, b, 0)
 	sub.Close()
@@ -332,6 +340,7 @@ func assertSequences(t *testing.T, envelopes []protocol.Envelope, want ...uint64
 }
 
 func TestPublishScrubsCanaryCredentialsBeforeRetentionAndFanOut(t *testing.T) {
+	t.Parallel()
 	apiKey := "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789"
 	b := mustBus(t, Options{Clock: fixedClock()})
 	sub := mustSubscribe(t, b, 0)
@@ -373,6 +382,7 @@ func TestPublishScrubsCanaryCredentialsBeforeRetentionAndFanOut(t *testing.T) {
 }
 
 func TestPublishRejectsInvalidOrNonObjectData(t *testing.T) {
+	t.Parallel()
 	b := mustBus(t, Options{Clock: fixedClock()})
 	sub := mustSubscribe(t, b, 0)
 
@@ -413,6 +423,7 @@ func TestPublishRejectsInvalidOrNonObjectData(t *testing.T) {
 // is where a reconnecting client would otherwise be asked the same question a
 // second time.
 func TestSyncPolicyPicksExactlyTheEventsAClientMustNotSeeTwice(t *testing.T) {
+	t.Parallel()
 	boundaries := map[protocol.EventType]bool{
 		protocol.EventTurnFinished:        true,
 		protocol.EventTurnCancelled:       true,
@@ -447,6 +458,7 @@ func TestSyncPolicyPicksExactlyTheEventsAClientMustNotSeeTwice(t *testing.T) {
 }
 
 func TestImpossibleSyncPolicyAndSpillCapAreRefused(t *testing.T) {
+	t.Parallel()
 	for _, options := range []Options{
 		{SyncPolicy: SyncPolicy(-1)},
 		{SyncPolicy: SyncEvery + 1},
@@ -470,6 +482,7 @@ func TestImpossibleSyncPolicyAndSpillCapAreRefused(t *testing.T) {
 // message, so "deltas are too small to hold a secret" is not a fact anyone can
 // rely on. message.completed is the second line of defence, not the only one.
 func TestASecretSplitAcrossTwoDeltasIsScrubbedInTheCompletedMessage(t *testing.T) {
+	t.Parallel()
 	apiKey := "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789"
 	head, tail := apiKey[:23], apiKey[23:]
 

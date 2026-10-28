@@ -15,6 +15,7 @@ import (
 // nothing for callers that must not lose a record silently (fork), and names
 // the journal it could not read; ExecutionHistoryReadable keeps the rest.
 func TestADamagedJournalIsRefusedStrictlyAndNamedReadably(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	s.SetRunState(&continuity.Run{ID: "earlier", Phase: "done"})
 	if err := s.Save(); err != nil {
@@ -41,6 +42,7 @@ func TestADamagedJournalIsRefusedStrictlyAndNamedReadably(t *testing.T) {
 // form's error is the first unreadable archive in listing order, the same one
 // its readable twin reports first, not whichever came last.
 func TestStrictHistoryReportsTheFirstUnreadableArchive(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	var paths []string
 	for _, content := range []string{"one", "two"} {

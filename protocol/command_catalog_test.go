@@ -16,6 +16,7 @@ import (
 )
 
 func TestCommandVocabularyIsClosedAcrossCodeSchemasAndGoldens(t *testing.T) {
+	t.Parallel()
 	want := []CommandType{CommandTurnStart, CommandTurnCancel, CommandPermissionResolve}
 	if got := KnownCommandTypes(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("known command catalog = %v, want %v", got, want)

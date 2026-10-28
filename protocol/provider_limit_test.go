@@ -14,6 +14,7 @@ import (
 // lifecycle events are: the constant names the files, the golden decodes to
 // the typed payload, and encoding it back is byte-identical.
 func TestProviderLimitContractMatchesSchemaAndGolden(t *testing.T) {
+	t.Parallel()
 	const name = "provider.limit"
 	if string(EventProviderLimit) != name {
 		t.Fatalf("event constant = %q, want %q", EventProviderLimit, name)
@@ -80,6 +81,7 @@ func TestProviderLimitContractMatchesSchemaAndGolden(t *testing.T) {
 // The vocabularies are closed: a kind, scope or action outside them is refused
 // at decode, so no surface has to guess what an unknown word meant.
 func TestProviderLimitRefusesWordsOutsideItsVocabularies(t *testing.T) {
+	t.Parallel()
 	golden, err := os.ReadFile(filepath.Join("..", "spec", "testdata", "events", "provider.limit.json"))
 	if err != nil {
 		t.Fatal(err)

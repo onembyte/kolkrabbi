@@ -10,6 +10,7 @@ import (
 )
 
 func TestTurnLifecycleContractsMatchSchemasAndGoldens(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		typeName EventType
@@ -85,6 +86,7 @@ func TestTurnLifecycleContractsMatchSchemasAndGoldens(t *testing.T) {
 }
 
 func TestTurnStartedRejectsInvalidProjectionFields(t *testing.T) {
+	t.Parallel()
 	valid := map[string]any{
 		"input": "fix the failing protocol test", "model": "openrouter/auto", "mode": "code", "effort": "standard",
 	}
@@ -114,6 +116,7 @@ func TestTurnStartedRejectsInvalidProjectionFields(t *testing.T) {
 }
 
 func TestTurnFinishedValidatesOpenReasonsAndRetainsUnknownFields(t *testing.T) {
+	t.Parallel()
 	for name, data := range map[string]map[string]any{
 		"missing reason":        {},
 		"empty reason":          {"reason": ""},
@@ -142,6 +145,7 @@ func TestTurnFinishedValidatesOpenReasonsAndRetainsUnknownFields(t *testing.T) {
 }
 
 func TestTurnFinishedTypedPayloadOmitsAbsentRawReason(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(TurnFinishedData{Reason: "stop"})
 	if err != nil {
 		t.Fatal(err)
@@ -155,6 +159,7 @@ func TestTurnFinishedTypedPayloadOmitsAbsentRawReason(t *testing.T) {
 }
 
 func TestTurnCancelledRequiresAnOpenEndedReason(t *testing.T) {
+	t.Parallel()
 	for name, data := range map[string]map[string]any{
 		"missing":    {},
 		"empty":      {"reason": ""},

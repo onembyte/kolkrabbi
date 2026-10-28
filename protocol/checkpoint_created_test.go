@@ -10,6 +10,7 @@ import (
 )
 
 func TestCheckpointCreatedContractMatchesSchemaAndGolden(t *testing.T) {
+	t.Parallel()
 	if string(EventCheckpointCreated) != "checkpoint.created" {
 		t.Fatalf("event constant = %q, want schema and fixture name checkpoint.created", EventCheckpointCreated)
 	}
@@ -48,6 +49,7 @@ func TestCheckpointCreatedContractMatchesSchemaAndGolden(t *testing.T) {
 }
 
 func TestCheckpointCreatedRequiresSnapshotIdentityAndContext(t *testing.T) {
+	t.Parallel()
 	for _, field := range []string{"id", "reason", "tool", "path"} {
 		for _, variant := range []struct {
 			name  string
@@ -88,6 +90,7 @@ func TestCheckpointCreatedRequiresSnapshotIdentityAndContext(t *testing.T) {
 }
 
 func TestCheckpointCreatedRequiresExplicitBooleanPrewriteState(t *testing.T) {
+	t.Parallel()
 	for name, value := range map[string]any{
 		"missing": nil,
 		"null":    nil,
@@ -117,6 +120,7 @@ func TestCheckpointCreatedRequiresExplicitBooleanPrewriteState(t *testing.T) {
 }
 
 func TestCheckpointCreatedTypedPayloadOrderAndUnknownFields(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(CheckpointCreatedData{
 		ID: "checkpoint_000002", Reason: "before_write", Tool: "write_file",
 		Path: "/work/new.txt", Existed: false,

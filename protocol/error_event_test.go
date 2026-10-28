@@ -10,6 +10,7 @@ import (
 )
 
 func TestErrorEventReusesSharedEntityContract(t *testing.T) {
+	t.Parallel()
 	if string(EventError) != "error" {
 		t.Fatalf("event constant = %q, want schema and fixture name error", EventError)
 	}
@@ -57,6 +58,7 @@ func TestErrorEventReusesSharedEntityContract(t *testing.T) {
 }
 
 func TestErrorEventUsesSharedValidation(t *testing.T) {
+	t.Parallel()
 	for _, code := range allErrorCodes() {
 		t.Run(string(code), func(t *testing.T) {
 			data := validErrorEntity()
@@ -85,6 +87,7 @@ func TestErrorEventUsesSharedValidation(t *testing.T) {
 }
 
 func TestErrorEventRetainsAdditiveEntityFields(t *testing.T) {
+	t.Parallel()
 	data := validErrorEntity()
 	data["future"] = map[string]any{"kept": true}
 	got, err := Decode(errorEventFrame(t, data))

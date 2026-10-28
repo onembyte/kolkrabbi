@@ -11,6 +11,7 @@ import (
 // answer is which rung did what: "four subagents, three on haiku" is a
 // different fact from "four subagents".
 func TestASubagentEventSaysWhichRungRanIt(t *testing.T) {
+	t.Parallel()
 	started, err := json.Marshal(SubagentStartedData{
 		ID: "k_01M14ZF2X6G36379PQJ27KMF3Z", ChildTurn: "t_01M14ZF2X6G36379PQJ27KMF3Z",
 		Task: "commit and push", Mode: "code", Index: 1, Total: 4,
@@ -41,6 +42,7 @@ func TestASubagentEventSaysWhichRungRanIt(t *testing.T) {
 // validates, and one that simply had nothing to say omits the fields rather
 // than sending empty strings.
 func TestAnEventWithoutALevelStillValidates(t *testing.T) {
+	t.Parallel()
 	bare, err := json.Marshal(SubagentStartedData{
 		ID: "k_01M14ZF2X6G36379PQJ27KMF3Z", ChildTurn: "t_01M14ZF2X6G36379PQJ27KMF3Z",
 		Task: "x", Mode: "code", Index: 1, Total: 1,
@@ -59,6 +61,7 @@ func TestAnEventWithoutALevelStillValidates(t *testing.T) {
 // The schema and the Go struct are two statements of one contract, and a
 // reader trusting the schema must not be surprised by the wire.
 func TestTheSchemaAndTheGoStructAgreeOnTheNewFields(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		file   string
 		fields []string

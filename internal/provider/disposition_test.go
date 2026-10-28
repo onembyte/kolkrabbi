@@ -10,6 +10,7 @@ import (
 // path, billing mode and the evidence behind it; and no model row may claim a
 // provider-CLI path for a provider whose disposition is not shipped.
 func TestEveryProviderHasADispositionAndOnlyShippedOnesHaveCLIRows(t *testing.T) {
+	t.Parallel()
 	seen := map[string]bool{}
 	for _, plan := range planCatalog {
 		if seen[plan.Provider] {

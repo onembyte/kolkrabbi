@@ -9,6 +9,7 @@ import (
 // can use them. Aggregate already joins a turn's rating to its calls; this is
 // that join, exposed.
 func TestRatingsByModelFoldsWhatWasRated(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for _, r := range []Record{
 		{Kind: "call", Time: time.Now(), Session: "s_a", Turn: "t_1", Model: "vendor/good"},
@@ -38,6 +39,7 @@ func TestRatingsByModelFoldsWhatWasRated(t *testing.T) {
 
 // A call nobody rated is not an opinion and must not become one.
 func TestUnratedCallsProduceNoRating(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := Append(dir, Record{Kind: "call", Time: time.Now(), Turn: "t_1", Model: "vendor/quiet"}); err != nil {
 		t.Fatal(err)
@@ -52,6 +54,7 @@ func TestUnratedCallsProduceNoRating(t *testing.T) {
 }
 
 func TestNoUsageLogIsNotAnError(t *testing.T) {
+	t.Parallel()
 	ratings, err := RatingsByModel(t.TempDir())
 	if err != nil {
 		t.Fatalf("RatingsByModel with no log: %v", err)

@@ -8,6 +8,7 @@ import (
 )
 
 func TestClassifyInfersEverySupportedShape(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		key      string
@@ -43,6 +44,7 @@ func TestClassifyInfersEverySupportedShape(t *testing.T) {
 }
 
 func TestClassifyRejectsEveryForbiddenShapeBeforeInference(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		key  string
@@ -75,6 +77,7 @@ func TestClassifyRejectsEveryForbiddenShapeBeforeInference(t *testing.T) {
 }
 
 func TestClassifyHonorsLengthAndAlphabetConstraints(t *testing.T) {
+	t.Parallel()
 	for _, key := range []string{
 		"",
 		"not-a-known-key",
@@ -90,6 +93,7 @@ func TestClassifyHonorsLengthAndAlphabetConstraints(t *testing.T) {
 }
 
 func TestClassifyUsesLongestPrefixAndReportsATie(t *testing.T) {
+	t.Parallel()
 	rules := []inferRule{
 		{Prefix: "sk-", Provider: "short"},
 		{Prefix: "sk-long-", Provider: "long"},
@@ -104,6 +108,7 @@ func TestClassifyUsesLongestPrefixAndReportsATie(t *testing.T) {
 }
 
 func TestMaskNeverExposesOverlappingSlices(t *testing.T) {
+	t.Parallel()
 	if got := Mask("sk-or-v1-0123456789abcdef0123456789abcdef"); got != "sk-or-v1-…cdef" {
 		t.Errorf("OpenRouter mask = %q", got)
 	}
@@ -126,6 +131,7 @@ func TestMaskNeverExposesOverlappingSlices(t *testing.T) {
 }
 
 func TestClassificationHasNoCredentialField(t *testing.T) {
+	t.Parallel()
 	typeOf := reflect.TypeOf(Classification{})
 	for i := 0; i < typeOf.NumField(); i++ {
 		name := strings.ToLower(typeOf.Field(i).Name)

@@ -11,6 +11,7 @@ import (
 )
 
 func TestAppendLoadAggregate(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 
 	now := time.Now()
@@ -61,6 +62,7 @@ func TestAppendLoadAggregate(t *testing.T) {
 }
 
 func TestLoadMissingFile(t *testing.T) {
+	t.Parallel()
 	recs, err := Load(t.TempDir())
 	if err != nil || recs != nil {
 		t.Errorf("Load empty dir = (%v,%v), want (nil,nil)", recs, err)
@@ -68,6 +70,7 @@ func TestLoadMissingFile(t *testing.T) {
 }
 
 func TestRender(t *testing.T) {
+	t.Parallel()
 	out := Render(nil)
 	if !strings.Contains(out, "no usage recorded") {
 		t.Errorf("empty render = %q", out)
@@ -84,6 +87,7 @@ func TestRender(t *testing.T) {
 // The whole chain has to carry cache accounting, or the dashboard cannot tell a
 // cached turn from a full-price one on the same model.
 func TestRecordCallPersistsCacheTokens(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewStore(dir)
 	if err := store.RecordCall(engine.CallRecord{
@@ -106,6 +110,7 @@ func TestRecordCallPersistsCacheTokens(t *testing.T) {
 }
 
 func TestRecordCallOmitsCacheTokensWhenAProviderDoesNotReportThem(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store := NewStore(dir)
 	if err := store.RecordCall(engine.CallRecord{

@@ -8,6 +8,7 @@ import (
 )
 
 func TestScrubJSONCatchesPlainAndEscapedCanariesInValuesAndKeys(t *testing.T) {
+	t.Parallel()
 	apiKey := "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789"
 	escapedKey := `sk\u002dant\u002dapi03\u002dabcdefghijklmnopqrstuvwxyz0123456789`
 	bearerToken := "Bearer abcdefghijklmnopqrstuvwxyz0123456789"
@@ -70,6 +71,7 @@ func TestScrubJSONCatchesPlainAndEscapedCanariesInValuesAndKeys(t *testing.T) {
 }
 
 func TestScrubJSONPreservesUntouchedBytesWhenNoSecretPresent(t *testing.T) {
+	t.Parallel()
 	input := "{\n  \"key\": \"value\",\n  \"count\": 10,\n  \"nested\": {\"ok\": true}\n}\n"
 	scrubbed, err := ScrubJSON([]byte(input))
 	if err != nil {
@@ -81,6 +83,7 @@ func TestScrubJSONPreservesUntouchedBytesWhenNoSecretPresent(t *testing.T) {
 }
 
 func TestScrubJSONFailsClosedOnMalformedAndNonObjectInput(t *testing.T) {
+	t.Parallel()
 	invalidCases := map[string]string{
 		"empty":        "",
 		"whitespace":   "   \n\t  ",

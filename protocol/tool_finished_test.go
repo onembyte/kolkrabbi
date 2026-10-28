@@ -10,6 +10,7 @@ import (
 )
 
 func TestToolFinishedContractMatchesSchemaAndGolden(t *testing.T) {
+	t.Parallel()
 	if string(EventToolFinished) != "tool.finished" {
 		t.Fatalf("event constant = %q, want schema and fixture name tool.finished", EventToolFinished)
 	}
@@ -45,6 +46,7 @@ func TestToolFinishedContractMatchesSchemaAndGolden(t *testing.T) {
 }
 
 func TestToolFinishedRequiresCorrelationOutcomeAndKnownExecutor(t *testing.T) {
+	t.Parallel()
 	valid := map[string]any{"id": "call_1", "ok": true, "executor": "kolk"}
 	for name, mutate := range map[string]func(map[string]any){
 		"id/missing":       func(data map[string]any) { delete(data, "id") },
@@ -73,6 +75,7 @@ func TestToolFinishedRequiresCorrelationOutcomeAndKnownExecutor(t *testing.T) {
 }
 
 func TestToolFinishedAcceptsBothOutcomesExecutorsAndUnknownFields(t *testing.T) {
+	t.Parallel()
 	for _, ok := range []bool{true, false} {
 		for _, executor := range []string{"kolk", "provider"} {
 			name := executor + "/ok"
@@ -98,6 +101,7 @@ func TestToolFinishedAcceptsBothOutcomesExecutorsAndUnknownFields(t *testing.T) 
 }
 
 func TestToolFinishedTypedPayloadUsesSchemaOrder(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(ToolFinishedData{
 		ID:       "call_1",
 		OK:       false,

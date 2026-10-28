@@ -7,6 +7,8 @@ import (
 )
 
 func TestNewSessionRecordsWhereItWasStarted(t *testing.T) {
+	// Serial: t.Chdir moves the whole process, and no test may run in another
+	// directory's shadow (the O10.2 rule).
 	dir := t.TempDir()
 	work := t.TempDir()
 	t.Chdir(work)
@@ -25,6 +27,7 @@ func TestNewSessionRecordsWhereItWasStarted(t *testing.T) {
 }
 
 func TestLatestForDirPrefersThisProject(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	here, elsewhere := t.TempDir(), t.TempDir()
 
@@ -54,6 +57,7 @@ func TestLatestForDirPrefersThisProject(t *testing.T) {
 }
 
 func TestLatestForDirFallsBackToTheNewestOverall(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	other := t.TempDir()
 
@@ -74,6 +78,7 @@ func TestLatestForDirFallsBackToTheNewestOverall(t *testing.T) {
 }
 
 func TestLatestForDirIgnoresSessionsWrittenBeforeThisFieldExisted(t *testing.T) {
+	t.Parallel()
 	// Sessions saved by an older Kolkrabbi have no cwd. They must stay
 	// reachable by the global fallback rather than matching every directory.
 	dir := t.TempDir()
@@ -94,6 +99,7 @@ func TestLatestForDirIgnoresSessionsWrittenBeforeThisFieldExisted(t *testing.T) 
 }
 
 func TestLatestForDirWithNoSessionsIsNotAnError(t *testing.T) {
+	t.Parallel()
 	got, err := LatestForDir(t.TempDir(), t.TempDir())
 	if err != nil || got != nil {
 		t.Fatalf("got %+v, err %v", got, err)
@@ -101,6 +107,7 @@ func TestLatestForDirWithNoSessionsIsNotAnError(t *testing.T) {
 }
 
 func TestDeleteRemovesCompactionArchivesToo(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "vendor/model")
 	if err := s.Save(); err != nil {
@@ -122,6 +129,7 @@ func TestDeleteRemovesCompactionArchivesToo(t *testing.T) {
 }
 
 func TestDeleteLeavesOtherSessionsArchivesAlone(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	mine := New(dir, "vendor/model")
 	if err := mine.Save(); err != nil {

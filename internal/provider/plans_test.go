@@ -3,6 +3,7 @@ package provider
 import "testing"
 
 func TestPlansFilterAcrossProviderAndPlanFields(t *testing.T) {
+	t.Parallel()
 	// Three subscription rows and, since V34.4c.1b.ii, the Gemini API key row.
 	if got := Plans("gemini"); len(got) != 4 {
 		t.Fatalf("Gemini plans = %d, want 4", len(got))
@@ -16,6 +17,7 @@ func TestPlansFilterAcrossProviderAndPlanFields(t *testing.T) {
 }
 
 func TestPlansAreCredentialFreeMetadata(t *testing.T) {
+	t.Parallel()
 	for _, plan := range Plans("") {
 		if plan.Provider == "" || plan.Name == "" || plan.Connector == "" ||
 			plan.Auth == "" || plan.Billing == "" {
@@ -29,6 +31,7 @@ func TestPlansAreCredentialFreeMetadata(t *testing.T) {
 // meant the words had to land inside ONE field, in the order that field prints:
 // "claude max" worked only because it is verbatim the plan's name.
 func TestPlansMatchesEveryWordInAnyField(t *testing.T) {
+	t.Parallel()
 	for _, filter := range []string{
 		"claude max",
 		"max claude",
@@ -51,12 +54,14 @@ func TestPlansMatchesEveryWordInAnyField(t *testing.T) {
 
 // Every word has to match, or a filter stops narrowing anything.
 func TestPlansRequiresEveryWordToMatch(t *testing.T) {
+	t.Parallel()
 	if got := Plans("anthropic perplexity"); len(got) != 0 {
 		t.Errorf("Plans(\"anthropic perplexity\") = %d rows, want none: no plan is both", len(got))
 	}
 }
 
 func TestPlansWithNoFilterReturnsEverything(t *testing.T) {
+	t.Parallel()
 	if len(Plans("")) != len(planCatalog) || len(Plans("   ")) != len(planCatalog) {
 		t.Error("an empty filter must not narrow the catalogue")
 	}
@@ -65,6 +70,7 @@ func TestPlansWithNoFilterReturnsEverything(t *testing.T) {
 // The user has an ollama.com subscription and asked for it by name. It is not
 // the local Ollama that `kolk localia` runs on this machine.
 func TestTheOllamaPlanIsInTheCatalogue(t *testing.T) {
+	t.Parallel()
 	got := Plans("ollama")
 	if len(got) == 0 {
 		t.Fatal("`/plans ollama` finds nothing")

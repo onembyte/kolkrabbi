@@ -11,6 +11,7 @@ import (
 )
 
 func TestNDJSONAndSSEFramingAreByteIdentical(t *testing.T) {
+	t.Parallel()
 	frame, err := os.ReadFile(filepath.Join("..", "spec", "testdata", "events", "message.delta.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -50,6 +51,7 @@ func TestNDJSONAndSSEFramingAreByteIdentical(t *testing.T) {
 }
 
 func TestFramingKeepsUnicodeAndEmbeddedNewlinesOnOnePhysicalLine(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(MessageDeltaData{Text: "lína 1\nlína 2 🐙\r\n"})
 	if err != nil {
 		t.Fatal(err)
@@ -83,6 +85,7 @@ func TestFramingKeepsUnicodeAndEmbeddedNewlinesOnOnePhysicalLine(t *testing.T) {
 }
 
 func TestFramingRejectsInvalidEnvelopeBeforeOutput(t *testing.T) {
+	t.Parallel()
 	invalid := Envelope{}
 	if got, err := EncodeNDJSON(invalid); err == nil || got != nil {
 		t.Errorf("EncodeNDJSON(invalid) = %q, %v; want nil error output", got, err)
@@ -93,6 +96,7 @@ func TestFramingRejectsInvalidEnvelopeBeforeOutput(t *testing.T) {
 }
 
 func TestSSEHeartbeatIsExactAndDefensive(t *testing.T) {
+	t.Parallel()
 	want := []byte(": ping\n\n")
 	first := SSEHeartbeat()
 	if !bytes.Equal(first, want) {

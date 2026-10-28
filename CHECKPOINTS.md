@@ -295,6 +295,36 @@ the shared full gate is GREEN.
   Next: O10.2 (parallelize pure tests one package at a time), then O4
   (delta-watermark design, with the owner).
 
+- **O10.2 part 1 — the seven pure packages run parallel; cli holds the
+  wall and is next (2026-10-28, same session).** Baseline measured first:
+  the suite's critical path is `internal/cli` at 78.65 s native; the
+  seven pure packages hold 10.40 s together, all inside cli's shadow, so
+  this part establishes the pattern without moving the suite wall — and
+  the halving target therefore lives in cli, whose env/cwd-mutating tests
+  hold only 7.33 s of its 78.7 s. Hazard sweep per package before any
+  insert (Setenv/Chdir in both os and testing-native forms, fixed ports,
+  fixed temp paths, stdout capture, process-global knobs, TestMain,
+  package-global writes, child processes). Two catches: the `os.Chdir`
+  grep missed Go 1.24's `t.Chdir` in `session/cwd_test.go` — the panic
+  named it; that test stays serial with the plan's why-comment — and the
+  stale O0 "0 t.Parallel anywhere" note hid that
+  `provider/limit_test.go` already carried committed parallel calls; the
+  mechanical insert doubled them and the duplicates were collapsed.
+  597 top-level test funcs across protocol, provider, stats, session,
+  bus, diff, redact now open with `t.Parallel()`; every package green
+  under `go test -count=1` and under `-race -shuffle=on -count=2` —
+  parallel, order-independent, race-clean. Measured native before →
+  after: seven together 10.40 → 5.47 s (session 4.374→1.770, stats
+  2.496→1.696, bus 1.521→0.646, provider 0.773→0.425, diff 0.479→0.253,
+  protocol 0.474→0.413, redact 0.287→0.240); suite wall unchanged, no
+  halving claimed. Full `make check` exit 0 (2026-10-28): 5,282 tests
+  (the RUN count is untouched — t.Parallel adds pause lines, not run
+  lines), floor 4,662, site 474, surface 25, installer 72, spec 29,
+  release 24/41/30, smoke 18, plan 110, workflow pins 57. No push,
+  published tags untouched; verification was the author's own run — no
+  second agent was active. Next part: internal/cli, one file at a time
+  with per-test helper tracing.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

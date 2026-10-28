@@ -9,6 +9,7 @@ import (
 )
 
 func TestHelloContractMatchesSchemaAndGolden(t *testing.T) {
+	t.Parallel()
 	if string(EventHello) != "hello" {
 		t.Fatalf("event constant = %q, want schema and fixture name %q", EventHello, "hello")
 	}
@@ -44,6 +45,7 @@ func TestHelloContractMatchesSchemaAndGolden(t *testing.T) {
 }
 
 func TestHelloRejectsInvalidBaselineFields(t *testing.T) {
+	t.Parallel()
 	valid := `{"protocol":"0","server":"kolk 0.1.0","capabilities":["shell:posix"]}`
 	tests := map[string]string{
 		"missing protocol":       `{"server":"kolk 0.1.0","capabilities":["shell:posix"]}`,

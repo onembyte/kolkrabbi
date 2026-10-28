@@ -7,6 +7,7 @@ import (
 )
 
 func TestRankFreeModels(t *testing.T) {
+	t.Parallel()
 	models := []provider.ModelInfo{
 		{
 			ID:            "paid/super-coder",
@@ -55,6 +56,7 @@ func TestRankFreeModels(t *testing.T) {
 }
 
 func TestRankFreeModelsAppliesCandidateGates(t *testing.T) {
+	t.Parallel()
 	models := []provider.ModelInfo{
 		{ID: "paid/zero", ContextLength: 128000, SupportedParameters: []string{"tools"}},
 		{ID: "free/no-tools:free", ContextLength: 128000},
@@ -82,6 +84,7 @@ func TestRankFreeModelsAppliesCandidateGates(t *testing.T) {
 }
 
 func TestFallbackCatalogSeedContainsRankableFreeModel(t *testing.T) {
+	t.Parallel()
 	if ranked := provider.RankFreeModels(provider.FallbackCatalogSeed()); len(ranked) == 0 {
 		t.Fatal("fallback catalog seed must contain a rankable free model")
 	}

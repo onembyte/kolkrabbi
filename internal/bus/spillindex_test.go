@@ -107,6 +107,7 @@ func assertIndexAgreesWithTheFile(t *testing.T, indexPath, spillPath, session st
 // The writer maintains the index while the session runs, and a reopen finds it
 // complete and agreeing with the file — never ahead of it, never behind.
 func TestSpillIndexIsMaintainedAcrossReopen(t *testing.T) {
+	t.Parallel()
 	spillPath := filepath.Join(t.TempDir(), "events.ndjson")
 
 	b, err := New(testSession, Options{SpillPath: spillPath, Clock: fixedClock()})
@@ -161,6 +162,7 @@ func TestSpillIndexIsMaintainedAcrossReopen(t *testing.T) {
 // A crash can tear the index's tail or lose it whole. Open still answers from
 // the file — the current behavior — and leaves an index that agrees with it.
 func TestSpillReopenRebuildsAMissingTornOrGarbageIndex(t *testing.T) {
+	t.Parallel()
 	build := func(t *testing.T) string {
 		t.Helper()
 		spillPath := filepath.Join(t.TempDir(), "events.ndjson")
@@ -249,6 +251,7 @@ func TestSpillReopenRebuildsAMissingTornOrGarbageIndex(t *testing.T) {
 // frames already on the platter. Open must extend it from the decode, never
 // refuse, and never leave it behind.
 func TestSpillIndexLaggingIsExtendedFromTheDecodedFrames(t *testing.T) {
+	t.Parallel()
 	spillPath := filepath.Join(t.TempDir(), "events.ndjson")
 	b, err := New(testSession, Options{SpillPath: spillPath, Clock: fixedClock()})
 	if err != nil {
@@ -284,6 +287,7 @@ func TestSpillIndexLaggingIsExtendedFromTheDecodedFrames(t *testing.T) {
 // frame edited in place, means the index is rebuilt from the decoded truth.
 // The bus itself opens exactly as it does today.
 func TestSpillIndexNeverSurvivesDisagreeingWithTheFile(t *testing.T) {
+	t.Parallel()
 	t.Run("tampered record", func(t *testing.T) {
 		spillPath := filepath.Join(t.TempDir(), "events.ndjson")
 		b, err := New(testSession, Options{SpillPath: spillPath, Clock: fixedClock()})
@@ -358,6 +362,7 @@ func TestSpillIndexNeverSurvivesDisagreeingWithTheFile(t *testing.T) {
 // journal rather than over a hole. These pin today's behavior; the index must
 // not weaken them.
 func TestSpillOpenRefusesACorruptPrefix(t *testing.T) {
+	t.Parallel()
 	spillPath := filepath.Join(t.TempDir(), "events.ndjson")
 	b, err := New(testSession, Options{SpillPath: spillPath, Clock: fixedClock()})
 	if err != nil {
@@ -395,6 +400,7 @@ func TestSpillOpenRefusesACorruptPrefix(t *testing.T) {
 }
 
 func TestSpillOpenRefusesAForeignSession(t *testing.T) {
+	t.Parallel()
 	spillPath := filepath.Join(t.TempDir(), "events.ndjson")
 	other := "s_01JQZK9XW80000000000000001"
 	if !canonicalSessionID(other) {
@@ -415,6 +421,7 @@ func TestSpillOpenRefusesAForeignSession(t *testing.T) {
 }
 
 func TestSpillOpenRefusesATornTail(t *testing.T) {
+	t.Parallel()
 	spillPath := filepath.Join(t.TempDir(), "events.ndjson")
 	b, err := New(testSession, Options{SpillPath: spillPath, Clock: fixedClock()})
 	if err != nil {
@@ -443,6 +450,7 @@ func TestSpillOpenRefusesATornTail(t *testing.T) {
 // gone. Open rebuilds the index to the frames that exist; records for absent
 // bytes are discarded, not believed.
 func TestSpillIndexAheadOfTheFileIsRebuilt(t *testing.T) {
+	t.Parallel()
 	spillPath := filepath.Join(t.TempDir(), "events.ndjson")
 	b, err := New(testSession, Options{SpillPath: spillPath, Clock: fixedClock()})
 	if err != nil {
@@ -480,6 +488,7 @@ func TestSpillIndexAheadOfTheFileIsRebuilt(t *testing.T) {
 // Rotation rewrites the file from the retained window; the index must be
 // rebuilt with it, describing the new file from its first byte.
 func TestSpillRotationRebuildsTheIndex(t *testing.T) {
+	t.Parallel()
 	const (
 		window   = 4
 		capBytes = 4 << 10

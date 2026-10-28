@@ -9,6 +9,7 @@ import (
 )
 
 func TestVendorCatalogStoreRoundTripsAndStartsEmpty(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "vendor-models.json")
 	store, err := LoadVendorCatalogs(path)
 	if err != nil || len(store.Vendors) != 0 {
@@ -37,6 +38,7 @@ func TestVendorCatalogStoreRoundTripsAndStartsEmpty(t *testing.T) {
 // the exact id the vendor answered on; a row nobody listed is created; a
 // refusal by name marks a listed row gone and says nothing about unknown names.
 func TestATurnPromotesAndARefusalRetires(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	var store VendorCatalogs
 	store.Replace(VendorCatalog{Vendor: "claude", Source: "gateway preview", Models: []DiscoveredModel{
@@ -73,6 +75,7 @@ func TestATurnPromotesAndARefusalRetires(t *testing.T) {
 // the listing still names keeps verified and its exact ids; a row the listing
 // dropped is kept as gone so its user is told, not left wondering.
 func TestReplaceCarriesVerificationForwardAndRetiresTheDropped(t *testing.T) {
+	t.Parallel()
 	var store VendorCatalogs
 	store.Replace(VendorCatalog{Vendor: "codex", Models: []DiscoveredModel{
 		{ID: "gpt-5.6-sol", Status: StatusListed}, {ID: "gpt-5.6-pro", Status: StatusListed},

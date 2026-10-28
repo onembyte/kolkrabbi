@@ -10,6 +10,7 @@ import (
 )
 
 func TestTurnCancelCommandMatchesSchemaAndGolden(t *testing.T) {
+	t.Parallel()
 	if string(CommandTurnCancel) != "turn.cancel" {
 		t.Fatalf("command constant = %q, want schema and fixture name turn.cancel", CommandTurnCancel)
 	}
@@ -41,6 +42,7 @@ func TestTurnCancelCommandMatchesSchemaAndGolden(t *testing.T) {
 }
 
 func TestTurnCancelCommandRequiresCanonicalTurnID(t *testing.T) {
+	t.Parallel()
 	valid := map[string]any{"turn_id": goldenTurn}
 	for name, value := range map[string]any{
 		"missing": nil,

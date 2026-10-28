@@ -16,6 +16,7 @@ import (
 // name in the catalogue, a typed payload, a schema, and validation that refuses
 // anything the server would have to guess about.
 func TestTurnStartCommandIsInTheCatalogue(t *testing.T) {
+	t.Parallel()
 	if string(CommandTurnStart) != "turn.start" {
 		t.Fatalf("command constant = %q, want turn.start", CommandTurnStart)
 	}
@@ -31,6 +32,7 @@ func TestTurnStartCommandIsInTheCatalogue(t *testing.T) {
 }
 
 func TestTurnStartCommandRequiresSomethingToSay(t *testing.T) {
+	t.Parallel()
 	for name, data := range map[string]map[string]any{
 		"missing":    {},
 		"empty":      {"prompt": ""},
@@ -53,6 +55,7 @@ func TestTurnStartCommandRequiresSomethingToSay(t *testing.T) {
 // A remote prompt is a prompt: it is bounded so that one device cannot post a
 // megabyte into a session that has to carry it in every later request.
 func TestTurnStartCommandBoundsThePrompt(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(map[string]any{"prompt": strings.Repeat("x", maxRemotePromptBytes+1)})
 	if err != nil {
 		t.Fatal(err)
@@ -70,6 +73,7 @@ func TestTurnStartCommandBoundsThePrompt(t *testing.T) {
 }
 
 func TestTurnStartCommandAcceptsTheGolden(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join("..", "spec", "testdata", "commands", "turn.start.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -90,6 +94,7 @@ func TestTurnStartCommandAcceptsTheGolden(t *testing.T) {
 // Additive fields must not break an older server: the envelope's rule is that
 // decoders accept what they do not know.
 func TestTurnStartCommandToleratesFutureFields(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(map[string]any{"prompt": "run the tests", "future": true})
 	if err != nil {
 		t.Fatal(err)

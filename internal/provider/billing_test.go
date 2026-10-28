@@ -11,6 +11,7 @@ import (
 // in the reply, a compatible endpoint is unknown, the host is local. Plan 24:
 // record the billing mode honestly; never label an estimate as the vendor's.
 func TestEveryReplyNamesItsBillingModeFromTheOrigin(t *testing.T) {
+	t.Parallel()
 	meta := func(c *Client) Meta {
 		rec := &bodyRecorder{}
 		if c.auth != nil {

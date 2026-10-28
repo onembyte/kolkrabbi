@@ -10,6 +10,7 @@ import (
 )
 
 func TestSessionLifecycleContractsMatchSchemasAndGoldens(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		typeName EventType
@@ -87,6 +88,7 @@ func TestSessionLifecycleContractsMatchSchemasAndGoldens(t *testing.T) {
 }
 
 func TestSessionStartedRejectsInvalidProjectionFields(t *testing.T) {
+	t.Parallel()
 	valid := map[string]any{
 		"model": "openrouter/auto", "mode": "code", "effort": "standard", "cwd": "/work/kolkrabbi",
 	}
@@ -116,6 +118,7 @@ func TestSessionStartedRejectsInvalidProjectionFields(t *testing.T) {
 }
 
 func TestSessionUpdatedRequiresANonEmptyValidPatch(t *testing.T) {
+	t.Parallel()
 	if got, err := Decode(sessionLifecycleFrame(t, EventSessionUpdated, map[string]any{})); err == nil {
 		t.Errorf("Decode accepted an empty session.updated patch: %#v", got)
 	}
@@ -142,6 +145,7 @@ func TestSessionUpdatedRequiresANonEmptyValidPatch(t *testing.T) {
 }
 
 func TestSessionUpdatedTypedPayloadMarshalsAsAPatch(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(SessionUpdatedData{Model: "openrouter/auto"})
 	if err != nil {
 		t.Fatal(err)
@@ -155,6 +159,7 @@ func TestSessionUpdatedTypedPayloadMarshalsAsAPatch(t *testing.T) {
 }
 
 func TestSessionEndedRequiresAnOpenEndedReason(t *testing.T) {
+	t.Parallel()
 	for name, data := range map[string]map[string]any{
 		"missing":    {},
 		"empty":      {"reason": ""},

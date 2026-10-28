@@ -25,6 +25,7 @@ func gatewayFixture() []ModelInfo {
 // unverified, with the vendor CLI's effort set and no guess about anything the
 // gateway does not know.
 func TestGatewayPreviewListsExactIDsAsUnverified(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	lister := GatewayPreviewLister{
 		Vendor: "claude", Prefix: "anthropic", Efforts: []string{"low", "medium", "high", "xhigh", "max"},
@@ -62,6 +63,7 @@ func TestGatewayPreviewListsExactIDsAsUnverified(t *testing.T) {
 }
 
 func TestGatewayPreviewFailsLoudlyWithNothingToPreviewFrom(t *testing.T) {
+	t.Parallel()
 	if _, err := (GatewayPreviewLister{Vendor: "claude", Prefix: "anthropic"}).Discover(context.Background()); err == nil {
 		t.Fatal("an empty gateway catalog produced a preview")
 	}
@@ -74,6 +76,7 @@ func TestGatewayPreviewFailsLoudlyWithNothingToPreviewFrom(t *testing.T) {
 }
 
 func TestNotListableIsAnAnswerNotAnOmission(t *testing.T) {
+	t.Parallel()
 	_, err := (NotListable{Vendor: "copilot", Reason: "no catalog command and no gateway prefix"}).Discover(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "copilot") || !strings.Contains(err.Error(), "no catalog command") {
 		t.Fatalf("NotListable error = %v, want the vendor and the reason", err)
@@ -83,6 +86,7 @@ func TestNotListableIsAnAnswerNotAnOmission(t *testing.T) {
 // What a person sees: hidden and gone rows are out, ranked rows come first
 // strongest first, unranked rows after in the order the vendor gave them.
 func TestVisibleOrdersByRankAndDropsHiddenAndGone(t *testing.T) {
+	t.Parallel()
 	catalog := VendorCatalog{Models: []DiscoveredModel{
 		{ID: "unranked-a", Status: StatusUnverified},
 		{ID: "third", Rank: 3, Status: StatusListed},

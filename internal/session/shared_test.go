@@ -14,6 +14,7 @@ func card(id, cwd string, state State) Card {
 // one's /undo will restore over the other's work. What item 27 refuses is
 // silence about it.
 func TestSharedCheckoutsFindsTwoLiveSessionsInOneDirectory(t *testing.T) {
+	t.Parallel()
 	shared := SharedCheckouts([]Card{
 		card("s_a", "/w/project", StateLive),
 		card("s_b", "/w/project", StateLive),
@@ -32,6 +33,7 @@ func TestSharedCheckoutsFindsTwoLiveSessionsInOneDirectory(t *testing.T) {
 
 // An idle session is not competing for anything: its process is gone.
 func TestSharedCheckoutsIgnoresIdleSessions(t *testing.T) {
+	t.Parallel()
 	if shared := SharedCheckouts([]Card{
 		card("s_a", "/w/project", StateLive),
 		card("s_b", "/w/project", StateIdle),
@@ -43,6 +45,7 @@ func TestSharedCheckoutsIgnoresIdleSessions(t *testing.T) {
 // A session with no recorded directory cannot be said to share one. Guessing
 // would produce a warning about nothing, which is how warnings get ignored.
 func TestSharedCheckoutsIgnoresSessionsWithNoDirectory(t *testing.T) {
+	t.Parallel()
 	if shared := SharedCheckouts([]Card{
 		card("s_a", "", StateLive),
 		card("s_b", "", StateLive),
@@ -54,6 +57,7 @@ func TestSharedCheckoutsIgnoresSessionsWithNoDirectory(t *testing.T) {
 // Three in one directory is one warning, not three: the thing a person needs
 // to know is that this checkout is contended.
 func TestSharedCheckoutsReportsOneWarningPerDirectory(t *testing.T) {
+	t.Parallel()
 	shared := SharedCheckouts([]Card{
 		card("s_a", "/w/p", StateLive),
 		card("s_b", "/w/p", StateLive),
@@ -69,6 +73,7 @@ func TestSharedCheckoutsReportsOneWarningPerDirectory(t *testing.T) {
 
 // The order is fixed so the same situation reads the same way twice.
 func TestSharedCheckoutsIsOrdered(t *testing.T) {
+	t.Parallel()
 	shared := SharedCheckouts([]Card{
 		card("s_z", "/w/b", StateLive),
 		card("s_y", "/w/b", StateLive),

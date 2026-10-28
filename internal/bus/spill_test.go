@@ -13,6 +13,7 @@ import (
 )
 
 func TestSpillAppendsExactNDJSONFramesToDisk(t *testing.T) {
+	t.Parallel()
 	tempDir := t.TempDir()
 	spillPath := filepath.Join(tempDir, "events.ndjson")
 
@@ -74,6 +75,7 @@ func TestSpillAppendsExactNDJSONFramesToDisk(t *testing.T) {
 }
 
 func TestSpillEnablesReplayingEvictedCursorsFromDisk(t *testing.T) {
+	t.Parallel()
 	tempDir := t.TempDir()
 	spillPath := filepath.Join(tempDir, "events.ndjson")
 
@@ -109,6 +111,7 @@ func TestSpillEnablesReplayingEvictedCursorsFromDisk(t *testing.T) {
 }
 
 func TestSpillRecoversSessionOnReopen(t *testing.T) {
+	t.Parallel()
 	tempDir := t.TempDir()
 	spillPath := filepath.Join(tempDir, "events.ndjson")
 
@@ -155,6 +158,7 @@ func TestSpillRecoversSessionOnReopen(t *testing.T) {
 // from that window loses nothing anybody was promised — and the cursors it can
 // no longer serve are refused rather than silently skipped.
 func TestSpillFileIsRewrittenFromTheRetainedWindowWhenItPassesItsCap(t *testing.T) {
+	t.Parallel()
 	const (
 		window   = 4
 		capBytes = 4 << 10
@@ -274,6 +278,7 @@ func TestSpillFileIsRewrittenFromTheRetainedWindowWhenItPassesItsCap(t *testing.
 // per-event fsync gone, Close is the durability point. Nothing may be lost
 // between the last Publish and the last close.
 func TestCloseFlushesEveryFrameStillQueued(t *testing.T) {
+	t.Parallel()
 	const total = 500
 	spillPath := filepath.Join(t.TempDir(), "events.ndjson")
 
@@ -309,6 +314,7 @@ func TestCloseFlushesEveryFrameStillQueued(t *testing.T) {
 // file must not stop at whatever happened to be flushed, leaving a gap between
 // the replay and the first live event.
 func TestReplayFromDiskWaitsForFramesStillInTheWriterQueue(t *testing.T) {
+	t.Parallel()
 	const total = 500
 	spillPath := filepath.Join(t.TempDir(), "events.ndjson")
 

@@ -16,6 +16,7 @@ import (
 // the decoded envelope. Offsets are what a journal needs to build an index
 // without re-deriving the framing; the bytes are what it digests.
 func TestDecodeNDJSONFramesReportsExactOffsetsAndBytes(t *testing.T) {
+	t.Parallel()
 	envelopes := streamGoldenEnvelopes(t)
 	// One frame larger than the reader's buffer, so the multi-read path has to
 	// keep its offset arithmetic honest across bufio.ErrBufferFull too.
@@ -77,6 +78,7 @@ func TestDecodeNDJSONFramesReportsExactOffsetsAndBytes(t *testing.T) {
 // drifting from DecodeStream: the same malformed transports are refused, with
 // the same error, and a callback error stops delivery.
 func TestDecodeNDJSONFramesMatchesTheStreamGrammar(t *testing.T) {
+	t.Parallel()
 	valid := streamGoldenNDJSON(t)
 	for name, input := range map[string][]byte{
 		"blank line":          append([]byte{'\n'}, valid...),
@@ -131,6 +133,7 @@ func cloneGoldenBytes(frame []byte) []byte {
 }
 
 func TestDecodeNDJSONStreamDeliversEnvelopesInOrder(t *testing.T) {
+	t.Parallel()
 	envelopes := streamGoldenEnvelopes(t)
 	var stream bytes.Buffer
 	for _, envelope := range envelopes {
@@ -153,6 +156,7 @@ func TestDecodeNDJSONStreamDeliversEnvelopesInOrder(t *testing.T) {
 }
 
 func TestDecodeSSEStreamDeliversEnvelopesAndIgnoresHeartbeats(t *testing.T) {
+	t.Parallel()
 	envelopes := streamGoldenEnvelopes(t)
 	var stream bytes.Buffer
 	stream.Write(SSEHeartbeat())
@@ -177,6 +181,7 @@ func TestDecodeSSEStreamDeliversEnvelopesAndIgnoresHeartbeats(t *testing.T) {
 }
 
 func TestDecodeStreamAcceptsEmptyInput(t *testing.T) {
+	t.Parallel()
 	for _, format := range []StreamFormat{StreamNDJSON, StreamSSE} {
 		t.Run(string(format), func(t *testing.T) {
 			called := false
@@ -192,6 +197,7 @@ func TestDecodeStreamAcceptsEmptyInput(t *testing.T) {
 }
 
 func TestDecodeNDJSONStreamRejectsMalformedTransport(t *testing.T) {
+	t.Parallel()
 	valid := streamGoldenNDJSON(t)
 	tests := map[string][]byte{
 		"blank line":          append([]byte{'\n'}, valid...),
@@ -218,6 +224,7 @@ func TestDecodeNDJSONStreamRejectsMalformedTransport(t *testing.T) {
 }
 
 func TestDecodeSSEStreamRejectsMalformedTransport(t *testing.T) {
+	t.Parallel()
 	envelope := streamGoldenEnvelopes(t)[0]
 	block, err := EncodeSSE(envelope)
 	if err != nil {
@@ -255,6 +262,7 @@ func TestDecodeSSEStreamRejectsMalformedTransport(t *testing.T) {
 }
 
 func TestDecodeStreamEnforcesExactFrameLimitAcrossTransports(t *testing.T) {
+	t.Parallel()
 	envelope := streamEnvelopeAtSize(t, MaxStreamFrameBytes)
 	oversized := streamEnvelopeAtSize(t, MaxStreamFrameBytes+1)
 
@@ -297,6 +305,7 @@ func TestDecodeStreamEnforcesExactFrameLimitAcrossTransports(t *testing.T) {
 }
 
 func TestDecodeStreamStopsOnCallbackError(t *testing.T) {
+	t.Parallel()
 	envelopes := streamGoldenEnvelopes(t)
 	var stream bytes.Buffer
 	for _, envelope := range envelopes {
@@ -318,6 +327,7 @@ func TestDecodeStreamStopsOnCallbackError(t *testing.T) {
 }
 
 func TestDecodeStreamRejectsUnsupportedFormatAndNilCallback(t *testing.T) {
+	t.Parallel()
 	if err := DecodeStream(strings.NewReader(""), StreamFormat("future"), func(Envelope) error { return nil }); err == nil {
 		t.Fatal("DecodeStream accepted an unsupported format")
 	}

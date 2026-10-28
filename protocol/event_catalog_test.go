@@ -16,6 +16,7 @@ import (
 )
 
 func TestEventVocabularyIsClosedAcrossCodeSchemasAndGoldens(t *testing.T) {
+	t.Parallel()
 	want := []EventType{
 		EventHello,
 		EventMessageDelta, EventMessageCompleted, EventReasoningDelta,
@@ -56,6 +57,7 @@ func TestEventVocabularyIsClosedAcrossCodeSchemasAndGoldens(t *testing.T) {
 }
 
 func TestClosedEventVocabularyKeepsUnknownEventsForwardCompatible(t *testing.T) {
+	t.Parallel()
 	unknown := []byte(`{"seq":999,"ts":"2026-08-23T22:50:05Z","session":"` + goldenSession +
 		`","turn":"` + goldenTurn + `","type":"future.added","data":{"kept":true}}`)
 	got, err := Decode(unknown)

@@ -21,6 +21,7 @@ func httpErr(status int, body string, header http.Header) error {
 }
 
 func TestAdviseCoversTheStatusesUsersActuallyHit(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name       string
 		err        error
@@ -87,6 +88,7 @@ func TestAdviseCoversTheStatusesUsersActuallyHit(t *testing.T) {
 // broke. A summary that ends in a full stop and a next action that names no
 // command are both ways of saying nothing.
 func TestAdviceIsShapedForAPersonInAHurry(t *testing.T) {
+	t.Parallel()
 	for _, status := range []int{401, 402, 403, 404, 408, 429, 500, 502, 503, 504} {
 		advice, ok := Advise(httpErr(status, "", nil))
 		if !ok {
@@ -108,6 +110,7 @@ func TestAdviceIsShapedForAPersonInAHurry(t *testing.T) {
 }
 
 func TestAdviseReportsRetryAfterWhenTheProviderSaysWhen(t *testing.T) {
+	t.Parallel()
 	header := http.Header{}
 	header.Set("Retry-After", "42")
 	advice, ok := Advise(httpErr(http.StatusTooManyRequests, "", header))
@@ -125,6 +128,7 @@ func TestAdviseReportsRetryAfterWhenTheProviderSaysWhen(t *testing.T) {
 // A context overflow arrives as a 400, and a generic "the request was rejected"
 // line would be the wrong thing to say about it.
 func TestAdviseSeparatesContextOverflowFromAPlainBadRequest(t *testing.T) {
+	t.Parallel()
 	overflow, ok := Advise(httpErr(http.StatusBadRequest,
 		`{"error":{"message":"This endpoint's maximum context length is 8192 tokens"}}`, nil))
 	if !ok {
@@ -147,6 +151,7 @@ func TestAdviseSeparatesContextOverflowFromAPlainBadRequest(t *testing.T) {
 // to blame on kolk, because the model answers normally right up until it has to
 // use a tool.
 func TestAdviseRecognisesAModelThatCannotCallTools(t *testing.T) {
+	t.Parallel()
 	advice, ok := Advise(httpErr(http.StatusBadRequest,
 		`{"error":{"message":"No endpoints found that support tool use"}}`, nil))
 	if !ok {
@@ -163,6 +168,7 @@ func TestAdviseRecognisesAModelThatCannotCallTools(t *testing.T) {
 // A connection that dies mid-stream is not an HTTPError at all: nothing was
 // refused, the bytes simply stopped.
 func TestAdviseCoversATransportFailure(t *testing.T) {
+	t.Parallel()
 	for _, err := range []error{
 		fmt.Errorf("reading the stream: %w", errors.New("unexpected EOF")),
 		fmt.Errorf("post: %w", &net.OpError{Op: "dial", Err: errors.New("connection refused")}),
@@ -178,6 +184,7 @@ func TestAdviseCoversATransportFailure(t *testing.T) {
 }
 
 func TestAdviseStaysQuietWhenItHasNothingToAdd(t *testing.T) {
+	t.Parallel()
 	for _, err := range []error{nil, errors.New("something else entirely"), context.Canceled} {
 		if _, ok := Advise(err); ok {
 			t.Errorf("Advise volunteered advice for %v", err)
@@ -191,6 +198,7 @@ func TestAdviseStaysQuietWhenItHasNothingToAdd(t *testing.T) {
 // provider" — the second, misleading line the owner saw after a restart named
 // a session that was never written.
 func TestAMissingFileIsNotAdvisedAsATransportFailure(t *testing.T) {
+	t.Parallel()
 	err := fmt.Errorf("cannot load session s_1: %w", &fs.PathError{Op: "lstat", Path: "s_1.json", Err: syscall.ENOENT})
 	if advice, ok := Advise(err); ok && strings.Contains(advice.Summary, "could not reach") {
 		t.Fatalf("a missing file was advised as %q", advice.Summary)

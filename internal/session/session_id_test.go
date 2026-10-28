@@ -33,6 +33,7 @@ var coveredConstructors = map[string]bool{
 }
 
 func TestTheListOfConstructorsIsComplete(t *testing.T) {
+	t.Parallel()
 	entries, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
@@ -103,6 +104,7 @@ func contains(haystack []string, needle string) bool {
 }
 
 func TestEveryConstructorValidatesTheID(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 
 	// A valid session on disk, plus a file whose contents carry an invalid ID.
@@ -183,6 +185,7 @@ func TestEveryConstructorValidatesTheID(t *testing.T) {
 // TestPathDerivationsPanicOnAnUnvalidatedID pins the remaining panic: it is
 // reachable only by assembling a Session by hand, and it names the fix.
 func TestPathDerivationsPanicOnAnUnvalidatedID(t *testing.T) {
+	t.Parallel()
 	for name, derive := range map[string]func(*Session) string{
 		"path":          (*Session).path,
 		"CooldownsFile": (*Session).CooldownsFile,

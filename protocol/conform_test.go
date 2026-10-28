@@ -17,6 +17,7 @@ const (
 )
 
 func TestVersionMirrorsLanguageNeutralSpec(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("../spec/VERSION")
 	if err != nil {
 		t.Fatal(err)
@@ -30,6 +31,7 @@ func TestVersionMirrorsLanguageNeutralSpec(t *testing.T) {
 }
 
 func TestEnvelopeSchemaDeclaresTheWireContract(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("../spec/schemas/envelope.json")
 	if err != nil {
 		t.Fatal(err)
@@ -103,6 +105,7 @@ func TestEnvelopeSchemaDeclaresTheWireContract(t *testing.T) {
 }
 
 func TestGoldenEnvelopeRoundTripsByteForByte(t *testing.T) {
+	t.Parallel()
 	want, err := os.ReadFile("../spec/testdata/events/message.delta.json")
 	if err != nil {
 		t.Fatal(err)
@@ -134,6 +137,7 @@ func TestGoldenEnvelopeRoundTripsByteForByte(t *testing.T) {
 }
 
 func TestDecodeIgnoresUnknownFieldsAndEventTypes(t *testing.T) {
+	t.Parallel()
 	raw := []byte(`{"seq":1,"ts":"2026-08-23T18:30:12Z","session":"` + goldenSession + `","turn":"` + goldenTurn + `","type":"future.shipped","data":{"known":true,"future":"kept"},"future_top":"ignored"}`)
 	got, err := Decode(raw)
 	if err != nil {
@@ -145,6 +149,7 @@ func TestDecodeIgnoresUnknownFieldsAndEventTypes(t *testing.T) {
 }
 
 func TestEnvelopeRejectsInvalidWireValues(t *testing.T) {
+	t.Parallel()
 	valid := `{"seq":1,"ts":"2026-08-23T18:30:12Z","session":"` + goldenSession + `","turn":"` + goldenTurn + `","type":"message.delta","data":{}}`
 	tests := map[string]string{
 		"missing sequence":   strings.Replace(valid, `"seq":1,`, ``, 1),

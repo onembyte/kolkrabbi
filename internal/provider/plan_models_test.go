@@ -8,6 +8,7 @@ import (
 )
 
 func TestPlanModelsFilterAndEfforts(t *testing.T) {
+	t.Parallel()
 	got := PlanModelsFrom(VendorCatalogs{}, "gemini")
 	if len(got) == 0 {
 		t.Fatal("gemini plan models should be present")
@@ -23,6 +24,7 @@ func TestPlanModelsFilterAndEfforts(t *testing.T) {
 }
 
 func TestPlanModelsMetadataIsComplete(t *testing.T) {
+	t.Parallel()
 	for _, model := range PlanModelsFrom(VendorCatalogs{}, "") {
 		if model.Provider == "" || model.Plan == "" || model.Connector == "" ||
 			model.Model == "" || model.Access == "" {
@@ -37,6 +39,7 @@ func TestPlanModelsMetadataIsComplete(t *testing.T) {
 }
 
 func TestPlanModelsIncludeTheCompleteGPT56SubscriptionFamily(t *testing.T) {
+	t.Parallel()
 	want := map[string]map[string]bool{
 		"ChatGPT Plus": {"gpt-5.6-sol": true, "gpt-5.6-terra": true, "gpt-5.6-luna": true},
 		"ChatGPT Pro":  {"gpt-5.6-pro": true, "gpt-5.6-sol": true, "gpt-5.6-terra": true, "gpt-5.6-luna": true},
@@ -64,6 +67,7 @@ func enabledClaude() ConnectorManifest {
 }
 
 func TestResolvePlanModelReturnsAnEnabledPlanModel(t *testing.T) {
+	t.Parallel()
 	got, err := ResolvePlanModelFrom(VendorCatalogs{}, "claude-opus", enabledClaude())
 	if err != nil {
 		t.Fatal(err)
@@ -74,12 +78,14 @@ func TestResolvePlanModelReturnsAnEnabledPlanModel(t *testing.T) {
 }
 
 func TestResolvePlanModelIsCaseInsensitive(t *testing.T) {
+	t.Parallel()
 	if _, err := ResolvePlanModelFrom(VendorCatalogs{}, "  Claude-Opus  ", enabledClaude()); err != nil {
 		t.Fatalf("a user typing the model with different case got %v", err)
 	}
 }
 
 func TestResolvePlanModelAcceptsFriendlySubscriptionAliases(t *testing.T) {
+	t.Parallel()
 	for _, test := range []struct {
 		alias string
 		model string
@@ -108,6 +114,7 @@ func TestResolvePlanModelAcceptsFriendlySubscriptionAliases(t *testing.T) {
 }
 
 func TestResolvePlanModelUsesTheEnabledPlanForAnUnqualifiedSharedModel(t *testing.T) {
+	t.Parallel()
 	for _, plan := range []string{"ChatGPT Plus", "ChatGPT Pro"} {
 		t.Run(plan, func(t *testing.T) {
 			got, err := ResolvePlanModelFrom(VendorCatalogs{}, "gpt-5.6-terra", ConnectorManifest{
@@ -128,6 +135,7 @@ func TestResolvePlanModelUsesTheEnabledPlanForAnUnqualifiedSharedModel(t *testin
 }
 
 func TestResolvePlanModelChoosesTheHighestKnownTierWhenStaleRecordsOverlap(t *testing.T) {
+	t.Parallel()
 	got, err := ResolvePlanModelFrom(VendorCatalogs{}, "gpt-5.6-luna", ConnectorManifest{
 		Version: connectorManifestVersion,
 		Connectors: []Connector{
@@ -144,6 +152,7 @@ func TestResolvePlanModelChoosesTheHighestKnownTierWhenStaleRecordsOverlap(t *te
 }
 
 func TestResolvePlanModelKnownTierChoiceDoesNotDependOnCatalogOrder(t *testing.T) {
+	t.Parallel()
 	catalog := []PlanModel{
 		{Provider: "openai", Plan: "ChatGPT Pro", Connector: "codex", Model: "shared", Access: "provider CLI"},
 		{Provider: "openai", Plan: "ChatGPT Plus", Connector: "codex", Model: "shared", Access: "provider CLI"},
@@ -162,6 +171,7 @@ func TestResolvePlanModelKnownTierChoiceDoesNotDependOnCatalogOrder(t *testing.T
 }
 
 func TestResolvePlanModelDoesNotLetADisabledHigherTierOverrideAnEnabledOne(t *testing.T) {
+	t.Parallel()
 	got, err := ResolvePlanModelFrom(VendorCatalogs{}, "gpt-5.6-terra", ConnectorManifest{Connectors: []Connector{
 		{Provider: "openai", Plan: "ChatGPT Plus", Name: "codex", Enabled: true},
 		{Provider: "openai", Plan: "ChatGPT Pro", Name: "codex", Enabled: false},
@@ -175,6 +185,7 @@ func TestResolvePlanModelDoesNotLetADisabledHigherTierOverrideAnEnabledOne(t *te
 }
 
 func TestResolvePlanModelKeepsUnknownTierFamiliesAmbiguous(t *testing.T) {
+	t.Parallel()
 	catalog := []PlanModel{
 		{Provider: "vendor", Plan: "Basic", Connector: "vendor-cli", Model: "shared", Access: "provider CLI"},
 		{Provider: "vendor", Plan: "Premium", Connector: "vendor-cli", Model: "shared", Access: "provider CLI"},
@@ -190,6 +201,7 @@ func TestResolvePlanModelKeepsUnknownTierFamiliesAmbiguous(t *testing.T) {
 }
 
 func TestResolvePlanModelRejectsAnUnknownReference(t *testing.T) {
+	t.Parallel()
 	_, err := ResolvePlanModelFrom(VendorCatalogs{}, "no-such-model", enabledClaude())
 	if err == nil {
 		t.Fatal("an unknown plan model must be rejected")
@@ -203,6 +215,7 @@ func TestResolvePlanModelRejectsAnUnknownReference(t *testing.T) {
 }
 
 func TestResolvePlanModelDoesNotTreatAnUnusableOneAsOrdinary(t *testing.T) {
+	t.Parallel()
 	// A plan model the user cannot use yet must stop the session with its
 	// reason, never fall through to an ordinary provider.
 	for _, ref := range []string{"claude-opus", "gemini-2.5-flash"} {
@@ -217,6 +230,7 @@ func TestResolvePlanModelDoesNotTreatAnUnusableOneAsOrdinary(t *testing.T) {
 }
 
 func TestResolvePlanModelReportsAmbiguityWithTheQualifiedForms(t *testing.T) {
+	t.Parallel()
 	catalog := []PlanModel{
 		{Provider: "anthropic", Plan: "Google AI Pro", Connector: "claude", Model: "gemini-2.5-pro", Access: "provider CLI"},
 		{Provider: "anthropic", Plan: "Google AI Ultra", Connector: "claude", Model: "gemini-2.5-pro", Access: "provider CLI"},
@@ -233,6 +247,7 @@ func TestResolvePlanModelReportsAmbiguityWithTheQualifiedForms(t *testing.T) {
 }
 
 func TestResolvePlanModelAcceptsAPlanQualifiedReference(t *testing.T) {
+	t.Parallel()
 	got, err := ResolvePlanModelFrom(VendorCatalogs{}, "Google AI Ultra/gemini-2.5-pro", ConnectorManifest{
 		Version: connectorManifestVersion,
 		Connectors: []Connector{{
@@ -252,6 +267,7 @@ func TestResolvePlanModelAcceptsAPlanQualifiedReference(t *testing.T) {
 }
 
 func TestResolvePlanModelTellsTheUserHowToEnableAConnector(t *testing.T) {
+	t.Parallel()
 	_, err := ResolvePlanModelFrom(VendorCatalogs{}, "claude-opus", ConnectorManifest{Version: connectorManifestVersion})
 	if err == nil {
 		t.Fatal("a plan model whose connector is not enabled must be rejected")
@@ -262,6 +278,7 @@ func TestResolvePlanModelTellsTheUserHowToEnableAConnector(t *testing.T) {
 }
 
 func TestResolvePlanModelRejectsADisabledConnector(t *testing.T) {
+	t.Parallel()
 	_, err := ResolvePlanModelFrom(VendorCatalogs{}, "claude-opus", ConnectorManifest{
 		Version: connectorManifestVersion,
 		Connectors: []Connector{{
@@ -275,6 +292,7 @@ func TestResolvePlanModelRejectsADisabledConnector(t *testing.T) {
 }
 
 func TestResolvePlanModelExplainsWhenEveryPlanOfferingItIsUnusable(t *testing.T) {
+	t.Parallel()
 	// Two Google plans offer gemini-2.5-pro and neither may be reused. Asking
 	// the user to pick one of them would only produce a second refusal.
 	_, err := ResolvePlanModelFrom(VendorCatalogs{}, "gemini-2.5-pro", enabledClaude())
@@ -290,6 +308,7 @@ func TestResolvePlanModelExplainsWhenEveryPlanOfferingItIsUnusable(t *testing.T)
 }
 
 func TestEffortForPlanKeepsALevelThePlanOffers(t *testing.T) {
+	t.Parallel()
 	got, changed := EffortForPlan("high", []string{"low", "medium", "high", "max"})
 	if got != "high" || changed {
 		t.Fatalf("effort = %q changed = %v", got, changed)
@@ -297,6 +316,7 @@ func TestEffortForPlanKeepsALevelThePlanOffers(t *testing.T) {
 }
 
 func TestEffortForPlanTreatsMaxAndXHighAsTheSameCapability(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		requested string
 		offered   []string
@@ -314,6 +334,7 @@ func TestEffortForPlanTreatsMaxAndXHighAsTheSameCapability(t *testing.T) {
 }
 
 func TestEffortForPlanStepsDownToTheHighestOffered(t *testing.T) {
+	t.Parallel()
 	// Claude Pro stops at high. Sending max would have the provider decide what
 	// the user meant.
 	got, changed := EffortForPlan("max", []string{"low", "medium", "high"})
@@ -323,6 +344,7 @@ func TestEffortForPlanStepsDownToTheHighestOffered(t *testing.T) {
 }
 
 func TestEffortForPlanNeverSilentlyUpgrades(t *testing.T) {
+	t.Parallel()
 	// Nothing at or below what was asked for: take the cheapest on offer, not
 	// the closest, because the closest would spend more than the user chose.
 	got, changed := EffortForPlan("low", []string{"medium", "high", "max"})
@@ -332,6 +354,7 @@ func TestEffortForPlanNeverSilentlyUpgrades(t *testing.T) {
 }
 
 func TestEffortForPlanPassesThroughWhenNothingIsAdvertised(t *testing.T) {
+	t.Parallel()
 	got, changed := EffortForPlan("max", nil)
 	if got != "max" || changed {
 		t.Fatalf("effort = %q changed = %v, want an unknown plan to be left alone", got, changed)
@@ -345,6 +368,7 @@ func TestEffortForPlanPassesThroughWhenNothingIsAdvertised(t *testing.T) {
 // 2.1.258): `--model haiku` and `--model fable` each completed a one-turn call;
 // an invented model returned unrecognized_model at zero cost.
 func TestPlanCatalogListsFableAndHaikuWithVerifiedEfforts(t *testing.T) {
+	t.Parallel()
 	want := map[string]struct {
 		plan    string
 		efforts string
@@ -376,6 +400,7 @@ func TestPlanCatalogListsFableAndHaikuWithVerifiedEfforts(t *testing.T) {
 // Tier eligibility: a Max login reaches every Claude rung; a Pro login reaches
 // haiku and sonnet and is told which plan fable needs.
 func TestFableNeedsMaxAndHaikuIsOnEveryClaudePlan(t *testing.T) {
+	t.Parallel()
 	pro := ConnectorManifest{Version: connectorManifestVersion, Connectors: []Connector{
 		{Provider: "anthropic", Plan: "Claude Pro", Name: "claude", LoginOwner: "provider-cli", Enabled: true},
 	}}
@@ -401,6 +426,7 @@ func TestFableNeedsMaxAndHaikuIsOnEveryClaudePlan(t *testing.T) {
 // efforts and status. Claude, previewed: the family rows carry unverified.
 // A vendor never asked keeps its seed rows, marked unverified.
 func TestDerivedPlanCatalogIsWhatTheVendorsSaid(t *testing.T) {
+	t.Parallel()
 	var store VendorCatalogs
 	store.Replace(VendorCatalog{Vendor: "codex", VendorVersion: "0.149.1", Models: []DiscoveredModel{
 		{ID: "gpt-5.6-sol", Rank: 1, Efforts: []string{"low", "medium", "high", "xhigh", "max", "ultra"}, Context: 272000, Status: StatusListed},
@@ -462,6 +488,7 @@ func TestDerivedPlanCatalogIsWhatTheVendorsSaid(t *testing.T) {
 // model is refused by name with the vendor's version, and an unknown name is
 // still not a plan model.
 func TestResolvePlanModelFromTheVendorCatalog(t *testing.T) {
+	t.Parallel()
 	codex := ConnectorManifest{Version: connectorManifestVersion, Connectors: []Connector{
 		{Provider: "openai", Plan: "ChatGPT Plus", Name: "codex", LoginOwner: "provider-cli", Enabled: true},
 	}}
@@ -490,6 +517,7 @@ func TestResolvePlanModelFromTheVendorCatalog(t *testing.T) {
 // the vendor treats as a different level. An exact spelling wins; the fold
 // still serves a catalog that offers only one of the two.
 func TestMaxStaysMaxWhenTheVendorOffersBothXhighAndMax(t *testing.T) {
+	t.Parallel()
 	both := []string{"low", "medium", "high", "xhigh", "max"}
 	if got, down := EffortForPlan("max", both); got != "max" || down {
 		t.Fatalf("max on %v = %q downgraded=%v, want max", both, got, down)
@@ -511,6 +539,7 @@ func TestMaxStaysMaxWhenTheVendorOffersBothXhighAndMax(t *testing.T) {
 // name on the plan the signed-in connector has, and nowhere else — never a
 // keyed model by default, never a row on a tier nobody has seen reach it.
 func TestADiscoveredModelIsListedOnTiersOnlyOnceATurnVerifiedIt(t *testing.T) {
+	t.Parallel()
 	var store VendorCatalogs
 	store.Replace(VendorCatalog{Vendor: "codex", Models: []DiscoveredModel{
 		{ID: "gpt-5.5", Rank: 7, Efforts: []string{"low", "medium"}, Context: 200000, Status: StatusListed},
@@ -562,6 +591,7 @@ func TestADiscoveredModelIsListedOnTiersOnlyOnceATurnVerifiedIt(t *testing.T) {
 // A plan that stops at max clamps kolk's ultra to max and says so; a plan
 // that lists ultra keeps it.
 func TestUltraClampsToWhatThePlanOffers(t *testing.T) {
+	t.Parallel()
 	got, clamped := EffortForPlan("ultra", []string{"low", "medium", "high", "max"})
 	if got != "max" || !clamped {
 		t.Fatalf("ultra on a max plan = %q, clamped %v; want max, true", got, clamped)

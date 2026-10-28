@@ -16,6 +16,7 @@ import (
 const verifierCanary = "sk-or-v1-0123456789abcdef0123456789abcdef"
 
 func TestOpenRouterKeyVerifierParsesTheCurrentResponse(t *testing.T) {
+	t.Parallel()
 	var calls int
 	rt := verifierTransport(func(req *http.Request) (*http.Response, error) {
 		calls++
@@ -50,6 +51,7 @@ func TestOpenRouterKeyVerifierParsesTheCurrentResponse(t *testing.T) {
 }
 
 func TestOpenRouterKeyVerifierClassifiesAndScrubsFailures(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		status    int
@@ -85,6 +87,7 @@ func TestOpenRouterKeyVerifierClassifiesAndScrubsFailures(t *testing.T) {
 }
 
 func TestOpenRouterKeyVerifierNeverFollowsARedirect(t *testing.T) {
+	t.Parallel()
 	var calls int
 	verifier := OpenRouterVerifier{
 		Client: &http.Client{Transport: verifierTransport(func(req *http.Request) (*http.Response, error) {
@@ -108,6 +111,7 @@ func TestOpenRouterKeyVerifierNeverFollowsARedirect(t *testing.T) {
 }
 
 func TestOpenRouterKeyVerifierRefusesAReplacementOriginBeforeNetwork(t *testing.T) {
+	t.Parallel()
 	for _, tc := range replacementOrigins {
 		if tc.baseURL == "" {
 			continue // an empty BaseURL means the canonical default, by contract
@@ -140,6 +144,7 @@ func TestOpenRouterKeyVerifierRefusesAReplacementOriginBeforeNetwork(t *testing.
 }
 
 func TestOpenRouterKeyVerifierAcceptsEveryCanonicalSpelling(t *testing.T) {
+	t.Parallel()
 	for _, tc := range canonicalSpellings {
 		t.Run(tc.name, func(t *testing.T) {
 			var got *http.Request
@@ -167,6 +172,7 @@ func TestOpenRouterKeyVerifierAcceptsEveryCanonicalSpelling(t *testing.T) {
 }
 
 func TestOpenRouterKeyVerifierHonorsCancellationAndRejectsEmptyValues(t *testing.T) {
+	t.Parallel()
 	var calls int
 	verifier := OpenRouterVerifier{
 		Client: &http.Client{Transport: verifierTransport(func(*http.Request) (*http.Response, error) {

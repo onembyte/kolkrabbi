@@ -12,6 +12,7 @@ import (
 )
 
 func TestSessionPathOperationsRejectTraversal(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	sessions := filepath.Join(root, "sessions")
 	if err := os.MkdirAll(sessions, 0o700); err != nil {
@@ -37,6 +38,7 @@ func TestSessionPathOperationsRejectTraversal(t *testing.T) {
 }
 
 func TestSaveRejectsAnInvalidSessionID(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	victim := filepath.Join(root, "victim.json")
 	if err := os.WriteFile(victim, []byte("keep"), 0o600); err != nil {
@@ -53,6 +55,7 @@ func TestSaveRejectsAnInvalidSessionID(t *testing.T) {
 }
 
 func TestLoadRejectsAFileWhoseDecodedIDDoesNotMatchItsFilename(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	filenameID := xid.New(xid.Session)
 	decodedID := xid.New(xid.Session)
@@ -77,6 +80,7 @@ func TestLoadRejectsAFileWhoseDecodedIDDoesNotMatchItsFilename(t *testing.T) {
 }
 
 func TestLoadRejectsASessionSymlink(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	id := xid.New(xid.Session)
 	target := filepath.Join(t.TempDir(), "outside.json")

@@ -12,6 +12,7 @@ import (
 )
 
 func TestConcurrentCompactionArchivesSurviveRestartOutsideHotSession(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	var wg sync.WaitGroup
 	for i := range 12 {
@@ -60,6 +61,7 @@ func TestConcurrentCompactionArchivesSurviveRestartOutsideHotSession(t *testing.
 }
 
 func TestCompactionHistoryIncludesLegacyAndRejectsCorruption(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	legacy := filepath.Join(s.dir, s.ID+".pre-compact-1.json")
 	if err := os.WriteFile(legacy, []byte(`[{"role":"user","content":"legacy goal"}]`), 0o600); err != nil {
@@ -82,6 +84,7 @@ func TestCompactionHistoryIncludesLegacyAndRejectsCorruption(t *testing.T) {
 }
 
 func TestCompactionArchiveRejectsReplacedStore(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	if err := os.Symlink(t.TempDir(), s.compactionDir()); err != nil {
 		t.Fatal(err)

@@ -14,6 +14,7 @@ const (
 )
 
 func TestToolEventsAcceptPairedSubagentWorkCorrelation(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		event EventType
 		data  any
@@ -48,6 +49,7 @@ func TestToolEventsAcceptPairedSubagentWorkCorrelation(t *testing.T) {
 }
 
 func TestToolEventsRejectPartialOrInvalidSubagentWorkCorrelation(t *testing.T) {
+	t.Parallel()
 	base := map[EventType]map[string]any{
 		EventToolRequested: {"id": "call_1", "name": "read_file", "arguments": `{}`, "executor": "kolk"},
 		EventToolStarted:   {"id": "call_1", "executor": "kolk"},
@@ -86,6 +88,7 @@ func TestToolEventsRejectPartialOrInvalidSubagentWorkCorrelation(t *testing.T) {
 }
 
 func TestToolEventSchemasDescribeOptionalSubagentWorkCorrelation(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"tool.requested", "tool.started", "tool.output", "tool.finished"} {
 		t.Run(name, func(t *testing.T) {
 			raw, err := os.ReadFile(filepath.Join("..", "spec", "schemas", "events", name+".json"))

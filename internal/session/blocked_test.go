@@ -33,6 +33,7 @@ func other(seq int) string {
 // A request with no matching resolution is a session that has stopped and is
 // waiting for a person. That is the one thing a card must say.
 func TestBlockedOnFindsAnUnansweredPrompt(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	journal(t, dir, validTestSessionID, requested(1, "p1", "bash"), other(2))
 
@@ -46,6 +47,7 @@ func TestBlockedOnFindsAnUnansweredPrompt(t *testing.T) {
 }
 
 func TestBlockedOnIgnoresAnAnsweredPrompt(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	journal(t, dir, validTestSessionID, requested(1, "p1", "bash"), resolved(2, "p1"), other(3))
 
@@ -57,6 +59,7 @@ func TestBlockedOnIgnoresAnAnsweredPrompt(t *testing.T) {
 // The resolution can arrive for an earlier request while a later one is still
 // open — answering one prompt does not unblock the next.
 func TestBlockedOnMatchesRequestsToTheirOwnResolutions(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	journal(t, dir, validTestSessionID,
 		requested(1, "p1", "bash"),
@@ -73,6 +76,7 @@ func TestBlockedOnMatchesRequestsToTheirOwnResolutions(t *testing.T) {
 }
 
 func TestBlockedOnSaysNothingWithoutAJournal(t *testing.T) {
+	t.Parallel()
 	if _, ok := BlockedOn(t.TempDir(), validTestSessionID); ok {
 		t.Error("a session with no journal was reported as blocked")
 	}
@@ -82,6 +86,7 @@ func TestBlockedOnSaysNothingWithoutAJournal(t *testing.T) {
 // by a live process, so the last line can be half-written at the moment it is
 // read.
 func TestBlockedOnSurvivesAHalfWrittenLine(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, validTestSessionID+".events.ndjson")
 	body := requested(1, "p1", "bash") + "\n" + `{"seq":2,"type":"message.delta","dat`
@@ -96,6 +101,7 @@ func TestBlockedOnSurvivesAHalfWrittenLine(t *testing.T) {
 // Only the tail is read. I27.2 made this listing cheap on purpose, and a full
 // decode per session would undo it.
 func TestBlockedOnReadsOnlyTheTail(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	lines := []string{requested(1, "old", "bash"), resolved(2, "old")}
 	for seq := 3; seq < 20000; seq++ {

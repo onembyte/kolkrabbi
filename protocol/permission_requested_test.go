@@ -10,6 +10,7 @@ import (
 )
 
 func TestPermissionRequestedContractMatchesSchemaAndGolden(t *testing.T) {
+	t.Parallel()
 	if string(EventPermissionRequested) != "permission.requested" {
 		t.Fatalf("event constant = %q, want schema and fixture name permission.requested", EventPermissionRequested)
 	}
@@ -50,6 +51,7 @@ func TestPermissionRequestedContractMatchesSchemaAndGolden(t *testing.T) {
 }
 
 func TestPermissionRequestedRequiresIdentityToolAndDetail(t *testing.T) {
+	t.Parallel()
 	valid := map[string]any{"id": "perm_1", "tool": "bash", "detail": "Run tests"}
 	for name, mutate := range map[string]func(map[string]any){
 		"id/missing":        func(data map[string]any) { delete(data, "id") },
@@ -76,6 +78,7 @@ func TestPermissionRequestedRequiresIdentityToolAndDetail(t *testing.T) {
 }
 
 func TestPermissionRequestedOptionalDiffAndUnknownFields(t *testing.T) {
+	t.Parallel()
 	for name, data := range map[string]map[string]any{
 		"omitted": {
 			"id": "perm_1", "tool": "bash", "detail": "Run tests",
@@ -111,6 +114,7 @@ func TestPermissionRequestedOptionalDiffAndUnknownFields(t *testing.T) {
 }
 
 func TestPermissionRequestedTypedPayloadUsesSchemaOrder(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(PermissionRequestedData{
 		ID:     "perm_1",
 		Tool:   "write_file",

@@ -30,6 +30,7 @@ func rated(t *testing.T, dir string, model string) ModelRating {
 // The second read of an unchanged log reads no log at all. This is the whole
 // point of O5: the fold is on the startup path and the log only grows.
 func TestSecondFoldOfAnUnchangedLogIsCached(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	appendAll(t, dir,
 		Record{Kind: "call", Turn: "t_1", Model: "vendor/a"},
@@ -61,6 +62,7 @@ func TestSecondFoldOfAnUnchangedLogIsCached(t *testing.T) {
 // Calls appended for turns nobody rated cost a scan of the new bytes and
 // change nothing — which is the case a running session produces all day.
 func TestAppendedCallsExtendTheFoldWithoutRebuilding(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	appendAll(t, dir,
 		Record{Kind: "call", Turn: "t_1", Model: "vendor/a"},
@@ -96,6 +98,7 @@ func TestAppendedCallsExtendTheFoldWithoutRebuilding(t *testing.T) {
 // A rating appended by another kolk is seen. The cache file it wrote is not
 // the authority; the log is.
 func TestARatingAppendedElsewhereRebuildsTheFold(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	appendAll(t, dir,
 		Record{Kind: "call", Turn: "t_1", Model: "vendor/a"},
@@ -133,6 +136,7 @@ func TestARatingAppendedElsewhereRebuildsTheFold(t *testing.T) {
 // that was already rated. The rating counts once per call of its turn, so the
 // average moves without a single new rating line.
 func TestACallForAnAlreadyRatedTurnRebuildsTheFold(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	appendAll(t, dir,
 		Record{Kind: "call", Turn: "t_1", Model: "vendor/a"},
@@ -165,6 +169,7 @@ func TestACallForAnAlreadyRatedTurnRebuildsTheFold(t *testing.T) {
 // A hand-edited log is not a grown log. Size and modification time are both
 // checked, so an edit that keeps the length is still seen.
 func TestAnEditedLogIsFoldedAgain(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	appendAll(t, dir,
 		Record{Kind: "call", Turn: "t_1", Model: "vendor/a"},
@@ -202,6 +207,7 @@ func TestAnEditedLogIsFoldedAgain(t *testing.T) {
 // A truncated log — a rotation, or a file replaced by a shorter one — is never
 // extended from an offset that is no longer inside it.
 func TestATruncatedLogIsFoldedAgain(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	appendAll(t, dir,
 		Record{Kind: "call", Turn: "t_1", Model: "vendor/a"},
@@ -225,6 +231,7 @@ func TestATruncatedLogIsFoldedAgain(t *testing.T) {
 // Recording a rating drops the cache. The checks above would catch it anyway;
 // this is the one that keeps `/rate` from ever depending on them.
 func TestRecordingARatingDropsTheCache(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	appendAll(t, dir, Record{Kind: "call", Turn: "t_1", Model: "vendor/a"})
 	if _, _, err := RatingsByModelFold(dir); err != nil {
@@ -247,6 +254,7 @@ func TestRecordingARatingDropsTheCache(t *testing.T) {
 // A cache from another version, or a corrupt one, is not trusted and not
 // fatal: it is simply not a cache.
 func TestAnUnusableCacheIsIgnored(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	appendAll(t, dir,
 		Record{Kind: "call", Turn: "t_1", Model: "vendor/a"},
@@ -272,6 +280,7 @@ func TestAnUnusableCacheIsIgnored(t *testing.T) {
 // The cache never disagrees with the whole log. One log, folded record by
 // record with a cache present, must equal the same log folded once from cold.
 func TestTheCachedFoldEqualsTheColdFold(t *testing.T) {
+	t.Parallel()
 	warm, cold := t.TempDir(), t.TempDir()
 	models := []string{"vendor/a", "vendor/b", "vendor/c"}
 	var log []Record

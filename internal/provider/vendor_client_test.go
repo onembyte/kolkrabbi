@@ -13,6 +13,7 @@ import (
 // vendor's documented API base and nowhere else, the client says which vendor
 // it is, and a provider whose disposition is not a keyed origin gets no client.
 func TestAVendorClientBindsItsKeyToTheVendorsOrigin(t *testing.T) {
+	t.Parallel()
 	const key = "xai-vendor-origin-canary-0123456789"
 	client, err := NewVendorClient("xai", key)
 	if err != nil {
@@ -55,6 +56,7 @@ func TestAVendorClientBindsItsKeyToTheVendorsOrigin(t *testing.T) {
 // Without a key a vendor client says which key, in the vendor's own words,
 // not OpenRouter's.
 func TestAVendorClientWithoutAKeyNamesTheVendorsKey(t *testing.T) {
+	t.Parallel()
 	client, err := NewVendorClient("xai", "")
 	if err != nil {
 		t.Fatal(err)

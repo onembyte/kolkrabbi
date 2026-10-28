@@ -31,6 +31,7 @@ var wholeTurnFixtureTypes = map[string][]EventType{
 }
 
 func TestWholeTurnFixtureInventoryAndCrossFormatConformance(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join("..", "spec", "testdata", "streams")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -86,6 +87,7 @@ func TestWholeTurnFixtureInventoryAndCrossFormatConformance(t *testing.T) {
 }
 
 func TestCodeTurnFixtureDeltasMatchCompletedMessage(t *testing.T) {
+	t.Parallel()
 	envelopes := decodeNamedNDJSONFixture(t, "code-turn")
 	var streamed strings.Builder
 	for _, envelope := range envelopes {
@@ -104,6 +106,7 @@ func TestCodeTurnFixtureDeltasMatchCompletedMessage(t *testing.T) {
 }
 
 func TestPermissionDeniedFixtureCorrelatesWithoutFalseStart(t *testing.T) {
+	t.Parallel()
 	envelopes := decodeNamedNDJSONFixture(t, "permission-denied")
 	requested := decodeFixtureData[ToolRequestedData](t, envelopes[2])
 	permission := decodeFixtureData[PermissionRequestedData](t, envelopes[3])
@@ -126,6 +129,7 @@ func TestPermissionDeniedFixtureCorrelatesWithoutFalseStart(t *testing.T) {
 }
 
 func TestAgentFanoutFixtureScopesChildAndParentEvents(t *testing.T) {
+	t.Parallel()
 	envelopes := decodeNamedNDJSONFixture(t, "agent-fanout")
 	started := decodeFixtureData[SubagentStartedData](t, envelopes[2])
 	finished := decodeFixtureData[SubagentFinishedData](t, envelopes[8])

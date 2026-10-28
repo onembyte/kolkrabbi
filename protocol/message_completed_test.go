@@ -10,6 +10,7 @@ import (
 )
 
 func TestMessageCompletedContractMatchesSchemaAndGolden(t *testing.T) {
+	t.Parallel()
 	if string(EventMessageCompleted) != "message.completed" {
 		t.Fatalf("event constant = %q, want schema and fixture name message.completed", EventMessageCompleted)
 	}
@@ -44,6 +45,7 @@ func TestMessageCompletedContractMatchesSchemaAndGolden(t *testing.T) {
 }
 
 func TestMessageCompletedRequiresTextButAllowsEmptySnapshots(t *testing.T) {
+	t.Parallel()
 	for name, data := range map[string]map[string]any{
 		"missing": {},
 		"null":    {"text": nil},
@@ -77,6 +79,7 @@ func TestMessageCompletedRequiresTextButAllowsEmptySnapshots(t *testing.T) {
 }
 
 func TestMessageCompletedTypedPayloadPreservesEmptyText(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(MessageCompletedData{Text: ""})
 	if err != nil {
 		t.Fatal(err)

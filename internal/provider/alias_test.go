@@ -7,6 +7,7 @@ import (
 )
 
 func TestResolveModelAlias(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		input string
 		want  string
@@ -49,6 +50,7 @@ func TestResolveModelAlias(t *testing.T) {
 }
 
 func TestSubscriptionModelShortcutForKeepsSharedModelsPlanQualified(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		plan, model, want string
 	}{

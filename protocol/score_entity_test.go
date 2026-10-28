@@ -10,6 +10,7 @@ import (
 )
 
 func TestScoreEntityIsTheScoreRecordedPayload(t *testing.T) {
+	t.Parallel()
 	assertScoreEventSchemaReference(t)
 
 	wantEntity, err := os.ReadFile(filepath.Join("..", "spec", "testdata", "entities", "score.json"))

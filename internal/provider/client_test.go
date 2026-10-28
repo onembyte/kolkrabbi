@@ -89,6 +89,7 @@ func mkChunk(content string, toolCalls []ToolCall, finishReason *string) streamC
 }
 
 func TestStreamChat_ToolCallAccumulation(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(mockSSEHandler))
 	defer srv.Close()
 
@@ -137,6 +138,7 @@ func TestStreamChat_ToolCallAccumulation(t *testing.T) {
 }
 
 func TestStreamChat_HTTPError(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		w.Write([]byte(`{"error":{"message":"invalid api key"}}`))
@@ -155,6 +157,7 @@ func TestStreamChat_HTTPError(t *testing.T) {
 }
 
 func TestClientDoesNotForwardCredentialsAcrossRedirects(t *testing.T) {
+	t.Parallel()
 	var targetCalls int
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		targetCalls++
@@ -186,6 +189,7 @@ func TestClientDoesNotForwardCredentialsAcrossRedirects(t *testing.T) {
 }
 
 func TestClientRefusesCredentialAfterBaseURLMutationBeforeNetwork(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-origin-mutation-canary"
 	var calls int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -213,6 +217,7 @@ func TestClientRefusesCredentialAfterBaseURLMutationBeforeNetwork(t *testing.T) 
 }
 
 func TestNewOpenRouterClientBindsCredentialToCanonicalOrigin(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-canonical-origin-canary"
 	recorder := &recordingTransport{}
 	client := newCanonicalOpenRouterClient(t, key)
@@ -233,6 +238,7 @@ func TestNewOpenRouterClientBindsCredentialToCanonicalOrigin(t *testing.T) {
 }
 
 func TestNewOpenRouterClientRejectsANonOpenRouterEndpoint(t *testing.T) {
+	t.Parallel()
 	client, err := NewOpenRouterClient("https://untrusted.invalid/api/v1", "sk-or-v1-constructor-canary")
 	if client != nil {
 		t.Fatal("foreign endpoint received an OpenRouter client")
@@ -243,6 +249,7 @@ func TestNewOpenRouterClientRejectsANonOpenRouterEndpoint(t *testing.T) {
 }
 
 func TestNewCompatibleClientStreamsWithoutCredentialOrAttribution(t *testing.T) {
+	t.Parallel()
 	var authorization string
 	var referer string
 	var title string
@@ -273,6 +280,7 @@ func TestNewCompatibleClientStreamsWithoutCredentialOrAttribution(t *testing.T) 
 }
 
 func TestSetKeyDoesNotTrustAnExistingCustomBaseURL(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-set-key-canary"
 	var calls int
 	var authorization string
@@ -305,6 +313,7 @@ func TestSetKeyDoesNotTrustAnExistingCustomBaseURL(t *testing.T) {
 }
 
 func TestConcurrentSetKeyOnUnboundClientIsRefusedRaceFree(t *testing.T) {
+	t.Parallel()
 	client := &Client{
 		BaseURL:    "https://untrusted.invalid/api/v1",
 		HTTPClient: &http.Client{Transport: &recordingTransport{}},
@@ -342,6 +351,7 @@ func TestConcurrentSetKeyOnUnboundClientIsRefusedRaceFree(t *testing.T) {
 }
 
 func TestConcurrentSetKeyCannotAttachToMutatedBaseURL(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-concurrent-set-key-canary"
 	var leaked atomic.Bool
 	base := verifierTransport(func(req *http.Request) (*http.Response, error) {
@@ -470,6 +480,7 @@ func (m *matrixTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func TestCredentialOriginMatrixRefusesEveryReplacementBeforeNetwork(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-origin-matrix-canary"
 	for _, tc := range replacementOrigins {
 		t.Run(tc.name, func(t *testing.T) {
@@ -500,6 +511,7 @@ func TestCredentialOriginMatrixRefusesEveryReplacementBeforeNetwork(t *testing.T
 }
 
 func TestCredentialOriginMatrixAcceptsEveryCanonicalSpelling(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-canonical-matrix-canary"
 	for _, tc := range canonicalSpellings {
 		t.Run(tc.name, func(t *testing.T) {
@@ -536,6 +548,7 @@ func TestCredentialOriginMatrixAcceptsEveryCanonicalSpelling(t *testing.T) {
 }
 
 func TestCredentialOriginGuardRunsBeforeCancellationIsObserved(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-cancel-matrix-canary"
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -571,6 +584,7 @@ func TestCredentialOriginGuardRunsBeforeCancellationIsObserved(t *testing.T) {
 }
 
 func TestHostAndCompatibleClientsCannotBeGivenTheOpenRouterCredential(t *testing.T) {
+	t.Parallel()
 	token := secret.New("sk-or-v1-host-route-canary")
 	for name, client := range map[string]*Client{
 		"host Ollama":             NewHostClient("127.0.0.1:11434"),
@@ -593,6 +607,7 @@ func TestHostAndCompatibleClientsCannotBeGivenTheOpenRouterCredential(t *testing
 }
 
 func TestOpenRouterRequestShapeFollowsOriginNotHostSubstring(t *testing.T) {
+	t.Parallel()
 	var body string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
@@ -630,6 +645,7 @@ func TestOpenRouterRequestShapeFollowsOriginNotHostSubstring(t *testing.T) {
 }
 
 func TestStreamChat_HTTPErrorPreservesRateLimitClassification(t *testing.T) {
+	t.Parallel()
 	const echoedKey = "sk-or-v1-0123456789abcdef0123456789abcdef"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Retry-After", "3")
@@ -664,6 +680,7 @@ func TestStreamChat_HTTPErrorPreservesRateLimitClassification(t *testing.T) {
 // request it owned, so any error path or debug line that printed that request
 // with %+v published the key — http.Header is a plain map and cannot redact.
 func TestKeyNeverAppearsInAnythingPrintable(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-0123456789abcdef0123456789abcdef"
 
 	var got string
@@ -720,6 +737,7 @@ func TestKeyNeverAppearsInAnythingPrintable(t *testing.T) {
 }
 
 func TestListModelsRankedRequestsIntelligenceAndToolFiltering(t *testing.T) {
+	t.Parallel()
 	var rawQuery string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rawQuery = r.URL.RawQuery
@@ -747,6 +765,7 @@ func TestListModelsRankedRequestsIntelligenceAndToolFiltering(t *testing.T) {
 // A gateway that rejects a request will happily echo the Authorization header
 // it received straight back in the error body.
 func TestProviderErrorsAreScrubbed(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-0123456789abcdef0123456789abcdef"
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -792,6 +811,7 @@ func (t *recordingTransport) RoundTrip(req *http.Request) (*http.Response, error
 // if what comes out the other side is byte-for-byte the argument that went in,
 // with the name assembled from its two fragments.
 func TestReadStreamAssemblesLargeFragmentedToolArgs(t *testing.T) {
+	t.Parallel()
 	body := fragmentedToolArgs(200 << 10)
 	var meta Meta
 	msg, err := readStream(strings.NewReader(body), &meta, nil)

@@ -11,6 +11,7 @@ import (
 )
 
 func TestDeltaEventContractsMatchSchemasAndGoldens(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name     string
 		typeName EventType
@@ -74,6 +75,7 @@ func TestDeltaEventContractsMatchSchemasAndGoldens(t *testing.T) {
 }
 
 func TestDeltaEventsRejectInvalidText(t *testing.T) {
+	t.Parallel()
 	for _, event := range []EventType{EventMessageDelta, EventReasoningDelta} {
 		for name, data := range map[string]string{
 			"missing":    `{}`,

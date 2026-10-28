@@ -13,6 +13,7 @@ import (
 // A save leaves a header beside the transcript: what every listing shows,
 // without the transcript it shows it for.
 func TestSaveWritesTheHeaderBesideTheTranscript(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "vendor/model")
 	s.Title = "fix the parser"
@@ -55,6 +56,7 @@ func TestSaveWritesTheHeaderBesideTheTranscript(t *testing.T) {
 // by leaving a transcript no decoder could read — if the listing still names
 // the session, it never went near it.
 func TestListReadsHeadersAndNotTranscripts(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "vendor/model")
 	s.Title = "still listed"
@@ -77,6 +79,7 @@ func TestListReadsHeadersAndNotTranscripts(t *testing.T) {
 // A session written before headers existed is listed exactly as it was: one
 // decode, and every field a card needs.
 func TestASessionWithNoHeaderIsStillListed(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writeSession(t, dir, validTestSessionID, map[string]any{
 		"id": validTestSessionID, "model": "vendor/old", "title": "before headers",
@@ -109,6 +112,7 @@ func TestASessionWithNoHeaderIsStillListed(t *testing.T) {
 // A paused session is one `kolk doctor` must name, and asking every transcript
 // on the machine is what O6 removed — so the header carries the pause.
 func TestTheHeaderCarriesAPause(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "vendor/model")
 	reset := time.Now().Add(time.Hour).Round(time.Second)
@@ -128,6 +132,7 @@ func TestTheHeaderCarriesAPause(t *testing.T) {
 // Deleting a session takes its header with it. A header left behind is a
 // session that still appears in every listing on the machine.
 func TestDeleteRemovesTheHeader(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "m")
 	if err := s.Save(); err != nil {
@@ -149,6 +154,7 @@ func TestDeleteRemovesTheHeader(t *testing.T) {
 // matches its transcript and put it back when it does not. That is doctor's
 // half of the bargain.
 func TestRepairMetaRewritesADriftedHeader(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "m")
 	s.Title = "the real title"
@@ -179,6 +185,7 @@ func TestRepairMetaRewritesADriftedHeader(t *testing.T) {
 
 // Resuming decodes one transcript: the one it resumes.
 func TestLatestForDirReturnsTheWholeChosenSession(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	here := filepath.Join(dir, "project")
 	elsewhere := New(dir, "m")
@@ -209,6 +216,7 @@ func TestLatestForDirReturnsTheWholeChosenSession(t *testing.T) {
 // A header nothing wrote for another session, or written by a kolk that means
 // something else by it, is not read.
 func TestAHeaderThatIsNotThisSessionsIsIgnored(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "m")
 	s.Title = "from the transcript"

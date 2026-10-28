@@ -7,6 +7,7 @@ import (
 )
 
 func TestTitleFromInputNeverSplitsARune(t *testing.T) {
+	t.Parallel()
 	// A prompt in any language but English hits this: the cut is at 60 bytes.
 	for _, filler := range []string{"é", "→", "🐙", "ä"} {
 		for _, offset := range []int{0, 1, 2, 3} {
@@ -20,6 +21,7 @@ func TestTitleFromInputNeverSplitsARune(t *testing.T) {
 }
 
 func TestTitleFromInputKeepsShortPromptsWhole(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "vendor/model")
 	s.SetTitleFromInput("  fix   the flaky test\n")
 	if s.Title != "fix the flaky test" {
@@ -28,6 +30,7 @@ func TestTitleFromInputKeepsShortPromptsWhole(t *testing.T) {
 }
 
 func TestTitleFromInputDoesNotReplaceAnExistingTitle(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "vendor/model")
 	s.Title = "chosen by a person"
 	s.SetTitleFromInput("something else entirely")
@@ -37,6 +40,7 @@ func TestTitleFromInputDoesNotReplaceAnExistingTitle(t *testing.T) {
 }
 
 func TestAutoTitleIsMarkedAndRenamingClearsIt(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "vendor/model")
 	s.SetTitleFromInput("write a tokenizer")
 	if !s.TitleIsAuto() {

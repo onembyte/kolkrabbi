@@ -51,6 +51,7 @@ func attestSpillRecord(t *testing.T, idxPath, spillPath string, i int) {
 // A prefix the index proves wrong still refuses the open: the digest check
 // fails, the fallback decodes, the decode fails. Today's guarantee, kept.
 func TestSpillOpenRefusesAPrefixTheIndexProvesWrong(t *testing.T) {
+	t.Parallel()
 	spillPath := filepath.Join(t.TempDir(), "events.ndjson")
 	b, err := New(testSession, Options{MaxEvents: 4, SpillPath: spillPath, Clock: fixedClock()})
 	if err != nil {
@@ -91,6 +92,7 @@ func TestSpillOpenRefusesAPrefixTheIndexProvesWrong(t *testing.T) {
 // corrupted frame is still never served, because replay decodes what it
 // delivers.
 func TestSpillOpenSkipsThePrefixDecodeBehindATrustedIndex(t *testing.T) {
+	t.Parallel()
 	const (
 		prefixFrames = 40
 		window       = 4
@@ -153,6 +155,7 @@ func TestSpillOpenSkipsThePrefixDecodeBehindATrustedIndex(t *testing.T) {
 // built — bitrot or tampering, the hash cannot tell — is refused loudly, not
 // silently delivered. Today's replay serves whatever decodes.
 func TestSpillReplayVerifiesEveryServedFrame(t *testing.T) {
+	t.Parallel()
 	spillPath := filepath.Join(t.TempDir(), "events.ndjson")
 	b, err := New(testSession, Options{MaxEvents: 1, SpillPath: spillPath, Clock: fixedClock()})
 	if err != nil {
@@ -195,6 +198,7 @@ func TestSpillReplayVerifiesEveryServedFrame(t *testing.T) {
 // match: the session check is per served frame, so a swapped journal cannot
 // be delivered under this session's name.
 func TestSpillReplayRefusesCrossSessionFramesEvenWithMatchingDigests(t *testing.T) {
+	t.Parallel()
 	const other = "s_01JQZK9XW80000000000000001"
 	if !canonicalSessionID(other) {
 		t.Fatal("the foreign session fixture is not a canonical session id")
@@ -250,6 +254,7 @@ func TestSpillReplayRefusesCrossSessionFramesEvenWithMatchingDigests(t *testing.
 // fallback rebuilds agrees with the file. A resume through either path is the
 // same resume.
 func TestSpillReopenRebuildsStateFromTheIndexIdentically(t *testing.T) {
+	t.Parallel()
 	const total = 30
 	spillPath := filepath.Join(t.TempDir(), "events.ndjson")
 	b, err := New(testSession, Options{MaxEvents: 4, SpillPath: spillPath, Clock: fixedClock()})
@@ -311,6 +316,7 @@ func TestSpillReopenRebuildsStateFromTheIndexIdentically(t *testing.T) {
 // refused — never answered with a replay that silently skips the hole —
 // through the index path exactly as through the full decode.
 func TestSpillReplayExpiresCursorsOlderThanTheRotatedFile(t *testing.T) {
+	t.Parallel()
 	const (
 		window   = 4
 		capBytes = 4 << 10

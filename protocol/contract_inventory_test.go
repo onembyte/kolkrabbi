@@ -10,6 +10,7 @@ import (
 )
 
 func TestSpecContractInventoryIsClosed(t *testing.T) {
+	t.Parallel()
 	wantFiles := []string{
 		"CHANGELOG.md",
 		"VERSION",

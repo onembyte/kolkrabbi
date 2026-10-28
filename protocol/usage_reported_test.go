@@ -11,6 +11,7 @@ import (
 )
 
 func TestUsageReportedContractMatchesSchemaGoldenAndMapping(t *testing.T) {
+	t.Parallel()
 	if string(EventUsageReported) != "usage.reported" {
 		t.Fatalf("event constant = %q, want schema and fixture name usage.reported", EventUsageReported)
 	}
@@ -57,6 +58,7 @@ func TestUsageReportedContractMatchesSchemaGoldenAndMapping(t *testing.T) {
 }
 
 func TestUsageReportedRequiresAttemptIdentityAndContext(t *testing.T) {
+	t.Parallel()
 	for _, field := range []string{"model", "provider_name", "request_model", "role", "effort"} {
 		for _, variant := range []struct {
 			name  string
@@ -104,6 +106,7 @@ func TestUsageReportedRequiresAttemptIdentityAndContext(t *testing.T) {
 }
 
 func TestUsageReportedOptionalMeasurementsDistinguishUnknownAndZero(t *testing.T) {
+	t.Parallel()
 	for _, field := range []string{
 		"input_tokens", "cache_read_tokens", "cache_write_tokens", "output_tokens", "reasoning_tokens", "ttft_ms",
 	} {
@@ -136,6 +139,7 @@ func TestUsageReportedOptionalMeasurementsDistinguishUnknownAndZero(t *testing.T
 }
 
 func TestUsageReportedCostSourcePreservesUnknownFreeAndMeasured(t *testing.T) {
+	t.Parallel()
 	sources := []UsageCostSource{
 		UsageCostUnknown, UsageCostReported, UsageCostHeader, UsageCostFollowup,
 		UsageCostPriceTable, UsageCostVendorEstimate, UsageCostFree,
@@ -189,6 +193,7 @@ func TestUsageReportedCostSourcePreservesUnknownFreeAndMeasured(t *testing.T) {
 }
 
 func TestUsageReportedMeasurementVocabulary(t *testing.T) {
+	t.Parallel()
 	for _, measurement := range []UsageMeasurement{
 		UsageMeasurementUnknown, UsageMeasurementMetered, UsageMeasurementEstimated, UsageMeasurementLocal,
 	} {
@@ -216,6 +221,7 @@ func TestUsageReportedMeasurementVocabulary(t *testing.T) {
 }
 
 func TestUsageReportedOptionalStringsValidateWhenPresent(t *testing.T) {
+	t.Parallel()
 	for _, field := range []string{"response_model", "finish_reason", "error_type", "gen_id"} {
 		t.Run(field+"/omitted", func(t *testing.T) {
 			data := validUsageReportedData()
@@ -237,6 +243,7 @@ func TestUsageReportedOptionalStringsValidateWhenPresent(t *testing.T) {
 }
 
 func TestUsageReportedTypedPayloadOrderAndUnknownFields(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(UsageReportedData{
 		Model: "local/test", ProviderName: "local", RequestModel: "local/test",
 		InputTokens: int64Pointer(0), CostUSD: float64Pointer(0), CostSource: UsageCostFree,

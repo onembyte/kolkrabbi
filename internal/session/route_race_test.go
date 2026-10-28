@@ -10,6 +10,7 @@ import (
 // there, while a /model switch writes both. They share the lock a save
 // snapshots under. Meaningful under -race.
 func TestTheModelAndConnectorAreSafeToReadWhileSwitching(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "claude-opus")
 	var wg sync.WaitGroup
 	wg.Add(3)
@@ -47,6 +48,7 @@ func TestTheModelAndConnectorAreSafeToReadWhileSwitching(t *testing.T) {
 // beside the old connector: "auto" via claude names a CLI that model does not
 // run through.
 func TestTheRouteIsReadAndWrittenAsOnePair(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "claude-opus")
 	s.SetRoute("claude-opus", "claude")
 	pairs := map[string]string{"claude-opus": "claude", "auto": "copilot", "vendor/model": ""}

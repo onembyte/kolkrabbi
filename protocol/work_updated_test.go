@@ -9,6 +9,7 @@ import (
 )
 
 func TestWorkUpdatedAcceptsMainAndSubagentSteps(t *testing.T) {
+	t.Parallel()
 	tests := []WorkUpdatedData{
 		{
 			ID: "t_01ARYZ6S41TSV4RRFFQ69G5FAW", Role: WorkRoleMain,
@@ -39,6 +40,7 @@ func TestWorkUpdatedAcceptsMainAndSubagentSteps(t *testing.T) {
 }
 
 func TestWorkUpdatedRejectsInvalidVocabularyCorrelationAndCoordinates(t *testing.T) {
+	t.Parallel()
 	valid := map[string]any{
 		"id": "k_01ARYZ6S41TSV4RRFFQ69G5FAX", "child_turn": "t_01ARYZ6S41TSV4RRFFQ69G5FAY",
 		"role": WorkRoleSubagent, "state": WorkStateWorking, "phase": WorkPhaseProvider,
@@ -80,6 +82,7 @@ func TestWorkUpdatedRejectsInvalidVocabularyCorrelationAndCoordinates(t *testing
 }
 
 func TestWorkUpdatedMainMustNotPretendToBeAChild(t *testing.T) {
+	t.Parallel()
 	raw := []byte(`{"id":"t_01ARYZ6S41TSV4RRFFQ69G5FAW","child_turn":"t_01ARYZ6S41TSV4RRFFQ69G5FAY","role":"main","state":"working","phase":"planning","step":"planning","sequence":1}`)
 	if _, err := Decode(workUpdatedFrame(raw)); err == nil {
 		t.Fatal("Decode accepted child-only correlation on main work")
@@ -87,6 +90,7 @@ func TestWorkUpdatedMainMustNotPretendToBeAChild(t *testing.T) {
 }
 
 func TestWorkUpdatedGoldenDecodes(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join("..", "spec", "testdata", "events", "work.updated.json"))
 	if err != nil {
 		t.Fatal(err)

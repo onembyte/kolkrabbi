@@ -10,6 +10,7 @@ import (
 )
 
 func TestToolRequestedContractMatchesSchemaAndGolden(t *testing.T) {
+	t.Parallel()
 	if string(EventToolRequested) != "tool.requested" {
 		t.Fatalf("event constant = %q, want schema and fixture name tool.requested", EventToolRequested)
 	}
@@ -53,6 +54,7 @@ func TestToolRequestedContractMatchesSchemaAndGolden(t *testing.T) {
 }
 
 func TestToolRequestedRequiresCompleteInvocation(t *testing.T) {
+	t.Parallel()
 	valid := map[string]any{
 		"id":        "call_1",
 		"name":      "read_file",
@@ -92,6 +94,7 @@ func TestToolRequestedRequiresCompleteInvocation(t *testing.T) {
 }
 
 func TestToolRequestedAcceptsBothExecutorsAndRetainsUnknownFields(t *testing.T) {
+	t.Parallel()
 	for _, executor := range []string{"kolk", "provider"} {
 		t.Run(executor, func(t *testing.T) {
 			got, err := Decode(toolRequestedFrame(t, map[string]any{
@@ -115,6 +118,7 @@ func TestToolRequestedAcceptsBothExecutorsAndRetainsUnknownFields(t *testing.T) 
 }
 
 func TestToolRequestedTypedPayloadUsesSchemaOrder(t *testing.T) {
+	t.Parallel()
 	raw, err := json.Marshal(ToolRequestedData{
 		ID:        "call_1",
 		Name:      "list_dir",

@@ -12,6 +12,7 @@ import (
 )
 
 func TestExecutionJournalRetainsHistoryAndOwnsSnapshots(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "model")
 	handle := 3
@@ -53,6 +54,7 @@ func TestExecutionJournalRetainsHistoryAndOwnsSnapshots(t *testing.T) {
 }
 
 func TestArchivedChildHistoryDoesNotInflateEveryLaterSave(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	s.SetRunState(&continuity.Run{ID: "first", Phase: "done", Tasks: []continuity.Task{{Messages: []provider.Message{{Role: "tool", Content: strings.Repeat("x", 256*1024)}}}}})
 	if err := s.Save(); err != nil {
@@ -85,6 +87,7 @@ func TestArchivedChildHistoryDoesNotInflateEveryLaterSave(t *testing.T) {
 }
 
 func TestFailedExecutionArchiveKeepsTheOriginalRecords(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "model")
 	s.SetRunState(&continuity.Run{ID: "first", Phase: "done"})
 	if err := s.Save(); err != nil {

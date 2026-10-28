@@ -19,6 +19,7 @@ type errorPolicyExpectation struct {
 }
 
 func TestErrorEntityMatchesSchemaGoldenAndMapping(t *testing.T) {
+	t.Parallel()
 	assertErrorSchema(t)
 	assertErrorMappingDocument(t)
 
@@ -59,6 +60,7 @@ func TestErrorEntityMatchesSchemaGoldenAndMapping(t *testing.T) {
 }
 
 func TestErrorPolicyIsExhaustiveAndFailsClosed(t *testing.T) {
+	t.Parallel()
 	want := errorPolicyExpectations()
 	wantCodes := make([]ErrorCode, 0, len(want))
 	seen := make(map[ErrorCode]struct{}, len(want))
@@ -96,6 +98,7 @@ func TestErrorPolicyIsExhaustiveAndFailsClosed(t *testing.T) {
 }
 
 func TestErrorEntityRejectsInvalidRequiredFields(t *testing.T) {
+	t.Parallel()
 	for _, field := range []string{"code", "message"} {
 		for name, value := range map[string]any{
 			"empty": "", "null": nil, "non-string": 1,
@@ -125,6 +128,7 @@ func TestErrorEntityRejectsInvalidRequiredFields(t *testing.T) {
 }
 
 func TestErrorEntityOptionalFieldsValidateWhenPresent(t *testing.T) {
+	t.Parallel()
 	for name, value := range map[string]any{
 		"zero": 0, "negative": -1, "fractional": 1.5, "string": "1", "null": nil,
 	} {

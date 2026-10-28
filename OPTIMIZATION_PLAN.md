@@ -740,6 +740,18 @@ JoinsADeliveryInFlight 0.05→0.00 s, KilledOnAFailedRead 0.71→0.61 s. Focused
 shell+agentcli+engine GREEN; full `make check` exit 0: 5,282 tests over the floor 4,662.
 O10.2 carries the halving target; nothing here claims it.
 
+**O10.2 part 1 done 2026-10-28: the seven pure packages run parallel; cli holds the wall.**
+Baseline: the suite's critical path is `internal/cli` at 78.65 s native; the pure seven hold 10.40 s
+together, all inside cli's shadow. 597 top-level test funcs across protocol, provider, stats,
+session, bus, diff, redact now open with `t.Parallel()`, each package verified under
+`-race -shuffle=on -count=2` (parallel, order-independent, race-clean). The hazard sweep caught two
+things a mechanical pass would have shipped: Go 1.24's `t.Chdir` (which the `os.Chdir` grep misses —
+that session test stays serial with its why-comment), and `provider/limit_test.go`'s pre-existing
+committed parallel calls (the O0 "zero t.Parallel" note is stale; the doubled inserts collapsed).
+Measured native, the seven went 10.40 → 5.47 s; the suite wall is unchanged and no halving is
+claimed — cli's env/cwd-mutating tests hold only 7.33 s of its 78.7 s, so its ~71 s of parallel
+candidates are the halving, and cli's file-by-file conversion is O10.2's remaining work.
+
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.
 

@@ -10,6 +10,7 @@ import (
 )
 
 func TestPermissionResolveCommandMatchesSchemaAndGolden(t *testing.T) {
+	t.Parallel()
 	if string(CommandPermissionResolve) != "permission.resolve" {
 		t.Fatalf("command constant = %q, want schema and fixture name permission.resolve", CommandPermissionResolve)
 	}
@@ -41,6 +42,7 @@ func TestPermissionResolveCommandMatchesSchemaAndGolden(t *testing.T) {
 }
 
 func TestPermissionResolveCommandValidatesCorrelationAndDecision(t *testing.T) {
+	t.Parallel()
 	for _, decision := range []PermissionDecision{
 		PermissionDecisionAllow, PermissionDecisionAllowSession, PermissionDecisionDeny,
 	} {

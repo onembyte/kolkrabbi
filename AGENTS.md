@@ -173,8 +173,21 @@ admission closes before Close is entered, the sibling can only finish after
 that, so the window provably never fires in the green path. Full `make
 check` GREEN (5,282 tests); records: `OPTIMIZATION_PLAN.md` O10.1 done,
 `CHECKPOINTS.md`, `docs/build-log.md`. No push, published tags untouched.
-The next ordered optimization leaf is O10.2 (parallelize pure tests one
-package at a time), then O4 (delta-watermark design, with the owner).
+
+**O10.2 part 1, 2026-10-28 (same session): the seven pure packages run
+parallel.** protocol, provider, stats, session, bus, diff, redact — 597
+test funcs — open with `t.Parallel()`, each package green under
+`-race -shuffle=on -count=2`. Measured native: the seven 10.40 → 5.47 s.
+The suite wall is unchanged, and honestly so: the critical path is
+`internal/cli` at 78.65 s, and cli's env/cwd-mutating tests hold only
+7.33 s of it — cli's file-by-file conversion is O10.2's remaining work
+and the real halving. Two sweep catches are worth remembering: Go 1.24's
+`t.Chdir` is invisible to an `os.Chdir` grep (that session test stays
+serial, commented), and the O0 "zero t.Parallel anywhere" note is stale —
+`provider/limit_test.go` already carried committed parallel calls.
+Records: `docs/build-log.md`, `CHECKPOINTS.md`, `OPTIMIZATION_PLAN.md`
+O10.2 part 1. No push, published tags untouched. Next: O10.2 part 2
+(internal/cli), then O4 (delta-watermark design, with the owner).
 
 ## Project pointers
 

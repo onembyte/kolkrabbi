@@ -37,6 +37,7 @@ func hostAddr(server *httptest.Server) string { return strings.TrimPrefix(server
 // kolk holds is the OpenRouter key, and a Bearer header carrying it to a
 // process on this machine is a credential leaving the service it belongs to.
 func TestHostClientStreamsWithoutAKeyAndSendsNone(t *testing.T) {
+	t.Parallel()
 	server, seen := sseServer(t, []string{
 		`{"choices":[{"delta":{"content":"hel"}}]}`,
 		`{"choices":[{"delta":{"content":"lo"}}]}`,
@@ -60,6 +61,7 @@ func TestHostClientStreamsWithoutAKeyAndSendsNone(t *testing.T) {
 // 60 s first-byte timeout is right for a data centre and wrong here; the turn's
 // own context bounds the wait instead.
 func TestHostClientHasNoFirstByteTimeout(t *testing.T) {
+	t.Parallel()
 	client := NewHostClient("127.0.0.1:11434")
 	transport, ok := client.HTTPClient.Transport.(*http.Transport)
 	if !ok {
@@ -74,6 +76,7 @@ func TestHostClientHasNoFirstByteTimeout(t *testing.T) {
 // read as an OpenRouter error with OpenRouter remedies. A signed-out cloud
 // model is a 401 from Ollama, and "run kolk key" is the wrong fix.
 func TestHostClientErrorsNameTheirOriginAndItsRemedy(t *testing.T) {
+	t.Parallel()
 	server, _ := sseServer(t, nil, http.StatusUnauthorized)
 	client := NewHostClient(hostAddr(server))
 	_, _, err := client.StreamChat(context.Background(), "gpt-oss:120b-cloud", []Message{{Role: "user", Content: "hi"}}, nil, nil)
@@ -116,6 +119,7 @@ func TestHostClientErrorsNameTheirOriginAndItsRemedy(t *testing.T) {
 // `/localia pull` takes only what `/localia models` lists and Cloud tags, so
 // the advice says that and keeps `ollama pull` for a server the user runs.
 func TestHostClientNotFoundNamesThePull(t *testing.T) {
+	t.Parallel()
 	err := &HTTPError{StatusCode: http.StatusNotFound, Origin: "ollama", Message: `model "qwen2.5-coder:7b" not found`}
 	advice, ok := Advise(err)
 	if !ok {
@@ -136,6 +140,7 @@ func TestHostClientNotFoundNamesThePull(t *testing.T) {
 // calls into one with garbage arguments; a new id at the same index is a new
 // call.
 func TestStreamKeepsTwoToolCallsApartWhenTheIndexRepeats(t *testing.T) {
+	t.Parallel()
 	server, _ := sseServer(t, []string{
 		`{"choices":[{"delta":{"tool_calls":[{"id":"call_a","type":"function","function":{"name":"read_file","arguments":"{\"path\":\"a\"}"}}]}}]}`,
 		`{"choices":[{"delta":{"tool_calls":[{"id":"call_b","type":"function","function":{"name":"read_file","arguments":"{\"path\":\"b\"}"}}]}}]}`,
@@ -156,6 +161,7 @@ func TestStreamKeepsTwoToolCallsApartWhenTheIndexRepeats(t *testing.T) {
 // A cloud usage limit is advice about time, not money: it resets, and a local
 // model has no limit at all.
 func TestHostClientRateLimitAdviceSaysItResets(t *testing.T) {
+	t.Parallel()
 	err := &HTTPError{StatusCode: http.StatusTooManyRequests, Origin: HostOrigin, Message: "you have reached your session usage limit"}
 	advice, ok := Advise(err)
 	if !ok {

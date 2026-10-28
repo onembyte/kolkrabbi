@@ -12,6 +12,7 @@ import (
 // boundary: a JSON mirror or header that then fails to update is a separate,
 // visible failure, and says so, so the engine keeps the recovery point it has.
 func TestAMirrorFailureAfterTheRecoveryPointIsReportedAsDurable(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "mock/model")
 	s.AppendMessage(provider.Message{Role: "user", Content: "before"})
@@ -43,6 +44,7 @@ func TestAMirrorFailureAfterTheRecoveryPointIsReportedAsDurable(t *testing.T) {
 // The JSON mirror is written after the recovery point too: its failure is the
 // same kind, durable and named.
 func TestAJSONMirrorFailureAfterTheRecoveryPointIsReportedAsDurable(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	s := New(dir, "mock/model")
 	s.AppendMessage(provider.Message{Role: "user", Content: "before"})
@@ -69,6 +71,7 @@ func TestAJSONMirrorFailureAfterTheRecoveryPointIsReportedAsDurable(t *testing.T
 
 // A failure before the rename is not durable, and does not say it is.
 func TestAFailureBeforeTheRecoveryPointIsNotDurable(t *testing.T) {
+	t.Parallel()
 	s := New(t.TempDir(), "mock/model")
 	err := s.SaveRecovery("  ")
 	var durable interface{ RecoveryDurable() bool }

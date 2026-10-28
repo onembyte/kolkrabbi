@@ -11,6 +11,7 @@ import (
 )
 
 func TestScrubRemovesEveryEmbeddedShape(t *testing.T) {
+	t.Parallel()
 	for _, rule := range keyShapes.Infer {
 		rule := rule
 		t.Run("infer_"+rule.Provider+"_"+rule.Prefix, func(t *testing.T) {
@@ -31,6 +32,7 @@ func TestScrubRemovesEveryEmbeddedShape(t *testing.T) {
 }
 
 func TestScrubHonorsEveryEmbeddedShapeBoundary(t *testing.T) {
+	t.Parallel()
 	for _, rule := range keyShapes.Infer {
 		rule := rule
 		t.Run("infer_"+rule.Provider+"_"+rule.Prefix, func(t *testing.T) {
@@ -64,6 +66,7 @@ func TestScrubHonorsEveryEmbeddedShapeBoundary(t *testing.T) {
 }
 
 func TestScrubRemovesDurableOnlyPatterns(t *testing.T) {
+	t.Parallel()
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256"}`))
 	payload := base64.RawURLEncoding.EncodeToString([]byte(`{"sub":"1234567890"}`))
 	jwt := header + "." + payload + ".YWJjZGVmZ2hpamtsbW5vcA"
@@ -84,6 +87,7 @@ func TestScrubRemovesDurableOnlyPatterns(t *testing.T) {
 }
 
 func TestBearerAndKeywordMinimumLengthsAreExact(t *testing.T) {
+	t.Parallel()
 	assertUnchanged(t, "Bearer "+alternating(15))
 	assertScrubbed(t, "Bearer "+alternating(16))
 	assertUnchanged(t, "secret="+alternating(minimumLiteralLength-1))
@@ -91,6 +95,7 @@ func TestBearerAndKeywordMinimumLengthsAreExact(t *testing.T) {
 }
 
 func TestRegisteredShapeLessLiteralsAreStableAndCorrelatable(t *testing.T) {
+	t.Parallel()
 	one := "mistral" + alternating(37)
 	two := "cohere" + alternating(38)
 	Register(one)
@@ -119,6 +124,7 @@ func TestRegisteredShapeLessLiteralsAreStableAndCorrelatable(t *testing.T) {
 }
 
 func TestRegisteredLiteralWinsBeforePlaceholderSuppressionAndLongestWins(t *testing.T) {
+	t.Parallel()
 	placeholderValue := "EXAMPLE-X7p9"
 	shorter := "shape-less-C4nary"
 	longer := shorter + "-extended"
@@ -142,6 +148,7 @@ func TestRegisteredLiteralWinsBeforePlaceholderSuppressionAndLongestWins(t *test
 }
 
 func TestRegisterAndScrubAreConcurrentSafe(t *testing.T) {
+	t.Parallel()
 	const workers = 24
 	start := make(chan struct{})
 	errors := make(chan string, workers)
@@ -169,6 +176,7 @@ func TestRegisterAndScrubAreConcurrentSafe(t *testing.T) {
 }
 
 func TestPatternSentinelRetainsNoReusableSuffix(t *testing.T) {
+	t.Parallel()
 	value := scrubCandidate("sk-or-v1-", 32, 0)
 	output := Scrub(value)
 	if output == value {
@@ -182,6 +190,7 @@ func TestPatternSentinelRetainsNoReusableSuffix(t *testing.T) {
 }
 
 func TestScrubIsIdempotent(t *testing.T) {
+	t.Parallel()
 	input := "key=" + scrubCandidate("sk-or-v1-", 24, 0) + " bearer Bearer " + alternating(40)
 	once := Scrub(input)
 	twice := Scrub(once)
@@ -191,6 +200,7 @@ func TestScrubIsIdempotent(t *testing.T) {
 }
 
 func TestScrubSuppressesPlaceholdersAndFalsePositives(t *testing.T) {
+	t.Parallel()
 	file, err := os.Open("testdata/falsepositives.txt")
 	if err != nil {
 		t.Fatal(err)
@@ -215,6 +225,7 @@ func TestScrubSuppressesPlaceholdersAndFalsePositives(t *testing.T) {
 }
 
 func TestScrubRecognizesOnlyJWTHeadersWithAnAlgorithm(t *testing.T) {
+	t.Parallel()
 	notJWT := "eyJub3QiOiJhbGdvcml0aG0ifQ.YWJj.ZGVm"
 	if got := Scrub(notJWT); got != notJWT {
 		t.Fatalf("ordinary three-part base64 changed: %s", got)
@@ -222,6 +233,7 @@ func TestScrubRecognizesOnlyJWTHeadersWithAnAlgorithm(t *testing.T) {
 }
 
 func TestPrivateKeyScrubPreservesSurroundingText(t *testing.T) {
+	t.Parallel()
 	key := "-----BEGIN EC PRIVATE KEY-----\n" + alternating(96) + "\n-----END EC PRIVATE KEY-----"
 	output := Scrub("before\n" + key + "\nafter")
 	if !strings.HasPrefix(output, "before\n[redacted private-key #") || !strings.HasSuffix(output, "]\nafter") {
@@ -233,6 +245,7 @@ func TestPrivateKeyScrubPreservesSurroundingText(t *testing.T) {
 }
 
 func TestScrubHandlesMalformedUTF8Deterministically(t *testing.T) {
+	t.Parallel()
 	input := string([]byte{'a', 0xff, ' ', 's', 'k', '-', 'o', 'r', '-', 'v', '1', '-',
 		'a', 'B', '3', 'c', 'D', '4', 'e', 'F', '5', 'g', 'H', '6', 'j', 'K', '7', 'm', 'N', '8', 'p', 'Q'})
 	first := Scrub(input)

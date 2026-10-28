@@ -15,6 +15,7 @@ func mustScrub(t *testing.T, input string) string {
 }
 
 func TestSecretAssignmentsAreScrubbedWhateverTheVendor(t *testing.T) {
+	t.Parallel()
 	// The vendor prefixes cover the keys Kolkrabbi knows. Most secrets in a
 	// real .env belong to nobody it has heard of.
 	for _, line := range []string{
@@ -41,6 +42,7 @@ func TestSecretAssignmentsAreScrubbedWhateverTheVendor(t *testing.T) {
 }
 
 func TestOrdinaryCodeIsNotRedacted(t *testing.T) {
+	t.Parallel()
 	// Over-redaction is not a safe default: it corrupts the output the model
 	// needs, and it teaches people to distrust the scrubber.
 	for _, line := range []string{
@@ -63,6 +65,7 @@ func TestOrdinaryCodeIsNotRedacted(t *testing.T) {
 }
 
 func TestCredentialsInsideAURLAreScrubbed(t *testing.T) {
+	t.Parallel()
 	out := mustScrub(t, "postgres://admin:s3cr3tpassw0rd@db.example.com:5432/app")
 	if strings.Contains(out, "s3cr3tpassw0rd") {
 		t.Fatalf("the password survived: %q", out)
@@ -76,6 +79,7 @@ func TestCredentialsInsideAURLAreScrubbed(t *testing.T) {
 }
 
 func TestAURLWithoutCredentialsIsUntouched(t *testing.T) {
+	t.Parallel()
 	for _, url := range []string{
 		"https://api.openrouter.ai/v1/chat",
 		"postgres://db.example.com:5432/app",
@@ -88,6 +92,7 @@ func TestAURLWithoutCredentialsIsUntouched(t *testing.T) {
 }
 
 func TestAWSAccessKeyIDsAreScrubbed(t *testing.T) {
+	t.Parallel()
 	out := mustScrub(t, "aws_access_key_id = AKIA4T7RQZB2NKLMPX9F")
 	if strings.Contains(out, "AKIA4T7RQZB2NKLMPX9F") {
 		t.Fatalf("the key survived: %q", out)
@@ -98,6 +103,7 @@ func TestAWSAccessKeyIDsAreScrubbed(t *testing.T) {
 // EXAMPLE and YOUR_KEY_HERE must survive scrubbing, because redacting
 // documentation is noise. AWS's own published example key is one of those.
 func TestDocumentedExampleKeysAreLeftAlone(t *testing.T) {
+	t.Parallel()
 	for _, line := range []string{
 		"AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
 		"aws_access_key_id = AKIAIOSFODNN7EXAMPLE",
@@ -109,6 +115,7 @@ func TestDocumentedExampleKeysAreLeftAlone(t *testing.T) {
 }
 
 func TestScrubbingIsStableForTheSameValue(t *testing.T) {
+	t.Parallel()
 	// A sentinel that changes every call makes a transcript unreadable and
 	// hides that two occurrences were the same secret.
 	line := "TOKEN=abcdef0123456789abcdef0123456789"

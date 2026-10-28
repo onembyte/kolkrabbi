@@ -10,6 +10,7 @@ import (
 )
 
 func TestSaveAndLoadConnectorIsCredentialFree(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "nested", "connectors.json")
 	err := SaveConnector(context.Background(), path, Connector{
 		Provider: "google", Plan: "Google AI Pro", Name: "gemini",
@@ -36,6 +37,7 @@ func TestSaveAndLoadConnectorIsCredentialFree(t *testing.T) {
 }
 
 func TestSaveConnectorUpsertsByProviderAndName(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "connectors.json")
 	base := Connector{Provider: "google", Plan: "Gemini Free", Name: "gemini", LoginOwner: "provider-cli"}
 	if err := SaveConnector(context.Background(), path, base); err != nil {
@@ -55,6 +57,7 @@ func TestSaveConnectorUpsertsByProviderAndName(t *testing.T) {
 }
 
 func TestLoadConnectorsRejectsCorruptAndWrongVersion(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "connectors.json")
 	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
@@ -71,6 +74,7 @@ func TestLoadConnectorsRejectsCorruptAndWrongVersion(t *testing.T) {
 }
 
 func TestSaveConnectorStampsUpdatedAt(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "connectors.json")
 	before := time.Now().UTC()
 	if err := SaveConnector(context.Background(), path, Connector{
@@ -94,6 +98,7 @@ func TestSaveConnectorStampsUpdatedAt(t *testing.T) {
 }
 
 func TestSaveConnectorPreservesAnExplicitUpdatedAt(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "connectors.json")
 	want := time.Date(2026, 8, 26, 5, 30, 0, 0, time.UTC)
 	if err := SaveConnector(context.Background(), path, Connector{

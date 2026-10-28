@@ -13,6 +13,7 @@ import (
 // (EDQUOT) or a permission error as an unreachable endpoint, which pauses and
 // waits instead of saying the disk failed. A real network failure still is one.
 func TestAFileErrorIsNotATransportLimit(t *testing.T) {
+	t.Parallel()
 	for name, err := range map[string]error{
 		"no space":   &fs.PathError{Op: "write", Path: "/s/x.tmp", Err: syscall.ENOSPC},
 		"quota":      &fs.PathError{Op: "write", Path: "/s/x.tmp", Err: syscall.EDQUOT},

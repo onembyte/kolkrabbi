@@ -24,6 +24,7 @@ var canaryKey = "sk-or-v1-" + strings.Repeat("0123456789abcdef", 4)
 // the CLI prints and the session keeps. Every error the client returns has to
 // pass the scrubber first.
 func TestTransportErrorsNeverEchoACredentialFromTheURL(t *testing.T) {
+	t.Parallel()
 	client := provider.NewCompatibleClient("http://" + canaryKey + "@127.0.0.1:1")
 	_, _, err := client.StreamChat(context.Background(), "m", nil, nil, func(string) {})
 	if err == nil {
@@ -42,6 +43,7 @@ func TestTransportErrorsNeverEchoACredentialFromTheURL(t *testing.T) {
 // The server's own error text inside the stream is the server's to write, and
 // a misconfigured proxy will happily quote the key it rejected.
 func TestStreamErrorChunksAreScrubbed(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = w.Write([]byte(`data: {"error":{"message":"invalid key ` + canaryKey + `"}}` + "\n\n"))

@@ -19,6 +19,7 @@ func compatibleTestClient(srv *httptest.Server) *provider.Client {
 }
 
 func TestCatalogCacheHitAvoidsNetwork(t *testing.T) {
+	t.Parallel()
 	var networkHits int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&networkHits, 1)
@@ -66,6 +67,7 @@ func TestCatalogCacheHitAvoidsNetwork(t *testing.T) {
 }
 
 func TestCatalogCacheMissFetchesAndSaves(t *testing.T) {
+	t.Parallel()
 	var networkHits int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&networkHits, 1)
@@ -114,6 +116,7 @@ func TestCatalogCacheMissFetchesAndSaves(t *testing.T) {
 }
 
 func TestCatalogStaleFallbackOnNetworkError(t *testing.T) {
+	t.Parallel()
 	// Server returns 500
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
@@ -152,6 +155,7 @@ func TestCatalogStaleFallbackOnNetworkError(t *testing.T) {
 }
 
 func TestCatalogForceRefreshBypassesCache(t *testing.T) {
+	t.Parallel()
 	var networkHits int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&networkHits, 1)
@@ -205,6 +209,7 @@ func snapshotServer(t *testing.T, hits *int32) *httptest.Server {
 }
 
 func TestCatalogSnapshotServesAStaleCacheWithoutTheNetwork(t *testing.T) {
+	t.Parallel()
 	var hits int32
 	srv := snapshotServer(t, &hits)
 	defer srv.Close()
@@ -251,6 +256,7 @@ func TestCatalogSnapshotServesAStaleCacheWithoutTheNetwork(t *testing.T) {
 }
 
 func TestCatalogSnapshotFetchesOnlyWhenNothingIsCached(t *testing.T) {
+	t.Parallel()
 	var hits int32
 	srv := snapshotServer(t, &hits)
 	defer srv.Close()
@@ -273,6 +279,7 @@ func TestCatalogSnapshotFetchesOnlyWhenNothingIsCached(t *testing.T) {
 }
 
 func TestCatalogSnapshotReportsAnOutageWhenNothingIsCached(t *testing.T) {
+	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 	}))

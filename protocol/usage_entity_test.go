@@ -10,6 +10,7 @@ import (
 )
 
 func TestUsageEntityIsTheUsageReportedPayload(t *testing.T) {
+	t.Parallel()
 	assertUsageEventSchemaReference(t)
 
 	wantEntity, err := os.ReadFile(filepath.Join("..", "spec", "testdata", "entities", "usage.json"))

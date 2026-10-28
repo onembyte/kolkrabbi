@@ -6,6 +6,7 @@ import (
 )
 
 func TestCostBySessionSumsEverySessionsCalls(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for _, r := range []Record{
 		{Kind: "call", Time: time.Now(), Session: "s_a", Cost: 0.25},
@@ -32,6 +33,7 @@ func TestCostBySessionSumsEverySessionsCalls(t *testing.T) {
 // A rating is not a call: it costs nothing and joining it in would inflate the
 // number a person is reading to decide whether to stop a session.
 func TestCostBySessionIgnoresRatings(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := Append(dir, Record{Kind: "rating", Time: time.Now(), Session: "s_a", Turn: "t_1"}); err != nil {
 		t.Fatal(err)
@@ -48,6 +50,7 @@ func TestCostBySessionIgnoresRatings(t *testing.T) {
 // A free model reports zero, and zero is a real answer: the session exists and
 // has cost nothing. Absent and zero must stay distinguishable.
 func TestCostBySessionKeepsAZeroCostSession(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := Append(dir, Record{Kind: "call", Time: time.Now(), Session: "s_free", Cost: 0}); err != nil {
 		t.Fatal(err)
@@ -62,6 +65,7 @@ func TestCostBySessionKeepsAZeroCostSession(t *testing.T) {
 }
 
 func TestCostBySessionIsEmptyWithNoLog(t *testing.T) {
+	t.Parallel()
 	costs, err := costBySession(t.TempDir())
 	if err != nil {
 		t.Fatalf("costBySession with no log: %v", err)
@@ -72,6 +76,7 @@ func TestCostBySessionIsEmptyWithNoLog(t *testing.T) {
 }
 
 func TestCostForSessionsAnswersOnlyForWhatWasAsked(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for _, r := range []Record{
 		{Kind: "call", Time: time.Now(), Session: "s_a", Cost: 0.25},
@@ -96,6 +101,7 @@ func TestCostForSessionsAnswersOnlyForWhatWasAsked(t *testing.T) {
 }
 
 func TestCostForSessionsAgreesWithTheFullDecode(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for _, r := range []Record{
 		{Kind: "call", Time: time.Now(), Session: "s_a", Cost: 0.25},

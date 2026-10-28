@@ -25,6 +25,7 @@ func (r *bodyRecorder) RoundTrip(req *http.Request) (*http.Response, error) {
 // and a vendor request carries none of the gateway's private fields. The
 // gateway and a compatible endpoint are sent exactly what they were before.
 func TestAVendorRequestCarriesTheVendorsReasoningWordAndNoGatewayFields(t *testing.T) {
+	t.Parallel()
 	send := func(t *testing.T, c *Client, effort string) map[string]any {
 		t.Helper()
 		rec := &bodyRecorder{}
