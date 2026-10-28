@@ -31,6 +31,7 @@ var longVerbs = map[string]string{
 // commands: two are planned and one is a REPL-only word. A guardrail that
 // cannot observe what it guards is documentation with a test's name on it.
 func TestCommandNameLengthGuardrail(t *testing.T) {
+	t.Parallel()
 	for _, cmd := range commandTable() {
 		name := cmd.name
 		if strings.ToLower(name) != name {
@@ -51,6 +52,7 @@ func TestCommandNameLengthGuardrail(t *testing.T) {
 // An exemption for a command that no longer exists is a claim nobody will
 // re-read, and it quietly widens the rule for a name someone might reuse.
 func TestTheLongVerbListDoesNotRot(t *testing.T) {
+	t.Parallel()
 	real := make(map[string]bool)
 	for _, cmd := range commandTable() {
 		real[cmd.name] = true
@@ -74,6 +76,7 @@ func TestTheLongVerbListDoesNotRot(t *testing.T) {
 // The owner restored `update` outside the session on 2026-10-27. The explicit
 // table still guards against unintentionally reintroducing other retired verbs.
 func TestOutsideSessionSurfaceIsClosed(t *testing.T) {
+	t.Parallel()
 	want := []string{"sessions", "serve", "uninstall", "update", "help"}
 	var got []string
 	for _, cmd := range commandTable() {
@@ -88,6 +91,7 @@ func TestOutsideSessionSurfaceIsClosed(t *testing.T) {
 // each command that stopped being a verb is still reachable where it now
 // lives, so the removal moved the door rather than the room.
 func TestRetiredVerbsAreGoneFromTheCLIAndPresentInTheSession(t *testing.T) {
+	t.Parallel()
 	retired := []string{"key", "model", "effort", "mode", "config", "models", "plans",
 		"pmodels", "localia", "stats", "dash", "devices", "version", "doctor"}
 	slash := map[string]bool{}

@@ -8,6 +8,7 @@ import (
 )
 
 func TestParseFlags(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		args []string
@@ -54,6 +55,7 @@ func TestParseFlags(t *testing.T) {
 }
 
 func TestParseFlagsRejects(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		args []string
@@ -82,6 +84,7 @@ func TestParseFlagsRejects(t *testing.T) {
 }
 
 func TestFlagTableIsWellFormed(t *testing.T) {
+	t.Parallel()
 	longs, shorts := map[string]bool{}, map[string]bool{}
 	for _, f := range flagTable {
 		if f.long == "" || f.summary == "" || f.set == nil {
@@ -104,6 +107,7 @@ func TestFlagTableIsWellFormed(t *testing.T) {
 }
 
 func TestEffortHelpDescribesBudgets(t *testing.T) {
+	t.Parallel()
 	f := lookupFlag("--effort")
 	if f == nil || f.summary != "select model tier and reasoning/tool budgets" {
 		t.Fatalf("effort help = %+v; effort must not imply plan truncation or concurrency changes", f)
@@ -113,6 +117,7 @@ func TestEffortHelpDescribesBudgets(t *testing.T) {
 // A flag must never accidentally collide with a command name, unless it is an
 // intentional flag twin (model, mode, effort) defined in docs/plan/09-command-surface.md §1.2.
 func TestFlagsAndCommandsDoNotCollide(t *testing.T) {
+	t.Parallel()
 	twinFlags := map[string]bool{
 		"model":  true,
 		"mode":   true,
@@ -129,6 +134,7 @@ func TestFlagsAndCommandsDoNotCollide(t *testing.T) {
 }
 
 func TestExitCode(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		err  error

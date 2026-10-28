@@ -9,6 +9,7 @@ import (
 // A subscription shows no dollars: the plan's windows are its measure, and
 // the cost cell says the billing mode instead.
 func TestASubscriptionShowsNoDollars(t *testing.T) {
+	t.Parallel()
 	if got := costLabel(1.10, provider.BillingSubscription); got != "subscription" {
 		t.Fatalf("cost label = %q, want subscription", got)
 	}
@@ -19,6 +20,7 @@ func TestASubscriptionShowsNoDollars(t *testing.T) {
 
 // The window names the vendor uses become short labels on the meters.
 func TestPlanWindowLabels(t *testing.T) {
+	t.Parallel()
 	for window, want := range map[string]string{
 		"five_hour": "5h", "seven_day": "7d", "seven_day_fable": "fable", "seven_day_opus": "opus", "monthly": "monthly",
 	} {

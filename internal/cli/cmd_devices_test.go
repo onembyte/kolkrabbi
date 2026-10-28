@@ -67,6 +67,7 @@ func TestDevicesSaysSoWhenNothingIsPaired(t *testing.T) {
 }
 
 func TestDevicesIsASessionCommand(t *testing.T) {
+	t.Parallel()
 	if lookupCommand("devices") != nil {
 		t.Fatal("devices is an outside-session verb again; the plan closed that surface")
 	}

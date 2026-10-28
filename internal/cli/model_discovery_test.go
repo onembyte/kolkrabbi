@@ -20,6 +20,7 @@ import (
 // Every plan kolk can name resolves to a lister, and every lister either
 // answers or says why it cannot — never nil, never an empty success.
 func TestEveryConnectorCanListItsModels(t *testing.T) {
+	t.Parallel()
 	gateway := []provider.ModelInfo{
 		{ID: "anthropic/claude-fable-5", Name: "Claude Fable 5", ContextLength: 1000000},
 		{ID: "google/gemini-2.5-pro", Name: "Gemini 2.5 Pro", ContextLength: 1000000},
@@ -65,6 +66,7 @@ func TestEveryConnectorCanListItsModels(t *testing.T) {
 }
 
 func TestClaudePreviewCarriesTheVendorEffortSet(t *testing.T) {
+	t.Parallel()
 	gateway := []provider.ModelInfo{{ID: "anthropic/claude-sonnet-5", Name: "Claude Sonnet 5", ContextLength: 1000000}}
 	catalog, err := modelListerFor("claude", gateway).Discover(context.Background())
 	if err != nil {
@@ -79,6 +81,7 @@ func TestClaudePreviewCarriesTheVendorEffortSet(t *testing.T) {
 }
 
 func TestOllamaListerAsksTheCloudCatalogAndReportsFailure(t *testing.T) {
+	t.Parallel()
 	lister := ollamaCloudLister{list: func(context.Context) ([]local.CloudCatalogModel, error) {
 		return []local.CloudCatalogModel{{Name: "qwen3-coder:480b-cloud", Parameters: "480B"}}, nil
 	}}
@@ -211,6 +214,7 @@ func TestALoginAsksTheVendorEvenInsideTheFreshnessWindow(t *testing.T) {
 // A vendor catalog that did not change is not rewritten. Before O8 every turn
 // that re-verified its own model rewrote this file.
 func TestAnUnchangedVendorCatalogIsNotRewritten(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "vendor-models.json")
 	store := provider.VendorCatalogs{Vendors: map[string]provider.VendorCatalog{

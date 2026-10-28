@@ -325,6 +325,40 @@ the shared full gate is GREEN.
   second agent was active. Next part: internal/cli, one file at a time
   with per-test helper tracing.
 
+- **O10.2 part 2 — cli measured and its clean tests parallel; the
+  halving moves to an owner design decision (2026-10-28, same
+  session).** The part-1 estimate (7.33 s serial, ~71 s parallel) was
+  direct-mutation math: the taint is transitive through the fixtures —
+  `isolateHome`'s `t.Setenv(KOLK_*_DIR)` sits under `newTestApp`,
+  `replFixture` and `storeFirstRunKey`, carrying 523 of 628 tests with
+  it — and process env has no per-goroutine form, so those 523 are
+  serial by construction, holding 37.63 s of the ~50 s warm wall. The
+  earlier nine-helper fixpoint had missed this because it collected
+  only exact `(t *testing.T)` signatures;
+  `newTestApp(t *testing.T, stdin string)` slipped its edge. The
+  rebuilt classifier collects every top-level func, comment-strips
+  bodies, closes over the full call graph, and its risky verdicts were
+  verified by hand (the two preview listers are pure over the in-test
+  gateway slice; `surfaceAgent` uses a per-test temp root). Silent
+  hazards swept to zero: no os.Setenv/os.Chdir, no std-stream/Args
+  swaps, no signals, no listeners (enginetest binds `:0`), no
+  package-global writes; cmd_remember's relative AGENTS.md write sits
+  inside a t.Chdir(t.TempDir()) test. Order-independence proven first:
+  green `-shuffle=on` at 50.7 s. Verdict: 105 clean tests, 0.37 s —
+  converted (45 files, 105 inserts, diff-matched 1:1 to the
+  classification), the serial rule documented once at `isolateHome`'s
+  doc comment instead of 523 scattered ones. No halving claimed: 67.0 s
+  converted plain against 50.7 s unconverted shuffle is the package in
+  its variance class, and `make check` stays cli-bound. The halving
+  needs an isolation redesign away from process env (per-app dirs,
+  child-env injection for subprocess tests; ~90 call sites in 29
+  files) — measured and waiting for the owner at the O4 gate. Gates:
+  plain green 67.0 s; `-race -shuffle=on -count=2` green 119.5 s; full
+  `make check` exit 0: 5,282 tests, floor 4,662, site 474, surface 25,
+  installer 72, spec 29, release verifier 30, smoke 18, plan 110,
+  workflow pins 57. No push, published tags untouched; verification
+  was the author's own run — no second agent active.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

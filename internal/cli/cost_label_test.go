@@ -10,6 +10,7 @@ import (
 // billing mode in a word — a metered session is never blank as if free, and a
 // subscription session says so; a local or unknown session says nothing.
 func TestTheCostLabelSaysTheBillingModeWhereNothingIsPriced(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		total   float64
 		billing string

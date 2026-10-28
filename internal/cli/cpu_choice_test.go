@@ -59,6 +59,7 @@ func TestTheInstallerCarriesTheCPUChoice(t *testing.T) {
 // name) is a site that could miss it. Read as syntax, so a comment is not a
 // site.
 func TestEveryRuntimeInstallerIsBuiltInOnePlace(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)

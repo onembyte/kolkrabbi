@@ -8,6 +8,7 @@ import (
 )
 
 func TestPairingOnLoopbackSaysTheDeviceCannotReachIt(t *testing.T) {
+	t.Parallel()
 	advice := pairingAdvice(serve.Reachability{Kind: serve.ReachLoopback})
 
 	// Telling someone to pair a phone against a port only this machine can
@@ -22,6 +23,7 @@ func TestPairingOnLoopbackSaysTheDeviceCannotReachIt(t *testing.T) {
 }
 
 func TestPairingOnAReachableBindNeedsNoAdvice(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []serve.ReachKind{serve.ReachTailscale, serve.ReachNetwork} {
 		if advice := pairingAdvice(serve.Reachability{Kind: kind}); advice != "" {
 			t.Fatalf("kind %v got unnecessary advice: %q", kind, advice)

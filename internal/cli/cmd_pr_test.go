@@ -8,6 +8,7 @@ import (
 // The subject lines of a branch's commits are what a PR description is made of,
 // and they can carry a secret exactly like a diff can.
 func TestBranchLogIsScrubbedBeforeDrafting(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-0123456789abcdef0123456789abcdef0123"
 	log := "abc1234 fix: rotate the key to " + key + "\ndef5678 docs: explain it\n"
 
@@ -21,6 +22,7 @@ func TestBranchLogIsScrubbedBeforeDrafting(t *testing.T) {
 }
 
 func TestALongBranchLogIsTruncatedVisibly(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("abc1234 some commit subject line\n", 5000)
 	prepared := prepareLogForDrafting(long)
 	if len(prepared) > maxDraftLogBytes+200 {

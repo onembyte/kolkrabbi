@@ -12,6 +12,7 @@ import (
 // in the terms' own words with their date. A vendor whose terms say nothing
 // of the kind gets no notice, and so does the gateway.
 func TestAGoogleKeyIsToldAboutTheUnpaidTierBeforeItsFirstTurn(t *testing.T) {
+	t.Parallel()
 	google, err := provider.NewVendorClient("google", "AIza"+strings.Repeat("a", 35))
 	if err != nil {
 		t.Fatal(err)

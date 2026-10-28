@@ -28,6 +28,7 @@ func TestDashRefusesANonLoopbackAddress(t *testing.T) {
 }
 
 func TestDashAcceptsLoopbackSpellings(t *testing.T) {
+	t.Parallel()
 	for _, addr := range []string{"127.0.0.1:0", "localhost:0", "[::1]:0"} {
 		if !dashAddrIsLoopback(addr) {
 			t.Fatalf("%s should be loopback", addr)

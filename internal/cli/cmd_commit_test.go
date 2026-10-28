@@ -8,6 +8,7 @@ import (
 // A diff is the single most likely thing to carry a secret into a prompt: it is
 // the literal text of what changed, including a line that added a key.
 func TestStagedDiffIsScrubbedBeforeItReachesAModel(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-0123456789abcdef0123456789abcdef0123"
 	diff := "diff --git a/.env b/.env\n+OPENROUTER_API_KEY=" + key + "\n"
 
@@ -27,6 +28,7 @@ func TestStagedDiffIsScrubbedBeforeItReachesAModel(t *testing.T) {
 // is worth and may not fit at all. It is truncated, and the truncation says so
 // rather than letting a model describe half a change as if it were all of it.
 func TestAnEnormousDiffIsTruncatedVisibly(t *testing.T) {
+	t.Parallel()
 	huge := strings.Repeat("+a line of change\n", 40000)
 	prepared := prepareDiffForDrafting(huge)
 
@@ -39,6 +41,7 @@ func TestAnEnormousDiffIsTruncatedVisibly(t *testing.T) {
 }
 
 func TestASmallDiffIsPassedThroughWhole(t *testing.T) {
+	t.Parallel()
 	diff := "diff --git a/a.go b/a.go\n+func x() {}\n"
 	if prepared := prepareDiffForDrafting(diff); prepared != diff {
 		t.Errorf("a small diff was altered:\n got %q\nwant %q", prepared, diff)

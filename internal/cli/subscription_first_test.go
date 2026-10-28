@@ -17,6 +17,7 @@ func verifiedManifest() provider.ConnectorManifest {
 // the plainest waste this project can produce, so a session that names no model
 // should reach for it first.
 func TestAVerifiedSubscriptionIsPreferredOverTheGateway(t *testing.T) {
+	t.Parallel()
 	choice := chooseSessionModel(provider.PlanModelsFrom(provider.VendorCatalogs{}, ""), chooseDefaultModel(sampleCatalog()), verifiedManifest())
 	if !strings.Contains(strings.ToLower(choice.Model), "claude") {
 		t.Errorf("session chose %q with a verified Claude subscription available", choice.Model)
@@ -30,6 +31,7 @@ func TestAVerifiedSubscriptionIsPreferredOverTheGateway(t *testing.T) {
 // distinction honest in `kolk plans`; routing must not quietly undo it by
 // treating a plan nobody signed into as a usable one.
 func TestAnUnverifiedConnectorIsNotUsed(t *testing.T) {
+	t.Parallel()
 	for _, connector := range []provider.Connector{
 		{Provider: "anthropic", Plan: "Claude Pro", Name: "claude", Enabled: true, Verified: false},
 		{Provider: "anthropic", Plan: "Claude Pro", Name: "claude", Enabled: false, Verified: true},
@@ -47,6 +49,7 @@ func TestAnUnverifiedConnectorIsNotUsed(t *testing.T) {
 // With no subscription at all, nothing changes: the free-first discovery that
 // already exists is still the right answer.
 func TestNoSubscriptionLeavesTheChoiceAlone(t *testing.T) {
+	t.Parallel()
 	withNone := chooseSessionModel(provider.PlanModelsFrom(provider.VendorCatalogs{}, ""), chooseDefaultModel(sampleCatalog()), provider.ConnectorManifest{Version: 1})
 	direct := chooseDefaultModel(sampleCatalog())
 	if withNone.Model != direct.Model {

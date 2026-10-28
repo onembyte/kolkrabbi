@@ -64,6 +64,7 @@ func surfaceAgent(t *testing.T, out io.Writer) (*engine.Agent, *surfaceErrorBack
 	return ag, backend
 }
 func TestRecoveryFailureTravelsThroughStreamTurn(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	ag, _ := surfaceAgent(t, io.Discard)
 	err := streamTurn(context.Background(), ag, "do something", &out)
@@ -96,6 +97,7 @@ func TestRecoveryFailureTravelsThroughStreamTurn(t *testing.T) {
 	}
 }
 func TestRecoveryFailureTravelsThroughRealTUIWriter(t *testing.T) {
+	t.Parallel()
 	screen := tui.NewRuntime(tui.RuntimeOptions{Output: io.Discard})
 	ag, _ := surfaceAgent(t, screen)
 	if err := ag.RunTurn(context.Background(), "do something"); err == nil {
@@ -107,6 +109,7 @@ func TestRecoveryFailureTravelsThroughRealTUIWriter(t *testing.T) {
 	}
 }
 func TestStreamTurnRefusesUnavailableJournal(t *testing.T) {
+	t.Parallel()
 	for _, expired := range []bool{false, true} {
 		t.Run(map[bool]string{false: "absent", true: "expired cursor"}[expired], func(t *testing.T) {
 			ag, backend := surfaceAgent(t, io.Discard)
@@ -197,6 +200,7 @@ func (s *releasingRecoverySession) SaveRecovery(string) error {
 	return errors.New("snapshot disk full")
 }
 func TestSlowStreamStillDeliversRecoveryFailure(t *testing.T) {
+	t.Parallel()
 	release := make(chan struct{})
 	started := make(chan struct{})
 	output := &slowRecoveryOutput{started: started, release: release}

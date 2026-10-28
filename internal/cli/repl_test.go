@@ -488,6 +488,7 @@ func TestSlashModelResolvesAliases(t *testing.T) {
 }
 
 func TestModelHelpNamesThePickerAndSubscriptionShortcuts(t *testing.T) {
+	t.Parallel()
 	for _, command := range slashCommandTable {
 		if command.name != "model" {
 			continue

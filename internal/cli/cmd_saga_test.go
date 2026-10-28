@@ -217,6 +217,7 @@ func TestArchivingTwiceInTheSameSecondKeepsBoth(t *testing.T) {
 // The wake budget carries every limit SAGA.md records. A budget built without
 // the doom threshold blocked a five-strike saga at the default three.
 func TestWakeBudgetCarriesMaxStrikesFromSagaFile(t *testing.T) {
+	t.Parallel()
 	state := &engine.SagaState{MaxChapters: 7, CostLimit: 2.5, MaxStrikes: 5, Strikes: 3}
 	budget := sagaWakeBudget(state)
 	if budget.MaxChapters != 7 || budget.CostLimit != 2.5 || budget.DoomThreshold != 5 {

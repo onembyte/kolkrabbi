@@ -75,6 +75,7 @@ func TestSlashModelsRefreshDiscoversBeforeListingWithoutChangingTheSession(t *te
 }
 
 func TestModelsRefreshAppearsInHelpAndCompletion(t *testing.T) {
+	t.Parallel()
 	var help strings.Builder
 	printSlashHelp(&help)
 	if !strings.Contains(help.String(), "/models") || !strings.Contains(help.String(), "--refresh") {

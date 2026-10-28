@@ -29,6 +29,7 @@ func catalogModel(id, name, description, prompt, completion string, tools bool) 
 }
 
 func TestChooseBestDefaultModelPrefersFreeCodingAndToolCapability(t *testing.T) {
+	t.Parallel()
 	models := []provider.ModelInfo{
 		catalogModel(legacyFreePreset, "Former Free Alias", "best coding software engineering terminal coder", "0", "0", true),
 		catalogModel("paid/frontier-code", "Frontier Code", "agentic software engineering", "0.000001", "0.000003", true),
@@ -47,6 +48,7 @@ func TestChooseBestDefaultModelPrefersFreeCodingAndToolCapability(t *testing.T) 
 }
 
 func TestChooseBestDefaultModelFallsBackInSafeOrder(t *testing.T) {
+	t.Parallel()
 	t.Run("unknown tool metadata on free model still beats verified paid model", func(t *testing.T) {
 		models := []provider.ModelInfo{
 			catalogModel("paid/code", "Paid Coder", "coding specialist", "0.000001", "0.000002", true),
@@ -83,6 +85,7 @@ func TestChooseBestDefaultModelFallsBackInSafeOrder(t *testing.T) {
 }
 
 func TestChooseDefaultModelIsPureAndFallsBackToTheFreeRouter(t *testing.T) {
+	t.Parallel()
 	t.Run("free coding model from the catalog, no request made", func(t *testing.T) {
 		catalog := []provider.ModelInfo{
 			catalogModel("cohere/north-code:free", "North Code", "agentic coding and terminal tasks", "0", "0", true),

@@ -153,6 +153,7 @@ func TestLocaliaUsePointsTheSessionAtTheEndpoint(t *testing.T) {
 // A configured endpoint answers for its own name: the model-id prefix is
 // the endpoint, which is what makes `/model shop/qwen3` reach the shop box.
 func TestEndpointRoutesAreKeyedByName(t *testing.T) {
+	t.Parallel()
 	cfg := &config.Config{}
 	cfg.PutEndpoint(config.Endpoint{Name: "shop", Addr: "192.168.1.50:11434", Kind: local.KindOllama, Base: "http://192.168.1.50:11434/v1"})
 	cfg.PutEndpoint(config.Endpoint{Name: "rig", Addr: "100.64.0.7:12434", Kind: local.KindOpenAI, Base: "http://100.64.0.7:12434/engines/v1"})

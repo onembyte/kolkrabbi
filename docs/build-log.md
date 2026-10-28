@@ -9110,3 +9110,63 @@ Gates: full `make check` exit 0 (2026-10-28): 5,282 tests over the floor
 smoke 18, plan 110, workflow pins 57. No push, published tags untouched;
 verification was the author's own run — no second agent was active in the
 tree. Next part: internal/cli, one file at a time.
+
+## O10.2 part 2 — cli measured: the clean pool converted, the halving re-aimed at a design decision (2026-10-28)
+
+The part-1 estimate — "cli's env/cwd-mutating tests hold only 7.33 s of
+its 78.7 s, so ~71 s is parallel" — was direct-mutation math, and the tree
+said otherwise. The taint is transitive: `isolateHome` sets the
+`KOLK_*_DIR` overrides through `t.Setenv`, and it sits under the three
+fixtures the suite routes through — `newTestApp` (~100 tests by its own
+comment), `replFixture` and `storeFirstRunKey` — so 523 of cli's 628
+tests carry the env mutation with them. Process env has no
+per-goroutine form — `t.Setenv` panics under `t.Parallel`, two tests
+swapping the same variables would read each other's isolation, and one
+package's tests share one process — so those 523 are serial by
+construction. Measured, they hold 37.63 s of the package's ~50 s warm
+wall. The earlier nine-helper fixpoint had missed the fixture layer for a
+mechanical reason: it collected only exact `(t *testing.T)` signatures,
+so `newTestApp(t *testing.T, stdin string)` slipped its call edge and a
+third of the suite looked clean. The rebuilt classifier collects every
+top-level func, comment-strips bodies, closes the hazard set over the
+full call graph, and its risky verdicts were then verified by hand: the
+clean tests inside serial-heavy files, the two preview listers (both
+pure over the in-test gateway slice — no network, no cache write) and
+`surfaceAgent`'s per-test temp root.
+
+The silent classes swept to zero across the package: no `os.Setenv` or
+`os.Chdir`, no std-stream or `os.Args` swaps, no signal handlers, no
+listeners (`enginetest` binds `httptest` `:0` ports), no package-global
+writes (cli's globals are static tables — shell's `closeGrace` class does
+not exist here), and no written fixed temp paths (`cmd_remember`'s
+relative `AGENTS.md` write sits inside a `t.Chdir(t.TempDir())` test,
+which taints it already). Order-independence was proven before touching
+anything: green `-shuffle=on` at 50.7 s, so any post-conversion failure
+would be the conversion's.
+
+The verdict: 105 clean tests holding 0.37 s (slowest 0.21 s). They now
+open with `t.Parallel()` — 45 files, 105 inserts, the inserted set
+diff-matched 1:1 against the classification — and `isolateHome`'s doc
+comment now states the serial rule at the taint's source rather than
+scattering 523 why-comments. cli's wall is unchanged and no halving is
+claimed: 67.0 s converted plain against the 50.7 s unconverted shuffle
+baseline and the 78.65 s cold full-suite context are the same package in
+the machine's variance class, and `make check` stays cli-bound either
+way. The halving the plan hoped for exists only through an isolation
+redesign that does not travel through process env — per-app dirs with
+child-env injection for the subprocess tests — measured and waiting for
+the owner; the touch surface is ~90 `isolateHome(` call sites across 29
+files. Until that decision, the remaining O10.2 packages (shell,
+agentcli, projectfiles, local, engine, checkpoint, keystore, arch)
+improve focused per-package runs only; they cannot move `make check`'s
+wall, which is cli's.
+
+Gates: plain `go test ./internal/cli -count=1` green at 67.0 s;
+`-race -shuffle=on -count=2` green at 119.5 s (parallel,
+order-independent, race-clean, twice over); full `make check` exit 0
+(2026-10-28): 5,282 tests over the floor 4,662, site 474, surface 25,
+installer 72, spec 29, release verifier 30, smoke 18, plan 110, workflow
+pins 57. No push, published tags untouched; verification was the author's
+own run — no second agent was active in the tree. Next: the remaining
+O10.2 packages, one at a time; the isolation redesign goes to the owner
+at the O4 gate.

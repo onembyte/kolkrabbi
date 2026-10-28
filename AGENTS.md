@@ -189,6 +189,27 @@ Records: `docs/build-log.md`, `CHECKPOINTS.md`, `OPTIMIZATION_PLAN.md`
 O10.2 part 1. No push, published tags untouched. Next: O10.2 part 2
 (internal/cli), then O4 (delta-watermark design, with the owner).
 
+**O10.2 part 2, 2026-10-28 (same session): cli measured — its clean tests
+run parallel, and the suite halving is now an owner decision.** The taint
+is transitive: `isolateHome`'s env overrides sit under `newTestApp`,
+`replFixture` and `storeFirstRunKey`, carrying 523 of cli's 628 tests
+into serial (37.63 s of the ~50 s wall; process env has no per-goroutine
+form, and cli's tests exercise unexported internals so they cannot split
+into other packages for separate processes). The clean 105 (0.37 s) now
+open with `t.Parallel()` — per-test classification by full helper closure
+(the earlier nine-helper fixpoint missed the fixture layer because it
+collected only exact `(t *testing.T)` signatures), order-independence
+proven green on `-shuffle=on` before the conversion — and the serial
+rule lives in one doc comment at `isolateHome`, not 523 scattered ones.
+Green: plain 67.0 s, `-race -shuffle=on -count=2` 119.5 s, full
+`make check` exit 0 (5,282 tests). No halving claimed: the wall needs an
+isolation redesign away from process env (per-app dirs, child-env
+injection for subprocess tests; ~90 call sites in 29 files), measured and
+waiting for the owner at the O4 gate. Next in O10.2: shell, agentcli,
+projectfiles, local, engine, checkpoint and the rest, one package at a
+time; they speed focused per-package runs, not `make check`'s wall. Then
+O4 (delta-watermark design with the owner, plus the isolation decision).
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

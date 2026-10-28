@@ -81,6 +81,7 @@ func TestPlanModelsRefreshFailureKeepsCachedCatalog(t *testing.T) {
 }
 
 func TestPlanModelsRefreshIsDiscoverable(t *testing.T) {
+	t.Parallel()
 	var help strings.Builder
 	printSlashHelp(&help)
 	if !strings.Contains(help.String(), "/pmodels-refresh [filter]") {

@@ -19,6 +19,7 @@ import (
 )
 
 func TestTUIReplOwnsAndRestoresOneInteractiveTerminal(t *testing.T) {
+	t.Parallel()
 	input, writer, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -78,6 +79,7 @@ func TestTUIReplOwnsAndRestoresOneInteractiveTerminal(t *testing.T) {
 }
 
 func TestTUIWelcomeIsPlainAndReportsAResumedSessionWithoutDuplicateMetadata(t *testing.T) {
+	t.Parallel()
 	got := tuiWelcome(8)
 	for _, want := range []string{"Type a request or /help.", "Up arrow recalls history", "Resumed with 7 messages."} {
 		if !strings.Contains(got, want) {
@@ -92,6 +94,7 @@ func TestTUIWelcomeIsPlainAndReportsAResumedSessionWithoutDuplicateMetadata(t *t
 }
 
 func TestTUIEligibilityRequiresRealTerminalFilesAndRawMode(t *testing.T) {
+	t.Parallel()
 	a := &app{canAnimate: func() bool { return true }}
 	if a.canUseTUI() {
 		t.Fatal("stream-only app selected the raw TUI")
@@ -109,6 +112,7 @@ func TestTUIEligibilityRequiresRealTerminalFilesAndRawMode(t *testing.T) {
 }
 
 func TestTUIStatusUsesSessionTitleEffortModelAndWorkingFolder(t *testing.T) {
+	t.Parallel()
 	sess := session.New(t.TempDir(), "base/model")
 	sess.Title = "continue the purple TUI"
 	ag := engine.New(engine.Options{
@@ -126,6 +130,7 @@ func TestTUIStatusUsesSessionTitleEffortModelAndWorkingFolder(t *testing.T) {
 }
 
 func TestTUITurnLifecycleDoesNotRelabelTerminalTurnsAsWorking(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
@@ -150,6 +155,7 @@ func TestTUITurnLifecycleDoesNotRelabelTerminalTurnsAsWorking(t *testing.T) {
 }
 
 func TestCompactWorkingFolderUsesAStableHomeRelativeLabel(t *testing.T) {
+	t.Parallel()
 	tests := map[string]struct {
 		cwd  string
 		home string
@@ -169,6 +175,7 @@ func TestCompactWorkingFolderUsesAStableHomeRelativeLabel(t *testing.T) {
 }
 
 func TestTUIStatusReResolvesModelWhenEffortChanges(t *testing.T) {
+	t.Parallel()
 	sess := session.New(t.TempDir(), "base/model")
 	ag := engine.New(engine.Options{
 		Model: "base/model", Mode: engine.ModeCode, Effort: engine.EffortMedium,
@@ -209,6 +216,7 @@ func TestTUIStatusReResolvesModelWhenEffortChanges(t *testing.T) {
 // exactly where that matters: the three dials that make kolk feel different
 // are invisible until someone reads the docs, which is one place too far.
 func TestANewSessionIsToldHowToChangeTheThreeDials(t *testing.T) {
+	t.Parallel()
 	got := tuiWelcome(0)
 	for _, want := range []string{"/mode", "/effort", "/model", "picker"} {
 		if !strings.Contains(got, want) {
@@ -223,6 +231,7 @@ func TestANewSessionIsToldHowToChangeTheThreeDials(t *testing.T) {
 // A resumed session has already met the dials. Repeating them every time turns
 // an orientation into noise, and noise is what people learn to skip.
 func TestAResumedSessionIsNotReorientated(t *testing.T) {
+	t.Parallel()
 	got := tuiWelcome(8)
 	for _, unwanted := range []string{"/mode", "/effort", "/model"} {
 		if strings.Contains(got, unwanted) {
@@ -415,6 +424,7 @@ func TestSlashConfigWithArgumentsIsNotThePickers(t *testing.T) {
 // asserts the typed engine update reaches the runtime method that owns the
 // screen lock; calling Controller directly would race concurrent subagents.
 func TestAgentLifecycleIsWiredThroughTheRuntime(t *testing.T) {
+	t.Parallel()
 	source, err := os.ReadFile("tui_repl.go")
 	if err != nil {
 		t.Fatal(err)

@@ -37,6 +37,7 @@ func discoveredStore(fetched time.Time) provider.VendorCatalogs {
 // A row says how kolk knows it: the two statuses a person acts on are named,
 // and the two that are unremarkable are quiet.
 func TestStatusNoteNamesOnlyWhatAPersonActsOn(t *testing.T) {
+	t.Parallel()
 	for status, want := range map[provider.ModelStatus]string{
 		provider.StatusListed:     "",
 		provider.StatusVerified:   "",
@@ -50,6 +51,7 @@ func TestStatusNoteNamesOnlyWhatAPersonActsOn(t *testing.T) {
 }
 
 func TestContextAndAgeReadTheWayAPersonWouldSayThem(t *testing.T) {
+	t.Parallel()
 	for tokens, want := range map[int]string{0: "", 272000: "272K", 1000000: "1M", 1050000: "1.05M", 900: "900"} {
 		if got := contextWindowLabel(tokens); got != want {
 			t.Errorf("contextWindowLabel(%d) = %q, want %q", tokens, got, want)
@@ -76,6 +78,7 @@ func TestContextAndAgeReadTheWayAPersonWouldSayThem(t *testing.T) {
 // Every list of vendor models says where the rows came from and when. A
 // catalog nobody can date is how a stale list passes for a current one.
 func TestVendorFooterNamesTheSourceAndTheAge(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 9, 2, 12, 0, 0, 0, time.UTC)
 	var out bytes.Buffer
 	vendorCatalogFooter(&out, discoveredStore(now.Add(-2*time.Hour)), now)

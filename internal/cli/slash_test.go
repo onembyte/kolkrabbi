@@ -12,6 +12,7 @@ import (
 // for you. The expectation is derived from the usage text itself, so a new
 // command or a new word cannot be added to one without the other.
 func TestEveryCommandWithFixedWordsOffersThemForCompletion(t *testing.T) {
+	t.Parallel()
 	specs := map[string]tui.CommandSpec{}
 	for _, spec := range slashSuggestions() {
 		specs[spec.Name] = spec

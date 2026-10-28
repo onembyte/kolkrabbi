@@ -10,6 +10,7 @@ import (
 )
 
 func TestUncommittedFilesNamesWhatIsChanged(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is required")
 	}
@@ -59,6 +60,7 @@ func TestUncommittedFilesNamesWhatIsChanged(t *testing.T) {
 // A courtesy that can break a turn is a defect: everything about this fails
 // quietly.
 func TestUncommittedFilesSaysNothingOutsideARepository(t *testing.T) {
+	t.Parallel()
 	if files := uncommittedFiles(t.TempDir())(context.Background()); files != nil {
 		t.Errorf("a directory that is not a repository reported %v", files)
 	}

@@ -37,6 +37,7 @@ func (f *fakeSagaShell) Run(_ context.Context, command shell.Cmd) (shell.Result,
 // a commit, gates failing and rolling back — moved to internal/engine, which is
 // where the live path is since `kolk saga run` drives SagaRunner directly.
 func TestTheSagaRunnerReachesTheRealShell(t *testing.T) {
+	t.Parallel()
 	sh := &fakeSagaShell{}
 	runner := sagaCommandRunner{shell: sh}
 
@@ -54,6 +55,7 @@ func TestTheSagaRunnerReachesTheRealShell(t *testing.T) {
 }
 
 func TestAShellFailureIsCarriedNotSwallowed(t *testing.T) {
+	t.Parallel()
 	sh := &fakeSagaShell{}
 	runner := sagaCommandRunner{shell: sh}
 

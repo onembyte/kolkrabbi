@@ -12,6 +12,7 @@ import (
 // in the gateway list: a host id among gateway ids is a 404 waiting to happen,
 // and the reader should see which rows never leave the machine.
 func TestModelsListsTheHostsModelsAsTheirOwnSection(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	host := local.Host{State: local.HostRunning, Addr: "127.0.0.1:11434", Version: "0.33.1"}
 	models := []local.HostModel{

@@ -30,6 +30,7 @@ func TestContinueWithNothingPausedSaysSo(t *testing.T) {
 
 // A surface with no session has nothing paused either.
 func TestContinueWithoutASessionSaysNothingIsPaused(t *testing.T) {
+	t.Parallel()
 	ag := engine.New(engine.Options{Model: "mock/model", Mode: engine.ModeCode})
 	if _, _, err := ag.ContinueOn(context.Background(), 0); !errors.Is(err, engine.ErrNothingPaused) {
 		t.Fatalf("ContinueOn without a session = %v, want ErrNothingPaused", err)

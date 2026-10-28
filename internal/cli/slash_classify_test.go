@@ -7,6 +7,7 @@ import "testing"
 // one threw the whole message away — which is what happened to the owner on
 // 2026-09-09, whose request began with a screenshot's path.
 func TestOnlyACommandWordIsACommand(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		input string
 		want  bool

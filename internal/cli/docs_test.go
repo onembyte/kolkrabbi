@@ -21,6 +21,7 @@ import (
 var readmeCommand = regexp.MustCompile("(?:`|^)kolk ([a-z][a-z-]+)")
 
 func TestTheReadmeNeverDocumentsACommandThatDoesNotExist(t *testing.T) {
+	t.Parallel()
 	source, err := os.ReadFile("../../README.md")
 	if err != nil {
 		t.Fatalf("reading the README: %v", err)
@@ -60,6 +61,7 @@ func TestTheReadmeNeverDocumentsACommandThatDoesNotExist(t *testing.T) {
 // first thing a new user is told becomes wrong, and it is the one line nobody
 // re-reads.
 func TestTheWelcomeOnlyNamesSlashCommandsThatExist(t *testing.T) {
+	t.Parallel()
 	welcome := tuiWelcome(0)
 	mentioned := regexp.MustCompile(`/[a-z]+`).FindAllString(welcome, -1)
 	if len(mentioned) == 0 {

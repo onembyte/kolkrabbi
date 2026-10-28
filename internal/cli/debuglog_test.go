@@ -10,6 +10,7 @@ import (
 // A debug log is the single most likely place for a key to end up in a public
 // issue, so the scrubbing is not a flag and not a caller's responsibility.
 func TestDebugLogScrubsEveryLineItWrites(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-0123456789abcdef0123456789abcdef0123"
 	path := filepath.Join(t.TempDir(), "debug.log")
 
@@ -41,6 +42,7 @@ func TestDebugLogScrubsEveryLineItWrites(t *testing.T) {
 // Off unless asked for. A diagnostic that writes itself on every run is a
 // second copy of the session on disk that nobody asked to keep.
 func TestNoDebugLogWithoutTheFlag(t *testing.T) {
+	t.Parallel()
 	var log *debugLog
 	// The nil log is the "off" state, and every call site must survive it
 	// without a branch of its own.
@@ -51,6 +53,7 @@ func TestNoDebugLogWithoutTheFlag(t *testing.T) {
 }
 
 func TestDebugLogNamesItselfOnce(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "debug.log")
 	log, err := openDebugLog(path)
 	if err != nil {
@@ -65,6 +68,7 @@ func TestDebugLogNamesItselfOnce(t *testing.T) {
 // Every line carries the time, because "what happened just before it broke" is
 // the question a debug log exists to answer.
 func TestDebugLogTimestampsEveryLine(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "debug.log")
 	log, err := openDebugLog(path)
 	if err != nil {

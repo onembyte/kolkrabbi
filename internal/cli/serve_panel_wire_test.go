@@ -100,6 +100,7 @@ func waitUntil(t *testing.T, what string, probe func() bool) {
 }
 
 func TestServePanelFeedStreamsServerOutputWithItsStateHeader(t *testing.T) {
+	t.Parallel()
 	starter, screen := panelHostStarter(local.Host{State: local.HostRunning, Addr: "127.0.0.1:43111", Managed: true})
 	log := local.NewServeLog(10)
 	ctx, cancel := context.WithCancel(context.Background())

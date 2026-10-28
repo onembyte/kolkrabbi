@@ -69,6 +69,7 @@ func TestOrdinaryErrorsGainNoAdvice(t *testing.T) {
 // test that catches a fourth print site being added without advice, or one of
 // the three losing it in a refactor.
 func TestEveryTurnFailureSiteWritesAdvice(t *testing.T) {
+	t.Parallel()
 	sites := []struct {
 		file string
 		call string
@@ -110,6 +111,7 @@ func TestADoomLoopStopReadsLikeTheSagasOwn(t *testing.T) {
 // The saga's chapter-level stop is where the phrase came from. If someone
 // rewrites either line, this fails and they have to change both on purpose.
 func TestBothDoomLoopStopsShareOnePhrase(t *testing.T) {
+	t.Parallel()
 	saga := sagaStopMessage(engine.StopDoomLoop, &engine.SagaState{Goal: "g"})
 	if !strings.Contains(saga, doomLoopPhrase) {
 		t.Errorf("the saga's stop no longer uses the shared phrase %q: %q", doomLoopPhrase, saga)

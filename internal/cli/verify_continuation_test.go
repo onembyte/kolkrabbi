@@ -35,6 +35,7 @@ func (noProofBackend) StreamChat(context.Context, string, []provider.Message, []
 // it wraps says, fact by fact, and nothing for one that says nothing. A
 // recovery decided on the decorator's word must be the adapter's word.
 func TestThePlanDecoratorForwardsTheAdaptersProofs(t *testing.T) {
+	t.Parallel()
 	for _, inner := range []proofBackend{
 		{neverStarted: true}, {closed: true}, {resumes: true}, {confirmed: true}, {true, true, true, true},
 	} {
@@ -55,6 +56,7 @@ func TestThePlanDecoratorForwardsTheAdaptersProofs(t *testing.T) {
 // vendor backend is wrapped in passes the vendor's own tool reports through;
 // without it the journal never hears what a vendor ran in the main session.
 func TestThePlanDecoratorPassesVendorToolReportsThrough(t *testing.T) {
+	t.Parallel()
 	var wrapped engine.ChatBackend = &verifyingBackend{inner: noProofBackend{}}
 	if _, ok := wrapped.(provider.ObservedChatBackend); !ok {
 		t.Fatal("verifyingBackend is not a provider.ObservedChatBackend")

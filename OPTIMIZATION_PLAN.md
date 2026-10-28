@@ -751,6 +751,24 @@ committed parallel calls (the O0 "zero t.Parallel" note is stale; the doubled in
 Measured native, the seven went 10.40 → 5.47 s; the suite wall is unchanged and no halving is
 claimed — cli's env/cwd-mutating tests hold only 7.33 s of its 78.7 s, so its ~71 s of parallel
 candidates are the halving, and cli's file-by-file conversion is O10.2's remaining work.
+*(That estimate was direct-mutation math; part 2's measurement below supersedes it.)*
+
+**O10.2 part 2 done 2026-10-28: cli's clean tests run parallel; the halving is the owner's to
+unlock.** The taint is transitive: `isolateHome`'s `t.Setenv(KOLK_*_DIR)` sits under `newTestApp`,
+`replFixture` and `storeFirstRunKey`, and the fixture layer carries 523 of cli's 628 tests into
+serial — measured 37.63 s of the ~50 s warm wall. Process env has no per-goroutine form, so
+`t.Setenv` tests cannot be parallel inside one process, and cli's tests exercise unexported
+internals, so they cannot split into other packages to get separate processes. The clean pool is
+105 tests holding 0.37 s; those now open with `t.Parallel()` (45 files, the inserted set
+diff-matched 1:1 to the per-test classification), the serial rule documented once at
+`isolateHome`, order-independence proven green on `-shuffle=on` before the conversion, then green
+under `-race -shuffle=on -count=2` and full `make check` (5,282 tests). The wall is unchanged and
+no halving is claimed. The halving this item carried exists only through an isolation redesign
+that does not travel through process env — per-app dirs, child-env injection for the subprocess
+tests; ~90 `isolateHome` call sites in 29 files — measured and queued as an owner decision to
+raise with O4. The remaining O10.2 packages (shell, agentcli, projectfiles, local, engine,
+checkpoint, keystore, arch) are per-test classified next; they improve focused per-package runs,
+not `make check`'s wall, which stays cli's until that decision.
 
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.

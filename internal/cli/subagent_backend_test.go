@@ -204,6 +204,7 @@ func signInAs(t *testing.T, dirs paths.Dirs, providerName, plan, connector strin
 // The copilot connector belongs to github, the way claude belongs to
 // anthropic (V34.4c.2).
 func TestCopilotConnectorBelongsToGitHub(t *testing.T) {
+	t.Parallel()
 	got, ok := connectorProvider("copilot")
 	if !ok || got != "github" {
 		t.Fatalf("connectorProvider(copilot) = %q, %v; want github", got, ok)

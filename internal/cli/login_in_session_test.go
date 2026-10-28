@@ -20,6 +20,7 @@ import (
 // harmless child rather than a real vendor CLI — nothing here touches a
 // credential — but it exercises the seam that made the login possible at all.
 func TestALoginRunsInsideTheSessionOnItsOwnTerminal(t *testing.T) {
+	t.Parallel()
 	input, keys := io.Pipe()
 	defer keys.Close()
 	var screen strings.Builder

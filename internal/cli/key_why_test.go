@@ -39,6 +39,7 @@ func TestKeyWhyRendersTheChainWithTheFirstHit(t *testing.T) {
 // A store that is locked or unavailable stops the chain with its own remedy;
 // it never reads as "no key".
 func TestALockedStoreIsNamedNotMistakenForNoKey(t *testing.T) {
+	t.Parallel()
 	advice := keyStoreAdvice(errors.New("wrapped: " + keystore.ErrLocked.Error()))
 	if advice != "" {
 		t.Fatalf("an unrelated error got store advice: %q", advice)

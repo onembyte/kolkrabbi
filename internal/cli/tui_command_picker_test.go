@@ -98,6 +98,7 @@ func TestTUICommandMenuInsertsDraftWithoutRunningIt(t *testing.T) {
 }
 
 func TestFixedChoiceCommandsOfferTheirChoicesAndKeepCurrent(t *testing.T) {
+	t.Parallel()
 	ag := engine.New(engine.Options{Mode: engine.ModeCode, Effort: "medium", Permission: engine.PermissionAsk})
 	for command, current := range map[string]string{"/mode": "code", "/effort": "medium", "/permissions": "ask", "/sandbox": "off", "/theme": tui.ActiveTheme()} {
 		t.Run(command, func(t *testing.T) {
@@ -124,6 +125,7 @@ func TestFixedChoiceCommandsOfferTheirChoicesAndKeepCurrent(t *testing.T) {
 }
 
 func TestCommandPickerCancellationAndExplicitArguments(t *testing.T) {
+	t.Parallel()
 	ag := engine.New(engine.Options{Mode: engine.ModeCode})
 	answer, shown := tuiCommandPickerCommand(context.Background(), func(context.Context, []tui.ModelPickEntry) (string, bool) { return "", false }, ag, "/mode")
 	if !shown || answer != "" || ag.Mode != engine.ModeCode {
@@ -140,6 +142,7 @@ func TestCommandPickerCancellationAndExplicitArguments(t *testing.T) {
 }
 
 func TestCommandMenusOfferActionsAndDrafts(t *testing.T) {
+	t.Parallel()
 	ag := engine.New(engine.Options{Mode: engine.ModeCode})
 	for _, tc := range []struct{ prompt, id, command, draft string }{
 		{"/models", "refresh", "/models --refresh", ""},
@@ -171,6 +174,7 @@ func TestCommandMenusOfferActionsAndDrafts(t *testing.T) {
 }
 
 func TestCommandMenusHaveOnlyExplicitActionsOrArgumentDrafts(t *testing.T) {
+	t.Parallel()
 	for _, prompt := range []string{"/models", "/pmodels", "/plans", "/plogin", "/localia", "/mcp", "/devices", "/key", "/stats", "/version", "/dash", "/rate", "/compact", "/plan", "/undo", "/resume", "/continue", "/remember", "/diff"} {
 		rows := tuiCommandMenu(prompt)
 		if len(rows) == 0 {

@@ -116,6 +116,15 @@ const unroutableBaseURL = "http://127.0.0.1:1"
 // It sets the KOLK_*_DIR overrides rather than $HOME: those are the one thing
 // that means the same on every platform, so the tests do not quietly depend on
 // the unix layout.
+//
+// The overrides are process env, and process env has no per-goroutine form:
+// t.Setenv panics under t.Parallel, and two tests swapping the same variables
+// would read each other's isolation. Every test routed through here — and so
+// every newTestApp, replFixture and storeFirstRunKey test — is serial by
+// construction; cli's parallel pool is only the tests that never touch this
+// helper (105 of 628 tests, 0.37 s of the 38 s package, measured 2026-10-28).
+// Making the rest parallel means isolation that does not travel through
+// process env.
 func isolateHome(t *testing.T) paths.Dirs {
 	t.Helper()
 	// Idempotent: a second call returns the isolation the first one set up,
@@ -315,6 +324,7 @@ func TestTopLevelUpdateReportsUnchangedFailureAndWarning(t *testing.T) {
 }
 
 func TestCommandNamesAreUniqueAndTypeable(t *testing.T) {
+	t.Parallel()
 	seen := map[string]bool{}
 	for _, c := range commandTable() {
 		if seen[c.name] {
@@ -339,6 +349,7 @@ func TestCommandNamesAreUniqueAndTypeable(t *testing.T) {
 // A word that is not a command must reach the prompt, not an error: `kolk fix
 // the failing test` is the product's main input path.
 func TestUnknownWordIsAPromptNotACommand(t *testing.T) {
+	t.Parallel()
 	for _, word := range []string{"fix", "explain", "write", "do"} {
 		if c := lookupCommand(word); c != nil {
 			t.Errorf("%q resolves to command %q; it must be treated as prompt text", word, c.name)
@@ -519,6 +530,7 @@ func TestConfigRejectsAnUnknownEffortTier(t *testing.T) {
 }
 
 func TestFormatPricing(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ in, out, want string }{
 		{"0", "0", "free"},
 		{"0.0000005", "0.0000015", "$0.50 in / $1.50 out per 1M tokens"},
@@ -555,6 +567,7 @@ func TestHelpForAnUnknownCommandIsAUsageError(t *testing.T) {
 // Every command's usage line must be derivable from the table, because the
 // "usage:" strings printed on a mistake are generated from it.
 func TestUsageLineIsGeneratedForEveryCommand(t *testing.T) {
+	t.Parallel()
 	for _, c := range commandTable() {
 		got := usageLine(c.name)
 		if !strings.HasPrefix(got, "usage: kolk "+c.name) {

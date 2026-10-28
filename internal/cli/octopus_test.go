@@ -51,6 +51,7 @@ func nextAnimationTimer(t *testing.T, clock *fakeAnimationClock, want time.Durat
 }
 
 func TestOctopusActivityUsesGraceFramesAndExactCleanup(t *testing.T) {
+	t.Parallel()
 	clock := newFakeAnimationClock()
 	var out bytes.Buffer
 	activity := &octopusActivity{
@@ -83,6 +84,7 @@ func TestOctopusActivityUsesGraceFramesAndExactCleanup(t *testing.T) {
 }
 
 func TestOctopusActivityFastAndCancelledPathsLeaveNoFrame(t *testing.T) {
+	t.Parallel()
 	t.Run("fast response", func(t *testing.T) {
 		clock := newFakeAnimationClock()
 		var out bytes.Buffer
@@ -113,6 +115,7 @@ func TestOctopusActivityFastAndCancelledPathsLeaveNoFrame(t *testing.T) {
 }
 
 func TestOctopusFramesReplaceOneAppleTerminalCompatibleRegion(t *testing.T) {
+	t.Parallel()
 	clock := newFakeAnimationClock()
 	var out bytes.Buffer
 	_, _ = io.WriteString(&out, "assistant ")
@@ -137,6 +140,7 @@ func TestOctopusFramesReplaceOneAppleTerminalCompatibleRegion(t *testing.T) {
 }
 
 func TestOctopusActivityHonorsNoColorWithoutRemovingStatus(t *testing.T) {
+	t.Parallel()
 	clock := newFakeAnimationClock()
 	var out bytes.Buffer
 	activity := &octopusActivity{out: outWriter{Writer: &out}, clock: clock, color: false, grace: 120 * time.Millisecond, interval: 120 * time.Millisecond}
@@ -156,6 +160,7 @@ type inertActivity struct{}
 func (inertActivity) Start(context.Context, string) func() { return func() {} }
 
 func TestAttachInteractiveActivityRequiresReplAndTerminal(t *testing.T) {
+	t.Parallel()
 	ag := engine.New(engine.Options{Sess: session.New(t.TempDir(), "mock/model"), Out: io.Discard})
 	factoryCalls := 0
 	a := &app{

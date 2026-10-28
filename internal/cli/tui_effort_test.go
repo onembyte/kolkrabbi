@@ -35,6 +35,7 @@ func TestBareEffortPickerSelectsCurrentAndDispatchesExistingCommand(t *testing.T
 }
 
 func TestEffortPickerCancelAndExplicitArgumentsDoNotChangeTheSession(t *testing.T) {
+	t.Parallel()
 	ag := engine.New(engine.Options{Model: "mock/model", Effort: "xhigh"})
 	before := ag.Effort
 	command, shown := tuiCommandPickerCommand(context.Background(), func(_ context.Context, rows []tui.ModelPickEntry) (string, bool) {

@@ -10,6 +10,7 @@ import (
 )
 
 func TestInlineSagaPromptRemovesOnlyStandaloneMarkers(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name   string
 		prompt string
@@ -37,6 +38,7 @@ func TestInlineSagaPromptRemovesOnlyStandaloneMarkers(t *testing.T) {
 }
 
 func TestSagaIsAnInlineOnlySurface(t *testing.T) {
+	t.Parallel()
 	if lookupCommand("saga") != nil {
 		t.Fatal("saga is still exposed as a standalone CLI command")
 	}
@@ -52,6 +54,7 @@ func TestSagaIsAnInlineOnlySurface(t *testing.T) {
 }
 
 func TestBareSagaExplainsTheInlineForm(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	a := &app{stdout: &out, stderr: &out}
 	if a.slash(context.Background(), nil, "/saga") {
@@ -64,6 +67,7 @@ func TestBareSagaExplainsTheInlineForm(t *testing.T) {
 }
 
 func TestSagaWakeMessagesPointToTheInlineMarker(t *testing.T) {
+	t.Parallel()
 	for _, message := range []string{
 		sagaStopMessage(engine.StopWake, &engine.SagaState{Goal: "build it", ActiveChapter: 4}),
 		sagaWakeRetryMessage("build it"),
