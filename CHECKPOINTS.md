@@ -403,6 +403,22 @@ the shared full gate is GREEN.
   pins 57. No push, published tags untouched; verification was the
   author's own run — no second agent active.
 
+- **O10.2 part 5 — projectfiles converted; smallest package, same
+  discipline, honest small gain (2026-10-28, same session).** 8 clean /
+  0 serial, verified by the mechanical hazard sweep (no env/cwd/
+  stream/Args/signal hits; skipDirs, the one production global, is
+  static and untouched) AND a full hand-read of the 160-line test
+  file — every test builds its own t.TempDir tree and calls pure
+  List. Order-independence proven first: untouched -shuffle=on green
+  2.766 s; the queue's 20.9 s was an older, colder measurement
+  (today's warm plain baseline 3.283 s). Eight inserts diff-matched
+  1:1. Wall single-test-bound — the 2.56 s fixture walk against seven
+  0.00 s tests — so the gain is small and claimed small: 3.283 →
+  2.834 s. Gates green first run: plain 2.834 s; -race -shuffle=on
+  -count=2 8.699 s; full make check exit 0: 5,282 tests, floor 4,662,
+  plan 110, workflow pins 57. No push, published tags untouched;
+  verification was the author's own run — no second agent active.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

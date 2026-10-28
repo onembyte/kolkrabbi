@@ -246,6 +246,19 @@ tags untouched. Next in O10.2: projectfiles, local, engine,
 checkpoint, keystore, arch — one package per firing, globals-derived
 hazard sets. Then the O4 gate with the owner.
 
+**O10.2 part 5, 2026-10-28 (same session): projectfiles converted —
+8 clean of 8, hand-verified.** The one-file package got the mechanical
+hazard sweep plus a full hand-read (the better instrument at 160
+lines); every test builds its own t.TempDir tree and calls pure List.
+Order-independence proven first (untouched `-shuffle=on` green
+2.766 s); the queue's 20.9 s was an older, colder measurement — the
+warm baseline is 3.283 s, single-test-bound on the 2.56 s fixture
+walk, so the gain is small and claimed small: 3.283 → 2.834 s.
+`-race -shuffle=on -count=2` green 8.699 s; full `make check` GREEN
+(5,282 tests). No push, published tags untouched. Next in O10.2:
+local, engine, checkpoint, keystore, arch — one package per firing.
+Then the O4 gate with the owner.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

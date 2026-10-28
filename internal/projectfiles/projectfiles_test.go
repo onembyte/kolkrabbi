@@ -26,6 +26,7 @@ func tree(t *testing.T, files map[string]string) string {
 }
 
 func TestFilesAreListedWithSlashPathsAndSorted(t *testing.T) {
+	t.Parallel()
 	root := tree(t, map[string]string{
 		"main.go":         "",
 		"internal/a/b.go": "",
@@ -41,6 +42,7 @@ func TestFilesAreListedWithSlashPathsAndSorted(t *testing.T) {
 }
 
 func TestTheGitDirectoryIsNeverListed(t *testing.T) {
+	t.Parallel()
 	root := tree(t, map[string]string{
 		"main.go":            "",
 		".git/config":        "",
@@ -55,6 +57,7 @@ func TestTheGitDirectoryIsNeverListed(t *testing.T) {
 }
 
 func TestHeavyDirectoriesAreSkippedWithoutBeingConfigured(t *testing.T) {
+	t.Parallel()
 	// A completion list whose first twenty entries are node_modules is not
 	// completion.
 	root := tree(t, map[string]string{
@@ -71,6 +74,7 @@ func TestHeavyDirectoriesAreSkippedWithoutBeingConfigured(t *testing.T) {
 }
 
 func TestGitignoreEntriesAreHonoured(t *testing.T) {
+	t.Parallel()
 	root := tree(t, map[string]string{
 		".gitignore":    "secrets.env\n*.log\nbuild/\n\n# a comment\n",
 		"main.go":       "",
@@ -93,6 +97,7 @@ func TestGitignoreEntriesAreHonoured(t *testing.T) {
 }
 
 func TestAnAnchoredPatternOnlyMatchesAtTheRoot(t *testing.T) {
+	t.Parallel()
 	root := tree(t, map[string]string{
 		".gitignore":      "/config.json\n",
 		"config.json":     "",
@@ -109,6 +114,7 @@ func TestAnAnchoredPatternOnlyMatchesAtTheRoot(t *testing.T) {
 }
 
 func TestTheListIsCapped(t *testing.T) {
+	t.Parallel()
 	files := map[string]string{}
 	for i := range 50 {
 		files["f"+string(rune('a'+i%26))+string(rune('a'+i/26))+".txt"] = ""
@@ -121,6 +127,7 @@ func TestTheListIsCapped(t *testing.T) {
 }
 
 func TestAnUnreadableRootIsNotAnError(t *testing.T) {
+	t.Parallel()
 	// Completion is a convenience. It must never be the reason a session
 	// cannot start.
 	if got := List(filepath.Join(t.TempDir(), "nope"), 10); len(got) != 0 {
@@ -129,6 +136,7 @@ func TestAnUnreadableRootIsNotAnError(t *testing.T) {
 }
 
 func TestListStopsAtTheWalkBudgetInsteadOfTraversingAHomeDirectory(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	// A tree far larger than the budget, shaped like the deep-and-wide trees
 	// that make a home directory expensive: the walk must return anyway.

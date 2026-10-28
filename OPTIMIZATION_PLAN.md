@@ -801,6 +801,16 @@ converted wall halved: 22.030 → 11.214 s. Gates green first run — plain 11.2
 -race -shuffle=on -count=2 23.777 s, full make check exit 0 (5,282 tests). Remaining packages:
 projectfiles, local, engine, checkpoint, keystore, arch — same discipline, one per firing.
 
+**O10.2 part 5 done 2026-10-28: projectfiles converted — 8 clean of 8, and the honest gain is
+small.** The one-file package verified both mechanically (no hazard hits; skipDirs, its only
+production global, is a static map) and by full hand-read: every test builds its own t.TempDir
+tree and calls pure List. Order-independence proven first (untouched -shuffle=on green 2.766 s);
+the audit queue's 20.9 s was an older, colder measurement — today's warm baseline is 3.283 s,
+single-test-bound (the 2.56 s fixture walk against seven 0.00 s tests). Eight inserts
+diff-matched 1:1; wall 3.283 → 2.834 s — the seven instant tests now overlap the walk, no
+halving claimed. Gates green first run: -race -shuffle=on -count=2 8.699 s, full make check
+exit 0 (5,282 tests). Remaining: local, engine, checkpoint, keystore, arch — one per firing.
+
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.
 

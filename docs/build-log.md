@@ -9271,3 +9271,30 @@ verification was the author's own run — no second agent was active in
 the tree. Next in O10.2: projectfiles, then local, engine, checkpoint,
 keystore, arch, one package per firing; then the O4 gate with the
 owner.
+
+## O10.2 part 5 — projectfiles converted: the small package, the same discipline (2026-10-28)
+
+projectfiles is the queue's smallest package — one production file,
+one 160-line test file, 8 tests — and it got the same two-verification
+treatment: the mechanical hazard sweep (no env/cwd/stream/Args/signal
+hits; the single production global, skipDirs, is a static map no test
+writes) plus a full hand-read of every test, which is the better
+instrument at this size. All 8 build their own t.TempDir tree and call
+pure List; the verdict is 8 clean / 0 serial.
+
+Order-independence proven first: untouched -shuffle=on green at
+2.766 s. The audit queue's 20.9 s for this package was an older,
+colder measurement — today's warm plain baseline is 3.283 s, and the
+wall is single-test-bound: the 30,060-entry fixture walk (2.56 s,
+O10.1's known real work, load-tolerant 5 s bound) against seven
+0.00 s tests. The conversion overlaps those seven with the walk; the
+honest gain is small and claimed small: 3.283 → 2.834 s. Eight
+inserts, diff-matched 1:1 (0 missing, 0 extra).
+
+Gates green on the first run: plain exit 0 at 2.834 s;
+-race -shuffle=on -count=2 exit 0 at 8.699 s; full make check exit 0
+(2026-10-28): 5,282 tests over the floor 4,662, plan 110, workflow
+pins 57. No push, published tags untouched; verification was the
+author's own run — no second agent was active in the tree. Next in
+O10.2: local, engine, checkpoint, keystore, arch, one package per
+firing; then the O4 gate with the owner.
