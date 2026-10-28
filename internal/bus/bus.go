@@ -205,37 +205,44 @@ func New(session string, options Options) (*Bus, error) {
 			return nil, err
 		}
 
-		// The decoded records index every frame the open proved, so the index
-		// beside the file can be reconciled with the truth just decoded. A
-		// fresh session decodes nothing and gets a header-only index.
-		var decoded []spillIndexRecord
-		if info, err := os.Stat(spillPath); err == nil && !info.IsDir() {
-			f, err := os.Open(spillPath)
-			if err != nil {
-				return nil, err
-			}
-			defer func() { _ = f.Close() }()
-
-			err = protocol.DecodeNDJSONFrames(f, func(frame []byte, offset int64, env protocol.Envelope) error {
-				if env.Session != session {
-					return fmt.Errorf("bus: spill session mismatch: %q != %q", env.Session, session)
+		// The O7 tail scan: a complete index that digest-checks against the
+		// whole file proves every byte of it, so open decodes only the
+		// retained window. Any doubt falls back to the full decode below,
+		// which stays the source of every guarantee.
+		if !b.recoverThroughSpillIndex(spillPath) {
+			// The decoded records index every frame the open proved, so the
+			// index beside the file can be reconciled with the truth just
+			// decoded. A fresh session decodes nothing and gets a
+			// header-only index.
+			var decoded []spillIndexRecord
+			if info, err := os.Stat(spillPath); err == nil && !info.IsDir() {
+				f, err := os.Open(spillPath)
+				if err != nil {
+					return nil, err
 				}
-				b.latest = env.Seq
-				b.lastTime = env.Timestamp
-				b.retained = append(b.retained, retainedEvent{
-					envelope: cloneEnvelope(env),
-					bytes:    len(frame),
+				defer func() { _ = f.Close() }()
+
+				err = protocol.DecodeNDJSONFrames(f, func(frame []byte, offset int64, env protocol.Envelope) error {
+					if env.Session != session {
+						return fmt.Errorf("bus: spill session mismatch: %q != %q", env.Session, session)
+					}
+					b.latest = env.Seq
+					b.lastTime = env.Timestamp
+					b.retained = append(b.retained, retainedEvent{
+						envelope: cloneEnvelope(env),
+						bytes:    len(frame),
+					})
+					b.retainedSize += len(frame)
+					b.trim()
+					decoded = append(decoded, newSpillIndexRecord(env.Seq, offset, frame))
+					return nil
 				})
-				b.retainedSize += len(frame)
-				b.trim()
-				decoded = append(decoded, newSpillIndexRecord(env.Seq, offset, frame))
-				return nil
-			})
-			if err != nil && !errors.Is(err, io.EOF) {
-				return nil, fmt.Errorf("bus: recover spill file: %w", err)
+				if err != nil && !errors.Is(err, io.EOF) {
+					return nil, fmt.Errorf("bus: recover spill file: %w", err)
+				}
 			}
+			reconcileSpillIndex(spillPath, session, decoded)
 		}
-		reconcileSpillIndex(spillPath, session, decoded)
 
 		sf, err := os.OpenFile(spillPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
 		if err != nil {
@@ -459,6 +466,13 @@ func (b *Bus) Subscribe(afterSeq uint64) (*Subscription, error) {
 func (b *Bus) readSpillAfter(afterSeq uint64) ([]protocol.Envelope, error) {
 	if err := b.flushSpill(); err != nil {
 		return nil, err
+	}
+	// The barrier flushed the index too, so a usable index lets the replay
+	// seek straight to the cursor and verify each served frame against its
+	// record. Anything the index cannot prove falls through to the full
+	// decode, which is the same replay as before.
+	if envelopes, indexed, err := b.readSpillAfterIndexed(afterSeq); indexed {
+		return envelopes, err
 	}
 	f, err := os.Open(b.spillPath)
 	if err != nil {

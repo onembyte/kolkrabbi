@@ -220,6 +220,43 @@ the shared full gate is GREEN.
   tail scan waits on the owner's answer to the design doc's last question —
   26 ms hash check of the deep prefix at open (recommended) or verify only
   at use.
+- **O7 leaf 2 — the tail scan shipped under the owner's accepted
+  recommendation; O7 done (2026-10-28, same session as leaf 1).** The owner
+  answered "continue" to that question, taking the recommended hash check
+  at open. `recoverThroughSpillIndex` (internal/bus/spillindex.go) runs
+  before the full decode: load the index, check it structurally, require it
+  to cover the file exactly, stream one SHA-256 pass over the whole file —
+  the deep prefix proven intact without being parsed — then decode only the
+  retained window (window start computed from the records with trim's exact
+  maximal-suffix semantics, per-frame session check, frame count must equal
+  the records claimed); any doubt answers false without touching state and
+  the unchanged full decode runs as the fallback, reconciling the index from
+  what it proved, while a complete digest-checked index is left untouched.
+  `readSpillAfterIndexed` serves evicted-cursor replays: the records locate
+  the first frame past the cursor without reading it, cursor expiry refuses
+  from the first indexed record exactly as the full decode did, and every
+  served frame is verified against the record that claims it — digest,
+  sequence and session — so bytes changed after the index was built fail
+  loudly instead of being delivered; an unusable index falls back to the
+  full decode, bytes proven wrong never do. Measured (BenchmarkSpillReopen,
+  same 56,545-frame 64 MiB file): **open 128 ms** (hash 29 + window 85 +
+  index read), fallback 944 ms, 1.22 s before O7. TDD: three mechanism tests
+  RED first — open must succeed behind a re-attested (colluding) index,
+  proving the prefix is genuinely skipped, and its replay must still refuse
+  the broken frame; replay must refuse an edited served frame; replay must
+  refuse a swapped-session frame with a matching digest — then three
+  guarantee pins green before and after: a proven-wrong prefix still
+  refuses the open, fast and fallback opens recover identical state,
+  rotated-file cursor expiry still refuses ErrCursorExpired. Race
+  bus+protocol GREEN. Full `make check` exit 0 (2026-10-28): 5,279 tests
+  over the floor 4,662, site 474, surface 25, installer 72, spec 29,
+  release 24 + workflow 41 + verifier 30, smoke 18, plan 110, workflow pins
+  57. One pre-existing engine flake
+  (TestChildErrorsCloseAdmissionBeforeBackendClose — a 100 ms goroutine
+  timing window, no bus, no spill) fired once under full-suite load and
+  passed standalone and in every later full run; O10.1 targets that class.
+  No push, published tags untouched; verification was the author's own run
+  — no second agent was active.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

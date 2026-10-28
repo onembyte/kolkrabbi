@@ -2,10 +2,10 @@
 
 Written by the Claude Code session, 2026-10-27, as the O7 leaf the optimization
 queue names first: *measure spill-reopen cost at the existing cap; design a
-validated frame index/integrity scheme before a tail scan.* Nothing here marks
-O7 implemented: the read paths stay byte-for-byte what they are today, and the
-tail scan is a later leaf that rides on this scheme once the owner accepts the
-one design decision at the end.
+validated frame index/integrity scheme before a tail scan.* The first leaf
+shipped the scheme with every read path unchanged; the tail scan that rides on
+it shipped 2026-10-28 after the owner accepted the recommendation at the end of
+this document. See the last two sections for what shipped and what it measures.
 
 ## The measured problem
 
@@ -76,12 +76,13 @@ that range, which a chain cannot offer.
   buffered and flushed after the frames they cover, riding the existing sync
   policy; no new fsync points. A crash can leave the index lagging (frames
   durable, records not); the open-side rules below handle lag by extending.
-- **Open**: `New` still decodes the whole file — unchanged. From that decode
-  it knows every frame's seq, offset, length and digest, and reconciles the
-  index: valid and complete → nothing is written; valid but lagging → the
-  missing records are appended; absent, foreign, torn, or disagreeing with
-  the decoded frames in any way → rewritten whole from the decode, via
-  temp+rename. After open, the index on disk agrees with the file.
+- **Open**: `New` first tries the tail scan (next section); the full decode is
+  the fallback, unchanged, and from that decode it knows every frame's seq,
+  offset, length and digest and reconciles the index: valid and complete →
+  nothing is written; valid but lagging → the missing records are appended;
+  absent, foreign, torn, or disagreeing with the decoded frames in any way →
+  rewritten whole from the decode, via temp+rename. After open, the index on
+  disk agrees with the file.
 - **Rotation** (`rewriteFrom`): the rewritten spill is accompanied by a
   rewritten index built from the same window. Both go through temp+rename,
   spill first. A crash between the renames leaves an index that disagrees
@@ -100,36 +101,80 @@ is untouched because the wire contract does not change.
 
 ## What the index buys, and when
 
-This leaf ships only the maintenance and validation above. No read path uses
-the index; every observable behavior is today's behavior plus one new file.
-(One measured side effect lands with it: the recovery loop now takes frame
+Leaf 1 (2026-10-27) shipped only the maintenance and validation: no read path
+used the index, and every observable behavior was today's behavior plus one new
+file. (One measured side effect landed with it: the recovery loop took frame
 bytes from the indexed reader instead of re-encoding every envelope to learn
-their lengths, which is why the open column in the table above improved.)
-That staging is deliberate: every existing and new test run exercises index
-creation, validation, extension and rotation in real traffic before anything
-trusts it.
+their lengths, which is why the open column in the table above improved.) That
+staging was deliberate: every existing and new test ran index creation,
+validation, extension and rotation in real traffic before anything trusted it.
 
-The next leaf — the tail scan — then flips two reads:
+The tail scan — leaf 2, 2026-10-28, under the owner's accepted recommendation —
+flips two reads:
 
 - **Open**: with a valid complete index, decode only the last-window frames,
-  take `latest`/`lastTime` from the final frame. ~82 ms at the cap instead of
-  0.69 s. Without a valid index, fall back to the full decode: the current
-  implementation is the fallback, not a thing replaced.
+  take `latest`/`lastTime` from the final frame. Without a valid index, fall
+  back to the full decode: the previous implementation is the fallback, not a
+  thing replaced.
 - **Replay** (`readSpillAfter`): seek to the indexed offset of the first frame
-  after the cursor and decode forward, verifying each served frame's digest.
-  O(served) instead of O(file), and every byte handed to a subscriber is
-  verified as what the writer wrote — which today it is not.
+  after the cursor and decode forward, verifying each served frame's digest,
+  sequence and session. O(served) instead of O(file), and every byte handed to
+  a subscriber is verified as what the writer wrote — which before the leaf it
+  was not.
+
+## The tail scan, as implemented
+
+`recoverThroughSpillIndex` (internal/bus/spillindex.go) runs at open: load the
+index, check it structurally, require it to cover the file exactly, stream one
+digest pass over the whole file — the deep prefix proven intact without being
+parsed — then decode only the window the records promise and hand the caller
+`latest`, `lastTime` and the retained slice. Any doubt at any step answers
+false without touching state and the full decode runs exactly as before, then
+reconciles the index from what it proved. A complete, agreeing, digest-checked
+index is left untouched — no rewrite, no mtime churn.
+
+`readSpillAfterIndexed` serves replays: the records give the first frame past
+the cursor without reading it, the cursor-expiry refusal compares against the
+first indexed record, and each served frame is checked against the record that
+claims it — digest, sequence and session. An index that cannot be trusted falls
+back to the full decode; bytes that have already been proven wrong fail loudly,
+because a changed frame must never be silently delivered.
+
+Measured at the cap (`BenchmarkSpillReopen`, Apple M3, same 56,545-frame
+64 MiB file):
+
+| path                          | cost        |
+|-------------------------------|-------------|
+| open before O7                | 1.22 s      |
+| open with the index maintained| 0.69 s      |
+| **open through the index**    | **128 ms**  |
+| full-decode fallback (measured with the index removed) | 944 ms |
+| hash pass (inside open)      | 29 ms       |
+| window decode (inside open)  | 85 ms       |
+
+A resume of the largest session the cap admits now pays 128 ms instead of
+1.22 s — about 9.5x — and every evicted-cursor replay is seek-plus-verify
+instead of another full-file decode.
+
+The collusion boundary the tests pin deliberately: whoever can rewrite both
+the index and the file can attest bytes the writer never wrote — the same
+attacker who could rewrite the journal itself, which the threat model has
+always excluded. `TestSpillOpenSkipsThePrefixDecodeBehindATrustedIndex` uses
+exactly that power to prove the prefix is genuinely skipped at open, and
+asserts in the same breath that even a colluding index cannot make replay
+*deliver* a frame that does not decode; `TestSpillReplayRefusesCrossSessionFramesEvenWithMatchingDigests`
+does the same for session identity at serve time.
 
 ## The four guarantees
 
-- **Prefix corruption.** Today: any frame that fails to decode, anywhere in
-  the file, refuses the open; `run.go` then runs the session without a
-  journal rather than over a hole. Under the tail scan: corruption inside the
-  window is caught the same way at open. Corruption in the deep prefix is no
-  longer decoded at open — it is caught when a replay cursor asks for those
-  frames (decode plus digest, fail loudly) and never served unverified. This
-  is the one guarantee that changes shape, and it is the owner's decision
-  below.
+- **Prefix corruption.** Before O7: any frame that fails to decode, anywhere in
+  the file, refuses the open; `run.go` then runs the session without a journal
+  rather than over a hole. With the tail scan under the owner's accepted
+  recommendation, the deep prefix is digest-checked at open without being
+  parsed: a mismatch falls back to the full decode, which refuses exactly as
+  before — the guarantee keeps its old shape, *detected at open*, while open
+  stops parsing the prefix. Serve-time decode-plus-digest then keeps the
+  never-serve-unverified property for replay on top of it.
 - **Session identity.** The index header names the session and is discarded on
   mismatch; open still checks every decoded frame's session exactly as today;
   the serve-time digest check makes a foreign frame inserted mid-file fail
@@ -157,6 +202,11 @@ the never-serve-unverified property for replay. The alternative — trust the
 writer's attestation and verify only at use — is fully safe against
 non-colluding corruption too, and saves the 27 ms; doctor can hold a deep-verify
 pass either way.
+
+**Resolved 2026-10-28: the owner answered "continue" to this recommendation,
+and the hash pass at open is what shipped.** The prefix guarantee therefore
+keeps its old shape — corruption anywhere in the file is detected at open, via
+digest-then-fallback-decode — while open itself stops parsing the prefix.
 
 ## Rollback
 

@@ -8910,3 +8910,71 @@ Focused race `go test ./internal/bus ./protocol -count=1 -race` GREEN. Full
 surface 25, installer 72, spec 29, release 24/41/30, smoke 18, plan 110,
 workflow pins 57. No push, published tags untouched; verification was the
 author's own run — no second agent was active in the tree.
+
+## O7 leaf 2 — the tail scan: open hashes the prefix, decodes the window (2026-10-28)
+
+The owner's answer to the design doc's closing question was "continue" on the
+recommendation, so the deep prefix gets the hash check at open. Shipped in
+internal/bus/spillindex.go with two lines of wiring in bus.go:
+
+- `recoverThroughSpillIndex` runs before the full decode at New: read the
+  index, structural check (contiguous seq, offsets chaining from zero,
+  lengths a writer could have written), exact cover against the file size,
+  then one sequential SHA-256 pass proving every record's digest over the
+  bytes that are there and ending exactly at the last record — the deep
+  prefix intact without being parsed. The retained window start is computed
+  from the records with the same maximal-suffix semantics trim() enforces
+  (the last frame is always examined, so latest/lastTime recover even when
+  nothing can stay retained); each window frame is session-checked; the
+  decoded frame count must equal the records claimed or the whole answer
+  is false. Any doubt at any step returns false without touching state and
+  the full decode runs exactly as before — including reconcile, so the
+  index is rebuilt from proof — while a complete, agreeing, digest-checked
+  index is left untouched, no rewrite, no mtime churn.
+- `readSpillAfterIndexed` serves evicted-cursor replays after the flush
+  barrier (which flushes the index too): the first record past the cursor
+  is located without reading it, the cursor-expiry refusal compares against
+  it exactly as the full decode's envelopes[0] check did, and a
+  SectionReader decodes from that record's offset to the file's end with
+  every served frame verified against the record that claims it — digest,
+  sequence and session. An index that cannot be trusted falls back to the
+  full decode; bytes already proven wrong fail loudly, never silently
+  served.
+
+Measured — BenchmarkSpillReopen restructured into open/fallback/hash/tail on
+the same 56,545-frame 64 MiB file: **open 128 ms**, fallback 944 ms (the old
+full decode plus leaf 1's bookkeeping), hash 29 ms, window decode 85 ms —
+against 1.22 s before O7 and 0.69 s at leaf-1 close.
+
+TDD trail: RED first on the three mechanism tests —
+TestSpillOpenSkipsThePrefixDecodeBehindATrustedIndex (a prefix frame
+corrupted beyond JSON and re-attested to the index — the collusion the
+threat model scopes out, used as the probe — must open, proving the prefix
+is genuinely skipped, and its Subscribe(0) must still refuse, proving even a
+colluding index cannot serve a broken frame), TestSpillReplayVerifiesEveryServedFrame
+(a same-length valid-JSON edit of a served frame after open must make
+Subscribe fail loudly where today's replay served it silently), and
+TestSpillReplayRefusesCrossSessionFramesEvenWithMatchingDigests (a swapped
+session id inside the first served frame, digest re-attested, must refuse
+where today it was delivered). The three guarantee pins were green before
+the implementation and stayed green after: TestSpillOpenRefusesAPrefixTheIndexProvesWrong
+(digest mismatch → fallback → decode refuses: prefix corruption still
+detected at open), TestSpillReopenRebuildsStateFromTheIndexIdentically
+(fast and fallback opens continue the sequence, replay the whole history,
+and the fallback rebuilds an index that agrees with the file),
+TestSpillReplayExpiresCursorsOlderThanTheRotatedFile (rotated-file cursors
+expire through the index path with the same error). Two test bugs were
+fixed before they could lie: the skip test first asserted an in-memory
+replay set for a cursor that legitimately takes the disk path (six frames,
+including the evicted frame 40), and the session-swap test edited frame 1
+while a replay from cursor 1 serves frame 2 onward — the swap moved into
+frame 2's exact record range, with its digest re-attested.
+
+Gates: focused race bus+protocol GREEN; full `make check` exit 0
+(2026-10-28): 5,279 tests over the floor 4,662, site 474, surface 25,
+installer 72, spec 29, release 24/41/30, smoke 18, plan 110, workflow pins
+57. One pre-existing engine flake (TestChildErrorsCloseAdmissionBeforeBackendClose
+— a 100 ms goroutine timing window, no bus, no spill) fired once under
+full-suite load and passed standalone and in every later full run; O10.1
+targets that class. No push, published tags untouched; verification was the
+author's own run — no second agent was active in the tree.

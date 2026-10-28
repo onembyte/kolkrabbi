@@ -123,14 +123,15 @@ func fillSpillToJustUnderItsCap(tb testing.TB, spillPath string) (frames int, si
 	return frames, info.Size()
 }
 
-// BenchmarkSpillReopen is the O7 measurement: what a resume pays today to open
-// a spill file at the existing cap. New decodes every frame from byte zero to
-// rebuild latest, lastTime and the retained window, so the cost scales with
-// the whole file while the answer it needs is the last window. The hash and
-// tail sub-benchmarks are the design data points, not shipped code: hashing
-// the same bytes is what a digest check of the prefix would cost, and decoding
-// only the last MaxBytes window is what a validated frame index would let the
-// next leaf skip to.
+// BenchmarkSpillReopen is the O7 measurement: what a resume pays to open a
+// spill file at the existing cap, before and after the tail scan. The fallback
+// sub-benchmark is the old world — the index removed, so New decodes every
+// frame from byte zero to rebuild latest, lastTime and the retained window
+// (and rebuilds the index beside them). The open sub-benchmark is the shipped
+// path: one digest pass over the whole file (the hash sub-benchmark) plus a
+// decode of only the retained window (the tail sub-benchmark), which is what
+// the validated frame index buys. The two reference sub-benchmarks stay as
+// the design data points of docs/spill-index-design.md.
 func BenchmarkSpillReopen(b *testing.B) {
 	spill := filepath.Join(b.TempDir(), "events.ndjson")
 	frames, size := fillSpillToJustUnderItsCap(b, spill)
@@ -138,10 +139,29 @@ func BenchmarkSpillReopen(b *testing.B) {
 	b.ReportMetric(float64(size)/(1<<20), "file-MiB")
 	b.ReportMetric(float64(frames), "frames-total")
 
-	b.Run("decode", func(b *testing.B) {
+	b.Run("open", func(b *testing.B) {
 		b.ReportAllocs()
 		b.ResetTimer()
 		for i := 0; i < b.N; i++ {
+			bus, err := New(testSession, Options{SpillPath: spill, Clock: fixedClock()})
+			if err != nil {
+				b.Fatalf("New: %v", err)
+			}
+			if err := bus.Close(); err != nil {
+				b.Fatalf("Close: %v", err)
+			}
+		}
+	})
+
+	b.Run("fallback", func(b *testing.B) {
+		b.ReportAllocs()
+		b.ResetTimer()
+		for i := 0; i < b.N; i++ {
+			b.StopTimer()
+			if err := os.Remove(spillIndexPath(spill)); err != nil && !os.IsNotExist(err) {
+				b.Fatalf("remove index: %v", err)
+			}
+			b.StartTimer()
 			bus, err := New(testSession, Options{SpillPath: spill, Clock: fixedClock()})
 			if err != nil {
 				b.Fatalf("New: %v", err)
@@ -205,7 +225,7 @@ func BenchmarkSpillReopen(b *testing.B) {
 
 // decodeTailWindow decodes the frames that start after the reader's current
 // position, dropping the partial first line a mid-frame seek lands on. It is
-// the shape a validated frame index would let open jump to.
+// the tail shape open jumps to through the index.
 func decodeTailWindow(r io.Reader) (int, error) {
 	buffered := bufio.NewReader(r)
 	if _, err := buffered.ReadString('\n'); err != nil && err != io.EOF {

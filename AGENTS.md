@@ -132,12 +132,29 @@ the file is 26 ms and decoding only the window is 82 ms. Per
 `docs/spill-index-design.md`, the writer now maintains `<spill>.idx` (one
 `seq|offset|length|SHA-256` record per frame) and open reconciles it against
 the decoded frames — any doubt discards and rebuilds it; it can never fail the
-journal. Open and replay still decode the whole file: the tail scan is the
-next leaf and waits on the owner's answer to the design doc's final question
-(hash-check the deep prefix at open, recommended, or verify only at use).
-Do not mark O7 implemented; the baseline pins (corrupt prefix, foreign
-session, torn tail refuse open) and the index's adversarial guarantees live
-in `internal/bus/spillindex_test.go`.
+journal. The baseline pins (corrupt prefix, foreign session, torn tail refuse
+open) and the index's adversarial guarantees live in
+`internal/bus/spillindex_test.go`.
+
+**O7 leaf 2, 2026-10-28 (same session): the tail scan shipped under the
+owner's accepted recommendation and O7 is done.** The owner answered
+"continue" to the design doc's closing question, taking the recommended
+hash check of the whole file at open. Open validates the index
+structurally, requires it to cover the file exactly, streams one SHA-256
+pass over all of it — the deep prefix proven intact without being parsed,
+29 ms at the cap — and decodes only the retained window (85 ms): **128 ms**
+at the 64 MiB cap, against 944 ms for the full-decode fallback and 1.22 s
+before O7. Any doubt falls back to the unchanged full decode, which
+reconciles the index from proof. Replay seeks to the cursor through the
+records, refuses expired cursors from them, and verifies every served
+frame's digest, sequence and session — a frame changed after the index was
+built fails loudly, never silently served. All four guarantees keep their
+shapes; the boundary tests, including the deliberate collusion probes,
+live in `internal/bus/spill_tail_test.go`. Full `make check` GREEN (5,279
+tests); records: `CHECKPOINTS.md` active group, `docs/build-log.md`,
+`OPTIMIZATION_PLAN.md` O7 done. No push, published tags untouched. The
+next ordered optimization leaves are O10.1 (slow and timing-flaky tests)
+and then O4 (delta-watermark design, with the owner).
 
 ## Project pointers
 

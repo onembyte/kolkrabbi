@@ -550,13 +550,16 @@ where an older session directory gets its headers written for the first time.
 
 - [x] O6.1 · [x] O6.2 · [x] O6.3  ·  **done 2026-09-09**
 
-### O7 — Bounded spill replay on resume  ·  P2
+### O7 — Bounded spill replay on resume  ·  P2  ·  **done 2026-10-28**
 
 **2026-10-07 disposition: design work remains, not a release blocker.** O1 already bounds
 normal spill growth at 64 MiB (plus the retained-window rewrite). Opening currently validates
 the complete persisted stream, including session identity and prefix corruption. A tail-only
 scan would silently stop checking that prefix. Keep the current implementation until a
 validated index/integrity design preserves those guarantees; do not mark O7 implemented.
+**Resolved 2026-10-28:** the scheme in `docs/spill-index-design.md` preserves all four
+guarantees under the owner's accepted recommendation (hash check of the whole file at
+open), and O7 is done — see the leaf results below.
 
 Once O1.4 caps the spill file this mostly solves itself. Remaining step: on open, seek to the
 last `MaxBytes` of the file (or the last N frames) instead of decoding from the start, and set
@@ -566,6 +569,7 @@ chunk, drop the partial first line, decode the rest.
 **Files.** `internal/bus/bus.go:152-180`, `internal/bus/spill_test.go`.
 
 - [x] O7.1 — measured and the index/integrity scheme built and validated, 2026-10-28 (below); the tail scan is the remaining step and stays open.
+- [x] O7.2 — the tail scan built under the owner's accepted recommendation, all four guarantees preserved, 2026-10-28 (below).
 
 **Result (2026-10-28).** `BenchmarkSpillReopen` puts numbers on the resume cost at
 the existing cap (56,545 frames, 64 MiB, Apple M3): opening the journal decodes
@@ -586,11 +590,36 @@ missing/torn/garbage/foreign, extended when lagging, rebuilt when a covered
 frame or a record is edited, rebuilt when the file lost frames the index still
 describes, rotation-consistent — plus the first explicit pins of the baseline:
 a corrupt prefix, a foreign session and a torn tail still refuse the open
-(`internal/bus/spill_test.go`, `spillindex_test.go`). The tail scan itself is
-**not** implemented: open and replay still decode the whole file, and flipping
-them to the index waits on the owner's decision the design doc ends with —
-whether the deep prefix gets the 26 ms hash check at open (recommended) or is
-trusted to the writer's attestation and verified only at use.
+(`internal/bus/spill_test.go`, `spillindex_test.go`). At leaf-1 close the tail
+scan itself was **not** implemented: open and replay still decoded the whole
+file, and flipping them to the index waited on the owner's decision the design
+doc ends with — whether the deep prefix gets the 26 ms hash check at open
+(recommended) or is trusted to the writer's attestation and verified only at
+use.
+
+**Tail scan (2026-10-28, leaf 2).** The owner answered "continue" to the design
+doc's recommendation, so open now hashes, not parses, the deep prefix. With a
+complete index that covers the file exactly, `recoverThroughSpillIndex`
+(internal/bus/spillindex.go) streams one SHA-256 pass over the whole file —
+every record's digest proven against the bytes that are there — then decodes
+only the retained window the records promise; any doubt answers false without
+touching state and the unchanged full decode runs as the fallback, reconciling
+the index from what it proved. `readSpillAfterIndexed` serves replays by
+seeking to the first record past the cursor, refusing expired cursors from the
+records alone, and verifying each served frame's digest, sequence and session;
+a frame changed after the index was built fails loudly instead of being
+delivered. Measured at the same cap (`BenchmarkSpillReopen`): **open 128 ms**
+(hash 29 + window decode 85 + index read) against 944 ms for the full-decode
+fallback and 1.22 s before O7 began. The guarantees hold their shapes: prefix
+corruption is still detected at open — a digest mismatch falls back to the
+decode that refuses — session identity is checked per decoded window frame
+and per served frame, cursor expiry compares the first indexed record exactly
+as the full decode did, and replay returns exactly the frames after the
+cursor, now verified. The boundary tests live in
+`internal/bus/spill_tail_test.go`, including the deliberate collusion probes:
+a prefix corrupted *and* re-attested to the index proves open really skips
+the prefix — and that even that colluding index cannot make replay deliver a
+frame that does not decode or belongs to another session. O7 is done.
 
 ### O8 — Discover vendors when it matters, not on every start  ·  P2  ·  **done 2026-09-09**
 
