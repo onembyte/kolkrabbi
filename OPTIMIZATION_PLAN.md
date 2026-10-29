@@ -905,6 +905,19 @@ per-turn stdin bytes grow linearly with session length (29,952 B at 10 turns →
 flat 261 B/turn delta — a ~750× contrast), while the process is resumed on a conversation the
 vendor already holds. The O4.0 decision goes to the owner with these numbers in hand.
 
+**2026-10-29 O4.0 decided: A — the delta watermark, under the V43 contract.** The owner chose A.
+The watermark advances only at a proven boundary: a vendor-closed turn (the vendor's own result
+frame, `TurnClosed`) on a confirmed conversation (`ProviderHandleConfirmed`), and it advances to
+the transcript length that turn was sent. The next turn sends only the messages after the
+watermark — and only when the previous turn closed cleanly. Every doubt path keeps today's
+exact bytes: a fresh conversation, an `/undo` rewind below the watermark, or a restart that
+never learned the watermark all replay the full transcript at proven-closed boundaries, and
+wherever the boundary is not proven the existing V43 refusal decides, unchanged. Unknown
+vendor state never falls back to replaying a possibly-accepted request: the proceed/refuse
+decision stays exactly the journal's. The owner also approved the cli serial-isolation
+redesign (d2: yes — "we need the TUI to be as intuitive, easy to use and UX-UI friendly"),
+queued as its own leaf after the O4 watermark leaves.
+
 **Problem.** `promptFromMessages` sends the whole conversation every turn (`backend.go:136`) even
 when the process was opened with `--resume` on a handle the vendor already holds (`:238`). Over a
 session that is O(N²) bytes through the child's stdin and into the vendor's context, and for a
@@ -933,7 +946,7 @@ implement the watermark; adversarial tests for kill-mid-turn, handle expiry, kol
 **Success.** Prompt bytes per turn flat in session length on the happy path; every abnormal path
 test still sends the full transcript.
 
-- [ ] O4.0 owner decision · [x] O4.1 bench · [ ] O4.2 watermark · [ ] O4.3 adversarial · [ ] O4.4 docs
+- [x] O4.0 owner decision · [x] O4.1 bench · [ ] O4.2 watermark · [ ] O4.3 adversarial · [ ] O4.4 docs
 
 ### O13 — Four functions become tables and small functions  ·  P2
 
