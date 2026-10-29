@@ -302,7 +302,8 @@ func limitTrail(event Event) string {
 // was killed mid-turn.
 //
 // It describes what changed rather than what was lost, because nothing was:
-// kolk replays its whole transcript on every turn, so the vendor's own copy is
+// the watermark resets with the retired conversation and the next turn
+// replays the whole transcript to the fresh one, so the vendor's own copy is
 // the only casualty and the user's history is untouched. Saying "history lost"
 // here would be both alarming and false.
 func retirementTrail() string {

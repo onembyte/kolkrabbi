@@ -52,9 +52,8 @@ func TestClaudeBackendIgnoresEngineToolSchemas(t *testing.T) {
 // "cancelled" turn, and permanently diverging kolk's transcript from the
 // vendor's. The handle has to be retired instead.
 //
-// Nothing is lost by retiring it: promptFromMessages serialises the whole
-// conversation on every turn, so kolk replays its own transcript regardless of
-// whether the vendor remembers anything.
+// Nothing is lost by retiring it: the watermark resets with the conversation,
+// so the next turn replays kolk's whole transcript to the fresh one.
 // killedMidTurn is a process killed while its turn ran: it has answered part
 // of the turn and dies before the vendor's result frame closes it.
 func killedMidTurn(text string) *fakeLineProcess {
@@ -98,8 +97,9 @@ func TestAHardExitRetiresTheVendorConversation(t *testing.T) {
 // Retiring the conversation (S10.1d4) is silent, and silence is the wrong
 // default here: the vendor has lost its own record of the session, later turns
 // will behave subtly differently, and nothing told the user. kolk's transcript
-// is intact — promptFromMessages replays it every turn — so the message says
-// what actually changed rather than raising an alarm about data loss.
+// is intact — the watermark resets with the conversation, so the next turn
+// replays it whole to the fresh one — and the message says what actually
+// changed rather than raising an alarm about data loss.
 func TestARetiredConversationIsAnnounced(t *testing.T) {
 	t.Parallel()
 	backend := ClaudeBackend{

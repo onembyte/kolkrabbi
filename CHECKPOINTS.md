@@ -531,6 +531,34 @@ the shared full gate is GREEN.
   agent active. O4.0 (the design decision) now waits on the
   owner, with these numbers in hand.
 
+- O4.2 (2026-10-29): the delta watermark implemented, owner
+  decision A under the V43 contract. New fields on ClaudeBackend
+  — vendorSawUpTo/vendorReply — advance only at noteBoundary
+  after a vendor-closed turn on a confirmed conversation; the
+  next turn ships only messages after them, skipping the vendor's
+  own reply by exact content match. Doubt keeps today's bytes:
+  /undo below the watermark, retirement and expiry reset to a
+  full replay at proven-closed boundaries; the never-delivered
+  retry resends the same delta; a restart replays whole until
+  the watermark is persisted. RED-first: the two delta tests
+  (TestAVendorClosedConversationReceivesOnlyTheDelta,
+  TestTheWatermarkSurvivesAProcessReplacement) failed on today's
+  full replay before the code; the three doubt-path guards
+  (unclosed predecessor, undo rewind, forgotten conversation)
+  never left green. A probe pinned each backend fact when the
+  first BenchmarkHappyPathDeltaTurn reported 3,560 B — the bench
+  double-appended a phantom reply pair before its timed turn;
+  the watermark was right, the bench was fixed, and the
+  criterion measured: 261 wire-bytes/turn flat at 10/30/60
+  turns, against the resend law 29,952 → 95,932 → 194,902 B/turn
+  (22.5 MiB vs 30.6 KiB per 120-turn session). Three production
+  and two test comments that claimed the whole conversation
+  ships every turn were updated to the watermark story. Gates:
+  plain 11.205 s, GOOS=linux vet, -race -shuffle=on -count=2
+  23.840 s, full make check exit 0. No push, published tags
+  untouched; verification was the author's own run — no second
+  agent active.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

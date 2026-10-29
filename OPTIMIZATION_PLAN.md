@@ -918,6 +918,16 @@ decision stays exactly the journal's. The owner also approved the cli serial-iso
 redesign (d2: yes — "we need the TUI to be as intuitive, easy to use and UX-UI friendly"),
 queued as its own leaf after the O4 watermark leaves.
 
+**2026-10-29 O4.2 implemented.** `ClaudeBackend` carries `vendorSawUpTo`/`vendorReply`,
+advanced only by `noteBoundary` after a turn the vendor closed itself; the next turn on a
+confirmed conversation ships only the slice after them, skipping the vendor's own reply by
+exact content match. `/undo` below the watermark, retirement and expiry reset it to a full
+replay at proven-closed boundaries; the retry resends the same delta; a restart replays whole
+(today's bytes) until the watermark is persisted. Measured by `BenchmarkHappyPathDeltaTurn`:
+**261 wire-bytes/turn, flat at 10/30/60 turns**, against the resend law's 29,952 → 95,932 →
+194,902 bytes/turn. `watermark_test.go` holds two RED-first delta tests and three doubt-path
+guards that never left green.
+
 **Problem.** `promptFromMessages` sends the whole conversation every turn (`backend.go:136`) even
 when the process was opened with `--resume` on a handle the vendor already holds (`:238`). Over a
 session that is O(N²) bytes through the child's stdin and into the vendor's context, and for a
@@ -946,7 +956,7 @@ implement the watermark; adversarial tests for kill-mid-turn, handle expiry, kol
 **Success.** Prompt bytes per turn flat in session length on the happy path; every abnormal path
 test still sends the full transcript.
 
-- [x] O4.0 owner decision · [x] O4.1 bench · [ ] O4.2 watermark · [ ] O4.3 adversarial · [ ] O4.4 docs
+- [x] O4.0 owner decision · [x] O4.1 bench · [x] O4.2 watermark · [ ] O4.3 adversarial · [ ] O4.4 docs
 
 ### O13 — Four functions become tables and small functions  ·  P2
 

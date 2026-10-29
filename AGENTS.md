@@ -379,6 +379,28 @@ to replaying the whole request) and the cli isolation decision
 (~90 isolateHome call sites holding 37.63 s of cli's ~50 s wall
 serial) are with the owner; O4.0 and O4.2+ wait on his answer.
 
+**O4.0 + O4.2, 2026-10-29 (same session): the owner chose A and the
+watermark is implemented and green.** His gate answers: **d1 — A** (delta
+watermark under the V43 contract); **d2 — yes** to the cli serial-isolation
+redesign, with his stated priority "we need the TUI to be as intuitive,
+easy to use and UX-UI friendly" — queued after the O4 leaves.
+`ClaudeBackend` now carries `vendorSawUpTo`/`vendorReply`, advanced only
+after a vendor-closed turn on a confirmed conversation; the next turn
+ships only the slice after them (skipping the vendor's own reply by exact
+content match), while every doubt path keeps today's full replay or the
+journal's refusal: /undo below the watermark, retirement, expiry, an
+unclosed predecessor, and restart-without-persisted-watermark all replay
+whole at proven-closed boundaries. RED-first: the two delta tests failed
+on today's bytes; the three doubt-path guards never left green; one
+probe proved the bench (not the watermark) wrong when it first reported
+3,560 B. Measured by BenchmarkHappyPathDeltaTurn: **261 wire-bytes/turn,
+flat at 10/30/60 turns**, against the resend law's 29,952 → 95,932 →
+194,902 B/turn. Gates: plain 11.205 s, -race -shuffle=on -count=2
+23.840 s, linux vet, full make check exit 0. Two commits (decision
+record 9fdae88, then the implementation), no push, published tags
+untouched. Remaining in O4: the O4.3 adversarial matrix and O4.4 docs;
+then the approved cli isolation leaf; then O13 per the audit's order.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

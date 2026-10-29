@@ -9523,3 +9523,42 @@ decision (delta watermark A/B/C under the V43 no-redo contract: unknown
 vendor state must refuse, never fall back to replaying the whole request) and
 the cli isolation decision go to the owner with these numbers; O4.0 and
 O4.2+ wait on his answer.
+
+### O4.2 — the delta watermark implemented (2026-10-29)
+
+The owner answered the gate: **d1 — A**, the delta watermark under the V43 contract; **d2 —
+yes** to the cli serial-isolation redesign ("we need the TUI to be as intuitive, easy to use
+and UX-UI friendly"), queued after the O4 leaves. O4.0 recorded at `9fdae88`.
+
+The watermark on `ClaudeBackend`: `vendorSawUpTo`/`vendorReply`, advanced only by
+`noteBoundary` after a turn the vendor closed itself (its own result frame) on a confirmed
+conversation. The next turn ships only `messages[saw:]`, skipping the vendor's own reply by
+exact content match — the vendor holds it in its conversation already. Doubt keeps today's
+bytes: an unclosed predecessor replays whole, `/undo` below the watermark resets it (the
+rewind makes the watermark describe a transcript that no longer exists), retirement and expiry
+reset it, the never-delivered retry resends the same delta, and a restart replays whole until
+the watermark is persisted (a follow-up refinement; the dominant O(N²) cost is within one
+session, which the in-run watermark already covers).
+
+TDD: the two delta tests failed RED on today's full replay; the three doubt-path guards
+(unclosed, undo, forgotten conversation) were written to stay green and did. When the first
+`BenchmarkHappyPathDeltaTurn` reported 3,560 B instead of ~261, a probe pinned every backend
+fact (saw, reply match, confirmed, closed) before touching anything: the bench itself
+double-appended a phantom reply pair before its timed turn, so the delta legitimately carried
+three messages. The bench was fixed, the watermark untouched. Measured:
+
+| turns | resend law (O4.1) | happy path (O4.2) |
+|-------|-------------------|------------------|
+| 10 | 29,952 B/turn | 261 B/turn |
+| 30 | 95,932 B/turn | 261 B/turn |
+| 60 | 194,902 B/turn | 261 B/turn |
+
+Flat in session length — the plan's success criterion. Three production comments and two test
+comments that carried the old "promptFromMessages sends the whole conversation every turn"
+safety story were updated to the watermark's (the claim "nothing is lost" still holds: the
+watermark resets with the retired conversation and the next turn replays whole to the fresh
+one). Gates: plain 11.205 s, GOOS=linux vet, -race -shuffle=on -count=2 23.840 s, full
+make check exit 0. No push, published tags untouched; verification was the author's own
+run — no second agent active. Next: O4.3's adversarial matrix (kill-mid-turn, handle
+expiry, restart, /undo at the journal level), then O4.4 docs, then the approved cli
+isolation leaf.

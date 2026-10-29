@@ -1,6 +1,7 @@
 package agentcli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -9,18 +10,20 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
 
-// What O4 measures: the bytes a happy-path vendor-CLI turn ships before the
-// model is asked, against the bytes the delta-watermark alternative would
-// ship instead. The persistent Claude process is opened --resume on a
-// conversation the vendor already holds (backend.go: resume := b.started ||
-// b.resume), and still every turn serialises the whole transcript and writes
-// it over the child's stdin (session.go TurnObserved: promptFromMessages over
-// the full slice the engine passes, agent.go requestMessages =
-// a.Sess.GetMessages()). Per turn that is O(N) in session length; over a
-// session the stdin bytes are O(N²) — and for a metered gateway, O(N²)
-// tokens read. The backend pays the same serialisation a second time per turn
-// at backend.go:170 and discards it on the persistent path; that one costs
-// CPU, not wire bytes, and is not the O4 trade.
+// What O4 measured, and what the watermark changed. The persistent Claude
+// process is opened --resume on a conversation the vendor already holds
+// (backend.go: resume := b.started || b.resume), and before O4.2 every turn
+// serialised the whole transcript the engine passes (agent.go
+// requestMessages = a.Sess.GetMessages()) and wrote it over the child's
+// stdin: O(N) per turn in session length, O(N²) bytes over a session — and
+// for a metered gateway, O(N²) tokens read. The delta watermark (backend.go,
+// the send slice) now ships only the messages after the proven boundary on
+// the happy path — the delta-bytes/op line below. The resend numbers remain
+// the honest cost of every fallback path: a fresh conversation, an /undo
+// rewind, a restart that never learned the watermark. The backend also
+// serialises the whole transcript a second time per turn at backend.go's
+// promptFromMessages call and discards it on the persistent path; that one
+// costs CPU, not wire bytes, and is not the O4 trade.
 //
 // The per-turn contribution sizes below are assumptions and the law does not
 // depend on them — they only set where the curve sits. A vendor-CLI turn adds
@@ -83,10 +86,11 @@ func deltaWireTotal(turns int) int {
 	return total
 }
 
-// TestPromptBytesGrowQuadratically pins the law O4 exists to break: doubling
-// a session more than doubles the stdin bytes it ships, while the delta
-// alternative scales exactly linearly and is strictly cheaper. When the
-// watermark lands, this pin stays the abnormal path's record.
+// TestPromptBytesGrowQuadratically pins the law of the full replay — the
+// fallback the watermark leaves behind: doubling a session more than doubles
+// the stdin bytes it ships, while the delta alternative scales exactly
+// linearly and is strictly cheaper. promptFromMessages keeps this law for
+// every transcript it is handed; the watermark decides which slices it sees.
 func TestPromptBytesGrowQuadratically(t *testing.T) {
 	t.Parallel()
 	small, large := sessionWireTotal(12), sessionWireTotal(24)
@@ -125,6 +129,85 @@ func BenchmarkPromptBytesPerTurn(b *testing.B) {
 			b.ReportMetric(float64(wireBytes(delta)), "delta-bytes/op")
 			b.ReportMetric(float64(sessionWireTotal(turns))/1024, "session-resend-KiB/op")
 			b.ReportMetric(float64(deltaWireTotal(turns))/1024, "session-delta-KiB/op")
+		})
+	}
+}
+
+// endlessTurnProcess answers every turn with the same vendor-closed pair, so
+// a benchmark can drive one long-lived session without bound.
+type endlessTurnProcess struct {
+	assistant, result []byte
+	first             bool
+	lastSend          int
+}
+
+func (p *endlessTurnProcess) HardExit() bool { return false }
+
+func (p *endlessTurnProcess) Send(line []byte) error {
+	p.Queue(line)
+	return nil
+}
+
+func (p *endlessTurnProcess) Queue(line []byte) bool {
+	p.lastSend = len(line)
+	return true
+}
+
+func (p *endlessTurnProcess) Next(context.Context) ([]byte, error) {
+	p.first = !p.first
+	if p.first {
+		return p.assistant, nil
+	}
+	return p.result, nil
+}
+
+func (p *endlessTurnProcess) Close() error { return nil }
+
+// BenchmarkHappyPathDeltaTurn is O4.2's success criterion, measured: one
+// long-lived session driven to three lengths, then one more delta turn per
+// iteration. The wire metric is the bytes the last turn shipped — flat in
+// session length, where the full-replay law above grows linearly. ns/op
+// still grows with length: the promptFromMessages call at the top of
+// StreamChatObserved serialises the whole transcript for the one-shot path
+// on every turn and discards it on the persistent one — CPU, not wire
+// bytes, and not the O4 trade. Iterations are capped because each grows the
+// transcript, and that discarded serialisation is O(N) per iteration.
+func BenchmarkHappyPathDeltaTurn(b *testing.B) {
+	reply := benchContent(benchAssistantBytes)
+	ask := benchContent(benchUserBytes)
+	assistant := []byte(`{"type":"assistant","message":{"content":[{"type":"text","text":"` + reply + `"}]}}`)
+	result := []byte(`{"type":"result","result":"` + reply + `","subtype":"success","session_id":"h1"}`)
+	for _, turns := range []int{10, 30, 60} {
+		b.Run(fmt.Sprintf("turns=%d", turns), func(b *testing.B) {
+			process := &endlessTurnProcess{assistant: assistant, result: result}
+			backend := &ClaudeBackend{Model: "opus", Mode: "code", Effort: "high",
+				start: func(context.Context, string, []string) (lineProcess, error) {
+					return process, nil
+				}}
+			messages := []provider.Message{{Role: "user", Content: ask}}
+			for range turns - 1 {
+				if _, _, err := backend.StreamChat(context.Background(), "opus", messages, nil, nil); err != nil {
+					b.Fatal(err)
+				}
+				messages = append(messages,
+					provider.Message{Role: "assistant", Content: reply},
+					provider.Message{Role: "user", Content: ask},
+				)
+			}
+			b.ResetTimer()
+			for i := 0; b.Loop(); i++ {
+				if i >= 200 {
+					break
+				}
+				if _, _, err := backend.StreamChat(context.Background(), "opus", messages, nil, nil); err != nil {
+					b.Fatal(err)
+				}
+				messages = append(messages,
+					provider.Message{Role: "assistant", Content: reply},
+					provider.Message{Role: "user", Content: ask},
+				)
+			}
+			b.ReportMetric(float64(process.lastSend), "wire-bytes/op")
 		})
 	}
 }

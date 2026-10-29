@@ -42,8 +42,16 @@ type ClaudeBackend struct {
 	// dead resume, a new session) and no new one has opened yet, so the
 	// session file can forget it too.
 	retired bool
-	run     lineRunner
-	start   startLineProcess
+	// vendorSawUpTo is the transcript length the vendor's conversation
+	// provably holds through the last turn it closed itself, and vendorReply
+	// the reply it produced for that turn — which the engine appends to the
+	// transcript after it. Together they are the delta watermark: the next
+	// turn may send only what came after them. Both reset when the
+	// conversation is retired; a fresh one has seen nothing.
+	vendorSawUpTo int
+	vendorReply   string
+	run           lineRunner
+	start         startLineProcess
 	// startWithOptions is an injectable seam for capability-aware process
 	// startup. The legacy start seam remains supported by tests and callers
 	// that deliberately use the default process context.
@@ -164,7 +172,20 @@ func (b *ClaudeBackend) StreamChatObserved(ctx context.Context, model string, me
 	// vendor owns tool execution here, and --allowedTools takes names, not
 	// JSON Schema. Pretending to forward them would claim a definition of the
 	// vendor's tool loop kolk does not have.
+	//
+	// The watermark facts are read before this turn clears them: whether the
+	// vendor closed the previous turn itself, and how much of the transcript
+	// its conversation provably holds. An /undo that rewound the transcript
+	// below the watermark leaves it describing a conversation kolk no longer
+	// has, so it is dropped and the next turn replays the whole rewound
+	// transcript at the proven boundary.
+	resumable := b.ProviderHandleConfirmed()
 	b.mu.Lock()
+	prevClosed := b.turnClosed
+	if len(messages) < b.vendorSawUpTo {
+		b.vendorSawUpTo, b.vendorReply = 0, ""
+	}
+	saw, reply := b.vendorSawUpTo, b.vendorReply
 	b.delivered, b.turnClosed = false, false
 	b.mu.Unlock()
 	prompt, err := promptFromMessages(messages)
@@ -181,6 +202,24 @@ func (b *ClaudeBackend) StreamChatObserved(ctx context.Context, model string, me
 		if err != nil {
 			return provider.Message{}, provider.Meta{Model: model}, err
 		}
+		// The vendor's conversation already holds everything through the
+		// watermark on its own --resume memory, so a turn whose predecessor
+		// the vendor closed cleanly ships only what came after: its own
+		// reply, which the engine appended, and the new messages. Any doubt —
+		// an unclosed predecessor, an unconfirmed conversation, a watermark
+		// that describes no state — keeps today's bytes: the whole
+		// conversation. The refusal for an unproven boundary stays the
+		// journal's, upstream of this seam.
+		send := messages
+		if prevClosed && resumable {
+			skip := saw
+			if reply != "" && skip < len(messages) && messages[skip].Role == "assistant" && messages[skip].Content == reply {
+				skip++
+			}
+			if skip > 0 && skip < len(messages) {
+				send = messages[skip:]
+			}
+		}
 		// Whether anything reached the user decides whether this turn can be
 		// retried at all: replaying a turn that already streamed half an answer
 		// would print it twice.
@@ -192,8 +231,11 @@ func (b *ClaudeBackend) StreamChatObserved(ctx context.Context, model string, me
 				onToken(token)
 			}
 		}
-		message, meta, turnErr := session.TurnObserved(ctx, messages, model, watch, observe)
+		message, meta, turnErr := session.TurnObserved(ctx, send, model, watch, observe)
 		b.noteTurn(session)
+		if session.TurnClosed() {
+			b.noteBoundary(len(messages), message.Content)
+		}
 		// A session that lost its place in the provider stream is replaced
 		// rather than kept: one unrecoverable interrupt must not end Claude for
 		// the rest of the Kolkrabbi session.
@@ -217,8 +259,11 @@ func (b *ClaudeBackend) StreamChatObserved(ctx context.Context, model string, me
 			// and cannot repeat anything.
 			if retrying {
 				if replacement, startErr := b.getSession(ctx); startErr == nil {
-					message, meta, turnErr = replacement.TurnObserved(ctx, messages, model, watch, observe)
+					message, meta, turnErr = replacement.TurnObserved(ctx, send, model, watch, observe)
 					b.noteTurn(replacement)
+					if replacement.TurnClosed() {
+						b.noteBoundary(len(messages), message.Content)
+					}
 					if replacement.Unusable() {
 						b.dropSession(replacement)
 					}
@@ -343,6 +388,15 @@ func (b *ClaudeBackend) getSession(ctx context.Context) (*ClaudeSession, error) 
 	return b.session, nil
 }
 
+// noteBoundary records a proven boundary: the vendor ended the turn itself,
+// so its conversation now holds every message this turn was sent plus the
+// reply it produced for them.
+func (b *ClaudeBackend) noteBoundary(sawUpTo int, reply string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.vendorSawUpTo, b.vendorReply = sawUpTo, reply
+}
+
 // forgetHandle retires the vendor conversation handle: the next process mints
 // a fresh one under --session-id instead of resuming a conversation the
 // vendor has already forgotten.
@@ -353,6 +407,9 @@ func (b *ClaudeBackend) forgetHandle() {
 	b.resume = false
 	b.started = false
 	b.retired = true
+	// The fresh conversation that replaces this one has seen nothing, so the
+	// next turn briefs it with the whole transcript.
+	b.vendorSawUpTo, b.vendorReply = 0, ""
 }
 
 // ProviderHandleRetired reports that the conversation this backend drove was
@@ -385,10 +442,11 @@ func (b *ClaudeBackend) ForgetConversation() {
 // resuming would let it execute the tool calls kolk has already told the user
 // were cancelled — editing files after a "cancelled" turn, and diverging
 // kolk's transcript from the vendor's permanently. So the conversation is
-// retired rather than reused. Nothing is lost: promptFromMessages sends the
-// whole conversation every turn, so kolk replays its own transcript whether
-// or not the vendor remembers it. A process killed while idle, or after the
-// vendor's result frame, ended its last turn, and its conversation is whole.
+// retired rather than reused. Nothing is lost: the watermark resets with the
+// retired conversation, so the next turn replays kolk's whole transcript to
+// the fresh one, whether or not the vendor remembers it. A process killed
+// while idle, or after the vendor's result frame, ended its last turn, and
+// its conversation is whole.
 //
 // It is judged after the session is dropped, because dropping closes the
 // process, and a close can itself be the kill: a cancelled turn whose vendor
