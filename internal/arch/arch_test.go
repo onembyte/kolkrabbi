@@ -152,6 +152,7 @@ func internalPkg(p string) string {
 // Every package must have a declared layer. A new package cannot be added
 // without answering the question "which layer is this?".
 func TestEveryPackageHasALayer(t *testing.T) {
+	t.Parallel()
 	seen := map[string]bool{}
 	for _, f := range parseTree(t) {
 		if seen[f.pkg] || commandPackages[f.pkg] {
@@ -167,6 +168,7 @@ func TestEveryPackageHasALayer(t *testing.T) {
 // The table must not name packages that do not exist, or it stops describing
 // the tree and starts describing a memory of it.
 func TestLayerTableHasNoGhosts(t *testing.T) {
+	t.Parallel()
 	r := root(t)
 	for pkg := range packageLayer {
 		if _, err := os.Stat(filepath.Join(r, filepath.FromSlash(pkg))); err != nil {
@@ -176,6 +178,7 @@ func TestLayerTableHasNoGhosts(t *testing.T) {
 }
 
 func TestImportDirection(t *testing.T) {
+	t.Parallel()
 	for _, f := range parseTree(t) {
 		from, ok := packageLayer[f.pkg]
 		if !ok {
@@ -221,6 +224,7 @@ func allowed(from, to Layer) bool {
 // test fakes all possible, and a failure should say so rather than read as a
 // generic layering complaint.
 func TestEngineImportsNoAdapter(t *testing.T) {
+	t.Parallel()
 	for _, f := range parseTree(t) {
 		if packageLayer[f.pkg] != L4Engine || f.isTest() {
 			continue
@@ -236,6 +240,7 @@ func TestEngineImportsNoAdapter(t *testing.T) {
 }
 
 func TestThirdPartyAllowList(t *testing.T) {
+	t.Parallel()
 	for _, f := range parseTree(t) {
 		for _, imp := range imports(f) {
 			if isStdlib(imp) || internalPkg(imp) != "" {
@@ -262,6 +267,7 @@ func thirdPartyAllowed(pkg, imp string) bool {
 // One package owns each piece of the OS. Enforced on non-test files only: a
 // test may set up whatever it needs to test the owner.
 func TestOSAccessHasOneOwner(t *testing.T) {
+	t.Parallel()
 	files := parseTree(t)
 
 	for _, f := range files {
@@ -297,6 +303,7 @@ func TestOSAccessHasOneOwner(t *testing.T) {
 }
 
 func TestPackagesHaveNoForbiddenImports(t *testing.T) {
+	t.Parallel()
 	for _, f := range parseTree(t) {
 		if f.isTest() {
 			continue
@@ -312,6 +319,7 @@ func TestPackagesHaveNoForbiddenImports(t *testing.T) {
 }
 
 func TestStdlibOnlyPackagesStayIndependent(t *testing.T) {
+	t.Parallel()
 	for _, f := range parseTree(t) {
 		if f.isTest() || !stdlibOnlyPackages[f.pkg] {
 			continue
@@ -347,6 +355,7 @@ func selectors(f goFile, pkg string) []*ast.SelectorExpr {
 // wrong. Reading GOOS as a value — to tell a model which OS it is on, say — is
 // fine, so this bans the comparison rather than the identifier.
 func TestNoRuntimeGOOSBranching(t *testing.T) {
+	t.Parallel()
 	for _, f := range parseTree(t) {
 		// Tests may compare GOOS: asserting on it, and skipping a case that
 		// cannot run on this platform, are both legitimate and neither ships.
@@ -387,6 +396,7 @@ func isGOOS(e ast.Expr) bool {
 // than invented. cmd/ may invent one — it is the root of the tree — and tests
 // may, because they are the root of their own.
 func TestNoInventedContexts(t *testing.T) {
+	t.Parallel()
 	for _, f := range parseTree(t) {
 		if f.isTest() || commandPackages[f.pkg] {
 			continue
@@ -406,6 +416,7 @@ func TestNoInventedContexts(t *testing.T) {
 // interpret are included anyway, because "every OS-divergent file states its
 // constraint" is a rule you can follow without remembering which is which.
 func TestOSFilesDeclareTheirBuildConstraint(t *testing.T) {
+	t.Parallel()
 	for _, f := range parseTree(t) {
 		suffix := ""
 		for _, s := range tagRequiredSuffixes {
@@ -429,6 +440,7 @@ func TestOSFilesDeclareTheirBuildConstraint(t *testing.T) {
 // escaped the platform layer, and every constrained target on the roadmap —
 // the daemon, the iPad, a gomobile build — depends on that not happening.
 func TestOnlyThePlatformLayerHasOSFiles(t *testing.T) {
+	t.Parallel()
 	for _, f := range parseTree(t) {
 		layer, ok := packageLayer[f.pkg]
 		if !ok || layer == L0Platform || layer == LTestKit || f.isTest() {
@@ -463,6 +475,7 @@ func hasBuildConstraint(f goFile) bool {
 // package setting an auth header is putting the key on an object a caller
 // holds and may print.
 func TestOnlySecretBuildsAuthHeaders(t *testing.T) {
+	t.Parallel()
 	for _, f := range parseTree(t) {
 		if f.pkg == authHeaderOwner || f.isTest() {
 			continue
@@ -496,6 +509,7 @@ func TestOnlySecretBuildsAuthHeaders(t *testing.T) {
 }
 
 func TestNoBannedNames(t *testing.T) {
+	t.Parallel()
 	seenPkg := map[string]bool{}
 	for _, f := range parseTree(t) {
 		for _, banned := range bannedFilenames {
@@ -524,6 +538,7 @@ func TestNoBannedNames(t *testing.T) {
 // carries a replace directive, which is exactly how kolk is meant to be
 // installed. gopls strips its own replace at every release tag for this reason.
 func TestRootGoModHasNoReplace(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile(filepath.Join(root(t), "go.mod"))
 	if err != nil {
 		t.Fatal(err)
@@ -540,6 +555,7 @@ func TestRootGoModHasNoReplace(t *testing.T) {
 // removed from the list. Without this the list quietly becomes a permanent
 // exemption for rules nobody breaks any more.
 func TestKnownViolationsAreStillReal(t *testing.T) {
+	t.Parallel()
 	files := parseTree(t)
 
 	stillViolates := func(v violation) bool {
@@ -574,6 +590,7 @@ func TestKnownViolationsAreStillReal(t *testing.T) {
 // Every entry must name the step that removes it, so the list reads as debt
 // with a due date rather than a list of things we gave up on.
 func TestKnownViolationsNameTheirFix(t *testing.T) {
+	t.Parallel()
 	for _, v := range knownViolations {
 		if v.Pkg == "" || v.Rule == "" || v.Until == "" {
 			t.Errorf("knownViolations entry %+v is incomplete; every entry names the step that removes it", v)
@@ -595,6 +612,7 @@ func TestKnownViolationsNameTheirFix(t *testing.T) {
 //
 // A budget that pre-approves what nobody asked for is not a budget.
 func TestTheThirdPartyAllowListDoesNotRot(t *testing.T) {
+	t.Parallel()
 	used := map[string]bool{}
 	for _, f := range parseTree(t) {
 		for _, imp := range imports(f) {

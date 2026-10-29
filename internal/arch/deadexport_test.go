@@ -33,6 +33,7 @@ import (
 // A declaration contributes exactly one identifier occurrence, so a symbol with
 // no more than that in non-test code is reachable only from tests.
 func TestNoExportedSymbolIsUsedOnlyByTests(t *testing.T) {
+	t.Parallel()
 	declared, nonTestUses := scanTree(t)
 
 	var orphans []string
@@ -57,6 +58,7 @@ func TestNoExportedSymbolIsUsedOnlyByTests(t *testing.T) {
 // exists, is a claim nobody re-reads — the same rot that let a hardcoded verb
 // list outlive three of its thirteen names.
 func TestTheDeadExportAllowlistDoesNotRot(t *testing.T) {
+	t.Parallel()
 	declared, nonTestUses := scanTree(t)
 	for name, reason := range arch.DeadExportAllowlist {
 		if _, ok := declared[name]; !ok {

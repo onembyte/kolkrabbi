@@ -339,6 +339,25 @@ O10.2 part 9. One commit, no push, published tags untouched. Next
 in O10.2: arch, the last package — then the O4 gate
 (delta-watermark design, cli isolation decision) with the owner.
 
+**O10.2 part 10, 2026-10-28 (same session): arch converted, and
+the O10.2 queue is complete.** 21 of 21 tests parallel, the third
+ALL-CLEAN package (15 static rule-table globals, two static
+test-file lists, no TestMain, no standing hazard). The audit's
+6.3 s was the queue's coldest number — arch's real wall is repo
+walks: plain baseline 18.459 s, -shuffle=on green 26.361 s.
+Converted plain 18.459 → 5.205 s; -race -shuffle=on -count=2
+green 64.129 s. Full make check exit 0: 5,283 tests, zero
+errors, in-suite budget min 17.9 ms (p50s 10.1/36.2) — the floor
+series 8.9 → 9.3 → 11.6 → 8.3 → 14.0 → 17.9 ms creeps upward as
+pools multiply, all under the soft line, trend recorded. Every
+package in the audit's queue now runs its process-safe tests in
+parallel. Records: CHECKPOINTS.md, docs/build-log.md,
+OPTIMIZATION_PLAN.md O10.2 part 10. One commit, no push,
+published tags untouched. **Next: the O4 gate with the owner —
+the delta-watermark design and the cli isolation decision — then
+O13, O14, O18, O16 per the audit's order. The loop stops for the
+owner's answers at O4.**
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

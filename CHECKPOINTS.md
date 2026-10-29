@@ -495,6 +495,24 @@ the shared full gate is GREEN.
   the soft line. No push, published tags untouched; verification
   was the author's own run — no second agent active.
 
+- O10.2 part 10 (2026-10-28): arch's tests run parallel — 21 of
+  21, the third ALL-CLEAN package (15 static rule-table globals,
+  two static test-file lists, no TestMain, no standing hazard;
+  its tests only read the repo they parse). The audit's 6.3 s
+  was the queue's coldest number — arch's real wall is repo
+  walks: plain baseline 18.459 s, -shuffle=on green 26.361 s.
+  21 inserts across 3 files diff-matched 1:1; GOOS=linux vet
+  green. Converted: plain 18.459 → 5.205 s; -race -shuffle=on
+  -count=2 green 64.129 s. Full make check exit 0: 5,283 tests,
+  floor 4,662, plan 110, workflow pins 57, zero errors —
+  in-suite budget min 17.9 ms (p50s 10.1/36.2), sixth pool shape,
+  highest floor yet. The floor series 8.9 → 9.3 → 11.6 → 8.3 →
+  14.0 → 17.9 ms creeps upward as pools multiply — all under the
+  soft line, trend recorded. **O10.2 complete: every package in
+  the audit's queue now runs its process-safe tests in parallel.**
+  No push, published tags untouched; verification was the
+  author's own run — no second agent active.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

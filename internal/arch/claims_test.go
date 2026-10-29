@@ -26,6 +26,7 @@ var staleClaims = []string{
 var claimExempt = []string{"CHECKPOINTS.md", "docs/build-log.md", "docs/plan/25-managed-local-models.md", "CHANGELOG.md", "claims_test.go"}
 
 func TestNoRetiredLocalIsolationClaimsSurvive(t *testing.T) {
+	t.Parallel()
 	root := repoRootDir(t)
 	for _, glob := range []string{"README.md", "PLAN.md", "SECURITY.md", "site/*.html", "internal/**/*.go", "cmd/**/*.go", "docs/plan/*.md"} {
 		matches, _ := filepath.Glob(filepath.Join(root, glob))

@@ -866,6 +866,20 @@ check exit 0: 5,283 tests, zero errors, in-suite budget min 14.0 ms (p50s 5.9/23
 pool shape: 8.9 → 9.3 → 11.6 → 8.3 → 14.0 ms, all under the soft line. Remaining: arch — one
 firing, then the O4 gate.
 
+**O10.2 part 10 done 2026-10-28: arch converted — and O10.2 is complete.** 21 of 21 tests
+parallel, the third ALL-CLEAN package (15 static rule-table globals, two static test-file lists,
+no TestMain, no standing hazard; its tests only read the repo they parse). The audit's 6.3 s was
+the queue's coldest number — arch's real wall is repo walks: plain baseline 18.459 s, untouched
+-shuffle=on green 26.361 s. 21 inserts across 3 files diff-matched 1:1; GOOS=linux vet green.
+Converted: plain 18.459 → 5.205 s; -race -shuffle=on -count=2 green 64.129 s. Full make check
+exit 0: 5,283 tests, zero errors, in-suite budget min 17.9 ms (p50s 10.1/36.2) — the floor
+series 8.9 → 9.3 → 11.6 → 8.3 → 14.0 → 17.9 ms creeps upward as pools multiply, every reading
+under the soft line, trend recorded rather than smoothed. **Every package in the audit's queue
+now runs its process-safe tests in parallel: pure seven + cli, shell, agentcli, projectfiles,
+local, engine, checkpoint, keystore, arch, with the overhead budget contention-immune since
+part 6.** Next: the O4 gate with the owner (delta-watermark design, cli isolation decision),
+then O13, O14, O18, O16 per the audit's order.
+
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.
 

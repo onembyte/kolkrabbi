@@ -9452,3 +9452,39 @@ pool shape the floor has held through: 8.9 → 9.3 → 11.6 → 8.3 →
 tags untouched; verification was the author's own run — no second
 agent was active in the tree. Next in O10.2: arch, the last
 package — then the O4 gate with the owner.
+
+## O10.2 part 10 — arch converted, and the O10.2 queue is complete (2026-10-28)
+
+arch — 2 production files, 3 test files, 21 tests — is the third
+ALL-CLEAN package: 21 of 21 parallel. Its 15 globals are all
+static rule tables (layer names, import rules, allowlists,
+banned lists) plus two static test-file lists; no TestMain, no
+standing hazard anywhere, and its tests only read the repo they
+parse. The audit queue's 6.3 s was this queue's coldest number:
+arch's real wall is repo walks — plain baseline 18.459 s,
+-shuffle=on green 26.361 s, order-independence proven on the
+untouched tree.
+
+21 inserts across all 3 test files, every added line exactly one
+t.Parallel(), set-matched 1:1; GOOS=linux vet green. Gates green
+on the first run: plain exit 0 at 5.205 s (18.459 → 5.205 s —
+the walks now overlap); -race -shuffle=on -count=2 exit 0 at
+64.129 s; full make check exit 0 (2026-10-28): 5,283 tests over
+the floor 4,662, plan 110, workflow pins 57, zero errors —
+in-suite budget min 17.9 ms (p50s 10.1/36.2 ms), the sixth pool
+shape and the highest floor yet. The floor series across the
+queue — 8.9 → 9.3 → 11.6 → 8.3 → 14.0 → 17.9 ms — creeps upward
+as the pools multiply; every reading is under the 20 ms soft
+line and far under the 30 ms hard line the budgets job enforces,
+but the trend is real and recorded, not smoothed away.
+
+**O10.2 is complete.** Every package in the audit's queue now
+runs its process-safe tests in parallel: the seven pure packages
+and cli (part 1–2), shell (3), agentcli (4), projectfiles (5),
+local (6), engine (7), checkpoint (8), keystore (9), arch (10) —
+with the sandbox-overhead budget made contention-immune in
+between (part 6's owner decision). No push, published tags
+untouched; verification was the author's own run — no second
+agent was active in the tree. Next: the O4 gate with the owner —
+the delta-watermark design and the cli isolation decision — then
+the audit's remaining order: O13, O14, O18, O16.
