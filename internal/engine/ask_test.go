@@ -22,6 +22,7 @@ func (c *recordingChooser) Choose(_ context.Context, choice Choice) (string, boo
 }
 
 func TestAskUserReturnsWhatThePersonChose(t *testing.T) {
+	t.Parallel()
 	chooser := &recordingChooser{answer: "Postgres", ok: true}
 	agent := &Agent{Options: Options{Ask: chooser}}
 	result, err := agent.askUser(context.Background(),
@@ -40,6 +41,7 @@ func TestAskUserReturnsWhatThePersonChose(t *testing.T) {
 // Dismissing is not choosing the first option. Reporting it as one would put
 // words in the user's mouth and let the model build on a decision nobody made.
 func TestADismissedQuestionIsNotAnAnswer(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Ask: &recordingChooser{ok: false}}}
 	result, err := agent.askUser(context.Background(),
 		`{"question":"Which database?","options":["Postgres","SQLite"]}`, io.Discard, true)
@@ -57,6 +59,7 @@ func TestADismissedQuestionIsNotAnAnswer(t *testing.T) {
 // Several subagents run at once, so two of them asking would race for one
 // terminal and neither answer would say which task it belonged to.
 func TestASubagentIsNeverPutToThePerson(t *testing.T) {
+	t.Parallel()
 	chooser := &recordingChooser{answer: "Postgres", ok: true}
 	agent := &Agent{Options: Options{Ask: chooser}}
 	result, err := agent.askUser(context.Background(),
@@ -75,6 +78,7 @@ func TestASubagentIsNeverPutToThePerson(t *testing.T) {
 // With no surface able to ask, waiting would hang the run for an answer that
 // cannot arrive.
 func TestWithNobodyToAskTheModelIsToldToDecide(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{}
 	result, err := agent.askUser(context.Background(),
 		`{"question":"Which database?","options":["Postgres","SQLite"]}`, io.Discard, true)
@@ -87,6 +91,7 @@ func TestWithNobodyToAskTheModelIsToldToDecide(t *testing.T) {
 }
 
 func TestAskUserRejectsQuestionsThatCannotBeAnswered(t *testing.T) {
+	t.Parallel()
 	chooser := &recordingChooser{answer: "x", ok: true}
 	agent := &Agent{Options: Options{Ask: chooser}}
 	for name, arguments := range map[string]string{
@@ -111,6 +116,7 @@ func TestAskUserRejectsQuestionsThatCannotBeAnswered(t *testing.T) {
 
 // Past a handful it stops being a choice and becomes a list to read.
 func TestAQuestionIsCappedAtEightOptions(t *testing.T) {
+	t.Parallel()
 	chooser := &recordingChooser{answer: "1", ok: true}
 	agent := &Agent{Options: Options{Ask: chooser}}
 	if _, err := agent.askUser(context.Background(),
@@ -124,6 +130,7 @@ func TestAQuestionIsCappedAtEightOptions(t *testing.T) {
 }
 
 func TestAskUserReportsMalformedArguments(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Ask: &recordingChooser{}}}
 	if _, err := agent.askUser(context.Background(), `{not json`, io.Discard, true); err == nil {
 		t.Error("malformed arguments were accepted")
@@ -135,6 +142,7 @@ func TestAskUserReportsMalformedArguments(t *testing.T) {
 // other way ("keep using tools until that checkpoint is complete"). A
 // capability the model is never told about is one it does not have.
 func TestTheCodePromptSaysWhenToAsk(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Mode: ModeCode}}
 	prompt := agent.systemPrompt(ModeCode)
 	if !strings.Contains(prompt, toolAskUser) {
@@ -152,6 +160,7 @@ func TestTheCodePromptSaysWhenToAsk(t *testing.T) {
 // Chat mode has no tools at all, so promising one would be a lie the model
 // cannot act on.
 func TestTheChatPromptDoesNotOfferATool(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Mode: ModeChat}}
 	if prompt := agent.systemPrompt(ModeChat); strings.Contains(prompt, toolAskUser) {
 		t.Errorf("chat mode offers a tool it does not have:\n%s", prompt)
@@ -163,6 +172,7 @@ func TestTheChatPromptDoesNotOfferATool(t *testing.T) {
 // catches and which a real run can turn into a concurrent map write: a panic
 // mid-turn, not a wrong number. Run under -race, this is the guard.
 func TestSubagentIDsAreMintedSafelyInParallel(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{}
 	agent.lastTurnID = "turn-1"
 

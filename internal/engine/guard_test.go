@@ -9,6 +9,7 @@ import (
 )
 
 func TestFullAutoLogsEveryStepOutsideTheProject(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Permission: PermissionFullAuto, Root: "/home/me/project"}}
 
@@ -30,6 +31,7 @@ func TestFullAutoLogsEveryStepOutsideTheProject(t *testing.T) {
 }
 
 func TestTheLogSaysSoWhenTheModelGaveNoReason(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Permission: PermissionFullAuto, Root: "/home/me/project"}}
 
@@ -43,6 +45,7 @@ func TestTheLogSaysSoWhenTheModelGaveNoReason(t *testing.T) {
 }
 
 func TestARefusalExplainsItself(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Permission: PermissionFullAuto, Root: "/home/me/project"}}
 
@@ -60,6 +63,7 @@ func TestARefusalExplainsItself(t *testing.T) {
 }
 
 func TestInsideTheProjectFullAutoIsSilent(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Permission: PermissionFullAuto, Root: "/home/me/project"}}
 
@@ -86,6 +90,7 @@ func (d *guardDecider) Confirm(_ context.Context, c Confirmation) bool {
 }
 
 func TestAskTierPromptsWithTheActionAndPath(t *testing.T) {
+	t.Parallel()
 	decider := &guardDecider{allow: true}
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Permission: PermissionAsk, Decider: decider, Root: "/p"}}
@@ -101,6 +106,7 @@ func TestAskTierPromptsWithTheActionAndPath(t *testing.T) {
 }
 
 func TestADeclinedActionDoesNotProceed(t *testing.T) {
+	t.Parallel()
 	decider := &guardDecider{allow: false}
 	agent := &Agent{Options: Options{Out: &strings.Builder{}, Permission: PermissionAsk, Decider: decider, Root: "/p"}}
 

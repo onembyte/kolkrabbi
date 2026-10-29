@@ -11,6 +11,7 @@ import (
 )
 
 func TestNormalizeSubscriptionLimitAcceptsThePolicies(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ in, want string }{
 		{"", OnLimitAsk},
 		{"ask", OnLimitAsk},
@@ -31,6 +32,7 @@ func TestNormalizeSubscriptionLimitAcceptsThePolicies(t *testing.T) {
 }
 
 func TestSubscriptionLimitedSeparatesAllowanceFromRateLimit(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -63,6 +65,7 @@ func (s *stubChooser) Choose(_ context.Context, c Choice) (string, bool) {
 }
 
 func TestSubscriptionLimitDecision(t *testing.T) {
+	t.Parallel()
 	const metered = "openai/gpt-5.6-luna"
 
 	t.Run("stop never switches", func(t *testing.T) {
@@ -145,6 +148,7 @@ func (b *limitThenOKBackend) StreamChat(_ context.Context, model string, _ []pro
 }
 
 func TestStreamChatMovesToMeteredOnlyWhenAllowed(t *testing.T) {
+	t.Parallel()
 	const plan, metered = "anthropic/claude-sonnet-4-5", "openai/gpt-5.6-luna"
 
 	t.Run("switch continues the turn and says so", func(t *testing.T) {

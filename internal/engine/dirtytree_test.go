@@ -10,6 +10,7 @@ import (
 // no longer exists (item 28). The names are enough — a diff is expensive in
 // context and the model can read one when it needs to.
 func TestDirtyTreeNoteNamesTheFiles(t *testing.T) {
+	t.Parallel()
 	note := dirtyTreeNote([]string{"internal/engine/agent.go", "README.md"})
 	for _, want := range []string{"internal/engine/agent.go", "README.md", "uncommitted"} {
 		if !strings.Contains(note, want) {
@@ -22,6 +23,7 @@ func TestDirtyTreeNoteNamesTheFiles(t *testing.T) {
 }
 
 func TestDirtyTreeNoteIsEmptyForACleanTree(t *testing.T) {
+	t.Parallel()
 	if note := dirtyTreeNote(nil); note != "" {
 		t.Errorf("a clean tree produced a note: %q", note)
 	}
@@ -31,6 +33,7 @@ func TestDirtyTreeNoteIsEmptyForACleanTree(t *testing.T) {
 // front of every turn: the useful fact is that the tree is dirty and roughly
 // where, not an inventory.
 func TestDirtyTreeNoteIsCapped(t *testing.T) {
+	t.Parallel()
 	var many []string
 	for i := 0; i < 300; i++ {
 		many = append(many, "some/deep/path/file.go")
@@ -47,6 +50,7 @@ func TestDirtyTreeNoteIsCapped(t *testing.T) {
 // The port is optional: a project that is not a repository, or a machine with
 // no git, runs turns exactly as before.
 func TestATurnWithoutTheDirtyTreePortIsUnchanged(t *testing.T) {
+	t.Parallel()
 	a := &Agent{}
 	if note := a.dirtyTreePreamble(context.Background()); note != "" {
 		t.Errorf("an agent with no DirtyFiles produced a note: %q", note)
@@ -54,6 +58,7 @@ func TestATurnWithoutTheDirtyTreePortIsUnchanged(t *testing.T) {
 }
 
 func TestTheDirtyTreePortIsAskedOncePerTurn(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	a := &Agent{Options: Options{DirtyFiles: func(context.Context) []string {
 		calls++

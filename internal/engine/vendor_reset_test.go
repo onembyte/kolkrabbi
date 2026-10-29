@@ -23,6 +23,7 @@ import (
 // still ahead. A stale one would mark a cooldown that has already expired, and
 // the next turn would walk straight back into the limit.
 func TestACooldownTrustsOnlyAResetStillAhead(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	now := time.Date(2026, 9, 28, 10, 0, 0, 0, time.UTC)
 	c := cooldownsAt(t, filepath.Join(dir, "s.cooldowns.json"), filepath.Join(dir, "cooldowns.json"), &now)
@@ -47,6 +48,7 @@ func TestACooldownTrustsOnlyAResetStillAhead(t *testing.T) {
 // three-day wait would not count time the machine spent asleep, and would
 // run the whole wait again after waking; a bounded slice re-reads the clock.
 func TestTheResumeWaitFollowsTheWallClock(t *testing.T) {
+	t.Parallel()
 	start := time.Date(2026, 9, 28, 10, 0, 0, 0, time.UTC)
 	t.Run("asleep past the reset", func(t *testing.T) {
 		clock := start
@@ -135,6 +137,7 @@ func (b vendorLimitBackend) StreamChat(context.Context, string, []provider.Messa
 // End to end: the vendor's reset becomes the pause's, the pause says "reset
 // at", and the monitor's first wait runs to that reset, not to kolk's guess.
 func TestAVendorResetIsWhenTheSessionComesBack(t *testing.T) {
+	t.Parallel()
 	resets := time.Now().Add(72 * time.Hour).Truncate(time.Second)
 	limit := provider.Limit{Kind: provider.LimitSubscriptionAllowance, Scope: provider.ScopeAccount, ResetAt: resets,
 		Message: "claude plan limit reached: the seven-day window is fully used", Source: "vendor-frame"}
@@ -177,6 +180,7 @@ func TestAVendorResetIsWhenTheSessionComesBack(t *testing.T) {
 // The cooldown line sits in the same status bar as the pause, so it names the
 // day the same way; "resumes 01:03" above "reset at Thu 01:03" contradicts.
 func TestACooldownDaysAwayNamesItsDay(t *testing.T) {
+	t.Parallel()
 	until := time.Now().Add(72 * time.Hour)
 	cd := Cooldown{Kind: provider.LimitSubscriptionAllowance, Scope: provider.ScopeAccount, Connector: "claude", Until: until}
 	want := "resumes " + continuity.ResetClock(until, time.Now(), time.Local)
@@ -189,6 +193,7 @@ func TestACooldownDaysAwayNamesItsDay(t *testing.T) {
 // ahead. A stale one is not when anything happens: the pause estimated its
 // own time, and turn.finished carries that.
 func TestAPauseEventNeverStatesAResetAlreadyPast(t *testing.T) {
+	t.Parallel()
 	limit := provider.Limit{Kind: provider.LimitSubscriptionAllowance, Scope: provider.ScopeAccount, Connector: "claude",
 		ResetAt: time.Now().Add(-time.Hour), Message: "claude plan limit reached", Source: "vendor-frame"}
 	a := New(Options{
@@ -228,6 +233,7 @@ func TestAPauseEventNeverStatesAResetAlreadyPast(t *testing.T) {
 // endpoint itself. connectorFor's gateway fallback is no connector anybody
 // signed into; asking it would answer no for ever.
 func TestTheResumeProbeAsksWhereTheModelRuns(t *testing.T) {
+	t.Parallel()
 	var lists int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		lists++
@@ -268,6 +274,7 @@ func TestTheResumeProbeAsksWhereTheModelRuns(t *testing.T) {
 // records that pair, not the metered model beside the plan's connector, which
 // would name the plan's CLI for a model it does not run.
 func TestMovingToMeteredRecordsTheGateway(t *testing.T) {
+	t.Parallel()
 	sess := enginetest.NewFakeSession("s_test", "claude-opus")
 	sess.SetConnector("claude")
 	a := New(Options{Sess: sess, Client: provider.NewCompatibleClient("http://127.0.0.1:1"), Model: "claude-opus", Out: io.Discard})

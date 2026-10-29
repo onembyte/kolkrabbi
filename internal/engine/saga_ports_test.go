@@ -26,6 +26,7 @@ func (r *scriptedRunner) Run(_ context.Context, command, _ string) (CommandResul
 }
 
 func TestGateRunnerReportsEachGateSeparately(t *testing.T) {
+	t.Parallel()
 	runner := &scriptedRunner{replies: map[string]CommandResult{
 		"go test ./...": {ExitCode: 1, Output: "FAIL", Failure: "exit 1"},
 	}}
@@ -50,6 +51,7 @@ func TestGateRunnerReportsEachGateSeparately(t *testing.T) {
 }
 
 func TestAGateThatCannotRunIsAFailedGateNotAPass(t *testing.T) {
+	t.Parallel()
 	runner := &scriptedRunner{fail: map[string]error{"go vet ./...": errors.New("no shell")}}
 
 	results := NewCommandGateRunner(context.Background(), runner).RunGates("/repo", []QualityGate{{Name: "vet", Command: "go vet ./..."}})
@@ -63,6 +65,7 @@ func TestAGateThatCannotRunIsAFailedGateNotAPass(t *testing.T) {
 }
 
 func TestGatesStopWhenTheContextIsCancelled(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	runner := &scriptedRunner{}
@@ -81,6 +84,7 @@ func TestGatesStopWhenTheContextIsCancelled(t *testing.T) {
 }
 
 func TestCommitReturnsTheShortHash(t *testing.T) {
+	t.Parallel()
 	runner := &scriptedRunner{replies: map[string]CommandResult{
 		"git rev-parse --short HEAD": {Output: "abc1234\n"},
 	}}
@@ -99,6 +103,7 @@ func TestCommitReturnsTheShortHash(t *testing.T) {
 }
 
 func TestACommitMessageCannotEscapeItsQuotes(t *testing.T) {
+	t.Parallel()
 	runner := &scriptedRunner{replies: map[string]CommandResult{
 		"git rev-parse --short HEAD": {Output: "abc1234"},
 	}}
@@ -116,6 +121,7 @@ func TestACommitMessageCannotEscapeItsQuotes(t *testing.T) {
 }
 
 func TestAnEmptyCommitHashIsAnError(t *testing.T) {
+	t.Parallel()
 	runner := &scriptedRunner{replies: map[string]CommandResult{
 		"git rev-parse --short HEAD": {Output: "   "},
 	}}
@@ -127,6 +133,7 @@ func TestAnEmptyCommitHashIsAnError(t *testing.T) {
 }
 
 func TestHasChangesReadsThePorcelain(t *testing.T) {
+	t.Parallel()
 	dirty := &scriptedRunner{replies: map[string]CommandResult{
 		"git status --porcelain": {Output: " M internal/engine/agent.go\n"},
 	}}
@@ -146,6 +153,7 @@ func TestHasChangesReadsThePorcelain(t *testing.T) {
 // nothing else touched, because deleting untracked files without knowing
 // which were the user's would be the destruction it exists to prevent.
 func TestRollbackWithoutAMarkOnlyRestoresTrackedFiles(t *testing.T) {
+	t.Parallel()
 	runner := &scriptedRunner{}
 
 	if err := NewCommandCheckpointer(context.Background(), runner).RollbackChapter("/repo", nil); err != nil {

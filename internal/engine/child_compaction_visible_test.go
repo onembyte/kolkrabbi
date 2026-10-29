@@ -41,6 +41,7 @@ func (l *lockedBuffer) String() string {
 // (it shows each agent's status instead). A compaction, and above all a failed
 // one, must still reach the person: failed persistence is visible.
 func TestAChildsCompactionIsSeenOnALiveSurface(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name    string
 		archive func([]provider.Message) (string, error)
@@ -119,6 +120,7 @@ func (plannerThenSynthesis) StreamChat(_ context.Context, wire string, msgs []pr
 }
 
 func TestAChildsProactiveCompactionIsSeenWhereItsReportIs(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	path := filepath.Join(root, "evidence.txt")
 	if err := os.WriteFile(path, []byte(strings.Repeat("a line of evidence\n", 800)), 0o600); err != nil {
@@ -155,6 +157,7 @@ func TestAChildsProactiveCompactionIsSeenWhereItsReportIs(t *testing.T) {
 // A child whose own conversation has nothing to give up still has its
 // briefing of earlier results to shorten; that compaction is shown too.
 func TestAChildsBriefingCompactionIsSeenOnALiveSurface(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"gather","kind":"research"},{"title":"summarize","kind":"explain","needs":[1]}]`},
 		enginetest.Step{Text: strings.Repeat("a long gathered result line\n", 1500)},

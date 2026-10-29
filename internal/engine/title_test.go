@@ -33,6 +33,7 @@ func twoTurns() []provider.Message {
 }
 
 func TestSessionIsNamedAfterEnoughHasHappened(t *testing.T) {
+	t.Parallel()
 	session := enginetest.NewFakeSession("s1", "vendor/model")
 	session.SetMessages(twoTurns())
 	backend := &titlingBackend{reply: "fix trailing comma parsing"}
@@ -46,6 +47,7 @@ func TestSessionIsNamedAfterEnoughHasHappened(t *testing.T) {
 }
 
 func TestASessionIsNamedOnlyOnce(t *testing.T) {
+	t.Parallel()
 	session := enginetest.NewFakeSession("s1", "vendor/model")
 	session.SetMessages(twoTurns())
 	backend := &titlingBackend{reply: "fix trailing comma parsing"}
@@ -63,6 +65,7 @@ func TestASessionIsNamedOnlyOnce(t *testing.T) {
 }
 
 func TestAShortSessionIsNotNamedYet(t *testing.T) {
+	t.Parallel()
 	session := enginetest.NewFakeSession("s1", "vendor/model")
 	session.SetMessages([]provider.Message{{Role: "user", Content: "hello"}})
 	backend := &titlingBackend{reply: "something"}
@@ -76,6 +79,7 @@ func TestAShortSessionIsNotNamedYet(t *testing.T) {
 }
 
 func TestAFailedNamingIsSilentAndHarmless(t *testing.T) {
+	t.Parallel()
 	session := enginetest.NewFakeSession("s1", "vendor/model")
 	session.SetMessages(twoTurns())
 	var out strings.Builder
@@ -93,6 +97,7 @@ func TestAFailedNamingIsSilentAndHarmless(t *testing.T) {
 }
 
 func TestNamingNeverOverwritesAChosenTitle(t *testing.T) {
+	t.Parallel()
 	session := enginetest.NewFakeSession("s1", "vendor/model")
 	session.SetMessages(twoTurns())
 	// A fake marks itself titled once, which stands in for a user rename.

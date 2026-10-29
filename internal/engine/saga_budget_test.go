@@ -8,6 +8,7 @@ import (
 )
 
 func TestBudgetMaxChaptersStops(t *testing.T) {
+	t.Parallel()
 	budget := engine.SagaBudget{MaxChapters: 3}
 	s := &engine.SagaState{
 		Chapters: make([]engine.Chapter, 3),
@@ -20,6 +21,7 @@ func TestBudgetMaxChaptersStops(t *testing.T) {
 }
 
 func TestBudgetMaxChaptersContinues(t *testing.T) {
+	t.Parallel()
 	budget := engine.SagaBudget{MaxChapters: 5}
 	s := &engine.SagaState{
 		Chapters: make([]engine.Chapter, 2),
@@ -32,6 +34,7 @@ func TestBudgetMaxChaptersContinues(t *testing.T) {
 }
 
 func TestBudgetDefaultMaxChapters(t *testing.T) {
+	t.Parallel()
 	budget := engine.SagaBudget{} // zero → DefaultMaxChapters = 15
 	s := &engine.SagaState{
 		Chapters: make([]engine.Chapter, 15),
@@ -44,6 +47,7 @@ func TestBudgetDefaultMaxChapters(t *testing.T) {
 }
 
 func TestBudgetCostLimitStops(t *testing.T) {
+	t.Parallel()
 	budget := engine.SagaBudget{CostLimit: 2.50}
 	s := &engine.SagaState{
 		CumulativeCost: 2.50,
@@ -56,6 +60,7 @@ func TestBudgetCostLimitStops(t *testing.T) {
 }
 
 func TestBudgetCostLimitContinues(t *testing.T) {
+	t.Parallel()
 	budget := engine.SagaBudget{CostLimit: 5.00}
 	s := &engine.SagaState{
 		CumulativeCost: 4.99,
@@ -68,6 +73,7 @@ func TestBudgetCostLimitContinues(t *testing.T) {
 }
 
 func TestBudgetTimeoutStops(t *testing.T) {
+	t.Parallel()
 	budget := engine.SagaBudget{Timeout: 30 * time.Minute}
 	s := &engine.SagaState{
 		Criteria: []engine.AcceptanceCriterion{{Description: "x", Done: false}},
@@ -79,6 +85,7 @@ func TestBudgetTimeoutStops(t *testing.T) {
 }
 
 func TestBudgetDefaultTimeout(t *testing.T) {
+	t.Parallel()
 	budget := engine.SagaBudget{} // zero → 1 hour
 	s := &engine.SagaState{
 		Criteria: []engine.AcceptanceCriterion{{Description: "x", Done: false}},
@@ -90,6 +97,7 @@ func TestBudgetDefaultTimeout(t *testing.T) {
 }
 
 func TestBudgetDoomLoopStops(t *testing.T) {
+	t.Parallel()
 	budget := engine.SagaBudget{}
 	s := &engine.SagaState{
 		Criteria: []engine.AcceptanceCriterion{{Description: "x", Done: false}},
@@ -101,6 +109,7 @@ func TestBudgetDoomLoopStops(t *testing.T) {
 }
 
 func TestBudgetDoomLoopCustomThreshold(t *testing.T) {
+	t.Parallel()
 	budget := engine.SagaBudget{DoomThreshold: 5}
 	s := &engine.SagaState{
 		Criteria: []engine.AcceptanceCriterion{{Description: "x", Done: false}},
@@ -118,6 +127,7 @@ func TestBudgetDoomLoopCustomThreshold(t *testing.T) {
 }
 
 func TestBudgetGoalCompleteStops(t *testing.T) {
+	t.Parallel()
 	budget := engine.SagaBudget{}
 	s := &engine.SagaState{
 		Criteria: []engine.AcceptanceCriterion{
@@ -132,6 +142,7 @@ func TestBudgetGoalCompleteStops(t *testing.T) {
 }
 
 func TestBudgetGoalCompleteBeatsChapterLimit(t *testing.T) {
+	t.Parallel()
 	// Goal complete should be reported even if other limits are also hit.
 	budget := engine.SagaBudget{MaxChapters: 1}
 	s := &engine.SagaState{
@@ -147,6 +158,7 @@ func TestBudgetGoalCompleteBeatsChapterLimit(t *testing.T) {
 }
 
 func TestBudgetNoCriteriaNeverComplete(t *testing.T) {
+	t.Parallel()
 	budget := engine.SagaBudget{}
 	s := &engine.SagaState{
 		Criteria: nil, // no criteria → can never be "complete"

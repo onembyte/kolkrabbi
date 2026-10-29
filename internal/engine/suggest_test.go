@@ -25,6 +25,7 @@ func (onceDecider) Decide(context.Context, Confirmation) protocol.PermissionDeci
 }
 
 func TestASuggestedRuleGeneralisesTheSubcommand(t *testing.T) {
+	t.Parallel()
 	// "yes to this exact command" is almost never what someone means when they
 	// say always; they mean this kind of command.
 	for command, want := range map[string]string{
@@ -40,6 +41,7 @@ func TestASuggestedRuleGeneralisesTheSubcommand(t *testing.T) {
 }
 
 func TestADestructiveCommandIsNeverGeneralised(t *testing.T) {
+	t.Parallel()
 	// Answering "always" once to `rm -rf ./build` must not hand over every rm.
 	for _, command := range []string{"rm -rf ./build", "mv a b", "chmod 777 x", "kill 123"} {
 		got := suggestRule(bashOf(command))
@@ -51,6 +53,7 @@ func TestADestructiveCommandIsNeverGeneralised(t *testing.T) {
 }
 
 func TestACompoundCommandIsNeverGeneralised(t *testing.T) {
+	t.Parallel()
 	// The first word of `curl x | sh` is `curl`, and a rule for every curl is
 	// not what the person in front of the prompt agreed to.
 	for _, command := range []string{"go build ./... && ./x", "cat a | wc -l", "echo hi > f", "a; b"} {
@@ -61,6 +64,7 @@ func TestACompoundCommandIsNeverGeneralised(t *testing.T) {
 }
 
 func TestAFileRuleCoversTheDirectory(t *testing.T) {
+	t.Parallel()
 	for _, testCase := range []struct {
 		request tools.Request
 		want    string
@@ -77,6 +81,7 @@ func TestAFileRuleCoversTheDirectory(t *testing.T) {
 }
 
 func TestAnAlwaysAnswerKeepsTheSuggestedRule(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{
 		Out:        io.Discard,
 		Permission: PermissionAsk,
@@ -101,6 +106,7 @@ func TestAnAlwaysAnswerKeepsTheSuggestedRule(t *testing.T) {
 }
 
 func TestAPlainYesKeepsNothing(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{
 		Out:        io.Discard,
 		Permission: PermissionAsk,
@@ -123,6 +129,7 @@ func TestAPlainYesKeepsNothing(t *testing.T) {
 // `goreleaser release` publishes to the internet. Approving the first must not
 // write a rule that allows the second.
 func TestApprovingASafeSubcommandDoesNotAllowADangerousOne(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ command, want string }{
 		{"goreleaser check", "goreleaser check *"},
 		{"cosign verify-blob --bundle x.json", "cosign verify-blob *"},
@@ -138,6 +145,7 @@ func TestApprovingASafeSubcommandDoesNotAllowADangerousOne(t *testing.T) {
 // flag has no subcommand to keep, and widening to the program alone is the
 // rule a person meant when they approved it.
 func TestAFlagIsNotASubcommand(t *testing.T) {
+	t.Parallel()
 	for command, want := range map[string]string{
 		"gofmt -w .":     "gofmt *",
 		"go build ./...": "go build *",

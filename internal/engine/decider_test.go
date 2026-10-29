@@ -29,6 +29,7 @@ func (d *recordingDecider) Confirm(ctx context.Context, confirmation Confirmatio
 }
 
 func TestDeciderOwnsInteractiveConfirmationAheadOfTheLegacyReader(t *testing.T) {
+	t.Parallel()
 	ctx := context.WithValue(context.Background(), deciderContextKey{}, "turn")
 	decider := &recordingDecider{allow: true}
 	ag := New(Options{
@@ -53,6 +54,7 @@ func TestDeciderOwnsInteractiveConfirmationAheadOfTheLegacyReader(t *testing.T) 
 // place, by the permission tier, so there is no second path that can quietly
 // disagree with the first.
 func TestConfirmAlwaysAsksTheDecider(t *testing.T) {
+	t.Parallel()
 	decider := &recordingDecider{}
 	ag := New(Options{Sess: enginetest.NewFakeSession("s_1", "model"), Permission: PermissionFullAuto, Decider: decider})
 
@@ -64,6 +66,7 @@ func TestConfirmAlwaysAsksTheDecider(t *testing.T) {
 }
 
 func TestFullAutoNeverReachesTheDecider(t *testing.T) {
+	t.Parallel()
 	decider := &recordingDecider{}
 	ag := New(Options{
 		Sess:       enginetest.NewFakeSession("s_1", "model"),
@@ -81,6 +84,7 @@ func TestFullAutoNeverReachesTheDecider(t *testing.T) {
 type deciderContextKey struct{}
 
 func TestTerminalDeciderInteractive(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	in := bufio.NewReader(strings.NewReader("y\n"))
 	decider := NewTerminalDecider(in, &out)
@@ -102,6 +106,7 @@ func TestTerminalDeciderInteractive(t *testing.T) {
 }
 
 func TestEngineFailsClosedWithoutDecider(t *testing.T) {
+	t.Parallel()
 	ag := New(Options{Sess: enginetest.NewFakeSession("s_1", "model")})
 	if firstOf(ag.confirm(context.Background(), Confirmation{Action: "write", Detail: "secret.txt"})) {
 		t.Fatal("expected engine to fail closed when no Decider or In is configured")
@@ -109,6 +114,7 @@ func TestEngineFailsClosedWithoutDecider(t *testing.T) {
 }
 
 func TestTerminalDeciderAlwaysReturnsAllowSession(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	in := bufio.NewReader(strings.NewReader("a\n"))
 	decider := NewTerminalDecider(in, &out)
@@ -121,6 +127,7 @@ func TestTerminalDeciderAlwaysReturnsAllowSession(t *testing.T) {
 }
 
 func TestPermissionEventsEmittedOnBus(t *testing.T) {
+	t.Parallel()
 	sessID := xid.New(xid.Session)
 	sess := enginetest.NewFakeSession(sessID, "model")
 

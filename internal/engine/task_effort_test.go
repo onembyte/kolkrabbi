@@ -14,6 +14,7 @@ import (
 )
 
 func TestTaskLevelChoosesItsOwnEffort(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name          string
 		level         Level
@@ -38,6 +39,7 @@ func TestTaskLevelChoosesItsOwnEffort(t *testing.T) {
 }
 
 func TestTrivialSubagentUsesLowRoundCeilingInsideAHighEffortSession(t *testing.T) {
+	t.Parallel()
 	steps := make([]enginetest.Step, MaxRoundsFor(ModeCode, EffortHigh))
 	for i := range steps {
 		steps[i] = enginetest.Step{ToolCalls: []provider.ToolCall{{
@@ -69,6 +71,7 @@ func TestTrivialSubagentUsesLowRoundCeilingInsideAHighEffortSession(t *testing.T
 }
 
 func TestToolExecutionUsesTheExplicitEffortDeadline(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Effort: EffortMax}}
 	var deadline time.Time
 	guard := func(ctx context.Context, _ io.Writer) tools.Guard {
@@ -91,6 +94,7 @@ func TestToolExecutionUsesTheExplicitEffortDeadline(t *testing.T) {
 }
 
 func TestEachSubagentBackendReceivesTheTaskEffort(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New()
 	defer srv.Close()
 	agent, _, _, recorder := newTestAgentInternal(t, srv, ModeAgent)
@@ -150,6 +154,7 @@ func TestEachSubagentBackendReceivesTheTaskEffort(t *testing.T) {
 }
 
 func TestSubagentRequestOverridesParentEffort(t *testing.T) {
+	t.Parallel()
 	backend := &effortCapturingBackend{}
 	a := New(Options{Backend: backend, Mode: ModeAgent, Model: "vendor/x", Effort: EffortHigh,
 		Root: t.TempDir(), Permission: PermissionFullAuto, Out: io.Discard,

@@ -15,6 +15,7 @@ import (
 )
 
 func TestFreeModel429AutoRotates(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{
 			StatusCode: http.StatusTooManyRequests,
@@ -55,6 +56,7 @@ func TestFreeModel429AutoRotates(t *testing.T) {
 }
 
 func TestPinnedModelNeverAutoRotatesOn429(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{StatusCode: http.StatusTooManyRequests, ErrorBody: `{"error":{"message":"Rate limited"}}`},
 		enginetest.Step{StatusCode: http.StatusTooManyRequests, ErrorBody: `{"error":{"message":"Rate limited"}}`},
@@ -92,6 +94,7 @@ func TestPinnedModelNeverAutoRotatesOn429(t *testing.T) {
 }
 
 func TestFreeModelRotationUsesEachCandidateOncePerTurn(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{StatusCode: http.StatusTooManyRequests, ErrorBody: `{"error":{"message":"Rate limited"}}`},
 		enginetest.Step{StatusCode: http.StatusTooManyRequests, ErrorBody: `{"error":{"message":"Rate limited"}}`},

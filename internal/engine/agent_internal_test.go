@@ -11,6 +11,7 @@ import (
 )
 
 func TestReleaseModesAreExactlyChatCodeAndAgent(t *testing.T) {
+	t.Parallel()
 	want := []string{ModeChat, ModeCode, ModeAgent}
 	if !reflect.DeepEqual(Modes, want) {
 		t.Fatalf("release modes = %q, want %q", Modes, want)
@@ -34,6 +35,7 @@ func TestReleaseModesAreExactlyChatCodeAndAgent(t *testing.T) {
 }
 
 func TestVisibleResponseLabelUsesTheActiveKolkMode(t *testing.T) {
+	t.Parallel()
 	for _, mode := range Modes {
 		ag := New(Options{Mode: mode, Sess: enginetest.NewFakeSession("s_1", "mock/model")})
 		if got, want := ag.responseLabel(), "kolk-"+mode; got != want {
@@ -43,6 +45,7 @@ func TestVisibleResponseLabelUsesTheActiveKolkMode(t *testing.T) {
 }
 
 func TestSagaPostureIsAnInternalSystemDirective(t *testing.T) {
+	t.Parallel()
 	defaultAgent := New(Options{Mode: ModeCode, Sess: enginetest.NewFakeSession("s_1", "mock/model")})
 	sagaAgent := New(Options{Mode: ModeCode, Posture: PostureSaga, Sess: enginetest.NewFakeSession("s_2", "mock/model")})
 
@@ -65,6 +68,7 @@ func TestSagaPostureIsAnInternalSystemDirective(t *testing.T) {
 }
 
 func TestDefaultPosturePreservesTheOrdinarySystemPrompt(t *testing.T) {
+	t.Parallel()
 	withoutPosture := New(Options{Mode: ModeCode, Sess: enginetest.NewFakeSession("s_1", "mock/model")})
 	withDefaultPosture := New(Options{Mode: ModeCode, Posture: Posture(""), Sess: enginetest.NewFakeSession("s_2", "mock/model")})
 	if got, want := withDefaultPosture.systemPrompt(ModeCode), withoutPosture.systemPrompt(ModeCode); got != want {
@@ -73,6 +77,7 @@ func TestDefaultPosturePreservesTheOrdinarySystemPrompt(t *testing.T) {
 }
 
 func TestPostureCanEnterAndLeaveSAGAOnTheCurrentSession(t *testing.T) {
+	t.Parallel()
 	sess := enginetest.NewFakeSession("s_posture", "mock/model")
 	ag := New(Options{Mode: ModeCode, Sess: sess})
 	ordinary := sess.GetMessages()[0].Content
@@ -104,6 +109,7 @@ func TestPostureCanEnterAndLeaveSAGAOnTheCurrentSession(t *testing.T) {
 }
 
 func TestToolCallDescriptionsAreReadableAndNeverExposeRawPayloads(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		call provider.ToolCall
@@ -132,6 +138,7 @@ func TestToolCallDescriptionsAreReadableAndNeverExposeRawPayloads(t *testing.T) 
 // A mode switch is written to the session at the moment it happens — one
 // place, for every surface that can switch — so a resume lands in it.
 func TestSwitchingModeWritesItToTheSession(t *testing.T) {
+	t.Parallel()
 	sess := enginetest.NewFakeSession("s", "m")
 	agent := &Agent{Options: Options{Sess: sess, Out: io.Discard}}
 	if err := agent.SetMode(ModeAgent); err != nil {

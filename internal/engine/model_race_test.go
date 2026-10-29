@@ -11,6 +11,7 @@ import (
 // without the detector it is a wrong model name in a spawn argument, which
 // looks like a vendor error rather than a data race.
 func TestTheSessionModelIsSafeToReadWhileItChanges(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Model: "claude-sonnet"}}
 
 	var wg sync.WaitGroup
@@ -46,6 +47,7 @@ func TestTheSessionModelIsSafeToReadWhileItChanges(t *testing.T) {
 // The same for the backend, which backendFor reads on every routed call while
 // moveToMetered swaps it.
 func TestTheSessionBackendIsSafeToReadWhileItChanges(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Model: "claude-sonnet"}}
 
 	var wg sync.WaitGroup
@@ -77,6 +79,7 @@ func TestTheSessionBackendIsSafeToReadWhileItChanges(t *testing.T) {
 // orchestrated run is a subagent goroutine, while every other subagent is
 // reading the model on its way to a spawn.
 func TestAMeteredSwitchDuringAWideRunIsRaceFree(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Model: "claude-sonnet"}}
 
 	var wg sync.WaitGroup
@@ -111,6 +114,7 @@ func TestAMeteredSwitchDuringAWideRunIsRaceFree(t *testing.T) {
 // Switching from the surface has to move what the ceiling holds to, or a user
 // who picks a stronger model would still be capped at the old one.
 func TestSwitchingModelsChangesWhatTheCeilingHoldsTo(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Model: "claude-haiku"}}
 	if got := agent.underCeiling("claude-opus"); got != "claude-haiku" {
 		t.Fatalf("under a haiku ceiling, opus resolved to %q", got)

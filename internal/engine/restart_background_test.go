@@ -16,6 +16,7 @@ import (
 // At a quiescent boundary a settled background child, interrupted child and
 // dependent queued child must survive together in the real compressed store.
 func TestIndependentRestartMixedBackgroundWorkKeepsSettledActionsAndDependencies(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	path := filepath.Join(root, "already-written")
 	if err := os.WriteFile(path, []byte("sentinel after completed write"), 0600); err != nil {

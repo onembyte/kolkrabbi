@@ -24,6 +24,7 @@ func slowSteps(n int, delay time.Duration) []enginetest.Step {
 }
 
 func TestIndependentReadersRunAtTheSameTime(t *testing.T) {
+	t.Parallel()
 	steps := append([]enginetest.Step{{Text: readerPlan}}, slowSteps(3, 40*time.Millisecond)...)
 	srv := enginetest.New(append(steps, enginetest.Step{Text: "answer"})...)
 	defer srv.Close()
@@ -40,6 +41,7 @@ func TestIndependentReadersRunAtTheSameTime(t *testing.T) {
 }
 
 func TestNoMoreThanTheLimitRunAtOnce(t *testing.T) {
+	t.Parallel()
 	plan := `[{"title":"a","kind":"research"},{"title":"b","kind":"research"},{"title":"c","kind":"research"},{"title":"d","kind":"research"}]`
 	steps := append([]enginetest.Step{{Text: plan}}, slowSteps(4, 40*time.Millisecond)...)
 	srv := enginetest.New(append(steps, enginetest.Step{Text: "answer"})...)
@@ -57,6 +59,7 @@ func TestNoMoreThanTheLimitRunAtOnce(t *testing.T) {
 }
 
 func TestATaskWaitsForWhatItNeeds(t *testing.T) {
+	t.Parallel()
 	plan := `[{"title":"find","kind":"research"},{"title":"read","kind":"research","needs":[1]}]`
 	srv := enginetest.New(
 		enginetest.Step{Text: plan},
@@ -79,6 +82,7 @@ func TestATaskWaitsForWhatItNeeds(t *testing.T) {
 }
 
 func TestTasksThatWriteNeverRunTogether(t *testing.T) {
+	t.Parallel()
 	plan := `[{"title":"a","kind":"edit"},{"title":"b","kind":"edit"},{"title":"c","kind":"edit"}]`
 	steps := append([]enginetest.Step{{Text: plan}}, slowSteps(3, 40*time.Millisecond)...)
 	srv := enginetest.New(append(steps, enginetest.Step{Text: "answer"})...)
@@ -97,6 +101,7 @@ func TestTasksThatWriteNeverRunTogether(t *testing.T) {
 }
 
 func TestAPlanWithNoKindsBehavesExactlyAsBefore(t *testing.T) {
+	t.Parallel()
 	plan := `["a","b","c"]`
 	steps := append([]enginetest.Step{{Text: plan}}, slowSteps(3, 30*time.Millisecond)...)
 	srv := enginetest.New(append(steps, enginetest.Step{Text: "answer"})...)
@@ -115,6 +120,7 @@ func TestAPlanWithNoKindsBehavesExactlyAsBefore(t *testing.T) {
 }
 
 func TestEachTaskOutputArrivesInOnePiece(t *testing.T) {
+	t.Parallel()
 	plan := `[{"title":"alpha","kind":"research"},{"title":"beta","kind":"research"}]`
 	srv := enginetest.New(
 		enginetest.Step{Text: plan},

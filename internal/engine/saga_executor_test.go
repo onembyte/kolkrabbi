@@ -92,6 +92,7 @@ func oneChapter(status ChapterStatus) *SagaState {
 }
 
 func TestAChapterIsWorkedThenVerified(t *testing.T) {
+	t.Parallel()
 	worker := &workerSpy{cost: 0.25, summary: "did the thing"}
 	state := oneChapter(StatusPending)
 
@@ -117,6 +118,7 @@ func TestAChapterIsWorkedThenVerified(t *testing.T) {
 }
 
 func TestAChapterThatCannotBeWorkedFailsWithoutVerifying(t *testing.T) {
+	t.Parallel()
 	worker := &workerSpy{err: errors.New("the model gave up")}
 	runner := dirtyRunner()
 	state := oneChapter(StatusPending)
@@ -139,6 +141,7 @@ func TestAChapterThatCannotBeWorkedFailsWithoutVerifying(t *testing.T) {
 }
 
 func TestTheArtifactIsWrittenAfterEveryChapter(t *testing.T) {
+	t.Parallel()
 	var written int
 	executor := executorFor(&workerSpy{}, dirtyRunner())
 	executor.Write = func(string, []byte, os.FileMode) error { written++; return nil }
@@ -152,6 +155,7 @@ func TestTheArtifactIsWrittenAfterEveryChapter(t *testing.T) {
 }
 
 func TestAChapterPersistsExecutingBeforeWorkerStarts(t *testing.T) {
+	t.Parallel()
 	persisted := false
 	worker := &persistedWorker{persisted: &persisted}
 	executor := executorFor(worker, dirtyRunner())
@@ -177,6 +181,7 @@ func TestAChapterPersistsExecutingBeforeWorkerStarts(t *testing.T) {
 }
 
 func TestAPlannedChapterPersistsExecutingBeforeWorkerStarts(t *testing.T) {
+	t.Parallel()
 	persisted := false
 	worker := &persistedWorker{persisted: &persisted}
 	executor := plannedRunner(&plannerSpy{titles: []string{"first"}}, worker)
@@ -205,6 +210,7 @@ func TestAPlannedChapterPersistsExecutingBeforeWorkerStarts(t *testing.T) {
 }
 
 func TestAWakeFailsWhenTheArtifactCannotBeWritten(t *testing.T) {
+	t.Parallel()
 	worker := &workerSpy{summary: "completed change"}
 	state := &SagaState{
 		Goal:     "make it work",
@@ -228,6 +234,7 @@ func TestAWakeFailsWhenTheArtifactCannotBeWritten(t *testing.T) {
 }
 
 func TestAWakePersistsGoalCompletionAsATerminalState(t *testing.T) {
+	t.Parallel()
 	state := &SagaState{
 		Goal:     "make it work",
 		Criteria: []AcceptanceCriterion{{Description: "it works", Done: true}},
@@ -252,6 +259,7 @@ func TestAWakePersistsGoalCompletionAsATerminalState(t *testing.T) {
 }
 
 func TestAWakeReportsTerminalStatePersistenceFailure(t *testing.T) {
+	t.Parallel()
 	state := &SagaState{
 		Goal:     "make it work",
 		Criteria: []AcceptanceCriterion{{Description: "it works", Done: true}},
@@ -272,6 +280,7 @@ func TestAWakeReportsTerminalStatePersistenceFailure(t *testing.T) {
 }
 
 func TestAWakeDoesNotReopenACompletedSaga(t *testing.T) {
+	t.Parallel()
 	state := &SagaState{
 		Goal:     "already done",
 		Status:   SagaStatusCompleted,
@@ -289,6 +298,7 @@ func TestAWakeDoesNotReopenACompletedSaga(t *testing.T) {
 }
 
 func TestAWakeDoesNotReopenABlockedSaga(t *testing.T) {
+	t.Parallel()
 	state := &SagaState{
 		Goal:     "blocked",
 		Status:   SagaStatusBlocked,
@@ -306,6 +316,7 @@ func TestAWakeDoesNotReopenABlockedSaga(t *testing.T) {
 }
 
 func TestAWakePersistsExecutingWithoutAStrikeWhenWorkerIsCancelled(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	worker := &cancellingWorker{cancel: cancel}
 	state := &SagaState{
@@ -333,6 +344,7 @@ func TestAWakePersistsExecutingWithoutAStrikeWhenWorkerIsCancelled(t *testing.T)
 }
 
 func TestAWakePreservesCancellationArtifactFailure(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	worker := &cancellingWorker{cancel: cancel}
 	state := &SagaState{
@@ -362,6 +374,7 @@ func TestAWakePreservesCancellationArtifactFailure(t *testing.T) {
 }
 
 func TestSagaCancellationResultPreservesJoinedCauses(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	original := errors.Join(context.Canceled, os.ErrPermission)
@@ -373,6 +386,7 @@ func TestSagaCancellationResultPreservesJoinedCauses(t *testing.T) {
 }
 
 func TestRunPreservesCancellationArtifactFailure(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	worker := &cancellingWorker{cancel: cancel}
 	state := &SagaState{
@@ -402,6 +416,7 @@ func TestRunPreservesCancellationArtifactFailure(t *testing.T) {
 }
 
 func TestAWakePersistsExecutingWithoutAStrikeWhenVerificationIsCancelled(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	runner := &cancellingStatusRunner{cancel: cancel}
 	state := &SagaState{
@@ -436,6 +451,7 @@ func TestAWakePersistsExecutingWithoutAStrikeWhenVerificationIsCancelled(t *test
 }
 
 func TestTheRunStopsAtTheChapterCeiling(t *testing.T) {
+	t.Parallel()
 	worker := &workerSpy{}
 	state := &SagaState{Goal: "g", MaxChapters: 2}
 	for i := 1; i <= 3; i++ {
@@ -483,6 +499,7 @@ func wakes(t *testing.T, r *SagaRunner, state *SagaState) (StopReason, error) {
 }
 
 func TestTheRunStopsWhenTheMoneyRunsOut(t *testing.T) {
+	t.Parallel()
 	worker := &workerSpy{cost: 0.60}
 	state := &SagaState{Goal: "g"}
 	for i := 1; i <= 4; i++ {
@@ -504,6 +521,7 @@ func TestTheRunStopsWhenTheMoneyRunsOut(t *testing.T) {
 }
 
 func TestAWakeWorksExactlyOneChapter(t *testing.T) {
+	t.Parallel()
 	worker := &workerSpy{summary: "first change"}
 	state := &SagaState{
 		Goal:        "make it work",
@@ -533,6 +551,7 @@ func TestAWakeWorksExactlyOneChapter(t *testing.T) {
 }
 
 func TestAWakeRecordsTheSelectedActiveChapter(t *testing.T) {
+	t.Parallel()
 	worker := &workerSpy{summary: "later change"}
 	state := &SagaState{
 		Goal:          "make it work",
@@ -555,6 +574,7 @@ func TestAWakeRecordsTheSelectedActiveChapter(t *testing.T) {
 }
 
 func TestAWakePlansAndWorksOnlyOneChapter(t *testing.T) {
+	t.Parallel()
 	planner := &plannerSpy{titles: []string{"first", "second"}}
 	worker := &workerSpy{}
 	executor := plannedRunner(planner, worker)
@@ -570,6 +590,7 @@ func TestAWakePlansAndWorksOnlyOneChapter(t *testing.T) {
 }
 
 func TestAWakePersistsAndStopsAfterOneFailedChapter(t *testing.T) {
+	t.Parallel()
 	worker := &workerSpy{err: errors.New("worker failed")}
 	state := &SagaState{
 		Goal:        "g",
@@ -608,6 +629,7 @@ func TestAWakePersistsAndStopsAfterOneFailedChapter(t *testing.T) {
 }
 
 func TestAWakeStopsAtAReachedCostLimitAfterOneChapter(t *testing.T) {
+	t.Parallel()
 	worker := &workerSpy{cost: 2}
 	state := &SagaState{
 		Goal:     "g",
@@ -626,6 +648,7 @@ func TestAWakeStopsAtAReachedCostLimitAfterOneChapter(t *testing.T) {
 }
 
 func TestRepeatedFailuresStopTheRun(t *testing.T) {
+	t.Parallel()
 	worker := &workerSpy{err: errors.New("still broken")}
 	state := &SagaState{Goal: "g"}
 	for i := 1; i <= 6; i++ {
@@ -647,6 +670,7 @@ func TestRepeatedFailuresStopTheRun(t *testing.T) {
 }
 
 func TestARunWithNothingLeftToDoSaysSo(t *testing.T) {
+	t.Parallel()
 	state := oneChapter(StatusDone)
 	worker := &workerSpy{}
 
@@ -663,6 +687,7 @@ func TestARunWithNothingLeftToDoSaysSo(t *testing.T) {
 }
 
 func TestCancellingTheRunStopsIt(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	worker := &workerSpy{}
@@ -701,6 +726,7 @@ func (c *cancellingCommitter) CommitChapter(string, int, string, *ChapterMark) (
 // and returned bare context.Canceled, so the operator saw "(interrupted)" and
 // nothing about the hook.
 func TestACancelledCommitKeepsTheGitError(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	verifier := &ChapterVerifier{Detector: noGates{}, Checkpointer: &cancellingCommitter{cancel: cancel}}

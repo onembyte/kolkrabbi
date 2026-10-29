@@ -29,6 +29,7 @@ func catalogue() []provider.ModelInfo {
 // Every slot must produce a tool-capable model: a subagent that cannot call a
 // tool cannot do the work any of these slots exist for.
 func TestEverySlotChoosesAToolCapableModel(t *testing.T) {
+	t.Parallel()
 	for _, slot := range []string{SlotOrchestrator, SlotWorker, SlotExplore, SlotFast} {
 		got := rankForSlot(catalogue(), slot, nil)
 		if len(got) == 0 {
@@ -47,6 +48,7 @@ func TestEverySlotChoosesAToolCapableModel(t *testing.T) {
 // The orchestrator plans. A weak model costs the most there, so the strongest
 // coding-oriented model wins even though it is the most expensive.
 func TestTheOrchestratorSlotTakesTheStrongestModel(t *testing.T) {
+	t.Parallel()
 	if got := rankForSlot(catalogue(), SlotOrchestrator, nil); got[0] != "vendor/strong-coder" {
 		t.Errorf("orchestrator chose %q, want the strongest coding model", got[0])
 	}
@@ -55,6 +57,7 @@ func TestTheOrchestratorSlotTakesTheStrongestModel(t *testing.T) {
 // Explore reads and summarises, so its job is volume. A free model that clears
 // the context floor beats a nearly-free one for work measured in pages read.
 func TestTheExploreSlotPrefersFree(t *testing.T) {
+	t.Parallel()
 	if got := rankForSlot(catalogue(), SlotExplore, nil); got[0] != "vendor/free-worker:free" {
 		t.Errorf("explore chose %q, want the free model", got[0])
 	}
@@ -63,6 +66,7 @@ func TestTheExploreSlotPrefersFree(t *testing.T) {
 // With nothing free available, the cheap high-context model is what explore is
 // for — this is where a million-token window earns its place.
 func TestTheExploreSlotTakesCheapAndHighContextWhenNothingIsFree(t *testing.T) {
+	t.Parallel()
 	var paidOnly []provider.ModelInfo
 	for _, m := range catalogue() {
 		if !provider.ModelIsFree(m) {
@@ -77,6 +81,7 @@ func TestTheExploreSlotTakesCheapAndHighContextWhenNothingIsFree(t *testing.T) {
 // Fast is free, always, when a free model exists — A33.3's decision, applied to
 // the slot that does mechanical work.
 func TestTheFastSlotTakesAFreeModel(t *testing.T) {
+	t.Parallel()
 	got := rankForSlot(catalogue(), SlotFast, nil)
 	if len(got) == 0 || got[0] != "vendor/free-worker:free" {
 		t.Errorf("fast chose %v, want the free model", got)
@@ -85,6 +90,7 @@ func TestTheFastSlotTakesAFreeModel(t *testing.T) {
 
 // A slot nobody defined is not a licence to guess.
 func TestAnUnknownSlotRanksNothing(t *testing.T) {
+	t.Parallel()
 	if got := rankForSlot(catalogue(), "invented", nil); len(got) != 0 {
 		t.Errorf("an unknown slot produced %v", got)
 	}
@@ -93,6 +99,7 @@ func TestAnUnknownSlotRanksNothing(t *testing.T) {
 // An empty or unusable catalogue must produce nothing rather than a wrong
 // answer: the caller falls back to the model it already had.
 func TestAnEmptyCatalogueRanksNothing(t *testing.T) {
+	t.Parallel()
 	if got := rankForSlot(nil, SlotWorker, nil); len(got) != 0 {
 		t.Errorf("an empty catalogue produced %v", got)
 	}
@@ -105,6 +112,7 @@ func TestAnEmptyCatalogueRanksNothing(t *testing.T) {
 // The order must be stable: the same catalogue twice is the same plan twice, or
 // a run stops being reproducible for the person watching it.
 func TestRankingIsStable(t *testing.T) {
+	t.Parallel()
 	first := rankForSlot(catalogue(), SlotWorker, nil)
 	second := rankForSlot(catalogue(), SlotWorker, nil)
 	if len(first) != len(second) {
@@ -121,6 +129,7 @@ func TestRankingIsStable(t *testing.T) {
 // task used the effort model, so an orchestrated run opened one model many
 // times instead of the right model for each role.
 func TestAnEmptySlotResolvesFromTheCatalogueInsteadOfCollapsing(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{
 		Model:      "vendor/main",
 		Effort:     EffortMedium,
@@ -142,6 +151,7 @@ func TestAnEmptySlotResolvesFromTheCatalogueInsteadOfCollapsing(t *testing.T) {
 
 // A configured slot is the user's decision and beats any ranking.
 func TestAConfiguredSlotBeatsTheCatalogue(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{
 		Model:   "vendor/main",
 		Effort:  EffortMedium,
@@ -156,6 +166,7 @@ func TestAConfiguredSlotBeatsTheCatalogue(t *testing.T) {
 // With no catalogue there is nothing to choose from, and the effort model is
 // still the right answer rather than an empty one.
 func TestNoCatalogueFallsBackToTheEffortModel(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{Model: "vendor/main", Effort: EffortMedium}}
 	if got := a.modelForKind(KindEdit); got != a.modelFor(EffortMedium) {
 		t.Errorf("edit went to %q with no catalogue, want the effort model", got)

@@ -27,6 +27,7 @@ import (
 // second time: the run is continued once by /resume, and the delivery then
 // finds it done and sends the original request again as a fresh request.
 func TestRound6RefusedTypedTurnDropsAPendingDeliveryClaim(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_r6_claim", "mock/model")}
 	limit := vendorLimitError{provider.Limit{Kind: provider.LimitSubscriptionAllowance, Scope: provider.ScopeAccount, Connector: "claude",
 		ResetAt: time.Now().Add(time.Hour), Message: "plan limit", Source: "vendor-frame"}}
@@ -102,6 +103,7 @@ func TestRound6RefusedTypedTurnDropsAPendingDeliveryClaim(t *testing.T) {
 // then runs: the run is done, so its input starts a fresh request and the
 // original request is sent again on the same vendor conversation.
 func TestRound6RetypedRequestThenPendingDeliveryReplays(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_r6_claim_b", "mock/model")}
 	limit := vendorLimitError{provider.Limit{Kind: provider.LimitSubscriptionAllowance, Scope: provider.ScopeAccount, Connector: "claude",
 		ResetAt: time.Now().Add(time.Hour), Message: "plan limit", Source: "vendor-frame"}}

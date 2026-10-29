@@ -12,6 +12,7 @@ import (
 )
 
 func TestProviderContextOverflowRecognisesTheUsualRefusals(t *testing.T) {
+	t.Parallel()
 	for _, message := range []string{
 		"This model's maximum context length is 128000 tokens",
 		"context_length_exceeded",
@@ -27,6 +28,7 @@ func TestProviderContextOverflowRecognisesTheUsualRefusals(t *testing.T) {
 }
 
 func TestProviderContextOverflowIgnoresOtherFailures(t *testing.T) {
+	t.Parallel()
 	for _, err := range []error{
 		errors.New("network is unreachable"),
 		&provider.HTTPError{StatusCode: http.StatusTooManyRequests, Message: "rate limited"},
@@ -41,6 +43,7 @@ func TestProviderContextOverflowIgnoresOtherFailures(t *testing.T) {
 }
 
 func TestProviderContextOverflowReadsTheResponseBodyToo(t *testing.T) {
+	t.Parallel()
 	// Some providers put the reason only in the raw body.
 	err := &provider.HTTPError{
 		StatusCode:   http.StatusBadRequest,
@@ -52,6 +55,7 @@ func TestProviderContextOverflowReadsTheResponseBodyToo(t *testing.T) {
 }
 
 func TestProviderContextOverflowAcceptsPayloadTooLarge(t *testing.T) {
+	t.Parallel()
 	err := &provider.HTTPError{StatusCode: http.StatusRequestEntityTooLarge, Message: "request too large"}
 	if !provider.IsContextOverflow(err) {
 		t.Fatal("413 with a size complaint is the same problem")
@@ -78,6 +82,7 @@ func (b *overflowThenOKBackend) StreamChat(_ context.Context, _ string, messages
 // A provider refusing for length used to end the turn. It is the one failure
 // Kolkrabbi can actually do something about.
 func TestATurnRecoversOnceFromAnOverLongRequest(t *testing.T) {
+	t.Parallel()
 	session := enginetest.NewFakeSession("s1", "vendor/model")
 	session.SetMessages(longSession())
 	// This test counts provider calls, so it opts out of session naming, which
@@ -116,6 +121,7 @@ func (b *alwaysOverflowBackend) StreamChat(_ context.Context, _ string, _ []prov
 }
 
 func TestATurnDoesNotRetryOverflowForever(t *testing.T) {
+	t.Parallel()
 	session := enginetest.NewFakeSession("s1", "vendor/model")
 	session.SetMessages(longSession())
 	session.SetAutoTitle("overflow fixture")

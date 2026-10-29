@@ -50,6 +50,7 @@ func conversation() []provider.Message {
 }
 
 func TestUndoTakesBackBothTheFilesAndTheConversation(t *testing.T) {
+	t.Parallel()
 	ckpt := &fakeCheckpointer{restored: []string{"a.go"}}
 	agent := undoFixture(t, ckpt, conversation()...)
 
@@ -76,6 +77,7 @@ func TestUndoTakesBackBothTheFilesAndTheConversation(t *testing.T) {
 }
 
 func TestAFailedFileRestoreLeavesTheConversationAlone(t *testing.T) {
+	t.Parallel()
 	ckpt := &fakeCheckpointer{err: errors.New("missing backup for a.go")}
 	agent := undoFixture(t, ckpt, conversation()...)
 
@@ -91,6 +93,7 @@ func TestAFailedFileRestoreLeavesTheConversationAlone(t *testing.T) {
 }
 
 func TestATurnThatChangedNoFilesIsStillATurn(t *testing.T) {
+	t.Parallel()
 	ckpt := &fakeCheckpointer{}
 	agent := undoFixture(t, ckpt,
 		provider.Message{Role: "system", Content: "s"},
@@ -111,6 +114,7 @@ func TestATurnThatChangedNoFilesIsStillATurn(t *testing.T) {
 }
 
 func TestUndoingWithNothingToUndoSaysSo(t *testing.T) {
+	t.Parallel()
 	agent := undoFixture(t, &fakeCheckpointer{}, provider.Message{Role: "system", Content: "s"})
 
 	result, err := agent.Undo(context.Background())
@@ -123,6 +127,7 @@ func TestUndoingWithNothingToUndoSaysSo(t *testing.T) {
 }
 
 func TestUndoNeedsCheckpointing(t *testing.T) {
+	t.Parallel()
 	agent := undoFixture(t, nil, conversation()...)
 
 	if _, err := agent.Undo(context.Background()); err == nil {
@@ -136,6 +141,7 @@ func TestUndoNeedsCheckpointing(t *testing.T) {
 }
 
 func TestUndoOnlyTakesBackOneTurn(t *testing.T) {
+	t.Parallel()
 	ckpt := &fakeCheckpointer{}
 	agent := undoFixture(t, ckpt, conversation()...)
 

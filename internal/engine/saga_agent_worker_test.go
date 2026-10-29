@@ -10,6 +10,7 @@ import (
 )
 
 func TestTheAgentWorkerChargesOnlyItsOwnTurn(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: "chapter one done", Cost: 0.30},
 		enginetest.Step{Text: "chapter two done", Cost: 0.45},
@@ -40,6 +41,7 @@ func TestTheAgentWorkerChargesOnlyItsOwnTurn(t *testing.T) {
 }
 
 func TestTheAgentWorkerTellsTheModelTheGoalAndTheChapter(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "done"})
 	defer srv.Close()
 
@@ -63,6 +65,7 @@ func TestTheAgentWorkerTellsTheModelTheGoalAndTheChapter(t *testing.T) {
 }
 
 func TestAFailedTurnIsAFailedChapter(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{StatusCode: 400, ErrorBody: `{"error":{"message":"nope"}}`})
 	defer srv.Close()
 
@@ -73,6 +76,7 @@ func TestAFailedTurnIsAFailedChapter(t *testing.T) {
 }
 
 func TestAnAgentWorkerNeedsAnAgent(t *testing.T) {
+	t.Parallel()
 	if _, err := (AgentWorker{}).Work(context.Background(), Chapter{}, "g"); err == nil {
 		t.Fatal("a worker with no agent reported success")
 	}

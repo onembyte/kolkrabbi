@@ -76,6 +76,7 @@ func twoEdits() []Task {
 // and each tree is landed and released. This is the queue the owner watched
 // on 2026-09-06, no longer a queue.
 func TestIsolatedWritersRunTogetherAndEachTreeLands(t *testing.T) {
+	t.Parallel()
 	step := enginetest.Step{Text: "edited", Delay: 80 * time.Millisecond}
 	srv := enginetest.New(step, step)
 	defer srv.Close()
@@ -128,6 +129,7 @@ func TestIsolatedWritersRunTogetherAndEachTreeLands(t *testing.T) {
 // When a tree cannot be isolated the task still runs, in the shared tree, one
 // writer at a time as before, and its row says why.
 func TestAnIsolationFailureFallsBackToTheSharedTreeOneAtATime(t *testing.T) {
+	t.Parallel()
 	step := enginetest.Step{Text: "edited", Delay: 60 * time.Millisecond}
 	srv := enginetest.New(step, step)
 	defer srv.Close()
@@ -159,6 +161,7 @@ func TestAnIsolationFailureFallsBackToTheSharedTreeOneAtATime(t *testing.T) {
 // A patch that will not land fails its task, names the reason, and leaves the
 // other tasks' results alone. The tree is released either way.
 func TestALandingThatDoesNotFitFailsOnlyItsTask(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "edited one"}, enginetest.Step{Text: "edited two"})
 	defer srv.Close()
 	a, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -184,6 +187,7 @@ func TestALandingThatDoesNotFitFailsOnlyItsTask(t *testing.T) {
 // The plan print names the choice once per run, so a user watching four
 // writers start together knows why, and one watching them queue knows too.
 func TestThePlanPrintSaysWhereWritersRun(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		iso  Isolator

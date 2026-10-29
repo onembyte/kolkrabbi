@@ -14,6 +14,7 @@ import (
 // Refusals must happen before provider work and preserve the real durable
 // journal. Main-task state was previously checked only for child tasks.
 func TestRestartRefusesInvalidExecutionBeforeProviderWork(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name   string
 		change func(*continuity.Run)

@@ -31,6 +31,7 @@ func routedAgent(gateway ChatBackend, routes map[string]ChatBackend) *Agent {
 // Every OpenRouter id has the shape vendor/model. The router must leave those
 // alone: a prefix it does not own is not a route, it is a vendor.
 func TestBackendForPassesGatewayIDsThroughUntouched(t *testing.T) {
+	t.Parallel()
 	gateway := &routeBackend{name: "gateway"}
 	a := routedAgent(gateway, map[string]ChatBackend{"ollama": &routeBackend{name: "ollama"}})
 	for _, id := range []string{"openai/gpt-5.6-luna", "meta-llama/llama-3:free", "openrouter/free", "qwen/qwen3-coder"} {
@@ -45,6 +46,7 @@ func TestBackendForPassesGatewayIDsThroughUntouched(t *testing.T) {
 }
 
 func TestBackendForStripsAnOwnedPrefixForARegisteredRoute(t *testing.T) {
+	t.Parallel()
 	ollama := &routeBackend{name: "ollama"}
 	a := routedAgent(&routeBackend{name: "gateway"}, map[string]ChatBackend{"ollama": ollama})
 	backend, wire, err := a.backendFor("ollama/qwen2.5-coder:7b")
@@ -63,6 +65,7 @@ func TestBackendForStripsAnOwnedPrefixForARegisteredRoute(t *testing.T) {
 // the gateway: the prefix would be a 404 about a model the user never named,
 // and worse, a gateway that happened to know the id would answer for money.
 func TestAnOwnedPrefixWithNoRouteIsRefusedNotForwarded(t *testing.T) {
+	t.Parallel()
 	gateway := &routeBackend{name: "gateway"}
 	a := routedAgent(gateway, nil)
 
@@ -79,6 +82,7 @@ func TestAnOwnedPrefixWithNoRouteIsRefusedNotForwarded(t *testing.T) {
 }
 
 func TestARoutedTurnReachesItsBackendWithTheWireID(t *testing.T) {
+	t.Parallel()
 	gateway := &routeBackend{name: "gateway"}
 	ollama := &routeBackend{name: "ollama"}
 	a := routedAgent(gateway, map[string]ChatBackend{"ollama": ollama})
@@ -102,6 +106,7 @@ func TestARoutedTurnReachesItsBackendWithTheWireID(t *testing.T) {
 // a.Backend and must survive that swap, or a limit on the plan model would
 // silently make every host model unreachable.
 func TestMovingToMeteredLeavesRoutesAlone(t *testing.T) {
+	t.Parallel()
 	ollama := &routeBackend{name: "ollama"}
 	a := routedAgent(&routeBackend{name: "plan"}, map[string]ChatBackend{"ollama": ollama})
 	a.Client = provider.NewCompatibleClient("http://compatible.invalid/v1")
@@ -120,6 +125,7 @@ func TestMovingToMeteredLeavesRoutesAlone(t *testing.T) {
 // retry path, so it needs the router too — a host model chosen for the lane
 // otherwise goes to the gateway with a prefix the gateway has never seen.
 func TestTheFastLaneRoutesAsWell(t *testing.T) {
+	t.Parallel()
 	gateway := &routeBackend{name: "gateway"}
 	ollama := &routeBackend{name: "ollama"}
 	a := routedAgent(gateway, map[string]ChatBackend{"ollama": ollama})
@@ -144,6 +150,7 @@ func (b *closingBackend) Close() error { b.closed = true; return nil }
 // Close must reach every route, and must reach them even when the session
 // backend has nothing to close.
 func TestCloseStopsRoutedBackends(t *testing.T) {
+	t.Parallel()
 	route := &closingBackend{routeBackend: routeBackend{name: "ollama"}}
 	a := routedAgent(&routeBackend{name: "gateway"}, map[string]ChatBackend{"ollama": route})
 	if err := a.Close(); err != nil {
@@ -166,6 +173,7 @@ func (b *windowBackend) ContextWindow(string) int { return b.window }
 // asks the routed backend. A gateway window is never overridden, and a route
 // that cannot say leaves the window unknown.
 func TestTheWindowComesFromTheRoutedBackendWhenUnknown(t *testing.T) {
+	t.Parallel()
 	route := &windowBackend{routeBackend: routeBackend{name: "ollama"}, window: 8192}
 	a := routedAgent(&routeBackend{name: "gateway"}, map[string]ChatBackend{"ollama": route})
 	a.Model = "ollama/qwen2.5-coder:7b"

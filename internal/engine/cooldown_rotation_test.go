@@ -14,6 +14,7 @@ import (
 // The registry's first reader: a free model already known to be capped is not
 // tried again during rotation. Without the registry, every 429 was news.
 func TestFreeRotationSkipsACandidateKnownToBeCooling(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{StatusCode: http.StatusTooManyRequests, ErrorBody: `{"error":{"message":"rate limited"}}`},
 		enginetest.Step{Text: "answer"},

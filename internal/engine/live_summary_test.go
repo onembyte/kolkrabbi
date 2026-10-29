@@ -13,6 +13,7 @@ import (
 // started lines, the completed milestones and the buffered transcripts stay
 // where nothing else shows them: plain output, as before.
 func TestALiveSurfaceGetsASummaryNotATranscript(t *testing.T) {
+	t.Parallel()
 	run := func(live bool) string {
 		var out bytes.Buffer
 		a := &Agent{Options: Options{

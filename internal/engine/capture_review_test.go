@@ -93,6 +93,7 @@ func limitEvents(t *testing.T, events []protocol.Envelope) []protocol.ProviderLi
 // look like network errors to a naive check; they must never become a
 // transport limit, a pause, or a published provider.limit.
 func TestARecoveryWriteFailureIsNeverAProviderLimit(t *testing.T) {
+	t.Parallel()
 	quota := &fs.PathError{Op: "write", Path: "/sessions/s.resume.json.gz.tmp", Err: syscall.EDQUOT}
 	t.Run("agent mode, a child error's write", func(t *testing.T) {
 		b := newTestBus(t)
@@ -156,6 +157,7 @@ func (durableMirrorError) RecoveryDurable() bool { return true }
 // after it is durable is a warning, not a failed boundary: the pause stands,
 // is armed and is announced.
 func TestADurableRecoveryWithAFailedMirrorIsStillDurable(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	var out bytes.Buffer
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_mirror", "mock/model"), fail: map[string]error{"pause": durableMirrorError{}}}
@@ -182,6 +184,7 @@ func TestADurableRecoveryWithAFailedMirrorIsStillDurable(t *testing.T) {
 // stops before it leaves was never sent, and must not be journaled as one: a
 // resume would treat a clean boundary as an uncertain vendor turn.
 func TestACallThePauseGateStoppedWasNeverInFlight(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_unsent", "parent")}
 	var sent atomic.Int32
 	agent := New(Options{
@@ -233,6 +236,7 @@ func TestACallThePauseGateStoppedWasNeverInFlight(t *testing.T) {
 // 4. Partial output grows in linear time: every token must not copy the whole
 // accumulated text under the journal lock the scheduler also needs.
 func TestPartialOutputGrowsInLinearTime(t *testing.T) {
+	t.Parallel()
 	agent := New(Options{Backend: &answeringBackend{}, Model: "parent", Mode: ModeAgent,
 		Sess: enginetest.NewFakeSession("s_linear", "parent"), Root: t.TempDir(), Out: io.Discard})
 	agent.beginExecution("request", "request")
@@ -282,6 +286,7 @@ func (b toolEventBackend) StreamChatObserved(_ context.Context, _ string, _ []pr
 // finished and the ones it started without finishing, so a resume knows which
 // vendor actions completed. Live-only events are not enough.
 func TestAVendorTurnsToolBoundariesAreJournaled(t *testing.T) {
+	t.Parallel()
 	events := []provider.ProgressEvent{
 		{Kind: provider.ProgressToolStarted, ID: "call_a", Name: "Bash"},
 		{Kind: provider.ProgressToolFinished, ID: "call_a", Name: "Bash"},
@@ -330,6 +335,7 @@ func TestAVendorTurnsToolBoundariesAreJournaled(t *testing.T) {
 // moment of the write, nothing has told anyone the session is paused, and the
 // main task is already waiting.
 func TestThePauseIsAnnouncedOnlyAfterItsWrite(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	var out safeBuffer
 	var announced []string
@@ -390,6 +396,7 @@ func (b *safeBuffer) String() string {
 // 6. A cancel the user asked for is terminal: no recovery point is written
 // for work they withdrew.
 func TestAUserCancelWritesNoRecoveryPoint(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_cancel", "mock/model")}
 	ctx, cancel := context.WithCancel(context.Background())
 	agent := New(Options{
@@ -413,6 +420,7 @@ func TestAUserCancelWritesNoRecoveryPoint(t *testing.T) {
 
 // 6. An ordinary error keeps the run for recovery; only a cancel stops it.
 func TestAnOrdinaryErrorKeepsTheRun(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_keep", "mock/model")}
 	agent := New(Options{
 		Backend: partialFailureBackend{partial: "half", err: errors.New("the model returned malformed output")},
@@ -451,6 +459,7 @@ func (b *toolThenFailBackend) StreamChat(_ context.Context, _ string, _ []provid
 // 6. The main loop's own tool round is a journaled boundary: the recovery
 // point after a later failure says the tool results were committed.
 func TestTheMainLoopJournalsItsToolBoundary(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	path := root + "/note.txt"
 	if err := writeReviewFile(path); err != nil {
@@ -474,6 +483,7 @@ func TestTheMainLoopJournalsItsToolBoundary(t *testing.T) {
 // 6. A final message supersedes the partial text that preceded it, for the
 // main session and for a child.
 func TestAFinalMessageSupersedesThePartial(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_supersede", "parent")}
 	agent := New(Options{
 		Backend: reviewPlanner{titles: []string{"only"}}, Model: "parent", Mode: ModeAgent, Effort: EffortMedium,
@@ -502,6 +512,7 @@ func writeReviewFile(path string) error { return os.WriteFile(path, []byte("a no
 // 6. A handle alone is never confirmation: the session records a vendor
 // handle the moment a backend owns one, before the vendor accepted it.
 func TestAHandleAloneIsNeverConfirmed(t *testing.T) {
+	t.Parallel()
 	sess := enginetest.NewFakeSession("s_handle", "mock/model")
 	sess.SetProviderStateName("minted-before-init")
 	agent := New(Options{Backend: &answeringBackend{}, Model: "mock/model", Mode: ModeCode,
@@ -515,6 +526,7 @@ func TestAHandleAloneIsNeverConfirmed(t *testing.T) {
 // 7. A pause turns running work into waiting work. Work that never started
 // stays queued, and dependency order is not a pause.
 func TestAPauseKeepsUnstartedWorkQueued(t *testing.T) {
+	t.Parallel()
 	agent := New(Options{Backend: &answeringBackend{}, Model: "parent", Mode: ModeAgent,
 		Sess: enginetest.NewFakeSession("s_queued", "parent"), Root: t.TempDir(), Out: io.Discard})
 	agent.beginExecution("request", "request")
@@ -538,6 +550,7 @@ func TestAPauseKeepsUnstartedWorkQueued(t *testing.T) {
 // 8. One boundary is one recovery point: a child's limit and a sibling's
 // error that meet at the same boundary are saved once, as the pause.
 func TestOneBoundaryIsOneRecoveryWriteAtTheScheduler(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_one_sched", "parent")}
 	limitReturned := make(chan struct{})
 	agent := New(Options{
@@ -581,6 +594,7 @@ func TestOneBoundaryIsOneRecoveryWriteAtTheScheduler(t *testing.T) {
 // 9. A child is announced paused only once the pause is durable. When the
 // write fails, no child claims to be waiting for an allowance.
 func TestAChildIsAnnouncedPausedOnlyAfterTheDurablePause(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_child_paused", "parent"),
 		fail: map[string]error{"pause": errors.New("recovery volume is full")}}
@@ -612,6 +626,7 @@ func TestAChildIsAnnouncedPausedOnlyAfterTheDurablePause(t *testing.T) {
 // 10. Confirmation is a fact about a handle, kept once learned: a resumed
 // process that fails before the vendor's init does not unlearn it.
 func TestAConfirmedHandleStaysConfirmed(t *testing.T) {
+	t.Parallel()
 	agent := New(Options{Backend: &answeringBackend{}, Model: "parent", Mode: ModeAgent,
 		Sess: enginetest.NewFakeSession("s_confirmed", "parent"), Root: t.TempDir(), Out: io.Discard})
 	agent.beginExecution("request", "request")
@@ -631,6 +646,7 @@ func TestAConfirmedHandleStaysConfirmed(t *testing.T) {
 // 11. A pause that never reached disk leaves no pause in the run: a later
 // ordinary save must not persist it, or the next start would auto-deliver.
 func TestAFailedPauseLeavesNoPauseInTheRun(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_no_lastpause", "mock/model"),
 		fail: map[string]error{"pause": errors.New("recovery volume is full")}}
 	agent := New(Options{
@@ -655,6 +671,7 @@ func (b *countingBackend) StreamChat(context.Context, string, []provider.Message
 // 3. The start hook runs when a call is sent, and only then: the pause gate
 // stopping a call first means no hook, no call.
 func TestAProviderCallIsJournaledOnlyWhenSent(t *testing.T) {
+	t.Parallel()
 	backend := &countingBackend{}
 	agent := New(Options{Backend: backend, Model: "mock/model", Mode: ModeCode,
 		Sess: enginetest.NewFakeSession("s_hook", "mock/model"), Root: t.TempDir(), Out: io.Discard})
@@ -684,6 +701,7 @@ func TestAProviderCallIsJournaledOnlyWhenSent(t *testing.T) {
 // no route to answer it fails before anything leaves, and the recovery point
 // after that failure holds no vendor turn to wonder about.
 func TestAMainCallThatNeverLeftIsNotInFlight(t *testing.T) {
+	t.Parallel()
 	backend := &countingBackend{}
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_unrouted", "ollama/unattached")}
 	agent := New(Options{Backend: backend, Model: "ollama/unattached", Mode: ModeCode, Effort: EffortMedium,
@@ -704,6 +722,7 @@ func TestAMainCallThatNeverLeftIsNotInFlight(t *testing.T) {
 // allowance yet; once the write lands, each held child does, and its finish
 // says paused.
 func TestAChildSaysItWaitsOnlyOnceThePauseIsWritten(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	var agent *Agent
 	var early []string
@@ -761,6 +780,7 @@ func TestAChildSaysItWaitsOnlyOnceThePauseIsWritten(t *testing.T) {
 // answer is committed, for the main session and for a child. The last tool
 // finished stays.
 func TestACommittedResponseEndsTheVendorsTools(t *testing.T) {
+	t.Parallel()
 	agent := New(Options{Backend: &answeringBackend{}, Model: "parent", Mode: ModeAgent,
 		Sess: enginetest.NewFakeSession("s_commit_tools", "parent"), Root: t.TempDir(), Out: io.Discard})
 	agent.beginExecution("request", "request")
@@ -790,6 +810,7 @@ func TestACommittedResponseEndsTheVendorsTools(t *testing.T) {
 // pause is written it waits for the allowance; when the write fails it says
 // no pause was saved, never that it waits.
 func TestUnlaunchedWorkSaysWhatThePauseWriteDid(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name string
 		fail error
@@ -825,6 +846,7 @@ func TestUnlaunchedWorkSaysWhatThePauseWriteDid(t *testing.T) {
 // 10. The main session keeps a learned confirmation too, for the same handle
 // only.
 func TestTheMainSessionKeepsAConfirmedHandle(t *testing.T) {
+	t.Parallel()
 	agent := New(Options{Backend: childCaptureBackend{handle: "h1", confirmed: true}, Model: "mock/model", Mode: ModeCode,
 		Sess: enginetest.NewFakeSession("s_main_confirmed", "mock/model"), Root: t.TempDir(), Out: io.Discard})
 	agent.beginExecution("request", "request")
@@ -845,6 +867,7 @@ func TestTheMainSessionKeepsAConfirmedHandle(t *testing.T) {
 // child says so, and nothing says it waits. The scheduler returns the cancel
 // before holding the rest, so the child is settled on its own.
 func TestACancelAfterAChildsLimitLeavesNoWaitingChild(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_cancel_held", "parent")}
 	ctx, cancel := context.WithCancel(context.Background())

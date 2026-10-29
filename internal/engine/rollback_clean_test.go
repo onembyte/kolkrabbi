@@ -88,6 +88,7 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 // chapter's work -- edits, a new untracked file, a new staged file -- was not.
 // A failed chapter's rollback removes the second and leaves the first alone.
 func TestRollbackDiscardsTheChapterAndKeepsTheUsersOwnChanges(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	writeFile(t, repo, "user.txt", "the user's uncommitted edit\n")
 	writeFile(t, repo, "user-notes.txt", "the user's untracked notes\n")

@@ -20,6 +20,7 @@ import (
 // it -- the input verbatim, the reset time, the reason -- so that nothing is
 // lost and nothing is spent until it lifts. A pinned model pauses on itself.
 func TestALimitThatWillLiftPausesTheSessionAndKeepsTheTurn(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	srv := enginetest.New(enginetest.Step{StatusCode: http.StatusTooManyRequests, RetryAfter: "1800", ErrorBody: `{"error":{"message":"rate limited"}}`})
 	defer srv.Close()
@@ -85,6 +86,7 @@ func TestALimitThatWillLiftPausesTheSessionAndKeepsTheTurn(t *testing.T) {
 // A limit that waiting cannot lift -- the model refusing this request -- is a
 // stop, not a pause, and is published as one.
 func TestARefusalThatWaitingCannotLiftIsAStopNotAPause(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	srv := enginetest.New(enginetest.Step{StatusCode: http.StatusBadRequest, ErrorBody: `{"error":{"message":"This model's maximum context length is 8192 tokens"}}`})
 	defer srv.Close()
@@ -158,6 +160,7 @@ func (s *recoveringDiskSession) SaveRecovery(reason string) error {
 // pause exists only in memory, so the person must be told, not just shown
 // "◆ paused".
 func TestAPauseThatCouldNotBeSavedSaysSo(t *testing.T) {
+	t.Parallel()
 	limit := enginetest.Step{StatusCode: http.StatusTooManyRequests, RetryAfter: "1800",
 		ErrorBody: `{"error":{"message":"You have reached your usage limit"}}`}
 	srv := enginetest.New(enginetest.Step{Text: "first answer"}, enginetest.Step{Text: "second answer"},
@@ -192,6 +195,7 @@ func TestAPauseThatCouldNotBeSavedSaysSo(t *testing.T) {
 // per protocol), and the paused turn says when kolk checks next, not "until".
 // A time the vendor gave is still published as its reset.
 func TestTheBusNeverPresentsAnEstimateAsAReset(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name       string
 		retryAfter string

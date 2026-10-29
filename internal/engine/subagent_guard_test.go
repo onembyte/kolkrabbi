@@ -12,6 +12,7 @@ import (
 // prompt the user reads as coming from the main session, and answers about the
 // wrong work.
 func TestASubagentNeverPrompts(t *testing.T) {
+	t.Parallel()
 	decider := &guardDecider{allow: true}
 	var out strings.Builder
 	agent := &Agent{Options: Options{
@@ -31,6 +32,7 @@ func TestASubagentNeverPrompts(t *testing.T) {
 }
 
 func TestASubagentRefusalExplainsHowToAllowIt(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Permission: PermissionAsk, Root: "/p"}}
 
@@ -47,6 +49,7 @@ func TestASubagentRefusalExplainsHowToAllowIt(t *testing.T) {
 }
 
 func TestASubagentStillDoesWhatTheTierAllows(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Permission: PermissionAutoApprove, Root: "/p"}}
 
@@ -64,6 +67,7 @@ func TestASubagentStillDoesWhatTheTierAllows(t *testing.T) {
 }
 
 func TestTheFloorStillAppliesInASubagent(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Permission: PermissionFullAuto, Root: "/p"}}
 
@@ -75,6 +79,7 @@ func TestTheFloorStillAppliesInASubagent(t *testing.T) {
 }
 
 func TestAFullAutoSubagentWorksUnattended(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Permission: PermissionFullAuto, Root: "/p"}}
 

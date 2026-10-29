@@ -90,6 +90,7 @@ func runUntilKilled(dir string) {
 // recording the result comes back at the last flushed boundary, with the
 // interrupted call repaired, and the API-valid history that repair exists for.
 func TestAKilledToolLoopResumesFromTheLastFlushedBoundary(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("re-execs this binary and kills it; not for -short")
 	}

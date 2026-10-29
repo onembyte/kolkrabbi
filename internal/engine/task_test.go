@@ -13,6 +13,7 @@ import (
 )
 
 func TestAPlainStringListStillWorks(t *testing.T) {
+	t.Parallel()
 	// The planner is a model. Whatever richer shape we ask for, the flat array
 	// it produces today has to keep working, or a weaker model breaks the run.
 	tasks := parseTasks(`["read the config", "write the test", "run it"]`, 6)
@@ -31,6 +32,7 @@ func TestAPlainStringListStillWorks(t *testing.T) {
 }
 
 func TestAStructuredPlanCarriesKindAndDependencies(t *testing.T) {
+	t.Parallel()
 	tasks := parseTasks(`[
 	  {"title": "find the callers", "kind": "research"},
 	  {"title": "rename them", "kind": "edit", "needs": [1]},
@@ -55,6 +57,7 @@ func TestAStructuredPlanCarriesKindAndDependencies(t *testing.T) {
 }
 
 func TestNonsenseDependenciesAreDropped(t *testing.T) {
+	t.Parallel()
 	// A dependency on a later task is a cycle, and on a missing one is a
 	// briefing that would silently omit what the task said it needed.
 	tasks := parseTasks(`[
@@ -73,6 +76,7 @@ func TestNonsenseDependenciesAreDropped(t *testing.T) {
 }
 
 func TestAnUnknownKindIsNotGuessed(t *testing.T) {
+	t.Parallel()
 	tasks := parseTasks(`[{"title": "a", "kind": "refactoring"}]`, 6)
 	if tasks[0].Kind != KindUnknown {
 		t.Fatalf("kind = %q, want unknown", tasks[0].Kind)
@@ -80,6 +84,7 @@ func TestAnUnknownKindIsNotGuessed(t *testing.T) {
 }
 
 func TestThePlanIsStillCappedAndCleaned(t *testing.T) {
+	t.Parallel()
 	tasks := parseTasks(`[{"title": "a"}, {"title": "   "}, {"title": "b"}, {"title": "c"}]`, 2)
 	if len(tasks) != 2 {
 		t.Fatalf("parsed %+v, want the cap applied", tasks)
@@ -92,6 +97,7 @@ func TestThePlanIsStillCappedAndCleaned(t *testing.T) {
 }
 
 func TestGarbageIsNoPlan(t *testing.T) {
+	t.Parallel()
 	for _, reply := range []string{"", "sure, here you go", "{}", "[", `["a"`} {
 		if tasks := parseTasks(reply, 6); len(tasks) != 0 {
 			t.Fatalf("%q parsed as %+v", reply, tasks)
@@ -100,6 +106,7 @@ func TestGarbageIsNoPlan(t *testing.T) {
 }
 
 func TestATaskSeesOnlyWhatItAskedFor(t *testing.T) {
+	t.Parallel()
 	tasks := []Task{
 		{Title: "find the callers"},
 		{Title: "read the docs"},
@@ -120,6 +127,7 @@ func TestATaskSeesOnlyWhatItAskedFor(t *testing.T) {
 }
 
 func TestATaskWithNoDependenciesGetsNoResults(t *testing.T) {
+	t.Parallel()
 	tasks := []Task{{Title: "a"}, {Title: "b"}}
 	if briefing := dependencyBriefing(tasks, []string{"result of a", ""}, 1); briefing != "" {
 		t.Fatalf("briefing = %q, want nothing", briefing)
@@ -131,6 +139,7 @@ func TestATaskWithNoDependenciesGetsNoResults(t *testing.T) {
 // planner's output limit would otherwise vanish without a word. A genuine
 // one-task plan keeps its own line.
 func TestAnUnreadablePlanIsNotCalledASingleStep(t *testing.T) {
+	t.Parallel()
 	var planned []string
 	for i := range 40 {
 		planned = append(planned, fmt.Sprintf(`{"title":"task %d","kind":"research","level":"routine","needs":[%d]}`, i+1, i))
@@ -182,6 +191,7 @@ func TestAnUnreadablePlanIsNotCalledASingleStep(t *testing.T) {
 // run and then paused is resumed as what it is, not re-announced as a
 // single-step task the planner never chose.
 func TestAResumedDirectRunIsNotCalledASingleStep(t *testing.T) {
+	t.Parallel()
 	limit := enginetest.Step{StatusCode: http.StatusTooManyRequests, RetryAfter: "1800",
 		ErrorBody: `{"error":{"message":"You have reached your usage limit"}}`}
 	srv := enginetest.New(

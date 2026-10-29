@@ -47,6 +47,7 @@ func TestSystemPromptWithoutAnyMemoryIsUnchanged(t *testing.T) {
 }
 
 func TestOversizedMemoryIsCutAtALineBoundaryAndSaysSo(t *testing.T) {
+	t.Parallel()
 	// Multibyte content, so a byte-offset cut would produce invalid UTF-8 in
 	// the system prompt — a corrupt request rather than a long one.
 	line := "π approximates 3.14159 — a line with multibyte characters in it\n"
@@ -71,6 +72,7 @@ func TestOversizedMemoryIsCutAtALineBoundaryAndSaysSo(t *testing.T) {
 }
 
 func TestMemoryIsNotCutMidLine(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "memory.md")
 	body := strings.Repeat("a line that is long enough to matter for the boundary\n", 400)
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {

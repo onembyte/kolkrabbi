@@ -8,6 +8,7 @@ import (
 )
 
 func TestSessionCostStartsAtNothing(t *testing.T) {
+	t.Parallel()
 	agent, _, _, _ := newTestAgentInternal(t, enginetest.New(), ModeCode)
 	if got := agent.SessionCostUSD(); got != 0 {
 		t.Fatalf("a fresh session already cost $%.4f", got)
@@ -15,6 +16,7 @@ func TestSessionCostStartsAtNothing(t *testing.T) {
 }
 
 func TestSessionCostAddsUpEveryCall(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: "one", Cost: 0.01},
 		enginetest.Step{Text: "two", Cost: 0.02},
@@ -36,6 +38,7 @@ func TestSessionCostAddsUpEveryCall(t *testing.T) {
 }
 
 func TestOrchestrationCostCountsTowardTheSession(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"a"},{"title":"b"}]`, Cost: 0.10},
 		enginetest.Step{Text: "did a", Cost: 0.20},
@@ -57,6 +60,7 @@ func TestOrchestrationCostCountsTowardTheSession(t *testing.T) {
 }
 
 func TestContextUsageIsReadableFromOutside(t *testing.T) {
+	t.Parallel()
 	agent, _, _, _ := newTestAgentInternal(t, enginetest.New(), ModeCode)
 	agent.ContextWindow = 1000
 	agent.lastPromptTokens.Store(250)

@@ -13,6 +13,7 @@ import (
 )
 
 func TestFastLaneModelSelection(t *testing.T) {
+	t.Parallel()
 	// 1. Free session model -> Fast lane uses free model
 	freeAg := engine.New(engine.Options{
 		Model: "meta-llama/llama-3.3-70b-instruct:free",
@@ -31,6 +32,7 @@ func TestFastLaneModelSelection(t *testing.T) {
 }
 
 func TestFastLaneChatExecutesIsolatedWithoutTools(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{
 			Text: "Refactor auth middleware to use bearer token",
@@ -73,6 +75,7 @@ func TestFastLaneChatExecutesIsolatedWithoutTools(t *testing.T) {
 // model when nothing cheaper is signed in — never on a model the child cannot
 // run. A gateway session keeps the free pick.
 func TestFastLaneOnAVendorSessionIsARungOfThatVendor(t *testing.T) {
+	t.Parallel()
 	onPlan := enginetest.NewFakeSession("s", "claude-fable")
 	onPlan.SetConnector("claude") // what startup records for a plan session
 	agent := &engine.Agent{Options: engine.Options{Model: "claude-fable", Sess: onPlan, FreeModels: []string{"cohere/north-mini-code:free"}}}

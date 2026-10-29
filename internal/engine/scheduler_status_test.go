@@ -35,6 +35,7 @@ func (r *statusRecorder) task(index int) []SubagentStatus {
 }
 
 func TestSchedulerQueuesEveryTaskBeforeAnyTaskStarts(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "first"}, enginetest.Step{Text: "second"})
 	defer srv.Close()
 	a, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -58,6 +59,7 @@ func TestSchedulerQueuesEveryTaskBeforeAnyTaskStarts(t *testing.T) {
 }
 
 func TestSchedulerExplainsDependencyAndWriterWaiting(t *testing.T) {
+	t.Parallel()
 	t.Run("dependency", func(t *testing.T) {
 		srv := enginetest.New(enginetest.Step{Text: "found"}, enginetest.Step{Text: "used it"})
 		defer srv.Close()
@@ -94,6 +96,7 @@ func TestSchedulerExplainsDependencyAndWriterWaiting(t *testing.T) {
 }
 
 func TestSchedulerMarksNeverStartedTasksBlockedWithoutCountingThem(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{Mode: ModeAgent, Out: io.Discard, MaxRunCostUSD: 1}}
 	a.lastTurnID = "t_01ARYZ6S41TSV4RRFFQ69G5FAW"
 	a.runSpend = &spend{limit: 1, usd: 1}
@@ -116,6 +119,7 @@ func TestSchedulerMarksNeverStartedTasksBlockedWithoutCountingThem(t *testing.T)
 }
 
 func TestActiveTaskReportsCheckpointProviderAndTerminalBoundaries(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "done"})
 	defer srv.Close()
 	a, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -143,6 +147,7 @@ func TestActiveTaskReportsCheckpointProviderAndTerminalBoundaries(t *testing.T) 
 }
 
 func TestActiveTaskFailureKeepsTheProviderReason(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{
 		Mode: ModeAgent, Model: "gpt-5.6-luna", Out: io.Discard,
 		Root: t.TempDir(),

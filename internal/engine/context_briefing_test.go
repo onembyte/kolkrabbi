@@ -12,6 +12,7 @@ import (
 )
 
 func TestPlannerSeesTheConversationBehindARelativeFollowup(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: `[{"title":"implement the agreed approach","kind":"edit"}]`})
 	defer srv.Close()
 	a, _, sess, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -30,6 +31,7 @@ func TestPlannerSeesTheConversationBehindARelativeFollowup(t *testing.T) {
 }
 
 func TestSynthesisOverflowShrinksEvidenceWithoutReplayingChildren(t *testing.T) {
+	t.Parallel()
 	result := "edited graphics.go\n" + strings.Repeat("detailed evidence\n", 1500) + "tests passed"
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"first","kind":"research"},{"title":"second","kind":"research"}]`},
@@ -57,6 +59,7 @@ func TestSynthesisOverflowShrinksEvidenceWithoutReplayingChildren(t *testing.T) 
 }
 
 func TestHugeResultSetsRetainOutcomeCountsAndDeclarePreviewLimits(t *testing.T) {
+	t.Parallel()
 	var tasks []Task
 	var outcomes []outcome
 	for i := range 2000 {
@@ -71,6 +74,7 @@ func TestHugeResultSetsRetainOutcomeCountsAndDeclarePreviewLimits(t *testing.T) 
 }
 
 func TestChildWindowDoesNotInheritTheCeilingsLargerWindow(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{ContextWindow: 200_000, Catalog: []provider.ModelInfo{{ID: "small", ContextLength: 4096}}}}
 	if got := a.childWindow(pinnedBackend{}, "small"); got != 4096 {
 		t.Fatalf("child window = %d", got)
@@ -81,6 +85,7 @@ func TestChildWindowDoesNotInheritTheCeilingsLargerWindow(t *testing.T) {
 }
 
 func TestChildWindowUsesTheRoutedLocalRuntime(t *testing.T) {
+	t.Parallel()
 	local := &windowBackend{routeBackend: routeBackend{name: "ollama"}, window: 4096}
 	a := routedAgent(&routeBackend{name: "gateway"}, map[string]ChatBackend{"ollama": local})
 	if got := a.childWindow(pinnedBackend{}, "ollama/small"); got != 4096 {

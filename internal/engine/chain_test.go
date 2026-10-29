@@ -45,6 +45,7 @@ func pausedAgent(t *testing.T, out *bytes.Buffer, switching func(context.Context
 // pause lifted. Every hop is printed and published as a switch; nothing is
 // persisted about it.
 func TestContinueWalksTheChainAndHandsBackThePendingTurn(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	var tried []string
 	a := pausedAgent(t, &out, func(_ context.Context, c continuity.Candidate) (string, error) {
@@ -90,6 +91,7 @@ func TestContinueWalksTheChainAndHandsBackThePendingTurn(t *testing.T) {
 // Picking the second equivalent by number starts the walk there; a chain
 // with nothing left says so and keeps the pause.
 func TestContinueByNumberAndWithNothingLeft(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	a := pausedAgent(t, &out, func(_ context.Context, c continuity.Candidate) (string, error) { return c.Model, nil })
 	_, chosen, err := a.ContinueOn(context.Background(), 1)

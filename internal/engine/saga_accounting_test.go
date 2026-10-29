@@ -40,6 +40,7 @@ func (r *meteredRepairer) Repair(context.Context, Chapter, string) error {
 // against it. The worker's spend did; the planner's and the repair turn's did
 // not, so a saga could plan and repair its way past its own budget.
 func TestPlannerAndRepairSpendCountAgainstTheSagaBudget(t *testing.T) {
+	t.Parallel()
 	var meter float64
 	planner := &meteredPlanner{meter: &meter, cost: 0.30, titles: []string{"first"}}
 	repairer := &meteredRepairer{meter: &meter, cost: 0.20}

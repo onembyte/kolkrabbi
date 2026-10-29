@@ -46,6 +46,7 @@ func (b *captureToolFailureBackend) StreamChat(_ context.Context, _ string, mess
 }
 
 func TestNativeToolErrorsAreRecoveryBoundaries(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{ModeCode, ModeAgent} {
 		t.Run(mode, func(t *testing.T) {
 			root := t.TempDir()
@@ -78,6 +79,7 @@ func TestNativeToolErrorsAreRecoveryBoundaries(t *testing.T) {
 }
 
 func TestMainHandleComesFromActualRoute(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_route_probe", "alternate/model")}
 	agent := New(Options{
 		Backend: childCaptureBackend{text: "unused", handle: "wrong-default-handle", confirmed: true},
@@ -103,6 +105,7 @@ func TestMainHandleComesFromActualRoute(t *testing.T) {
 // An error result is a committed native-tool boundary, including when a
 // second tool in the same response has not run yet.
 func TestMainToolErrorSavesBeforeTheNextToolAndStopsOnSaveFailure(t *testing.T) {
+	t.Parallel()
 	for _, fail := range []bool{false, true} {
 		t.Run(fmt.Sprint(fail), func(t *testing.T) {
 			root := t.TempDir()
@@ -169,6 +172,7 @@ func (b captureMessagesBackend) StreamChat(_ context.Context, _ string, messages
 // The repairing child stays live while a sibling finishes. Its native tool
 // error must close admission then, not only when that child eventually returns.
 func TestChildToolErrorClosesAdmissionUntilTheDrainedSave(t *testing.T) {
+	t.Parallel()
 	for _, fail := range []bool{false, true} {
 		t.Run(fmt.Sprint(fail), func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -305,6 +309,7 @@ type captureClosingBackend struct {
 func (b *captureClosingBackend) Close() error { close(b.closed); return nil }
 
 func TestRoutedPlannerAndSynthesisRetainTheirOwnHandle(t *testing.T) {
+	t.Parallel()
 	for _, phase := range []string{"plan", "synthesis"} {
 		t.Run(phase, func(t *testing.T) {
 			sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_routed_phase", "alternate/model")}
@@ -351,6 +356,7 @@ func (b *capturePhaseBackend) StreamChat(_ context.Context, _ string, messages [
 }
 
 func TestNativeRouteCannotInheritAVendorHandle(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_native_route", "alternate/model")}
 	sess.SetProviderStateName("stale-session-handle")
 	agent := New(Options{Backend: childCaptureBackend{handle: "wrong-default", confirmed: true},
@@ -370,6 +376,7 @@ func TestNativeRouteCannotInheritAVendorHandle(t *testing.T) {
 }
 
 func TestMainHandleRetainsActualModelBinding(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_model_binding", "mock/ceiling")}
 	a := New(Options{Backend: childCaptureBackend{text: "unused", handle: "default", confirmed: true}, Routes: map[string]ChatBackend{"alternate": childCaptureBackend{text: "alternate planning partial", handle: "alternate-thread", confirmed: true, err: io.ErrUnexpectedEOF}}, Model: "mock/ceiling", ConnectorName: func(string) string { return "alternate-vendor" }, Slots: map[string]string{SlotOrchestrator: "alternate/planner"}, Mode: ModeAgent, Effort: EffortHigh, Permission: PermissionFullAuto, Sess: sess, Root: t.TempDir(), Out: io.Discard})
 	if err := a.RunTurn(context.Background(), "plan two tasks"); err == nil {
@@ -401,6 +408,7 @@ func (b *captureDrainingBackend) StreamChat(context.Context, string, []provider.
 }
 func (b *captureDrainingBackend) Close() error { close(b.entered); <-b.release; return nil }
 func TestChildErrorsCloseAdmissionBeforeBackendClose(t *testing.T) {
+	t.Parallel()
 	for _, landing := range []bool{false, true} {
 		t.Run(fmt.Sprint(landing), func(t *testing.T) { testChildErrorClosesAdmissionBeforeCleanup(t, landing) })
 	}
@@ -480,6 +488,7 @@ func testChildErrorClosesAdmissionBeforeCleanup(t *testing.T, landing bool) {
 }
 
 func TestBudgetBoundaryIsCaptured(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_final_budget", "mock/model")}
 	a := New(Options{Backend: &answeringBackend{}, Model: "mock/model", Mode: ModeAgent, Effort: EffortMedium, Sess: sess, Root: t.TempDir(), Out: io.Discard, MaxRunCostUSD: 1})
 	a.beginExecution("work", "work")
@@ -503,6 +512,7 @@ func TestBudgetBoundaryIsCaptured(t *testing.T) {
 }
 
 func TestBudgetRecoveryControlsSynthesis(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"saved", "failed", "cancelled"} {
 		t.Run(mode, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())

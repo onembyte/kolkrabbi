@@ -14,6 +14,7 @@ import (
 // stand aside for the person who is waiting on tokens (OPTIMIZATION_PLAN.md
 // O8.3) without the engine knowing anything about vendors.
 func TestAnAgentSaysWhileATurnIsRunning(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "done."})
 	defer srv.Close()
 	ag, _, _, _ := newTestAgent(t, srv, "chat")

@@ -7,6 +7,7 @@ import (
 )
 
 func TestRecordGateFailureBlocksAtDefaultLimit(t *testing.T) {
+	t.Parallel()
 	state := &engine.SagaState{}
 	for i := 1; i <= engine.DefaultMaxStrikes; i++ {
 		if err := engine.RecordGateFailure(state); err != nil {
@@ -22,6 +23,7 @@ func TestRecordGateFailureBlocksAtDefaultLimit(t *testing.T) {
 }
 
 func TestRecordChapterSuccessResetsConsecutiveFailures(t *testing.T) {
+	t.Parallel()
 	state := &engine.SagaState{Strikes: 2, MaxStrikes: 3, Status: "in-progress"}
 	if err := engine.RecordChapterSuccess(state); err != nil {
 		t.Fatal(err)
@@ -35,6 +37,7 @@ func TestRecordChapterSuccessResetsConsecutiveFailures(t *testing.T) {
 }
 
 func TestRecordGateFailureHonorsConfiguredLimit(t *testing.T) {
+	t.Parallel()
 	state := &engine.SagaState{MaxStrikes: 2}
 	if err := engine.RecordGateFailure(state); err != nil {
 		t.Fatal(err)

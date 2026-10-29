@@ -17,6 +17,7 @@ func cooldownsAt(t *testing.T, sessionFile, sharedFile string, now *time.Time) *
 // limit -- the plan's window -- is written where every session of this user
 // reads it; a model-scope one stays with the session that hit it.
 func TestALimitIsRememberedAcrossSessionsByItsScope(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	now := time.Date(2026, 9, 5, 12, 0, 0, 0, time.UTC)
 	shared := filepath.Join(dir, "cooldowns.json")
@@ -46,6 +47,7 @@ func TestALimitIsRememberedAcrossSessionsByItsScope(t *testing.T) {
 // Without a vendor reset, the kind's default holds; then it lifts on its own.
 // A budget stop is the user's to lift and is never a cooldown.
 func TestDefaultsAndExpiry(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	now := time.Date(2026, 9, 5, 12, 0, 0, 0, time.UTC)
 	c := cooldownsAt(t, filepath.Join(dir, "s.cooldowns.json"), filepath.Join(dir, "shared.json"), &now)
@@ -76,6 +78,7 @@ func TestDefaultsAndExpiry(t *testing.T) {
 // A running session learns of a limit another session just hit, without a
 // restart: the shared file is re-read on demand.
 func TestReloadSeesAnotherSessionsMark(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	now := time.Date(2026, 9, 5, 12, 0, 0, 0, time.UTC)
 	shared := filepath.Join(dir, "cooldowns.json")

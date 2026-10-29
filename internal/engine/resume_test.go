@@ -78,6 +78,7 @@ func (h *resumeHarness) resumeEvents(t *testing.T) int {
 }
 
 func TestAPausedTurnComesBackOnItsOwnWhenTheLimitLifts(t *testing.T) {
+	t.Parallel()
 	h := newResumeHarness(t, "", func(int) bool { return true })
 	h.pause(t)
 	select {
@@ -97,6 +98,7 @@ func TestAPausedTurnComesBackOnItsOwnWhenTheLimitLifts(t *testing.T) {
 }
 
 func TestAMonitorThatFindsTheCapStillOnBacksOffToTheNextReset(t *testing.T) {
+	t.Parallel()
 	h := newResumeHarness(t, "", func(n int) bool { return n >= 2 })
 	before := time.Now()
 	h.pause(t)
@@ -125,6 +127,7 @@ func TestAMonitorThatFindsTheCapStillOnBacksOffToTheNextReset(t *testing.T) {
 }
 
 func TestManualResumeKeepsThePauseForSlashResume(t *testing.T) {
+	t.Parallel()
 	h := newResumeHarness(t, "manual", func(int) bool { return true })
 	h.pause(t)
 	select {
@@ -145,6 +148,7 @@ func TestManualResumeKeepsThePauseForSlashResume(t *testing.T) {
 }
 
 func TestTheResumeMonitorDiesWithTheAgent(t *testing.T) {
+	t.Parallel()
 	released := make(chan struct{})
 	h := newResumeHarness(t, "", func(int) bool { return true })
 	h.a.ResumeWait = func(ctx context.Context, _ time.Duration) error {
@@ -172,6 +176,7 @@ func TestTheResumeMonitorDiesWithTheAgent(t *testing.T) {
 // publishes the resume too, and like the explicit path it never presents an
 // assumed reset time as the vendor's.
 func TestTheMonitorsResumeNeverPresentsAnEstimateAsAReset(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name       string
 		retryAfter string

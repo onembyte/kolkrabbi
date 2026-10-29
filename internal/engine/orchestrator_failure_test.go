@@ -14,6 +14,7 @@ import (
 const planOfThree = `[{"title":"first"},{"title":"second"},{"title":"third"}]`
 
 func TestOneFailedSubagentDoesNotThrowTheRunAway(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: planOfThree},
 		enginetest.Step{Text: "first is done"},
@@ -45,6 +46,7 @@ func TestOneFailedSubagentDoesNotThrowTheRunAway(t *testing.T) {
 }
 
 func TestATaskWhoseDependencyFailedIsBlockedNotRun(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"find it"},{"title":"fix it","needs":[1]}]`},
 		enginetest.Step{StatusCode: http.StatusBadRequest, ErrorBody: `{"error":{"message":"nope"}}`},
@@ -68,6 +70,7 @@ func TestATaskWhoseDependencyFailedIsBlockedNotRun(t *testing.T) {
 }
 
 func TestATaskThatMerelyRanOutOfRoundsKeepsItsWork(t *testing.T) {
+	t.Parallel()
 	agent, _, _, _ := newTestAgentInternal(t, enginetest.New(), ModeAgent)
 	agent.Effort = EffortLow
 
@@ -83,6 +86,7 @@ func TestATaskThatMerelyRanOutOfRoundsKeepsItsWork(t *testing.T) {
 }
 
 func TestEveryTaskFailingStillProducesAnAnswer(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"a"},{"title":"b"}]`},
 		enginetest.Step{StatusCode: http.StatusBadRequest, ErrorBody: `{"error":{"message":"no"}}`},
@@ -105,6 +109,7 @@ func TestEveryTaskFailingStillProducesAnAnswer(t *testing.T) {
 }
 
 func TestCancellationIsNotAFailureToReport(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "done"})
 	defer srv.Close()
 
@@ -127,6 +132,7 @@ func TestCancellationIsNotAFailureToReport(t *testing.T) {
 }
 
 func TestAFailedTaskIsNamedInTheTerminalAsWellAsTheAnswer(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: planOfThree},
 		enginetest.Step{Text: "ok"},
@@ -169,6 +175,7 @@ func lastRequestText(t *testing.T, srv *enginetest.Server) string {
 // owns a vendor process it leaks a child process per in-flight task, because
 // the deferred Close never runs.
 func TestACancelledRunLeavesNoSubagentGoroutineBehind(t *testing.T) {
+	t.Parallel()
 	// Responses held open, so every task is still in flight when the
 	// cancellation lands — the only state in which the leak exists.
 	held := enginetest.Step{Text: "slow", Delay: 400 * time.Millisecond}

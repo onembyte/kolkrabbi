@@ -17,6 +17,7 @@ import (
 // command that applies it, and what was set aside and why. Nothing is
 // applied. Today the message was the same sentence for every model.
 func TestAPausePrintsTheRecommendationBlock(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{StatusCode: http.StatusTooManyRequests, RetryAfter: "1800", ErrorBody: `{"error":{"message":"rate limited"}}`})
 	defer srv.Close()
 	var out bytes.Buffer
@@ -53,6 +54,7 @@ func TestAPausePrintsTheRecommendationBlock(t *testing.T) {
 // Without candidates the block still says what stopped and that kolk
 // resumes — and that nothing configured could continue it.
 func TestAPauseWithoutCandidatesSaysSo(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{StatusCode: http.StatusTooManyRequests, RetryAfter: "1800", ErrorBody: `{"error":{"message":"rate limited"}}`})
 	defer srv.Close()
 	var out bytes.Buffer
@@ -69,6 +71,7 @@ func TestAPauseWithoutCandidatesSaysSo(t *testing.T) {
 // The owner's order is a setting: with paid before subscriptions, the paid
 // equivalent leads the block.
 func TestTheRecommendationFollowsTheConfiguredOrder(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{StatusCode: http.StatusTooManyRequests, RetryAfter: "1800", ErrorBody: `{"error":{"message":"rate limited"}}`})
 	defer srv.Close()
 	var out bytes.Buffer

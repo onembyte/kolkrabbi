@@ -170,6 +170,7 @@ func (b *blockingObservedWorkBackend) StreamChatObserved(ctx context.Context, mo
 }
 
 func TestObservedProviderBoundariesAdvanceOnlyTheirOwningSubagent(t *testing.T) {
+	t.Parallel()
 	first := observedWorkBackend{events: []provider.ProgressEvent{
 		{Kind: provider.ProgressMessage, Detail: "first is thinking"},
 		{Kind: provider.ProgressToolStarted, ID: "provider_1", Name: "Read first", Detail: "first.txt"},
@@ -227,6 +228,7 @@ func TestObservedProviderBoundariesAdvanceOnlyTheirOwningSubagent(t *testing.T) 
 }
 
 func TestObservedProviderBoundariesAdvanceTheMainLedger(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	backend := observedWorkBackend{events: []provider.ProgressEvent{
 		{Kind: provider.ProgressMessage, Detail: "thinking"},
@@ -277,6 +279,7 @@ func TestObservedProviderBoundariesAdvanceTheMainLedger(t *testing.T) {
 }
 
 func TestObservedProviderRetryGetsOneWorkStepPerPhysicalAttempt(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	backend := &retryObservedWorkBackend{}
 	a := &Agent{Options: Options{
@@ -302,6 +305,7 @@ func TestObservedProviderRetryGetsOneWorkStepPerPhysicalAttempt(t *testing.T) {
 }
 
 func TestFailedSubagentEmitsOneTerminalWorkAndFinishedEvent(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{
 		Mode: ModeAgent, Out: io.Discard, Permission: PermissionFullAuto,
 		Root: t.TempDir(),
@@ -367,6 +371,7 @@ func TestFailedSubagentEmitsOneTerminalWorkAndFinishedEvent(t *testing.T) {
 }
 
 func TestCancelledAgentTurnEmitsOneTerminalWorkAndCancelledEvent(t *testing.T) {
+	t.Parallel()
 	backend := &blockingObservedWorkBackend{started: make(chan struct{})}
 	b := newTestBus(t)
 	a := New(Options{
@@ -418,6 +423,7 @@ func TestCancelledAgentTurnEmitsOneTerminalWorkAndCancelledEvent(t *testing.T) {
 }
 
 func TestProviderProgressStepScrubsControlsAndBoundsHostileDetail(t *testing.T) {
+	t.Parallel()
 	key := "ghp_abcdefghijklmnopqrstuvwxyz0123456789AB"
 	step := providerProgressStep(provider.ProgressEvent{
 		Kind:   provider.ProgressToolFinished,
@@ -437,6 +443,7 @@ func TestProviderProgressStepScrubsControlsAndBoundsHostileDetail(t *testing.T) 
 }
 
 func TestKolkToolRequestedDataScrubsSecretArgumentsBeforePublication(t *testing.T) {
+	t.Parallel()
 	key := "ghp_abcdefghijklmnopqrstuvwxyz0123456789AB"
 	data := kolkToolRequestedData(provider.ToolCall{
 		ID: "call_secret", Function: provider.FunctionCall{
@@ -449,6 +456,7 @@ func TestKolkToolRequestedDataScrubsSecretArgumentsBeforePublication(t *testing.
 }
 
 func TestSubagentToolWorkScrubsSecretArgumentsOutputAndStatus(t *testing.T) {
+	t.Parallel()
 	key := "ghp_abcdefghijklmnopqrstuvwxyz0123456789AB"
 	description := "inspect " + key + "\x1b[31m" + strings.Repeat(" detail", 40)
 	args, err := json.Marshal(map[string]string{
@@ -562,6 +570,7 @@ func TestSubagentToolOutputKeepsItsExistingBoundOutsideTheStatusRow(t *testing.T
 }
 
 func TestOrchestratedPlannerAndSynthesisUseTheObservedProviderSeam(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New()
 	defer srv.Close()
 	a, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -601,6 +610,7 @@ func TestOrchestratedPlannerAndSynthesisUseTheObservedProviderSeam(t *testing.T)
 }
 
 func TestSubagentLocalToolLifecycleIsCorrelatedOrderedAndVisible(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{ToolCalls: []provider.ToolCall{{
 			ID: "call_list",
@@ -668,6 +678,7 @@ func TestSubagentLocalToolLifecycleIsCorrelatedOrderedAndVisible(t *testing.T) {
 }
 
 func TestDirectAgentToolLifecycleIsMainOwnedAndVisible(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"list the project","kind":"research"}]`},
 		enginetest.Step{ToolCalls: []provider.ToolCall{{
@@ -730,6 +741,7 @@ func TestDirectAgentToolLifecycleIsMainOwnedAndVisible(t *testing.T) {
 }
 
 func TestSubagentDoomLoopSkipDoesNotPretendTheToolRan(t *testing.T) {
+	t.Parallel()
 	call := func(id string) enginetest.Step {
 		return enginetest.Step{ToolCalls: []provider.ToolCall{{
 			ID: id, Function: provider.FunctionCall{Name: "list_dir", Arguments: `{}`},
@@ -781,6 +793,7 @@ func TestSubagentDoomLoopSkipDoesNotPretendTheToolRan(t *testing.T) {
 }
 
 func TestSubagentToolErrorFinishesFalseAndNamesTheFailure(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{ToolCalls: []provider.ToolCall{{
 			ID: "call_missing", Function: provider.FunctionCall{Name: "read_file", Arguments: `{"path":"missing.txt"}`},
@@ -828,6 +841,7 @@ func TestSubagentToolErrorFinishesFalseAndNamesTheFailure(t *testing.T) {
 }
 
 func TestConcurrentSubagentToolLifecyclesKeepTheirExactOwner(t *testing.T) {
+	t.Parallel()
 	first := &localToolScriptBackend{call: provider.ToolCall{
 		// Provider-local call IDs need not be unique across concurrent child
 		// processes. The task and child coordinates, not the call ID alone,

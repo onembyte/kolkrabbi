@@ -41,6 +41,7 @@ func failedRecoveryHoldsJSON(t *testing.T, sess *reviewSession, run func() error
 // same boundary on the way out of the turn, whichever path failed: the copy
 // would look like the recovery point the user was just told is missing.
 func TestAFailedRecoveryWriteIsNeverFollowedByAJSONFlush(t *testing.T) {
+	t.Parallel()
 	disk := errors.New("recovery volume is full")
 	limit := provider.Limit{Kind: provider.LimitSubscriptionAllowance, Scope: provider.ScopeAccount, Model: "child", ResetAt: time.Now().Add(time.Hour)}
 	for _, c := range []struct {
@@ -116,6 +117,7 @@ func TestAFailedRecoveryWriteIsNeverFollowedByAJSONFlush(t *testing.T) {
 // The hold ends with the turn: the state stays in memory, and the next
 // ordinary save after the turn writes it, without any boundary's claim.
 func TestOrdinaryWritesResumeAfterTheTurnWhoseRecoveryFailed(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_hold_ends", "mock/model"),
 		fail: map[string]error{"error": errors.New("recovery volume is full")}}
 	agent := New(Options{Backend: partialFailureBackend{partial: "half", err: errors.New("malformed")},
@@ -168,6 +170,7 @@ func (b cancelAfterVendorFailureBackend) StreamChatObserved(_ context.Context, _
 // a failed native tool or a failed vendor tool the cancel lands on writes no
 // recovery point for work the user withdrew.
 func TestACancelOnAToolFailureWritesNoRecovery(t *testing.T) {
+	t.Parallel()
 	t.Run("a native tool error", func(t *testing.T) {
 		root := t.TempDir()
 		ctx, cancel := context.WithCancel(context.Background())

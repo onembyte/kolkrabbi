@@ -16,6 +16,7 @@ import (
 // took; a stop publishes once with "stop". A surface reading the bus learns
 // the same facts as the transcript, in a shape it can act on.
 func TestEveryLimitDecisionIsPublishedOnce(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	srv := enginetest.New(
 		enginetest.Step{StatusCode: http.StatusTooManyRequests, ErrorBody: `{"error":{"message":"rate limited"}}`},
@@ -48,6 +49,7 @@ func TestEveryLimitDecisionIsPublishedOnce(t *testing.T) {
 
 // A run that pauses on a limit that will lift says so once, and never twice.
 func TestAPauseOnALimitIsPublishedOnce(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	srv := enginetest.New(enginetest.Step{StatusCode: http.StatusPaymentRequired, ErrorBody: `{"error":{"message":"insufficient credits"}}`})
 	defer srv.Close()

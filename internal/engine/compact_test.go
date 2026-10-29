@@ -56,6 +56,7 @@ func assertWellFormed(t *testing.T, messages []provider.Message) {
 }
 
 func TestCompactDropsOldToolOutputFirst(t *testing.T) {
+	t.Parallel()
 	messages := longSession()
 	result, err := CompactMessages(messages, 2, 12_000, nil)
 	if err != nil {
@@ -76,6 +77,7 @@ func TestCompactDropsOldToolOutputFirst(t *testing.T) {
 }
 
 func TestCompactKeepsTheRecentTurnsVerbatim(t *testing.T) {
+	t.Parallel()
 	messages := longSession()
 	result, err := CompactMessages(messages, 2, 12_000, nil)
 	if err != nil {
@@ -90,6 +92,7 @@ func TestCompactKeepsTheRecentTurnsVerbatim(t *testing.T) {
 }
 
 func TestCompactAlwaysKeepsTheSystemPrompt(t *testing.T) {
+	t.Parallel()
 	result, err := CompactMessages(longSession(), 1, 10, func([]provider.Message) (string, error) {
 		return "summary", nil
 	})
@@ -102,6 +105,7 @@ func TestCompactAlwaysKeepsTheSystemPrompt(t *testing.T) {
 }
 
 func TestCompactCollapsesOldToolCallsWhenOutputIsNotEnough(t *testing.T) {
+	t.Parallel()
 	messages := longSession()
 	// Reachable only once the arguments go too, not by dropping output alone.
 	result, err := CompactMessages(messages, 1, 5_000, nil)
@@ -124,6 +128,7 @@ func TestCompactCollapsesOldToolCallsWhenOutputIsNotEnough(t *testing.T) {
 }
 
 func TestCompactStopsAsSoonAsItFits(t *testing.T) {
+	t.Parallel()
 	messages := longSession()
 	summarised := false
 	result, err := CompactMessages(messages, 2, 12_000, func([]provider.Message) (string, error) {
@@ -144,6 +149,7 @@ func TestCompactStopsAsSoonAsItFits(t *testing.T) {
 }
 
 func TestCompactReportsWhatItDid(t *testing.T) {
+	t.Parallel()
 	result, err := CompactMessages(longSession(), 2, 12_000, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -154,6 +160,7 @@ func TestCompactReportsWhatItDid(t *testing.T) {
 }
 
 func TestCompactLeavesAShortSessionAlone(t *testing.T) {
+	t.Parallel()
 	messages := []provider.Message{
 		{Role: "system", Content: "you are kolk"},
 		{Role: "user", Content: "hello"},
@@ -172,6 +179,7 @@ func TestCompactLeavesAShortSessionAlone(t *testing.T) {
 }
 
 func TestCompactFallsBackToASummaryAndKeepsItValid(t *testing.T) {
+	t.Parallel()
 	messages := longSession()
 	asked := 0
 	result, err := CompactMessages(messages, 1, 100, func(span []provider.Message) (string, error) {
@@ -201,6 +209,7 @@ func TestCompactFallsBackToASummaryAndKeepsItValid(t *testing.T) {
 }
 
 func TestCompactSurfacesASummarizerFailure(t *testing.T) {
+	t.Parallel()
 	_, err := CompactMessages(longSession(), 1, 100, func([]provider.Message) (string, error) {
 		return "", errors.New("provider refused")
 	})
@@ -230,6 +239,7 @@ func compactionAgent(t *testing.T, window, lastPromptTokens int) (*Agent, *engin
 }
 
 func TestCompactIfNeededLeavesAWindowWithRoomAlone(t *testing.T) {
+	t.Parallel()
 	agent, session, out := compactionAgent(t, 128_000, 1_000)
 	before := len(session.GetMessages())
 
@@ -244,6 +254,7 @@ func TestCompactIfNeededLeavesAWindowWithRoomAlone(t *testing.T) {
 }
 
 func TestCompactIfNeededShrinksAndSaysSo(t *testing.T) {
+	t.Parallel()
 	agent, session, out := compactionAgent(t, 20_000, 19_000)
 
 	agent.compactIfNeeded(context.Background())
@@ -259,6 +270,7 @@ func TestCompactIfNeededShrinksAndSaysSo(t *testing.T) {
 }
 
 func TestCompactIfNeededIsReversible(t *testing.T) {
+	t.Parallel()
 	agent, session, _ := compactionAgent(t, 20_000, 19_000)
 	before := session.GetMessages()
 
@@ -282,6 +294,7 @@ func TestCompactIfNeededIsReversible(t *testing.T) {
 }
 
 func TestCompactIfNeededNeverRunsWithoutAKnownWindow(t *testing.T) {
+	t.Parallel()
 	agent, session, out := compactionAgent(t, 0, 500_000)
 	before := estimateTokens(session.GetMessages())
 
@@ -296,6 +309,7 @@ func TestCompactIfNeededNeverRunsWithoutAKnownWindow(t *testing.T) {
 }
 
 func TestCompactionArchivesWhatItReplaced(t *testing.T) {
+	t.Parallel()
 	agent, _, out := compactionAgent(t, 20_000, 19_000)
 	var archived []provider.Message
 	agent.ArchiveCompaction = func(messages []provider.Message) (string, error) {
@@ -319,6 +333,7 @@ func TestCompactionArchivesWhatItReplaced(t *testing.T) {
 }
 
 func TestCompactionRetainsHistoryWhenItCannotArchive(t *testing.T) {
+	t.Parallel()
 	agent, session, out := compactionAgent(t, 20_000, 19_000)
 	agent.ArchiveCompaction = func([]provider.Message) (string, error) {
 		return "", errors.New("disk is full")

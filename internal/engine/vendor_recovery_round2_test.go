@@ -71,6 +71,7 @@ func (m *probeVendorMain) ResumesConversation() bool     { return true }
 // own provider). The continuation is sent to a conversation that never saw
 // the task's work.
 func TestRound2ChildContinuationNeverMovesToTheSessionBackend(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_probe_child_nil", "parent")}
 	root := t.TempDir()
 	session := &probeRecorder{}
@@ -106,6 +107,7 @@ func TestRound2ChildContinuationNeverMovesToTheSessionBackend(t *testing.T) {
 // P2b. The reopened child drives a different conversation from the saved
 // one. The engine checks this for the main session; does it for a child?
 func TestRound2ChildContinuationNeverMovesToAnotherHandle(t *testing.T) {
+	t.Parallel()
 	var other probeRecorder
 	var mu sync.Mutex
 	reopen := func(context.Context, string, string, string, SubagentCapabilities) (ChatBackend, error) {
@@ -130,6 +132,7 @@ func TestRound2ChildContinuationNeverMovesToAnotherHandle(t *testing.T) {
 // handle exist. v3: "a journal saved before these facts existed" is
 // refused, its work retained. The pending turn is instead sent again.
 func TestRound2LegacyPauseOnlyVendorSessionIsRefused(t *testing.T) {
+	t.Parallel()
 	sess := enginetest.NewFakeSession("s_probe_legacy_pause", "mock/model")
 	sess.SetProviderStateName("old-h")
 	sess.SetPaused(&continuity.Pause{Kind: string(provider.LimitSubscriptionAllowance), Scope: string(provider.ScopeAccount),

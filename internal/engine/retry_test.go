@@ -61,6 +61,7 @@ func newTestAgentInternal(t *testing.T, srv *enginetest.Server, mode string) (*A
 }
 
 func TestRateLimitRetriesIdenticalCodeRequestThenSucceeds(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{StatusCode: http.StatusTooManyRequests, ErrorBody: upstreamRateLimitBody},
 		enginetest.Step{Text: "continued successfully"},
@@ -94,6 +95,7 @@ func TestRateLimitRetriesIdenticalCodeRequestThenSucceeds(t *testing.T) {
 }
 
 func TestRateLimitRetryIsSharedByAgentPlanner(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{StatusCode: http.StatusTooManyRequests, ErrorBody: upstreamRateLimitBody},
 		enginetest.Step{Text: `["one task"]`},
@@ -112,6 +114,7 @@ func TestRateLimitRetryIsSharedByAgentPlanner(t *testing.T) {
 }
 
 func TestRateLimitRetryExhaustionIsBoundedAndActionable(t *testing.T) {
+	t.Parallel()
 	steps := make([]enginetest.Step, 4)
 	for i := range steps {
 		steps[i] = enginetest.Step{StatusCode: http.StatusTooManyRequests, ErrorBody: upstreamRateLimitBody}
@@ -136,6 +139,7 @@ func TestRateLimitRetryExhaustionIsBoundedAndActionable(t *testing.T) {
 }
 
 func TestRateLimitRetryAfterHonorsOnlyBoundedServerDelay(t *testing.T) {
+	t.Parallel()
 	t.Run("honor within cap", func(t *testing.T) {
 		srv := enginetest.New(
 			enginetest.Step{StatusCode: http.StatusTooManyRequests, RetryAfter: "3", ErrorBody: upstreamRateLimitBody},
@@ -182,6 +186,7 @@ func TestRateLimitRetryAfterHonorsOnlyBoundedServerDelay(t *testing.T) {
 }
 
 func TestRateLimitRetryWaitIsCancellable(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{StatusCode: http.StatusTooManyRequests, ErrorBody: upstreamRateLimitBody})
 	defer srv.Close()
 
@@ -199,6 +204,7 @@ func TestRateLimitRetryWaitIsCancellable(t *testing.T) {
 }
 
 func TestRateLimitDoesNotRetryOtherOrMidStreamErrors(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		step enginetest.Step

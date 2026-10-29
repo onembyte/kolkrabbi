@@ -15,6 +15,7 @@ import (
 // A cheaper rung that will not spawn must not lose the task. The work still
 // needs doing, and the model the user selected can always do it.
 func TestARungThatWillNotStartFallsBackToTheModelTheUserChose(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "done"})
 	defer srv.Close()
 	agent, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -47,6 +48,7 @@ func TestARungThatWillNotStartFallsBackToTheModelTheUserChose(t *testing.T) {
 // feature exists to prevent — even when the direction is "up to what you
 // already chose".
 func TestTheFallbackToTheCeilingIsAnnouncedNotSilent(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "done"})
 	defer srv.Close()
 	agent, out, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -72,6 +74,7 @@ func TestTheFallbackToTheCeilingIsAnnouncedNotSilent(t *testing.T) {
 // warning can race with scheduler milestones. Keep the warning with its child
 // report; the live route callback still announces the transition immediately.
 func TestParallelFallbackNoticeStaysInTheChildReport(t *testing.T) {
+	t.Parallel()
 	for _, live := range []bool{false, true} {
 		name := "transcript"
 		if live {
@@ -129,6 +132,7 @@ func TestParallelFallbackNoticeStaysInTheChildReport(t *testing.T) {
 }
 
 func TestFallbackUpdatesTheLiveSubagentRouteWhileItIsWorking(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "done"})
 	defer srv.Close()
 	agent, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -175,6 +179,7 @@ func TestFallbackUpdatesTheLiveSubagentRouteWhileItIsWorking(t *testing.T) {
 // The live callback is not the recovery contract. A reconnecting surface must
 // see the same route change and terminal model in the durable task ledger.
 func TestFallbackPreservesOneMonotonicDurableTaskLedger(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "done"})
 	defer srv.Close()
 	agent, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -235,6 +240,7 @@ func TestFallbackPreservesOneMonotonicDurableTaskLedger(t *testing.T) {
 // A ceiling that will not start either is a real failure. Climbing further is
 // not possible and retrying forever is not a plan.
 func TestASecondFailureOnTheCeilingFailsTheTask(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "unused"})
 	defer srv.Close()
 	agent, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -263,6 +269,7 @@ func TestASecondFailureOnTheCeilingFailsTheTask(t *testing.T) {
 // A task already ON the ceiling has nowhere to fall back to, so it must not
 // try the same model twice.
 func TestATaskAlreadyOnTheCeilingIsNotRetried(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "unused"})
 	defer srv.Close()
 	agent, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -286,6 +293,7 @@ func TestATaskAlreadyOnTheCeilingIsNotRetried(t *testing.T) {
 // decision is about the session, not about whichever task happened to arrive
 // first, and eight identical prompts is the failure people remember.
 func TestEightSubagentsHittingTheLimitAskOnce(t *testing.T) {
+	t.Parallel()
 	chooser := &countingChooser{answer: "Continue on openrouter/metered"}
 	agent := &Agent{Options: Options{
 		Model:               "claude-sonnet",

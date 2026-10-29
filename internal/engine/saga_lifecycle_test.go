@@ -41,6 +41,7 @@ func verifierOver(runner engine.CommandRunner, gates fixedGates) *engine.Chapter
 }
 
 func TestVerifyChapterCompletesAndResetsStrikes(t *testing.T) {
+	t.Parallel()
 	runner := &recordingRunner{
 		results: map[string]engine.CommandResult{
 			"git status --porcelain": {Output: " M main.go\n"},
@@ -70,6 +71,7 @@ func TestVerifyChapterCompletesAndResetsStrikes(t *testing.T) {
 }
 
 func TestVerifyChapterMarksFailureAndBlocksAtLimit(t *testing.T) {
+	t.Parallel()
 	runner := &recordingRunner{
 		results: map[string]engine.CommandResult{
 			"git status --porcelain": {Output: " M main.go\n"},
@@ -92,6 +94,7 @@ func TestVerifyChapterMarksFailureAndBlocksAtLimit(t *testing.T) {
 }
 
 func TestVerifyChapterRejectsInvalidChapter(t *testing.T) {
+	t.Parallel()
 	state := &engine.SagaState{
 		Chapters: []engine.Chapter{{Number: 1, Status: engine.StatusDone}},
 	}

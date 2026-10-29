@@ -72,6 +72,7 @@ func writeCall(id, path, value string) provider.ToolCall {
 }
 
 func TestNativeErrorRecoverySurvivesRestart(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	dir := t.TempDir()
 	sess := session.New(dir, "mock/model")
@@ -116,6 +117,7 @@ func TestNativeErrorRecoverySurvivesRestart(t *testing.T) {
 }
 
 func TestNativeResumeRunsOnlyUnansweredTools(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	first, second := filepath.Join(root, "first"), filepath.Join(root, "second")
 	if err := os.WriteFile(first, []byte("sentinel after completed work"), 0600); err != nil {
@@ -162,6 +164,7 @@ func TestNativeResumeRunsOnlyUnansweredTools(t *testing.T) {
 }
 
 func TestNativeCommittedReplyIsNotRegenerated(t *testing.T) {
+	t.Parallel()
 	for _, phase := range []string{"direct", "synthesis"} {
 		t.Run(phase, func(t *testing.T) {
 			root := resolvedTempDir(t)
@@ -204,6 +207,7 @@ func (s *failRetirementSession) Save() error {
 	return errors.New("retirement disk unavailable")
 }
 func TestNativeResumeRequiresDurableRetirement(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	run := nativeRun(t, root, "direct")
 	target := filepath.Join(root, "must-not-exist")
@@ -242,6 +246,7 @@ func TestNativeResumeRequiresDurableRetirement(t *testing.T) {
 }
 
 func TestNativeRecoveryClaimCanBeRetriedAfterUnstartedCancel(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	run := nativeRun(t, root, "direct")
 	_, sess := nativeFixture(t, run, []provider.Message{{Role: "user", Content: run.Input}})
@@ -265,6 +270,7 @@ func TestNativeRecoveryClaimCanBeRetriedAfterUnstartedCancel(t *testing.T) {
 }
 
 func TestNativeTaskRecoveryKeepsSettledResults(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	run := nativeRun(t, root, "tasks")
 	run.Mode = engine.ModeAgent
@@ -340,6 +346,7 @@ func (s *liveRetirementSession) Save() error {
 	return s.Session.Save()
 }
 func TestNativeLiveRecoveryRetiresBeforeTheNextTool(t *testing.T) {
+	t.Parallel()
 	for _, fail := range []bool{false, true} {
 		t.Run(map[bool]string{false: "saved", true: "failed"}[fail], func(t *testing.T) {
 			root := resolvedTempDir(t)
@@ -395,6 +402,7 @@ func TestNativeLiveRecoveryRetiresBeforeTheNextTool(t *testing.T) {
 }
 
 func TestNativeHardExitAndUnknownBoundaryRefuseWithoutWork(t *testing.T) {
+	t.Parallel()
 	for _, reason := range []string{"", "invented"} {
 		t.Run("reason="+reason, func(t *testing.T) {
 			root := resolvedTempDir(t)
@@ -424,6 +432,7 @@ func (b *nativeVendorFailure) StreamChat(context.Context, string, []provider.Mes
 	return provider.Message{}, provider.Meta{}, errors.New("vendor failed before its handle arrived")
 }
 func TestNativeRecoveryDoesNotReplayAVendorWithNoHandle(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	dir := t.TempDir()
 	sess := session.New(dir, "mock/model")
@@ -457,6 +466,7 @@ func TestNativeRecoveryDoesNotReplayAVendorWithNoHandle(t *testing.T) {
 }
 
 func TestNativeDiscardDoesNotExecuteOldPendingCalls(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	target := filepath.Join(root, "abandoned")
 	run := nativeRun(t, root, "direct")
@@ -487,6 +497,7 @@ func (s *failedNativeRecovery) SaveRecovery(string) error {
 	return errors.New("snapshot volume unavailable")
 }
 func TestNativeFailedSnapshotCannotGainRecoveryProvenance(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	dir := t.TempDir()
 	sess := &failedNativeRecovery{Session: session.New(dir, "mock/model")}
@@ -519,6 +530,7 @@ func TestNativeFailedSnapshotCannotGainRecoveryProvenance(t *testing.T) {
 }
 
 func TestNativeRecoveryCannotSwitchToAnOwnedBackend(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	run := nativeRun(t, root, "direct")
 	_, sess := nativeFixture(t, run, []provider.Message{{Role: "user", Content: run.Input}})
@@ -536,6 +548,7 @@ func TestNativeRecoveryCannotSwitchToAnOwnedBackend(t *testing.T) {
 }
 
 func TestNativeLiveChildRecoveryRetiresBeforeAdmission(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	dir := t.TempDir()
 	sess := session.New(dir, "mock/model")

@@ -828,6 +828,23 @@ Two make checks prove causality: budget change alone exit 0 (in-suite min 8.9 ms
 pool back in exit 0 (in-suite min 9.3 ms, diagnostic p50s 5.1/21.9). Remaining: engine,
 checkpoint, keystore, arch — one per firing, then the O4 gate.
 
+**O10.2 part 7 done 2026-10-28: engine converted — the biggest pool yet, green on every gate.** 689 of
+695 tests parallel (six t.Chdir serial, self-protecting; TestMain is a re-exec dispatcher the
+classifier excludes by signature — its child never runs tests). Hazard set from the 22 production
+globals plus the four static test-file vars, with a generalized target-path write pattern
+(G, G[i], G[i].f, G.f, nested chains). Two classifier fixes earned before trusting it: string
+literals now stripped before comments (a t.Fatalf message "CanonicalEfforts = %v" was a
+false-positive write match; the order fix also removes the //-in-string false-clean risk), and
+the diff-match captures names into lexicals ($1 does not survive a groupless match).
+Order-independence proven first (untouched -shuffle=on 7.470 s; plain baseline 7.602 s — the
+audit's 11.8 s was cold). 689 inserts across 133 files diff-matched 1:1; GOOS=linux vet green.
+Converted: plain 7.602 → 2.746 s (the wall was spawn-bound, not CPU-bound);
+-race -shuffle=on -count=2 green 5.839 s first run. Full make check exit 0: 5,283 tests, zero
+errors, and the budget floor held at in-suite min 11.6 ms under the largest pool yet (p50s
+5.5/21.0 carrying the load) — after 8.9 and 9.3 ms under smaller pools, the floor's stability
+across three pool sizes is the design's proof. Remaining: checkpoint, keystore, arch — one per
+firing, then the O4 gate.
+
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.
 

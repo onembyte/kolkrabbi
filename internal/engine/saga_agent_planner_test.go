@@ -9,6 +9,7 @@ import (
 )
 
 func TestThePlannerAsksForOneChapterAndGetsATitle(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "  audit the database package  \n"})
 	defer srv.Close()
 
@@ -31,6 +32,7 @@ func TestThePlannerAsksForOneChapterAndGetsATitle(t *testing.T) {
 }
 
 func TestThePlannerIsToldWhatIsAlreadyDone(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "next thing"})
 	defer srv.Close()
 
@@ -57,6 +59,7 @@ func TestThePlannerIsToldWhatIsAlreadyDone(t *testing.T) {
 }
 
 func TestAPlannerSayingDoneEndsTheSaga(t *testing.T) {
+	t.Parallel()
 	for _, reply := range []string{"DONE", "done", "  Done  "} {
 		srv := enginetest.New(enginetest.Step{Text: reply})
 		agent, _, _, _ := newTestAgentInternal(t, srv, ModeCode)
@@ -75,6 +78,7 @@ func TestAPlannerSayingDoneEndsTheSaga(t *testing.T) {
 }
 
 func TestAChapterTitleIsCutDownToOneLine(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "swap the driver\nthen run the tests\nand tidy up"})
 	defer srv.Close()
 
@@ -95,6 +99,7 @@ func TestAChapterTitleIsCutDownToOneLine(t *testing.T) {
 }
 
 func TestAPlannerWithNoAgentFails(t *testing.T) {
+	t.Parallel()
 	if _, err := (AgentPlanner{}).Next(context.Background(), "g", nil); err == nil {
 		t.Fatal("a planner with no agent reported success")
 	}

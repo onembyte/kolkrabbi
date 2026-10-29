@@ -19,6 +19,7 @@ func (b *effortCapturingBackend) StreamChat(ctx context.Context, _ string, _ []p
 // A turn carries the session's effort to the backend in its context, so a
 // keyed vendor client can project it onto the vendor's word (V34.4c.1b).
 func TestATurnCarriesTheSessionEffortToTheBackend(t *testing.T) {
+	t.Parallel()
 	backend := &effortCapturingBackend{}
 	a := New(Options{Backend: backend, Mode: ModeChat, Model: "vendor/x", Effort: EffortMax,
 		Permission: PermissionFullAuto, Out: io.Discard, Sess: enginetest.NewFakeSession("s", "vendor/x")})

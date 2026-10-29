@@ -17,6 +17,7 @@ import (
 // handed the same handle string. The engine records the vendor but never
 // compares it; only the handle string is compared.
 func TestRound2TheSavedConversationStaysWithItsVendor(t *testing.T) {
+	t.Parallel()
 	for _, boundary := range []string{"pause", "error"} {
 		t.Run(boundary, func(t *testing.T) {
 			sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_probe_vendor_identity", "mock/model")}

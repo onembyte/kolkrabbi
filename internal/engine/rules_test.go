@@ -17,6 +17,7 @@ func mustRules(t *testing.T, lines ...string) Rules {
 }
 
 func TestARuleCanAllowWhatTheTierWouldAskAbout(t *testing.T) {
+	t.Parallel()
 	rules := mustRules(t, "allow bash(git *)")
 
 	// The point of a rule is to answer a question once instead of every time.
@@ -31,6 +32,7 @@ func TestARuleCanAllowWhatTheTierWouldAskAbout(t *testing.T) {
 }
 
 func TestARuleCanDenyWhatTheTierWouldAllow(t *testing.T) {
+	t.Parallel()
 	rules := mustRules(t, "deny write(*/migrations/*)")
 
 	verdict, reason := PermissionFullAuto.judgeWith(rules, tools.Request{
@@ -45,6 +47,7 @@ func TestARuleCanDenyWhatTheTierWouldAllow(t *testing.T) {
 }
 
 func TestTheLastMatchingRuleWins(t *testing.T) {
+	t.Parallel()
 	// Reading top to bottom, later lines refine earlier ones, which is how
 	// every allow/deny list people already know behaves.
 	rules := mustRules(t,
@@ -65,6 +68,7 @@ func TestTheLastMatchingRuleWins(t *testing.T) {
 }
 
 func TestNoRuleCanBreachTheFloor(t *testing.T) {
+	t.Parallel()
 	// A rule is a preference. The floor is not.
 	rules := mustRules(t, "allow read(*)", "allow bash(*)")
 
@@ -79,6 +83,7 @@ func TestNoRuleCanBreachTheFloor(t *testing.T) {
 }
 
 func TestRulesCoverToolFamiliesNotJustExactNames(t *testing.T) {
+	t.Parallel()
 	rules := mustRules(t, "deny write(*)", "allow read(*)")
 
 	for _, tool := range []string{"write_file", "edit_file"} {
@@ -94,6 +99,7 @@ func TestRulesCoverToolFamiliesNotJustExactNames(t *testing.T) {
 }
 
 func TestAskIsAValidRuleDecision(t *testing.T) {
+	t.Parallel()
 	rules := mustRules(t, "ask write(*)")
 
 	// Narrowing a permissive tier for one thing is as useful as widening it.
@@ -103,6 +109,7 @@ func TestAskIsAValidRuleDecision(t *testing.T) {
 }
 
 func TestBadRulesAreRejectedWithTheLineThatFailed(t *testing.T) {
+	t.Parallel()
 	for _, line := range []string{
 		"maybe bash(*)",
 		"allow",
@@ -121,6 +128,7 @@ func TestBadRulesAreRejectedWithTheLineThatFailed(t *testing.T) {
 }
 
 func TestCommentsAndBlankLinesAreIgnored(t *testing.T) {
+	t.Parallel()
 	rules := mustRules(t, "# tests are safe", "", "   ", "allow bash(go test *)")
 	if len(rules) != 1 {
 		t.Fatalf("parsed %d rules, want 1", len(rules))

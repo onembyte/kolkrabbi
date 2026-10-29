@@ -69,6 +69,7 @@ type fixedDetector []QualityGate
 func (d fixedDetector) Detect(string) []QualityGate { return []QualityGate(d) }
 
 func TestAFailedGateGetsOneRepairTurn(t *testing.T) {
+	t.Parallel()
 	gates := &gateScript{failFirst: 1}
 	repairer := &repairSpy{}
 	ckpt := &recordingCheckpointer{}
@@ -93,6 +94,7 @@ func TestAFailedGateGetsOneRepairTurn(t *testing.T) {
 }
 
 func TestTheRepairTurnIsToldWhatFailed(t *testing.T) {
+	t.Parallel()
 	repairer := &repairSpy{}
 	verifierWith(&gateScript{failFirst: 1}, repairer, &recordingCheckpointer{}).
 		Verify(context.Background(), "/repo", Chapter{Number: 1, Title: "c"})
@@ -104,6 +106,7 @@ func TestTheRepairTurnIsToldWhatFailed(t *testing.T) {
 }
 
 func TestOnlyOneRepairTurn(t *testing.T) {
+	t.Parallel()
 	gates := &gateScript{failFirst: 99} // never passes
 	repairer := &repairSpy{}
 	ckpt := &recordingCheckpointer{}
@@ -124,6 +127,7 @@ func TestOnlyOneRepairTurn(t *testing.T) {
 }
 
 func TestARepairThatItselfFailsStillRollsBack(t *testing.T) {
+	t.Parallel()
 	repairer := &repairSpy{err: errors.New("the model gave up")}
 	ckpt := &recordingCheckpointer{}
 
@@ -140,6 +144,7 @@ func TestARepairThatItselfFailsStillRollsBack(t *testing.T) {
 }
 
 func TestWithNoRepairerTheOldBehaviourHolds(t *testing.T) {
+	t.Parallel()
 	gates := &gateScript{failFirst: 99}
 	ckpt := &recordingCheckpointer{}
 
@@ -156,6 +161,7 @@ func TestWithNoRepairerTheOldBehaviourHolds(t *testing.T) {
 }
 
 func TestAPassingChapterIsNeverRepaired(t *testing.T) {
+	t.Parallel()
 	repairer := &repairSpy{}
 	ckpt := &recordingCheckpointer{}
 

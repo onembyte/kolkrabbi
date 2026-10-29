@@ -15,6 +15,7 @@ import (
 // cross the ceiling: the run may exceed it by at most one call, as a
 // sequential run always could, never by a whole wave.
 func TestInFlightCallsCannotCrossTheRunBudgetTogether(t *testing.T) {
+	t.Parallel()
 	const perCall, ceiling = 0.60, 1.00
 	held := enginetest.Step{Text: "done", Cost: perCall, Delay: 60 * time.Millisecond}
 	srv := enginetest.New(held, held, held, held)
@@ -49,6 +50,7 @@ func TestInFlightCallsCannotCrossTheRunBudgetTogether(t *testing.T) {
 // Reservation must not become serialization: once the first call has shown
 // what a call costs, cheap tasks under a generous ceiling still overlap.
 func TestCalibratedCheapTasksStillRunConcurrently(t *testing.T) {
+	t.Parallel()
 	cheap := enginetest.Step{Text: "done", Cost: 0.001, Delay: 60 * time.Millisecond}
 	srv := enginetest.New(cheap, cheap, cheap, cheap)
 	defer srv.Close()

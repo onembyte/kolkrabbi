@@ -55,6 +55,7 @@ func (w *round5GateWriter) Write(p []byte) (int, error) {
 // turnMu). Whichever runs second finds the run done and sends the original
 // request again as a fresh request.
 func TestRound5ClaimReleaseCannotDropAPendingDelivery(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_r5_claim", "mock/model")}
 	limit := vendorLimitError{provider.Limit{Kind: provider.LimitSubscriptionAllowance, Scope: provider.ScopeAccount, Connector: "claude",
 		ResetAt: time.Now().Add(time.Hour), Message: "plan limit", Source: "vendor-frame"}}

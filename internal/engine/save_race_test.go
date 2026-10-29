@@ -83,6 +83,7 @@ func (s *countingSession) counts() (int, int) {
 // with no isolator, every orchestrated task shares the session's root and so
 // shares the pre-write hook. Under -race this fails on any unguarded field.
 func TestTheDirtyFlagSurvivesConcurrentMarkersAndFlushers(t *testing.T) {
+	t.Parallel()
 	sess := &countingSession{}
 	agent := &Agent{Options: Options{Out: &strings.Builder{}, Sess: sess}}
 
@@ -127,6 +128,7 @@ func TestTheDirtyFlagSurvivesConcurrentMarkersAndFlushers(t *testing.T) {
 // A flush with nothing pending writes nothing, which is what lets RunTurn defer
 // one and a nested RunTurn cost one write rather than two.
 func TestFlushingATwiceCleanSessionWritesOnce(t *testing.T) {
+	t.Parallel()
 	sess := &countingSession{}
 	agent := &Agent{Options: Options{Out: &strings.Builder{}, Sess: sess}}
 
@@ -143,6 +145,7 @@ func TestFlushingATwiceCleanSessionWritesOnce(t *testing.T) {
 // markDirty is the half of the pair that must never touch the disk: it is
 // called once per streamed message, which is the whole point of O3.
 func TestMarkDirtyWritesNothing(t *testing.T) {
+	t.Parallel()
 	sess := &countingSession{}
 	agent := &Agent{Options: Options{Out: &strings.Builder{}, Sess: sess}}
 
@@ -158,6 +161,7 @@ func TestMarkDirtyWritesNothing(t *testing.T) {
 // The interval save is the only one allowed to skip the directory fsync, and
 // only when the round left the working tree alone.
 func TestTheIntervalSaveIsInterimAndTheFileWriteRoundIsNot(t *testing.T) {
+	t.Parallel()
 	sess := &countingSession{}
 	agent := &Agent{Options: Options{Out: &strings.Builder{}, Sess: sess}}
 
@@ -182,6 +186,7 @@ func TestTheIntervalSaveIsInterimAndTheFileWriteRoundIsNot(t *testing.T) {
 // goroutines at the same moment. Before O3 nothing concurrent reached it; the
 // pre-write hook does, and with no isolator every orchestrated task shares it.
 func TestTheFailedSaveWarningIsPrintedOnceUnderConcurrency(t *testing.T) {
+	t.Parallel()
 	var out lockedBuilder
 	agent := &Agent{Options: Options{Out: &out, Sess: &failingCountingSession{}}}
 

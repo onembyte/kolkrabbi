@@ -12,6 +12,7 @@ func messagesOf(chars int) []provider.Message {
 }
 
 func TestMeasureContextPrefersTheProvidersOwnCount(t *testing.T) {
+	t.Parallel()
 	// The provider reports what it actually read. An estimate that disagrees
 	// with a measurement is just a worse measurement.
 	usage := MeasureContext(128_000, 12_345, messagesOf(4_000))
@@ -21,6 +22,7 @@ func TestMeasureContextPrefersTheProvidersOwnCount(t *testing.T) {
 }
 
 func TestMeasureContextEstimatesOnlyBeforeAnyTurn(t *testing.T) {
+	t.Parallel()
 	usage := MeasureContext(128_000, 0, messagesOf(4_000))
 	if usage.Measured {
 		t.Fatal("an estimate must never claim to be a measurement")
@@ -32,6 +34,7 @@ func TestMeasureContextEstimatesOnlyBeforeAnyTurn(t *testing.T) {
 }
 
 func TestMeasureContextWithNoKnownWindowNeverCompacts(t *testing.T) {
+	t.Parallel()
 	usage := MeasureContext(0, 500_000, messagesOf(10))
 	if usage.Window != 0 {
 		t.Fatalf("window = %d, want unknown", usage.Window)
@@ -47,6 +50,7 @@ func TestMeasureContextWithNoKnownWindowNeverCompacts(t *testing.T) {
 }
 
 func TestShouldCompactAtThreeQuartersOfTheWindow(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		used int
 		want bool
@@ -64,6 +68,7 @@ func TestShouldCompactAtThreeQuartersOfTheWindow(t *testing.T) {
 }
 
 func TestContextUsageLabelIsEmptyWithoutAWindow(t *testing.T) {
+	t.Parallel()
 	if label := MeasureContext(0, 100, nil).Label(); label != "" {
 		t.Fatalf("label = %q, want nothing claimed", label)
 	}
@@ -74,6 +79,7 @@ func TestContextUsageLabelIsEmptyWithoutAWindow(t *testing.T) {
 }
 
 func TestContextUsageNeverExceedsTheWindowInItsFraction(t *testing.T) {
+	t.Parallel()
 	// A provider may report more than the catalog's window if the catalog is
 	// stale. Reporting 140% would look like a bug in Kolkrabbi.
 	usage := MeasureContext(1_000, 1_400, nil)
@@ -86,6 +92,7 @@ func TestContextUsageNeverExceedsTheWindowInItsFraction(t *testing.T) {
 }
 
 func TestFooterShowsHowFullTheWindowIs(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Mode: ModeCode, ContextWindow: 128_000}}
 
@@ -97,6 +104,7 @@ func TestFooterShowsHowFullTheWindowIs(t *testing.T) {
 }
 
 func TestFooterSaysNothingAboutAnUnknownWindow(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Mode: ModeCode}}
 

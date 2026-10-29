@@ -20,6 +20,7 @@ func (w *recoveryNoticeWriter) RecoveryWarning(message string) {
 }
 
 func TestRecoverySaveFailuresReachEverySurface(t *testing.T) {
+	t.Parallel()
 	for _, reason := range []string{"pause", "limit", "error", "resume"} {
 		t.Run(reason, func(t *testing.T) {
 			out := &recoveryNoticeWriter{}
@@ -62,6 +63,7 @@ func TestRecoverySaveFailuresReachEverySurface(t *testing.T) {
 	}
 }
 func TestMissingRecoveryStorageStillNotifies(t *testing.T) {
+	t.Parallel()
 	out := &recoveryNoticeWriter{}
 	b := newTestBus(t)
 	a := New(Options{Out: out, Bus: b})
@@ -75,6 +77,7 @@ func TestMissingRecoveryStorageStillNotifies(t *testing.T) {
 }
 
 func TestDurableRecoveryMirrorFailureIsStillVisible(t *testing.T) {
+	t.Parallel()
 	out := &recoveryNoticeWriter{}
 	b := newTestBus(t)
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("mirror", "model"), fail: map[string]error{"pause": durableMirrorError{}}}

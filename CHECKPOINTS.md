@@ -441,6 +441,27 @@ the shared full gate is GREEN.
   No push, published tags untouched; verification was the author's
   own run — no second agent active.
 
+- O10.2 part 7 (2026-10-28): engine's process-safe tests run
+  parallel — 689 of 695 (the six serial are all t.Chdir,
+  self-protecting; TestMain is a re-exec dispatcher whose child never
+  runs tests, excluded by signature). The hazard set came from the
+  22 production globals plus the four test-file top-level vars, with
+  a generalized target-path write pattern (G, G[i], G[i].f, G.f,
+  nested chains) — and the sweep earned two classifier fixes before
+  it was trusted: string literals are now stripped before comments
+  (a t.Fatalf message "CanonicalEfforts = %v" was a false-positive
+  write match), and the diff-match captures names into lexicals ($1
+  does not survive a following groupless match). Baselines on the
+  untouched tree: plain 7.602 s, -shuffle=on green 7.470 s (the
+  audit's 11.8 s was cold). 689 inserts across 133 files
+  diff-matched 1:1; GOOS=linux vet green. Converted: plain 7.602 →
+  2.746 s; -race -shuffle=on -count=2 green 5.839 s. Full make check
+  exit 0: 5,283 tests, floor 4,662, plan 110, workflow pins 57, zero
+  errors — and the in-suite budget floor held at 11.6 ms under the
+  largest pool yet (p50s 5.5/21.0 carrying the load), after 8.9 and
+  9.3 ms under the smaller pools. No push, published tags untouched;
+  verification was the author's own run — no second agent active.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

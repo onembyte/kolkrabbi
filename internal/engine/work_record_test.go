@@ -15,6 +15,7 @@ import (
 )
 
 func TestWorkLogReportsCompletedChangesAndRealCommandFailure(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("before\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -50,6 +51,7 @@ func TestWorkLogReportsCompletedChangesAndRealCommandFailure(t *testing.T) {
 }
 
 func TestWorkLogCorrelatesConcurrentProviderToolsPerAgent(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var records []WorkRecord
 	a := &Agent{Options: Options{WorkLog: func(r WorkRecord) { mu.Lock(); defer mu.Unlock(); records = append(records, r) }}}
@@ -81,6 +83,7 @@ func TestWorkLogCorrelatesConcurrentProviderToolsPerAgent(t *testing.T) {
 }
 
 func TestWorkLogPreservesWarningsAndUnfinishedProviderTools(t *testing.T) {
+	t.Parallel()
 	var records []WorkRecord
 	a := &Agent{Options: Options{Model: "mock/model", WorkLog: func(r WorkRecord) { records = append(records, r) },
 		Backend: observedWorkBackend{events: []provider.ProgressEvent{

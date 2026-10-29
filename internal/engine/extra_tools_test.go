@@ -32,6 +32,7 @@ func (f *fakeExtra) Execute(_ context.Context, name, args string) (string, bool,
 // it, and a namespaced call is routed to it through the same permission
 // rules as every other tool — `deny mcp(github__*)` stops it before it runs.
 func TestExtraToolsJoinOutsideChatAndAnswerToRules(t *testing.T) {
+	t.Parallel()
 	extra := &fakeExtra{}
 	a := New(Options{Mode: ModeCode, Model: "m", ExtraTools: extra, Permission: PermissionFullAuto, Out: io.Discard, Sess: enginetest.NewFakeSession("s", "m")})
 	names := func(defs []provider.Tool) string {

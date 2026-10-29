@@ -21,6 +21,7 @@ func (b *closableBackend) Close() error {
 }
 
 func TestAgentCloseClosesBackend(t *testing.T) {
+	t.Parallel()
 	backend := &closableBackend{}
 	agent := &Agent{Options: Options{Backend: backend}}
 	if err := agent.Close(); err != nil {

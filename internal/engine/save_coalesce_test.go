@@ -86,6 +86,7 @@ func coalescingAgent(t *testing.T, backend engine.ChatBackend, root string, opts
 // tool round — each with a file fsync and a directory fsync. The target is ten
 // writes or fewer for the same turn.
 func TestAFiftyRoundTurnWritesTheSessionAtMostTenTimes(t *testing.T) {
+	t.Parallel()
 	backend, root := readingRounds(t, 50)
 	agent, sess, _ := coalescingAgent(t, backend, root, nil)
 
@@ -113,6 +114,7 @@ func TestAFiftyRoundTurnWritesTheSessionAtMostTenTimes(t *testing.T) {
 // The last message of a turn must be on disk when the turn returns, whatever
 // the interval said a moment earlier.
 func TestTheTurnBoundaryFlushesWhatTheLoopCoalesced(t *testing.T) {
+	t.Parallel()
 	backend, root := readingRounds(t, 3)
 	agent, sess, _ := coalescingAgent(t, backend, root, nil)
 
@@ -132,6 +134,7 @@ func TestTheTurnBoundaryFlushesWhatTheLoopCoalesced(t *testing.T) {
 // The rollback switch named in the plan: a non-positive interval restores
 // save-on-every-call, so a session that cannot afford to coalesce need not.
 func TestANonPositiveSaveIntervalWritesOnEveryCall(t *testing.T) {
+	t.Parallel()
 	backend, root := readingRounds(t, 10)
 	agent, sess, _ := coalescingAgent(t, backend, root, func(o *engine.Options) {
 		o.SaveInterval = -1
@@ -156,6 +159,7 @@ func TestANonPositiveSaveIntervalWritesOnEveryCall(t *testing.T) {
 // written before the tool touches the tree, and again after the result, so it
 // is never staler than the files it describes.
 func TestARoundThatWritesAFileSavesDurablyTwice(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	target := filepath.Join(root, "made.txt")
 	backend := &scriptedBackend{steps: []provider.Message{
@@ -207,6 +211,7 @@ func (d *watchingDecider) Confirm(context.Context, engine.Confirmation) bool {
 // longest pause in a turn, and a transcript that is only in memory while a
 // human thinks is a transcript a closed laptop takes with it.
 func TestThePromptIsAskedOnlyAfterTheTranscriptIsOnDisk(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	backend := &scriptedBackend{steps: []provider.Message{
 		{Role: "assistant", Content: "Running it.", ToolCalls: []provider.ToolCall{{

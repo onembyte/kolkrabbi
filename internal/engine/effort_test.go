@@ -14,6 +14,7 @@ import (
 )
 
 func TestNormalizeEffort(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		input     string
 		want      string
@@ -76,6 +77,7 @@ func TestNormalizeEffort(t *testing.T) {
 }
 
 func TestAgentSetEffort(t *testing.T) {
+	t.Parallel()
 	ag := engine.New(engine.Options{
 		Model: "mock/base",
 	})
@@ -116,6 +118,7 @@ func TestAgentSetEffort(t *testing.T) {
 }
 
 func TestAgentModelForEffortResolution(t *testing.T) {
+	t.Parallel()
 	ag := engine.New(engine.Options{
 		Model: "mock/base",
 		Tiers: map[string]string{
@@ -148,6 +151,7 @@ func TestAgentModelForEffortResolution(t *testing.T) {
 }
 
 func TestMaxRoundsFor(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		mode   string
 		effort string
@@ -177,6 +181,7 @@ func TestMaxRoundsFor(t *testing.T) {
 }
 
 func TestTimeoutForEffort(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		effort string
 		want   time.Duration
@@ -198,6 +203,7 @@ func TestTimeoutForEffort(t *testing.T) {
 }
 
 func TestTurnExceedsMaxToolRounds(t *testing.T) {
+	t.Parallel()
 	// EffortLow allows 4 tool rounds in code mode.
 	// We simulate 5 consecutive rounds of tool calls to trigger the limit.
 	//
@@ -241,6 +247,7 @@ func TestTurnExceedsMaxToolRounds(t *testing.T) {
 // effort in code mode would otherwise run fifty rounds and be paid for every
 // one of them; it now stops on the third.
 func TestADoomLoopStopsLongBeforeTheRoundCeiling(t *testing.T) {
+	t.Parallel()
 	var steps []enginetest.Step
 	for i := 0; i < 12; i++ {
 		steps = append(steps, enginetest.Step{

@@ -12,6 +12,7 @@ import (
 // P6 (control for mutant X14). A task held because its saved conversation
 // cannot open keeps its own tree: nothing is landed or released.
 func TestRound2AHeldContinuationKeepsItsTree(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_probe_held_tree", "parent")}
 	iso := &fakeIsolator{}
 	root := t.TempDir()

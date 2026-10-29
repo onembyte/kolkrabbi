@@ -10,6 +10,7 @@ import (
 )
 
 func TestSaveSagaArtifactUsesRepositorySAGAPathAndMode(t *testing.T) {
+	t.Parallel()
 	var gotPath string
 	var gotData []byte
 	var gotMode os.FileMode
@@ -30,6 +31,7 @@ func TestSaveSagaArtifactUsesRepositorySAGAPathAndMode(t *testing.T) {
 }
 
 func TestSaveSagaArtifactWithAtomicWriter(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := engine.SaveSagaArtifact(dir, &engine.SagaState{Goal: "durable"}, atomicfile.Write); err != nil {
 		t.Fatalf("SaveSagaArtifact() error = %v", err)
@@ -44,6 +46,7 @@ func TestSaveSagaArtifactWithAtomicWriter(t *testing.T) {
 }
 
 func TestSaveSagaArtifactSurfacesWriterFailure(t *testing.T) {
+	t.Parallel()
 	want := os.ErrPermission
 	err := engine.SaveSagaArtifact("/repo", &engine.SagaState{},
 		func(string, []byte, os.FileMode) error { return want })

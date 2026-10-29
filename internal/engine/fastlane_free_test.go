@@ -17,6 +17,7 @@ const aFreeModel = "meta-llama/llama-3.3-70b-instruct:free"
 // Somebody who chose a strong model for their real work should not pay it to
 // name a session.
 func TestAFreeModelWinsTheFastLaneEvenWhenTheSessionModelIsPaid(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{
 		Model:      "anthropic/claude-sonnet-4",
 		FreeModels: []string{aFreeModel},
@@ -29,6 +30,7 @@ func TestAFreeModelWinsTheFastLaneEvenWhenTheSessionModelIsPaid(t *testing.T) {
 // Unchanged: with no free model discovered there is nothing to prefer, and the
 // low-cost default is still the right answer.
 func TestThePaidDefaultRemainsWhenNoFreeModelExists(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{Model: "anthropic/claude-sonnet-4"}}
 	if got := a.FastLaneModel(); got != defaultPaidFastLaneModel {
 		t.Errorf("fast lane chose %q with no free model available, want the low-cost default", got)
@@ -38,6 +40,7 @@ func TestThePaidDefaultRemainsWhenNoFreeModelExists(t *testing.T) {
 // A free session keeps using its own model rather than a different free one:
 // switching for no reason costs the prompt cache.
 func TestAFreeSessionKeepsItsOwnModel(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{Model: aFreeModel, FreeModels: []string{"other/free:free"}}}
 	if got := a.FastLaneModel(); got != aFreeModel {
 		t.Errorf("fast lane switched away from the session's own free model to %q", got)
@@ -47,6 +50,7 @@ func TestAFreeSessionKeepsItsOwnModel(t *testing.T) {
 // slot.fast is the override, and it beats everything: somebody who disagrees
 // with all of this says so once and is obeyed.
 func TestTheFastSlotOverridesTheFreePreference(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{
 		Model:      "anthropic/claude-sonnet-4",
 		FreeModels: []string{aFreeModel},
@@ -61,6 +65,7 @@ func TestTheFastSlotOverridesTheFreePreference(t *testing.T) {
 // than through the turn's rotation — so preferring free without a net would
 // trade money for a session title that sometimes fails.
 func TestAFastLaneCallFallsBackWhenTheFreeModelRefuses(t *testing.T) {
+	t.Parallel()
 	var tried []string
 	a := &Agent{Options: Options{
 		Model:      "anthropic/claude-sonnet-4",
@@ -89,6 +94,7 @@ func TestAFastLaneCallFallsBackWhenTheFreeModelRefuses(t *testing.T) {
 // One retry, not a loop: if the paid default fails too, the caller hears about
 // it rather than the session stalling.
 func TestAFastLaneCallGivesUpAfterOneFallback(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	a := &Agent{Options: Options{
 		Model:      "anthropic/claude-sonnet-4",

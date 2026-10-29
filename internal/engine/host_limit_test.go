@@ -48,6 +48,7 @@ func hostAgent(backend *hostLimitBackend, waits *int) *Agent {
 // must not trip the metered fallback even under `switch`: a local or cloud
 // model is its own cost class, governed by neither policy.
 func TestAHostLimitNeverTriggersTheSubscriptionPolicy(t *testing.T) {
+	t.Parallel()
 	backend := &hostLimitBackend{}
 	waits := 0
 	a := hostAgent(backend, &waits)
@@ -73,6 +74,7 @@ func TestAHostLimitNeverTriggersTheSubscriptionPolicy(t *testing.T) {
 // a local server is not a rate-limited gateway. One attempt, no waiting, no
 // rotation.
 func TestAHostLimitIsNotRetriedOrRotated(t *testing.T) {
+	t.Parallel()
 	backend := &hostLimitBackend{}
 	waits := 0
 	a := hostAgent(backend, &waits)

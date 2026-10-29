@@ -18,6 +18,7 @@ func (billingBackend) StreamChat(context.Context, string, []provider.Message, []
 // The usage log keeps the billing mode beside the cost, so a metered turn the
 // vendor did not price is never mistaken for a free one (V34.4c.1b.ii).
 func TestTheUsageRecordCarriesTheBillingMode(t *testing.T) {
+	t.Parallel()
 	rec := &fakeRecorder{}
 	a := New(Options{Backend: billingBackend{}, Recorder: rec, Mode: ModeChat, Model: "grok-4.6", Effort: EffortMedium,
 		Permission: PermissionFullAuto, Out: io.Discard, Sess: enginetest.NewFakeSession("s", "grok-4.6")})
@@ -32,6 +33,7 @@ func TestTheUsageRecordCarriesTheBillingMode(t *testing.T) {
 // The session remembers how its turns were billed, so the status line can say
 // "metered" for a session whose vendor priced nothing rather than nothing.
 func TestTheSessionRemembersItsBillingModes(t *testing.T) {
+	t.Parallel()
 	a := New(Options{Backend: billingBackend{}, Mode: ModeChat, Model: "grok-4.6", Effort: EffortMedium,
 		Permission: PermissionFullAuto, Out: io.Discard, Sess: enginetest.NewFakeSession("s", "grok-4.6")})
 	if got := a.SessionBilling(); got != "" {

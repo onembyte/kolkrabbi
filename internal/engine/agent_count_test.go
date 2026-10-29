@@ -13,6 +13,7 @@ import (
 // run ends — including when tasks fail, which is the case that would otherwise
 // leave a number on screen forever.
 func TestTheAgentCountRisesAndReturnsToZero(t *testing.T) {
+	t.Parallel()
 	var mu sync.Mutex
 	var seen []int
 	a := &Agent{Options: Options{Mode: ModeAgent, Agents: func(running int) {
@@ -44,6 +45,7 @@ func TestTheAgentCountRisesAndReturnsToZero(t *testing.T) {
 // runOneTask runs in a goroutine per task, so the counter is written from
 // several at once.
 func TestTheAgentCountIsSafeUnderConcurrency(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{Mode: ModeAgent, Agents: func(int) {}}}
 	a.lastTurnID = "t_01ARYZ6S41TSV4RRFFQ69G5FAW"
 	tasks := make([]Task, 32)
@@ -70,6 +72,7 @@ func TestTheAgentCountIsSafeUnderConcurrency(t *testing.T) {
 // A real run, because a counter nothing increments is a counter that reads zero
 // forever and looks correct.
 func TestARealRunMovesTheCount(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `{"tasks":[{"title":"read","kind":"research"},{"title":"explain","kind":"explain"}]}`},
 		enginetest.Step{Text: "read it"},
@@ -103,6 +106,7 @@ func TestARealRunMovesTheCount(t *testing.T) {
 
 // A session with no observer must behave exactly as before.
 func TestTheCountIsSilentWithoutAnObserver(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{Mode: ModeAgent}}
 	a.lastTurnID = "t_01ARYZ6S41TSV4RRFFQ69G5FAW"
 	a.publishSubagentStarted([]Task{{Title: "one"}}, 0, "t_01ARYZ6S41TSV4RRFFQ69G5FAX", "", EffortMedium)

@@ -16,6 +16,7 @@ import (
 // /resume can open it". In the same kolk process, once the model can start
 // again, /resume must offer the held run.
 func TestRound4AHeldContinuationCanBeResumedInTheSameProcess(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_r4_held_same", "parent")}
 	opts := Options{Backend: editPlanner{}, Model: "parent", Mode: ModeAgent, Effort: EffortMedium,
 		Permission: PermissionFullAuto, Sess: sess, Root: t.TempDir(), Out: io.Discard, MaxConcurrentTasks: 1,
@@ -61,6 +62,7 @@ func TestRound4AHeldContinuationCanBeResumedInTheSameProcess(t *testing.T) {
 // start (N2). The journal keeps the conversation; can /resume offer it again
 // without a restart?
 func TestRound4MainContinuationThatNeverArrivedCanBeResumedInProcess(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_r4_main_same", "mock/model")}
 	main := &scriptedAttemptsMain{attempts: []attemptScript{
 		{closed: true, err: errors.New("the vendor stopped")},
@@ -101,6 +103,7 @@ func TestRound4MainContinuationThatNeverArrivedCanBeResumedInProcess(t *testing.
 // P-E3 (characterization of the workarounds for P-E2): retyping the exact
 // request continues it in the same process; a new agent (restart) offers it.
 func TestRound4StuckResumeWorkarounds(t *testing.T) {
+	t.Parallel()
 	for _, how := range []string{"retype", "restart"} {
 		t.Run(how, func(t *testing.T) {
 			sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_r4_workaround", "mock/model")}

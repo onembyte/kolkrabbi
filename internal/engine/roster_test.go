@@ -6,6 +6,7 @@ import "testing"
 // and everything after it is cheaper — so "above the ceiling" is not something
 // the roster can express, rather than something it has to reject.
 func TestTheRosterBeginsAtTheModelTheUserSelected(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Model: "claude-sonnet"}}
 	roster := agent.roster(func(string, string) bool { return true })
 
@@ -32,6 +33,7 @@ func TestTheRosterBeginsAtTheModelTheUserSelected(t *testing.T) {
 // Cheaper rungs appear only when something says the vendor can actually run
 // them. A roster that offers what cannot be spawned is a menu of errors.
 func TestACheaperRungAppearsOnlyWhenItsVendorCanRunIt(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Model: "claude-sonnet"}}
 
 	none := agent.roster(func(string, string) bool { return false })
@@ -54,6 +56,7 @@ func TestACheaperRungAppearsOnlyWhenItsVendorCanRunIt(t *testing.T) {
 // The ceiling is always present, even when the availability answer is no: the
 // session is already running on it, so there is nothing to check.
 func TestTheCeilingIsNeverCheckedForAvailability(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Model: "claude-opus"}}
 	var asked []string
 	roster := agent.roster(func(_, model string) bool {
@@ -80,6 +83,7 @@ func TestTheCeilingIsNeverCheckedForAvailability(t *testing.T) {
 // is not an error and not an empty menu: everything runs on the user's model,
 // which is what happens today.
 func TestAnUnrankedSessionModelHasARosterOfItself(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Model: "openrouter/some-model"}}
 	roster := agent.roster(func(string, string) bool { return true })
 	if len(roster.Rungs) != 1 {
@@ -96,6 +100,7 @@ func TestAnUnrankedSessionModelHasARosterOfItself(t *testing.T) {
 // Selecting the cheapest rung leaves nowhere to go down to, which is a roster
 // of one and not a bug.
 func TestSelectingTheCheapestRungLeavesOnlyItself(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Model: "claude-haiku"}}
 	roster := agent.roster(func(string, string) bool { return true })
 	if len(roster.Rungs) != 1 {
@@ -106,6 +111,7 @@ func TestSelectingTheCheapestRungLeavesOnlyItself(t *testing.T) {
 // Every rung id the roster can emit must be one the ceiling can rank, or a
 // model could be routed that the clamp cannot see.
 func TestEveryRungIDTheRosterEmitsIsRankable(t *testing.T) {
+	t.Parallel()
 	for _, ladder := range vendorLadders {
 		for _, id := range LadderRungIDs(ladder.name) {
 			if _, _, known := modelRank(id); !known {

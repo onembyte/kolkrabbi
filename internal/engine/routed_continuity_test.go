@@ -150,6 +150,7 @@ func (m *p45Main) StreamChat(_ context.Context, wire string, msgs []provider.Mes
 }
 
 func TestARoutedPlanPausesRestartsResumesAndCompacts(t *testing.T) {
+	t.Parallel()
 	root, _ := filepath.EvalSymlinks(t.TempDir())
 	evidence := filepath.Join(root, "evidence.txt")
 	if err := os.WriteFile(evidence, []byte(strings.Repeat("first line of evidence\n", 300)+p45Marker+"\n"+strings.Repeat("last line of evidence\n", 300)), 0o600); err != nil {

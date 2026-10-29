@@ -20,6 +20,7 @@ import (
 // Reload the real durable session, not the previous Agent or a shared fake.
 // A sentinel written after the pause detects a replayed filesystem action.
 func TestAllowanceResumeAfterRestartDoesNotRepeatTools(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{engine.ModeCode, engine.ModeAgent, "agent-direct"} {
 		t.Run(mode, func(t *testing.T) {
 			root := resolvedTempDir(t)

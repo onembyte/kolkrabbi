@@ -286,6 +286,28 @@ engine, checkpoint, keystore, arch — one package per firing; then
 the O4 gate (delta-watermark design, cli isolation decision) with
 the owner.
 
+**O10.2 part 7, 2026-10-28 (same session): engine converted — the
+biggest pool yet, green on every gate.** 689 of 695 tests parallel
+(six t.Chdir serial, self-protecting; TestMain is a re-exec
+dispatcher excluded by signature — its child never runs tests). The
+hazard set came from the 22 production globals plus the four static
+test-file vars with a generalized target-path write pattern, and the
+sweep earned two classifier fixes before it was trusted: string
+literals are now stripped before comments (a t.Fatalf message was a
+false-positive write match; the order also removes the //-in-string
+false-clean risk), and the diff-match captures names into lexicals
+($1 does not survive a groupless perl match). Baselines on the
+untouched tree: plain 7.602 s, -shuffle=on green 7.470 s. Converted
+plain 7.602 → 2.746 s; -race -shuffle=on -count=2 green 5.839 s
+first run. Full make check exit 0: 5,283 tests, zero errors, and the
+contention-immune budget floor held at in-suite min 11.6 ms under
+the largest pool yet (p50s 5.5/21.0 carrying the load) — after
+8.9 and 9.3 ms under smaller pools. Records: CHECKPOINTS.md,
+docs/build-log.md, OPTIMIZATION_PLAN.md O10.2 part 7. One commit, no
+push, published tags untouched. Next in O10.2: checkpoint, keystore,
+arch — one package per firing; then the O4 gate (delta-watermark
+design, cli isolation decision) with the owner.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

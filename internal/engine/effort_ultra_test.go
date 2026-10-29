@@ -9,6 +9,7 @@ import (
 // as a word or as 5. It is its own level — not a spelling of max — with a
 // budget above max on every dimension the dial governs, and its own tier.
 func TestUltraIsTheFifthRungOfTheDial(t *testing.T) {
+	t.Parallel()
 	for _, spelling := range []string{"ultra", "ULTRA", "u", "5"} {
 		got, ok := NormalizeEffort(spelling)
 		if !ok || got != EffortUltra {

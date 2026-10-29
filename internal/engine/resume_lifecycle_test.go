@@ -35,6 +35,7 @@ func awaitResumeSignal(t *testing.T, signal <-chan struct{}) {
 }
 
 func TestExpiredPauseRetainsPendingInputUntilExplicitResume(t *testing.T) {
+	t.Parallel()
 	for _, policy := range []string{ResumeManual, "auto"} {
 		t.Run(policy, func(t *testing.T) {
 			a, p := pausedLifecycleAgent(t)
@@ -51,6 +52,7 @@ func TestExpiredPauseRetainsPendingInputUntilExplicitResume(t *testing.T) {
 }
 
 func TestMissingResumeCallbackKeepsThePause(t *testing.T) {
+	t.Parallel()
 	a, p := pausedLifecycleAgent(t)
 	a.ResumeWait = func(context.Context, time.Duration) error { t.Error("started an unusable watcher"); return nil }
 	a.WatchPauses(context.Background())
@@ -66,6 +68,7 @@ func TestMissingResumeCallbackKeepsThePause(t *testing.T) {
 }
 
 func TestRepeatedPauseGetsAnotherWatcher(t *testing.T) {
+	t.Parallel()
 	for _, asynchronous := range []bool{false, true} {
 		t.Run(map[bool]string{false: "synchronous", true: "asynchronous"}[asynchronous], func(t *testing.T) {
 			a, first := pausedLifecycleAgent(t)
@@ -106,6 +109,7 @@ func TestRepeatedPauseGetsAnotherWatcher(t *testing.T) {
 }
 
 func TestResumeCallbackCanResumeANewPauseWithoutJoiningItself(t *testing.T) {
+	t.Parallel()
 	a, p := pausedLifecycleAgent(t)
 	delivered := make(chan struct{})
 	a.ResumeWait = func(context.Context, time.Duration) error { return nil }
@@ -126,6 +130,7 @@ func TestResumeCallbackCanResumeANewPauseWithoutJoiningItself(t *testing.T) {
 }
 
 func TestCloseCancelsAndJoinsResumeDelivery(t *testing.T) {
+	t.Parallel()
 	a, p := pausedLifecycleAgent(t)
 	entered, cancelled, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var once sync.Once
@@ -161,6 +166,7 @@ func TestCloseCancelsAndJoinsResumeDelivery(t *testing.T) {
 }
 
 func TestCancelledProbePreservesPendingInput(t *testing.T) {
+	t.Parallel()
 	a, p := pausedLifecycleAgent(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -183,6 +189,7 @@ func TestCancelledProbePreservesPendingInput(t *testing.T) {
 }
 
 func TestDeclinedResumeRetainsANewerPause(t *testing.T) {
+	t.Parallel()
 	a, first := pausedLifecycleAgent(t)
 	next := first
 	next.Since = first.Since.Add(time.Second)
@@ -208,6 +215,7 @@ func TestDeclinedResumeRetainsANewerPause(t *testing.T) {
 }
 
 func TestDeclinedResumeRetriesWithBackoff(t *testing.T) {
+	t.Parallel()
 	a, p := pausedLifecycleAgent(t)
 	waits := make(chan time.Duration, 2)
 	release, delivered := make(chan struct{}), make(chan struct{})
@@ -248,6 +256,7 @@ func TestDeclinedResumeRetriesWithBackoff(t *testing.T) {
 }
 
 func TestEmptyPauseLiftsWithoutSubmittingAnEmptyTurn(t *testing.T) {
+	t.Parallel()
 	a, p := pausedLifecycleAgent(t)
 	p.PendingTurn = " \t"
 	a.Sess.SetPaused(&p)
@@ -269,6 +278,7 @@ func TestEmptyPauseLiftsWithoutSubmittingAnEmptyTurn(t *testing.T) {
 }
 
 func TestContinueStopsTheWatcherBeforeSwitching(t *testing.T) {
+	t.Parallel()
 	entered, canceled := make(chan struct{}), make(chan struct{})
 	var out bytes.Buffer
 	a := pausedAgent(t, &out, func(_ context.Context, c continuity.Candidate) (string, error) {
@@ -296,6 +306,7 @@ func TestContinueStopsTheWatcherBeforeSwitching(t *testing.T) {
 }
 
 func TestStaleProbeRetiresAndWatchesTheNewPause(t *testing.T) {
+	t.Parallel()
 	a, first := pausedLifecycleAgent(t)
 	entered, release := make(chan struct{}), make(chan struct{})
 	delivered := make(chan string, 1)
@@ -334,6 +345,7 @@ func TestStaleProbeRetiresAndWatchesTheNewPause(t *testing.T) {
 // still on, or a surface declines the delivery, the next time is kolk's guess,
 // so it reads "retry at", even when the first time came from the vendor.
 func TestARearmedPauseSaysRetryNotReset(t *testing.T) {
+	t.Parallel()
 	t.Run("still capped", func(t *testing.T) {
 		h := newResumeHarness(t, "", func(n int) bool { return n >= 2 })
 		entered, release := make(chan struct{}, 2), make(chan struct{})

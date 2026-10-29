@@ -18,6 +18,7 @@ func rosterAgent(model string) *Agent {
 // The point of the whole feature: mechanical work runs on the cheapest model
 // the user allows, in its own process, without them having to configure it.
 func TestATrivialTaskRunsOnTheCheapestRungTheUserAllows(t *testing.T) {
+	t.Parallel()
 	agent := rosterAgent("claude-sonnet")
 	tasks := []Task{{Title: "commit and push", Kind: KindBoilerplate, Level: LevelTrivial}}
 	agent.assignModels(tasks)
@@ -30,6 +31,7 @@ func TestATrivialTaskRunsOnTheCheapestRungTheUserAllows(t *testing.T) {
 // And the guarantee that pays for it: nothing ever climbs above the user's
 // choice, whatever the planner said.
 func TestAHardTaskNeverRunsAboveTheModelTheUserChose(t *testing.T) {
+	t.Parallel()
 	agent := rosterAgent("claude-sonnet")
 	tasks := []Task{
 		{Title: "design the roster", Kind: KindDesign, Level: LevelHard},
@@ -48,6 +50,7 @@ func TestAHardTaskNeverRunsAboveTheModelTheUserChose(t *testing.T) {
 // there is no menu of names: an unreadable level is unstated, and unstated
 // binds to the ceiling rather than to the cheapest thing available.
 func TestAnInventedLevelRunsOnTheModelTheUserChose(t *testing.T) {
+	t.Parallel()
 	agent := rosterAgent("claude-sonnet")
 	tasks := []Task{{Title: "x", Kind: KindEdit, Level: Level("claude-opus")}}
 	agent.assignModels(tasks)
@@ -60,6 +63,7 @@ func TestAnInventedLevelRunsOnTheModelTheUserChose(t *testing.T) {
 // A slot the user configured is their own decision about their own money, and
 // it beats what the planner judged.
 func TestAConfiguredSlotStillBeatsALevel(t *testing.T) {
+	t.Parallel()
 	agent := rosterAgent("claude-opus")
 	agent.Slots = map[string]string{SlotFast: "claude-sonnet"}
 	tasks := []Task{{Title: "commit", Kind: KindBoilerplate, Level: LevelTrivial}}
@@ -73,6 +77,7 @@ func TestAConfiguredSlotStillBeatsALevel(t *testing.T) {
 // But not above the ceiling. The slot was configured once; the model was
 // selected just now, and the nearer choice is the one that meant it.
 func TestTheCeilingStillBeatsAConfiguredSlot(t *testing.T) {
+	t.Parallel()
 	agent := rosterAgent("claude-sonnet")
 	agent.Slots = map[string]string{SlotFast: "claude-opus"}
 	tasks := []Task{{Title: "commit", Kind: KindBoilerplate, Level: LevelTrivial}}
@@ -87,6 +92,7 @@ func TestTheCeilingStillBeatsAConfiguredSlot(t *testing.T) {
 // to that model, even when slots name models on other vendors. This runs the
 // requests rather than comparing two routing helpers that can agree by accident.
 func TestAGatewaySessionRoutesExactlyAsItDidBefore(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"mechanical task","kind":"boilerplate","level":"trivial"},{"title":"research task","kind":"research","level":"routine"}]`},
 		enginetest.Step{Text: "mechanical done"},
@@ -148,6 +154,7 @@ func TestAGatewaySessionRoutesExactlyAsItDidBefore(t *testing.T) {
 // With nothing cheaper signed in, a trivial task runs on the user's model
 // rather than failing or being skipped.
 func TestATrivialTaskFallsBackToTheCeilingWhenNothingCheaperIsAvailable(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{
 		Model:         "claude-sonnet",
 		RungAvailable: func(string, string) bool { return false },
@@ -165,6 +172,7 @@ func TestATrivialTaskFallsBackToTheCeilingWhenNothingCheaperIsAvailable(t *testi
 // must not read it eight times — nor risk two tasks disagreeing about what was
 // signed in halfway through.
 func TestTheRosterIsResolvedOncePerRun(t *testing.T) {
+	t.Parallel()
 	asked := 0
 	agent := &Agent{Options: Options{
 		Model:         "claude-sonnet",
@@ -188,6 +196,7 @@ func TestTheRosterIsResolvedOncePerRun(t *testing.T) {
 // on Fable — and the ceiling never lets anything route above it, because from
 // the top there is nowhere to go.
 func TestAFableSessionRoutesTrivialWorkToHaikuOnThePlan(t *testing.T) {
+	t.Parallel()
 	agent := rosterAgent("claude-fable")
 	roster := agent.roster(agent.RungAvailable)
 	var lane []string

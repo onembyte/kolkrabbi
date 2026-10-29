@@ -11,6 +11,7 @@ import (
 )
 
 func TestLowEffortKeepsEveryPlannedTask(t *testing.T) {
+	t.Parallel()
 	var plan []string
 	for i := 0; i < 12; i++ {
 		plan = append(plan, fmt.Sprintf(`{"title":"task %d","kind":"research","level":"trivial","needs":[]}`, i+1))
@@ -37,6 +38,7 @@ func TestLowEffortKeepsEveryPlannedTask(t *testing.T) {
 }
 
 func TestRoutineTaskUsesTheNearestLowerModel(t *testing.T) {
+	t.Parallel()
 	a := rosterAgent("claude-opus")
 	tasks := []Task{{Title: "ordinary change", Level: LevelRoutine}}
 	a.assignModels(tasks)

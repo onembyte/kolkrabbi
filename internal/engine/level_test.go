@@ -9,6 +9,7 @@ import (
 // model name: a name can escape the ceiling, a level cannot, because every
 // level is an index into a ladder that begins at the model the user chose.
 func TestAPlannerThatStatesALevelHasItRecorded(t *testing.T) {
+	t.Parallel()
 	tasks := parseTasks(`[
 		{"title":"wire the config key","kind":"edit","level":"routine"},
 		{"title":"commit and push","kind":"boilerplate","level":"trivial"},
@@ -28,6 +29,7 @@ func TestAPlannerThatStatesALevelHasItRecorded(t *testing.T) {
 // exactly as Kind already behaves. A task run on the wrong rung because a label
 // was misread costs more than one run on the model the user picked.
 func TestAnInventedLevelIsNotGuessed(t *testing.T) {
+	t.Parallel()
 	for _, invented := range []string{"medium", "VERY HARD", "claude-opus", "easy", "2"} {
 		tasks := parseTasks(`[{"title":"x","level":"`+invented+`"}]`, 10)
 		if len(tasks) != 1 {
@@ -41,6 +43,7 @@ func TestAnInventedLevelIsNotGuessed(t *testing.T) {
 
 // The three real levels must survive whatever case the planner writes them in.
 func TestALevelIsReadRegardlessOfCase(t *testing.T) {
+	t.Parallel()
 	for _, spelling := range []string{"trivial", "Trivial", "TRIVIAL", "  trivial  "} {
 		tasks := parseTasks(`[{"title":"x","level":"`+spelling+`"}]`, 10)
 		if len(tasks) != 1 || tasks[0].Level != LevelTrivial {
@@ -53,6 +56,7 @@ func TestALevelIsReadRegardlessOfCase(t *testing.T) {
 // that never states a level shows as a blank column rather than as a quietly
 // expensive run.
 func TestAPlanLineShowsKindLevelAndModel(t *testing.T) {
+	t.Parallel()
 	full := Task{Title: "x", Kind: KindEdit, Level: LevelRoutine, Model: "claude-sonnet"}
 	if got := full.annotation(); got != "  [edit · routine · claude-sonnet]" {
 		t.Errorf("annotation = %q", got)
@@ -72,6 +76,7 @@ func TestAPlanLineShowsKindLevelAndModel(t *testing.T) {
 // cannot name one above the ceiling. A prompt that mentions a rung would be the
 // one place the guarantee leaks.
 func TestThePlannerPromptNamesNoModel(t *testing.T) {
+	t.Parallel()
 	prompt := decompositionPrompt(4)
 	for _, ladder := range vendorLadders {
 		for _, rung := range ladder.rungs {

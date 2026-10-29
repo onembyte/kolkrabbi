@@ -27,6 +27,7 @@ func (c round6FlakyChild) StreamChat(_ context.Context, _ string, _ []provider.M
 func round6Last(msgs []provider.Message) string { return msgs[len(msgs)-1].Content }
 
 func TestRound6AgentResumeFromEveryPhase(t *testing.T) {
+	t.Parallel()
 	plan2 := `[{"title":"first","kind":"explain"},{"title":"second","kind":"explain"}]`
 	plan1 := `[{"title":"only","kind":"explain"}]`
 	cases := []struct {

@@ -35,6 +35,7 @@ func mainWorkEvents(t *testing.T, b *bus.Bus) []protocol.WorkUpdatedData {
 }
 
 func TestOrchestratedRunPublishesOrderedMainWorkPhases(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"read one","kind":"research"},{"title":"read two","kind":"research"}]`},
 		enginetest.Step{Text: "one"}, enginetest.Step{Text: "two"}, enginetest.Step{Text: "answer"},
@@ -70,6 +71,7 @@ func TestOrchestratedRunPublishesOrderedMainWorkPhases(t *testing.T) {
 }
 
 func TestOrchestratedPlanningFailureTerminatesMainWork(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{StatusCode: 400, ErrorBody: `{"error":{"message":"planner refused"}}`})
 	defer srv.Close()
 	a, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -87,6 +89,7 @@ func TestOrchestratedPlanningFailureTerminatesMainWork(t *testing.T) {
 }
 
 func TestMainWorkSequenceRestartsForANewTurn(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	a := &Agent{Options: Options{Bus: b, Mode: ModeAgent, Effort: EffortMedium}}
 	a.lastTurnID = "t_01ARYZ6S41TSV4RRFFQ69G5FAW"

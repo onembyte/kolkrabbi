@@ -52,6 +52,7 @@ func workEvents(t *testing.T, b *bus.Bus) []protocol.Envelope {
 }
 
 func TestSubagentLifecyclePublishesEveryStatusAsOrderedWork(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	a := &Agent{Options: Options{Bus: b, Mode: ModeAgent}}
 	a.lastTurnID = "t_01ARYZ6S41TSV4RRFFQ69G5FAW"
@@ -88,6 +89,7 @@ func TestSubagentLifecyclePublishesEveryStatusAsOrderedWork(t *testing.T) {
 }
 
 func TestConcurrentSubagentWorkUpdatesStayGloballyOrdered(t *testing.T) {
+	t.Parallel()
 	const count = 24
 	b := newTestBus(t)
 	a := &Agent{Options: Options{Bus: b, Mode: ModeAgent}}
@@ -133,6 +135,7 @@ func TestConcurrentSubagentWorkUpdatesStayGloballyOrdered(t *testing.T) {
 }
 
 func TestWorkUpdatesRecoverFromTheDurableJournal(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "session.events.ndjson")
 	b, err := bus.New("s_01ARYZ6S41TSV4RRFFQ69G5FAV", bus.Options{SpillPath: path})
 	if err != nil {
@@ -167,6 +170,7 @@ func TestWorkUpdatesRecoverFromTheDurableJournal(t *testing.T) {
 // journal, and leave a live reader unread so a future blocking fan-out cannot
 // hide behind a unit test that always drains promptly.
 func TestConcurrentTaskWorkSurvivesSpillReopenAndSlowSubscriber(t *testing.T) {
+	t.Parallel()
 	const session = "s_01ARYZ6S41TSV4RRFFQ69G5FAV"
 	path := filepath.Join(t.TempDir(), "session.events.ndjson")
 	b, err := bus.New(session, bus.Options{
@@ -270,6 +274,7 @@ func TestConcurrentTaskWorkSurvivesSpillReopenAndSlowSubscriber(t *testing.T) {
 // nothing has ever published them: the count of running agents cannot leave the
 // engine, so nothing can show it. This is that publisher.
 func TestAnOrchestratedRunPublishesOneStartAndOneFinishPerTask(t *testing.T) {
+	t.Parallel()
 	tasks := []Task{
 		{Title: "read the config", Kind: KindResearch},
 		{Title: "explain it", Kind: KindExplain},
@@ -307,6 +312,7 @@ func TestAnOrchestratedRunPublishesOneStartAndOneFinishPerTask(t *testing.T) {
 // The two events must correlate, or a reader cannot pair them and a count never
 // comes back down.
 func TestAStartAndItsFinishShareIdentifiers(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	a := &Agent{Options: Options{Bus: b, Mode: ModeAgent}}
 	a.lastTurnID = "t_01ARYZ6S41TSV4RRFFQ69G5FAW"
@@ -341,6 +347,7 @@ func TestAStartAndItsFinishShareIdentifiers(t *testing.T) {
 // The same task index must yield the same task id across both events, and two
 // tasks must not collide.
 func TestTaskIdentifiersAreStableAndDistinct(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	a := &Agent{Options: Options{Bus: b, Mode: ModeAgent}}
 	a.lastTurnID = "t_01ARYZ6S41TSV4RRFFQ69G5FAW"
@@ -356,6 +363,7 @@ func TestTaskIdentifiersAreStableAndDistinct(t *testing.T) {
 
 // A run with no bus attached must behave exactly as before.
 func TestPublishingIsSilentWithoutABus(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{Mode: ModeAgent}}
 	a.publishSubagentStarted([]Task{{Title: "one"}}, 0, "t_01ARYZ6S41TSV4RRFFQ69G5FAX", "", EffortMedium)
 	a.publishSubagentFinished("t_01ARYZ6S41TSV4RRFFQ69G5FAX", 0, true, "", EffortMedium)
@@ -376,6 +384,7 @@ func newTestBus(t *testing.T) *bus.Bus {
 // bus, which is the difference between a function that works and a feature that
 // exists.
 func TestARealOrchestratedRunEmitsThePairs(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `{"tasks":[{"title":"read the config","kind":"research"},{"title":"explain it","kind":"explain"}]}`},
 		enginetest.Step{Text: "config read"},
@@ -415,6 +424,7 @@ func TestARealOrchestratedRunEmitsThePairs(t *testing.T) {
 //
 // A count built on events that only fire on success would stick at one forever.
 func TestAFailedSubagentStillPublishesItsFinish(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `{"tasks":[{"title":"first","kind":"research"},{"title":"second","kind":"research"}]}`},
 		enginetest.Step{Text: "the only subagent answer there is"},

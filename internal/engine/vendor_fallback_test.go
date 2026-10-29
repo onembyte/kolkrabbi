@@ -30,6 +30,7 @@ func (b *fallbackVendor) StreamChatObserved(ctx context.Context, model string, m
 }
 
 func TestVendorFailureCannotReplayWorkThroughFallback(t *testing.T) {
+	t.Parallel()
 	for _, policy := range []string{OnLimitSwitch, OnLimitAsk} {
 		for _, state := range []struct {
 			name                 string
@@ -63,6 +64,7 @@ func TestVendorFailureCannotReplayWorkThroughFallback(t *testing.T) {
 }
 
 func TestVendorRateLimitCannotRotateOrRetryAnOpenTurn(t *testing.T) {
+	t.Parallel()
 	backend := &fallbackVendor{vendorChild: vendorChild{handle: "saved", confirmed: true,
 		err: &provider.HTTPError{StatusCode: http.StatusTooManyRequests}}}
 	a := New(Options{Backend: backend, Model: "vendor/model:free", Out: io.Discard,
@@ -74,6 +76,7 @@ func TestVendorRateLimitCannotRotateOrRetryAnOpenTurn(t *testing.T) {
 }
 
 func TestVendorFallbackIsAllowedOnlyAtAProvenEmptyBoundary(t *testing.T) {
+	t.Parallel()
 	for _, state := range []struct {
 		name                 string
 		closed, neverStarted bool
@@ -95,6 +98,7 @@ func TestVendorFallbackIsAllowedOnlyAtAProvenEmptyBoundary(t *testing.T) {
 }
 
 func TestCoordinatedChildLimitCannotSwitchEvenAtSafeBoundary(t *testing.T) {
+	t.Parallel()
 	backend := &fallbackVendor{vendorChild: vendorChild{neverStarted: true, err: vendorLimit}}
 	gate := &executionPause{}
 	ctx := context.WithValue(context.Background(), executionPauseKey{}, gate)

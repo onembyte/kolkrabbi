@@ -10,6 +10,7 @@ import (
 )
 
 func TestSubagentStatusTransitionsAreObservedAndMonotonic(t *testing.T) {
+	t.Parallel()
 	status := SubagentStatus{
 		ID: "k_01ARYZ6S41TSV4RRFFQ69G5FAV", Index: 1, Total: 2,
 		Model: "gpt-5.6-luna", Effort: EffortLow, Summary: "inspect the runtime",
@@ -44,6 +45,7 @@ func TestSubagentStatusTransitionsAreObservedAndMonotonic(t *testing.T) {
 }
 
 func TestSubagentStatusRejectsBackwardAndPostTerminalTransitions(t *testing.T) {
+	t.Parallel()
 	working := SubagentStatus{State: SubagentWorking, Phase: SubagentPhaseProvider, Sequence: 7, Step: "working"}
 	if got, err := advanceSubagentStatus(working, SubagentQueued, SubagentPhaseSchedule, "queue again"); err == nil || got != working {
 		t.Fatalf("working -> queued = %+v, %v; want unchanged rejection", got, err)
@@ -63,6 +65,7 @@ func TestSubagentStatusRejectsBackwardAndPostTerminalTransitions(t *testing.T) {
 }
 
 func TestSubagentStatusRejectsUnknownVocabularyAndEmptySteps(t *testing.T) {
+	t.Parallel()
 	for name, test := range map[string]struct {
 		state SubagentState
 		phase SubagentPhase
@@ -81,6 +84,7 @@ func TestSubagentStatusRejectsUnknownVocabularyAndEmptySteps(t *testing.T) {
 }
 
 func TestSubagentStepIsBoundedBeforeItReachesASurface(t *testing.T) {
+	t.Parallel()
 	unsafe := "\x1b[31mworking\x1b[0m\n" + strings.Repeat("x", maxSubagentStepRunes+40)
 	status, err := advanceSubagentStatus(SubagentStatus{}, SubagentQueued, SubagentPhaseSchedule, unsafe)
 	if err != nil {
@@ -95,6 +99,7 @@ func TestSubagentStepIsBoundedBeforeItReachesASurface(t *testing.T) {
 }
 
 func TestSubagentObserverReceivesTheWholeLifecycle(t *testing.T) {
+	t.Parallel()
 	var seen []SubagentStatus
 	a := &Agent{Options: Options{
 		Mode:   ModeAgent,
@@ -135,6 +140,7 @@ func TestSubagentObserverReceivesTheWholeLifecycle(t *testing.T) {
 }
 
 func TestARealTaskReportsItsComputedEffortAndModel(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "done"})
 	defer srv.Close()
 	agent, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)

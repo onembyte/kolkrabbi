@@ -14,6 +14,7 @@ func (recordingBackend) StreamChat(context.Context, string, []provider.Message, 
 }
 
 func TestNewUsesConfiguredChatBackend(t *testing.T) {
+	t.Parallel()
 	backend := recordingBackend{}
 	agent := New(Options{Backend: backend})
 	if agent.Backend != backend {
@@ -22,6 +23,7 @@ func TestNewUsesConfiguredChatBackend(t *testing.T) {
 }
 
 func TestNewKeepsClientAsDefaultChatBackend(t *testing.T) {
+	t.Parallel()
 	client := provider.NewCompatibleClient("http://compatible.invalid/v1")
 	agent := New(Options{Client: client})
 	if agent.Backend != client {

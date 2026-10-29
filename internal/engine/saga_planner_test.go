@@ -34,6 +34,7 @@ func plannedRunner(planner ChapterPlanner, worker ChapterWorker) *SagaRunner {
 }
 
 func TestAGoalWithNoChaptersPlansOne(t *testing.T) {
+	t.Parallel()
 	planner := &plannerSpy{titles: []string{"audit the database package"}}
 	worker := &workerSpy{}
 	state := &SagaState{Goal: "migrate the store"}
@@ -59,6 +60,7 @@ func TestAGoalWithNoChaptersPlansOne(t *testing.T) {
 }
 
 func TestThePlannerSeesWhatIsAlreadyDone(t *testing.T) {
+	t.Parallel()
 	planner := &plannerSpy{titles: []string{"first", "second"}}
 	state := &SagaState{Goal: "g"}
 
@@ -78,6 +80,7 @@ func TestThePlannerSeesWhatIsAlreadyDone(t *testing.T) {
 }
 
 func TestChaptersAreNumberedInSequence(t *testing.T) {
+	t.Parallel()
 	planner := &plannerSpy{titles: []string{"a", "b", "c"}}
 	state := &SagaState{Goal: "g"}
 
@@ -93,6 +96,7 @@ func TestChaptersAreNumberedInSequence(t *testing.T) {
 }
 
 func TestAPlannerThatFailsStopsTheRun(t *testing.T) {
+	t.Parallel()
 	planner := &plannerSpy{err: errors.New("the model refused")}
 	worker := &workerSpy{}
 
@@ -108,6 +112,7 @@ func TestAPlannerThatFailsStopsTheRun(t *testing.T) {
 }
 
 func TestWithoutAPlannerHandWrittenChaptersStillWork(t *testing.T) {
+	t.Parallel()
 	worker := &workerSpy{}
 	state := oneChapter(StatusPending)
 	executor := executorFor(worker, dirtyRunner()) // no Planner
@@ -127,6 +132,7 @@ func TestWithoutAPlannerHandWrittenChaptersStillWork(t *testing.T) {
 }
 
 func TestPlanningStopsAtTheChapterCeiling(t *testing.T) {
+	t.Parallel()
 	planner := &plannerSpy{titles: []string{"a", "b", "c", "d", "e"}}
 	worker := &workerSpy{}
 	executor := plannedRunner(planner, worker)

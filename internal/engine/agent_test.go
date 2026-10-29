@@ -41,6 +41,7 @@ func newTestAgent(t *testing.T, srv *enginetest.Server, mode string) (*engine.Ag
 // tool execution on disk -> results fed back -> final answer -> session
 // saved -> stats recorded -> checkpoint rewind restores the filesystem.
 func TestE2E_ToolLoopWithPersistenceAndRewind(t *testing.T) {
+	t.Parallel()
 	work := resolvedTempDir(t)
 	target := filepath.Join(work, "hello.txt")
 
@@ -153,6 +154,7 @@ func TestE2E_ToolLoopWithPersistenceAndRewind(t *testing.T) {
 // TestE2E_ChatModeHasNoTools verifies chat mode never sends tool schemas,
 // never executes tools, and answers purely conversationally.
 func TestE2E_ChatModeHasNoTools(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "I am a helpful assistant."})
 	defer srv.Close()
 
@@ -172,6 +174,7 @@ func TestE2E_ChatModeHasNoTools(t *testing.T) {
 // tasks -> subagents execute with isolated contexts -> synthesis produces
 // the final answer -> main session history only sees user input + final answer.
 func TestE2E_AgentModeOrchestratesTasks(t *testing.T) {
+	t.Parallel()
 	work := t.TempDir()
 	fileA := filepath.Join(work, "a.txt")
 	fileB := filepath.Join(work, "b.txt")
@@ -260,6 +263,7 @@ func TestE2E_AgentModeOrchestratesTasks(t *testing.T) {
 // were written to the session. The next startup must repair it so the API
 // does not reject the history.
 func TestE2E_DanglingToolCallsRepairedOnStartup(t *testing.T) {
+	t.Parallel()
 	sdir := t.TempDir()
 	sess := session.New(sdir, "mock/model")
 	sess.SetMessages([]provider.Message{
@@ -308,6 +312,7 @@ func jsonEsc(s string) string {
 }
 
 func TestE2E_RunTurnEmitsProtocolEventsToBus(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "Hello from bus!"})
 	defer srv.Close()
 
@@ -388,6 +393,7 @@ func resolvedTempDir(t *testing.T) string {
 // with tool calls has none, so it must not leave a bare "kolk-code" row
 // between the work records; the round that does answer still opens with it.
 func TestAToolOnlyRoundLeavesNoBareLabel(t *testing.T) {
+	t.Parallel()
 	work := resolvedTempDir(t)
 	target := filepath.Join(work, "notes.txt")
 	if err := os.WriteFile(target, []byte("remember the footer\n"), 0o600); err != nil {
@@ -440,6 +446,7 @@ func stripColour(s string) string {
 // being one. Text streams in fragments, so the newline may come in its own
 // whitespace-only fragments or at the head of the first word's.
 func TestAReplyOpeningWithANewlineKeepsItsFirstBlock(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ reply, first string }{
 		{"\n\n## Plan\n- step one", "## Plan"},
 		{"\n\n\n\n\n\n\n```go\nx := 1\n```", "```go"},

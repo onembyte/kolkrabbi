@@ -50,6 +50,7 @@ func (b *pausedBatchTools) Execute(ctx context.Context, name, _ string) (string,
 }
 
 func TestConcurrentPauseFinishesInFlightToolAndRetainsRestOfBatch(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: `[{"title":"batch","kind":"research"},{"title":"limited","kind":"research"}]`, Cost: 0.01}, enginetest.Step{Text: "all complete", Cost: 0.02})
 	defer srv.Close()
 	a, _, sess, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -113,6 +114,7 @@ func TestConcurrentPauseFinishesInFlightToolAndRetainsRestOfBatch(t *testing.T) 
 }
 
 func TestPausedWriterRetainsItsWorktreeUntilResumed(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"edit one","kind":"edit"},{"title":"edit two","kind":"edit"}]`},
 		continuationLimit(), enginetest.Step{Text: "first done"}, enginetest.Step{Text: "second done"}, enginetest.Step{Text: "all done"},
@@ -154,6 +156,7 @@ func (continuationConversation) TurnClosed() bool                { return true }
 func (continuationConversation) ResumesConversation() bool       { return true }
 
 func TestResumedChildUsesItsOwnProviderConversation(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: `[{"title":"first","kind":"research"},{"title":"second","kind":"research"}]`}, enginetest.Step{Text: "all done"})
 	defer srv.Close()
 	a, _, sess, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -194,6 +197,7 @@ func TestResumedChildUsesItsOwnProviderConversation(t *testing.T) {
 }
 
 func TestStartedResumeRetiresThePreviousSafePauseBoundary(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(continuationLimit())
 	defer srv.Close()
 	a, _, sess, _ := newTestAgentInternal(t, srv, ModeCode)
@@ -216,6 +220,7 @@ func TestStartedResumeRetiresThePreviousSafePauseBoundary(t *testing.T) {
 }
 
 func TestCancellationRacingALimitStopsTheJournal(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New()
 	defer srv.Close()
 	a, _, sess, _ := newTestAgentInternal(t, srv, ModeCode)
@@ -237,6 +242,7 @@ func TestCancellationRacingALimitStopsTheJournal(t *testing.T) {
 }
 
 func TestDiscardPendingCancelsDeliveryWithoutRevivingThePause(t *testing.T) {
+	t.Parallel()
 	a, _ := pausedLifecycleAgent(t)
 	entered, done := make(chan struct{}), make(chan struct{})
 	a.ResumeWait = func(context.Context, time.Duration) error { return nil }
@@ -262,6 +268,7 @@ func TestDiscardPendingCancelsDeliveryWithoutRevivingThePause(t *testing.T) {
 }
 
 func TestMissingSavedTreeCanBeAbandonedWithoutDeletingHistory(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: `[{"title":"edit","kind":"edit"},{"title":"review","kind":"explain"}]`}, continuationLimit())
 	defer srv.Close()
 	a, _, sess, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -287,6 +294,7 @@ func TestMissingSavedTreeCanBeAbandonedWithoutDeletingHistory(t *testing.T) {
 }
 
 func TestResumeHonorsALoweredRunBudgetWithoutRepeatingFinishedWork(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"first","kind":"research"},{"title":"second","kind":"research"},{"title":"third","kind":"research"}]`, Cost: 0.01},
 		enginetest.Step{Text: "saved result", Cost: 0.05}, continuationLimit(), enginetest.Step{Text: "budget summary"},
@@ -310,6 +318,7 @@ func TestResumeHonorsALoweredRunBudgetWithoutRepeatingFinishedWork(t *testing.T)
 }
 
 func TestCancelledBeforeResumedTurnStartsReturnsTheClaim(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(continuationLimit(), enginetest.Step{Text: "done"})
 	defer srv.Close()
 	a, _, sess, _ := newTestAgentInternal(t, srv, ModeCode)
@@ -336,6 +345,7 @@ func TestCancelledBeforeResumedTurnStartsReturnsTheClaim(t *testing.T) {
 }
 
 func TestSynthesisResumeKeepsCompletedTasks(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"first task"},{"title":"second task"}]`},
 		enginetest.Step{Text: "first result"}, enginetest.Step{Text: "second result"},
@@ -365,6 +375,7 @@ func TestSynthesisResumeKeepsCompletedTasks(t *testing.T) {
 }
 
 func TestChildLimitPausesTheWholePlan(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"limited task","needs":[]},{"title":"later task","needs":[]}]`},
 		continuationLimit(), enginetest.Step{Text: "should not start"}, enginetest.Step{Text: "should not synthesize"},

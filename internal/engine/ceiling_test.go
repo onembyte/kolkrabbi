@@ -8,6 +8,7 @@ import (
 // The rule, in the user's own example: "if i select sonnet model, and select
 // agentic, only sonnet and haiku have to be available. not opus or fable".
 func TestSelectingSonnetPutsOpusAndFableOutOfReach(t *testing.T) {
+	t.Parallel()
 	const ceiling = "claude-sonnet"
 	for _, above := range []string{"claude-opus", "claude-fable"} {
 		if got := ClampToCeiling(above, ceiling); got != ceiling {
@@ -27,6 +28,7 @@ func TestSelectingSonnetPutsOpusAndFableOutOfReach(t *testing.T) {
 
 // What a session can honestly state: which models the ceiling refuses.
 func TestTheModelsAboveTheCeilingAreNamed(t *testing.T) {
+	t.Parallel()
 	got := ModelsAboveCeiling("claude-sonnet")
 	want := []string{"claude-fable", "claude-opus"}
 	if len(got) != len(want) {
@@ -53,6 +55,7 @@ func TestTheModelsAboveTheCeilingAreNamed(t *testing.T) {
 
 // "and the same for other vendor subs connections (codex, ollama, gemini, etc)"
 func TestTheCeilingAppliesToEveryVendor(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ above, ceiling string }{
 		{"gpt-5.6-pro", "gpt-5.6-sol"},
 		{"gemini-2.5-pro", "gemini-2.5-flash"},
@@ -65,6 +68,7 @@ func TestTheCeilingAppliesToEveryVendor(t *testing.T) {
 }
 
 func TestTheCodexGPT56FamilyIsRankedByCapability(t *testing.T) {
+	t.Parallel()
 	want := []string{"gpt-5.6-pro", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"}
 	got := LadderRungIDs("codex")
 	if len(got) != len(want) {
@@ -86,6 +90,7 @@ func TestTheCodexGPT56FamilyIsRankedByCapability(t *testing.T) {
 // rewriting a model configured for a different provider would be its own
 // surprise.
 func TestACeilingDoesNotReachAcrossVendors(t *testing.T) {
+	t.Parallel()
 	if got := ClampToCeiling("gpt-5.6-pro", "claude-haiku"); got != "gpt-5.6-pro" {
 		t.Errorf("a claude ceiling rewrote a codex model to %q", got)
 	}
@@ -97,6 +102,7 @@ func TestACeilingDoesNotReachAcrossVendors(t *testing.T) {
 // A model nobody ranked is never clamped: a ceiling that guessed would be worse
 // than one that admits it does not know.
 func TestAnUnrankedModelIsLeftAlone(t *testing.T) {
+	t.Parallel()
 	if got := ClampToCeiling("mystery-model", "also-unknown"); got != "mystery-model" {
 		t.Errorf("two unranked models were compared anyway: %q", got)
 	}
@@ -108,6 +114,7 @@ func TestAnUnrankedModelIsLeftAlone(t *testing.T) {
 // The catalogue prefixes some ids with a provider and a plan model carries
 // none. Both have to land on the same rung or the ceiling leaks.
 func TestAProviderPrefixDoesNotHideTheRung(t *testing.T) {
+	t.Parallel()
 	if got := ClampToCeiling("anthropic/claude-opus", "claude-sonnet"); got != "claude-sonnet" {
 		t.Errorf("a prefixed model escaped the ceiling: %q", got)
 	}
@@ -118,6 +125,7 @@ func TestAProviderPrefixDoesNotHideTheRung(t *testing.T) {
 
 // An empty choice takes the ceiling rather than nothing at all.
 func TestAnEmptyChoiceBecomesTheCeiling(t *testing.T) {
+	t.Parallel()
 	if got := ClampToCeiling("", "claude-sonnet"); got != "claude-sonnet" {
 		t.Errorf("an empty model resolved to %q", got)
 	}
@@ -125,6 +133,7 @@ func TestAnEmptyChoiceBecomesTheCeiling(t *testing.T) {
 
 // Every rung has to work as a ceiling: itself allowed, everything above it not.
 func TestEveryRungIsAUsableCeiling(t *testing.T) {
+	t.Parallel()
 	for _, ladder := range vendorLadders {
 		for rung, model := range ladder.rungs {
 			if got := ClampToCeiling(model, model); got != model {
@@ -147,6 +156,7 @@ func TestEveryRungIsAUsableCeiling(t *testing.T) {
 // The ladders must not overlap, or a model would have two ranks and the ceiling
 // would depend on map order.
 func TestNoModelSitsOnTwoLadders(t *testing.T) {
+	t.Parallel()
 	seen := map[string]string{}
 	for _, ladder := range vendorLadders {
 		for _, rung := range ladder.rungs {
@@ -167,6 +177,7 @@ func TestNoModelSitsOnTwoLadders(t *testing.T) {
 // configured with a stronger model is the case that matters: the user set it
 // once, and selected their model just now.
 func TestRoutingHoldsEveryKindToTheSelectedModel(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{
 		Model: "claude-sonnet",
 		Slots: map[string]string{
@@ -200,6 +211,7 @@ func TestRoutingHoldsEveryKindToTheSelectedModel(t *testing.T) {
 
 // Routing down is untouched: that is the whole reason the slots exist.
 func TestRoutingDownIsStillAllowed(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{
 		Model: "claude-opus",
 		Slots: map[string]string{SlotFast: "claude-haiku"},
@@ -212,6 +224,7 @@ func TestRoutingDownIsStillAllowed(t *testing.T) {
 // With no ceiling worth the name, nothing is rewritten — a session on an
 // OpenRouter model must behave exactly as it did before.
 func TestAnUnrankedSessionModelChangesNothing(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{
 		Model: "openrouter/some-model",
 		Slots: map[string]string{SlotWorker: "claude-opus"},
@@ -225,6 +238,7 @@ func TestAnUnrankedSessionModelChangesNothing(t *testing.T) {
 // only the tail left `claude/haiku` unranked — and an unranked model is never
 // clamped, so a whole namespace would have been invisible to the ceiling.
 func TestEverySpellingOfAModelFindsItsRung(t *testing.T) {
+	t.Parallel()
 	for _, spelling := range []string{"claude-opus", "anthropic/claude-opus", "claude/opus"} {
 		if got := ClampToCeiling(spelling, "claude-sonnet"); got != "claude-sonnet" {
 			t.Errorf("%q escaped the ceiling: got %q", spelling, got)

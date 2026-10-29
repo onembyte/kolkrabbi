@@ -13,6 +13,7 @@ func routingAgent(slots map[string]string) *Agent {
 }
 
 func TestWithNothingConfiguredEverythingRunsOnTheSessionModel(t *testing.T) {
+	t.Parallel()
 	// This is today's behaviour, and it is the one a user who configured
 	// nothing must keep: routing that changes what a run costs without being
 	// asked for is a surprise, not a feature.
@@ -25,6 +26,7 @@ func TestWithNothingConfiguredEverythingRunsOnTheSessionModel(t *testing.T) {
 }
 
 func TestKindsResolveThroughSlotsNotDirectlyToModels(t *testing.T) {
+	t.Parallel()
 	agent := routingAgent(map[string]string{
 		SlotExplore:      "cheap/reader",
 		SlotOrchestrator: "strong/thinker",
@@ -44,6 +46,7 @@ func TestKindsResolveThroughSlotsNotDirectlyToModels(t *testing.T) {
 }
 
 func TestSettingOneSlotChangesOneThing(t *testing.T) {
+	t.Parallel()
 	agent := routingAgent(map[string]string{SlotWorker: "good/editor"})
 
 	if got := agent.modelForKind(KindEdit); got != "good/editor" {
@@ -55,6 +58,7 @@ func TestSettingOneSlotChangesOneThing(t *testing.T) {
 }
 
 func TestBoilerplateUsesTheFastLaneWithoutBeingConfigured(t *testing.T) {
+	t.Parallel()
 	// The fast lane already exists and already knows how to pick a cheap model.
 	// Making the user configure it again to get mechanical work off the
 	// expensive model would be a setting that should not need to exist.
@@ -70,6 +74,7 @@ func TestBoilerplateUsesTheFastLaneWithoutBeingConfigured(t *testing.T) {
 }
 
 func TestATypoInASlotNameIsReported(t *testing.T) {
+	t.Parallel()
 	// Silently ignoring `explorer` when the slot is `explore` means someone
 	// pays for the wrong model and has no way to notice.
 	err := ValidateSlots(map[string]string{"explorer": "a/b"})
@@ -85,6 +90,7 @@ func TestATypoInASlotNameIsReported(t *testing.T) {
 }
 
 func TestTheRoutedModelIsShownWithThePlan(t *testing.T) {
+	t.Parallel()
 	task := Task{Title: "rename them", Kind: KindEdit, Model: "good/editor"}
 	got := task.annotation()
 	if !strings.Contains(got, "edit") || !strings.Contains(got, "good/editor") {
@@ -93,6 +99,7 @@ func TestTheRoutedModelIsShownWithThePlan(t *testing.T) {
 }
 
 func TestARunActuallyUsesTheRoutedModels(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"read it","kind":"research"},{"title":"change it","kind":"edit"}]`},
 		enginetest.Step{Text: "read"},
@@ -125,6 +132,7 @@ func TestARunActuallyUsesTheRoutedModels(t *testing.T) {
 }
 
 func TestTheOrchestratorSlotReachesThePlannerAndSynthesis(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"a","kind":"edit"},{"title":"b","kind":"edit"}]`},
 		enginetest.Step{Text: "did a"},
@@ -158,6 +166,7 @@ func TestTheOrchestratorSlotReachesThePlannerAndSynthesis(t *testing.T) {
 }
 
 func TestWithNoOrchestratorSlotThePlannerUsesTheSessionModel(t *testing.T) {
+	t.Parallel()
 	agent := routingAgent(nil)
 	if got := agent.orchestrationModel(); got != "session/model" {
 		t.Fatalf("planner would run on %q", got)

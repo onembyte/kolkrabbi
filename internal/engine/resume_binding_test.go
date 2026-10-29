@@ -22,6 +22,7 @@ import (
 )
 
 func TestAResumeIsBoundToTheProjectThatStartedIt(t *testing.T) {
+	t.Parallel()
 	rootA, _ := filepath.EvalSymlinks(t.TempDir())
 	rootB, _ := filepath.EvalSymlinks(t.TempDir())
 	path := filepath.Join(rootA, "a.txt")

@@ -135,6 +135,7 @@ var finishedTool = []provider.ProgressEvent{
 // continue and nothing that could be repeated: the task starts over on a new
 // conversation from its own briefing, and the minted handle is not reopened.
 func TestANeverDeliveredVendorTaskStartsFresh(t *testing.T) {
+	t.Parallel()
 	_, opens, err := vendorRecoveryRun(t, vendorChild{handle: "minted-never-delivered", neverStarted: true, err: vendorLimit}, nil)
 	if err != nil {
 		t.Fatalf("resume: %v", err)
@@ -155,6 +156,7 @@ func TestANeverDeliveredVendorTaskStartsFresh(t *testing.T) {
 // conversation with a new message. This is the automatic recovery after a
 // plan limit.
 func TestAClosedVendorTurnContinuesOnItsOwnConversation(t *testing.T) {
+	t.Parallel()
 	first := resumableVendorChild{vendorChild{handle: "accepted-h1", confirmed: true, closed: true, err: vendorLimit, events: finishedTool}}
 	_, opens, err := vendorRecoveryRun(t, first, nil)
 	if err != nil {
@@ -172,6 +174,7 @@ func TestAClosedVendorTurnContinuesOnItsOwnConversation(t *testing.T) {
 // continuation or a fresh start safe here, so the task is refused and its
 // work retained: asking the model to inspect is not reconciliation.
 func TestAVendorTaskNothingProvesSafeIsRefused(t *testing.T) {
+	t.Parallel()
 	unfinished := append(append([]provider.ProgressEvent(nil), finishedTool...),
 		provider.ProgressEvent{Kind: provider.ProgressToolStarted, ID: "call_b", Name: "Edit"})
 	for _, c := range []struct {
@@ -205,6 +208,7 @@ func TestAVendorTaskNothingProvesSafeIsRefused(t *testing.T) {
 // A settled task is an outcome, not a conversation to recover: whatever its
 // vendor state, it is neither refused nor rerun.
 func TestASettledVendorTaskIsLeftAlone(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	sess := enginetest.NewFakeSession("s_settled_vendor", "parent")
 	sess.SetRunState(&continuity.Run{Version: 1, ID: "t_settled", Input: "two things", Prompt: "two things", Root: root,
@@ -258,6 +262,7 @@ func (editPlanner) StreamChat(_ context.Context, _ string, messages []provider.M
 // task is held like a paused one: its checkpoint stays open, nothing is
 // settled, and the run stops at one recovery boundary with the handle intact.
 func TestAContinuationWhoseModelCannotStartIsHeld(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_held_continuation", "parent")}
 	ckpt := &enginetest.FakeCheckpointer{}
 	root := t.TempDir()
@@ -312,6 +317,7 @@ func TestAContinuationWhoseModelCannotStartIsHeld(t *testing.T) {
 // The adapter's proofs are recorded where the handle is, so a restart decides
 // from the journal before any provider is opened.
 func TestTheJournalRecordsTheAdaptersProofs(t *testing.T) {
+	t.Parallel()
 	agent := New(Options{Backend: resumableVendorChild{vendorChild{handle: "main-h", confirmed: true, closed: true}}, Model: "parent", Mode: ModeAgent,
 		Sess: enginetest.NewFakeSession("s_proofs", "parent"), Root: t.TempDir(), Out: io.Discard})
 	agent.beginExecution("request", "request")
@@ -340,6 +346,7 @@ func TestTheJournalRecordsTheAdaptersProofs(t *testing.T) {
 // were recorded proves nothing about its vendor turns, so its vendor work is
 // refused, not continued on a bare handle.
 func TestALegacyVendorJournalIsRefused(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	sess := enginetest.NewFakeSession("s_legacy_vendor", "parent")
 	briefing := []provider.Message{{Role: "system", Content: "briefing"}, {Role: "user", Content: "Your task: first"}}
@@ -416,6 +423,7 @@ func (resumableVendorMain) ResumesConversation() bool { return true }
 // A vendor-owned main session stopped by an ordinary error recovers by the
 // same rules after a restart.
 func TestAVendorMainSessionRecoversFromAnErrorByTheSameRules(t *testing.T) {
+	t.Parallel()
 	unfinished := []provider.ProgressEvent{{Kind: provider.ProgressToolStarted, ID: "call_x", Name: "Bash"}}
 	exited := errors.New("the vendor process exited")
 	for _, c := range []struct {
@@ -476,6 +484,7 @@ func TestAVendorMainSessionRecoversFromAnErrorByTheSameRules(t *testing.T) {
 // pause as at an error: a session that now answers natively, or drives a
 // different conversation, is refused before any call.
 func TestASavedVendorRequestStaysOnItsOwnConversation(t *testing.T) {
+	t.Parallel()
 	for _, boundary := range []string{"error", "pause"} {
 		for _, c := range []struct {
 			name  string
@@ -528,6 +537,7 @@ func TestASavedVendorRequestStaysOnItsOwnConversation(t *testing.T) {
 // never arrived while reporting vendor tools contradicts itself and proves
 // nothing, so it is refused.
 func TestTheVendorRecoveryRulesOnSavedJournals(t *testing.T) {
+	t.Parallel()
 	committed := continuity.Task{State: continuity.TaskWaiting, ProviderOwned: true, ProviderState: "h", ProviderConfirmed: true}
 	contradictory := continuity.Task{State: continuity.TaskWaiting, ProviderOwned: true, ProviderState: "h", ProviderInFlight: true,
 		ProviderNeverStarted: true, VendorTools: &continuity.VendorToolBoundary{LastFinishedID: "call_a"}}
@@ -554,6 +564,7 @@ func TestTheVendorRecoveryRulesOnSavedJournals(t *testing.T) {
 // would hand the conversation to another provider. Both the main session's
 // and a child's are refused before any call.
 func TestAPausedVendorConversationRefusesAChangedSelection(t *testing.T) {
+	t.Parallel()
 	t.Run("a child", func(t *testing.T) {
 		sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_changed_child", "parent")}
 		root := t.TempDir()
@@ -666,6 +677,7 @@ func (m *scriptedAttemptsMain) TurnClosed() bool {
 // neither "never started" (which would start the request over) nor open
 // (which would refuse it). The next resume continues the same conversation.
 func TestAnAttemptThatNeverArrivedLeavesTheJournalAsItFoundIt(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_attempts", "mock/model")}
 	main := &scriptedAttemptsMain{attempts: []attemptScript{
 		{closed: true, stream: "half an answer", err: errors.New("the vendor stopped")},
@@ -720,6 +732,7 @@ func (unresumableAttemptsMain) ResumesConversation() bool { return false }
 // vendor's is open, so it needs no continuation proof, even from an adapter
 // that cannot resume a conversation.
 func TestACommittedTurnStaysCommittedWhenTheNextAttemptNeverArrives(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_committed_attempt", "parent")}
 	main := &scriptedAttemptsMain{attempts: []attemptScript{
 		{closed: true, reply: `[{"title":"first","kind":"explain"},{"title":"second","kind":"explain"}]`},
@@ -767,6 +780,7 @@ func (m handleAttemptsMain) ProviderHandle() string {
 // nothing, the conversation included: whatever handle the adapter holds
 // afterwards, the journal keeps the one the request was on.
 func TestAnAttemptThatNeverArrivedKeepsTheConversation(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_keeps_handle", "mock/model")}
 	main := handleAttemptsMain{scriptedAttemptsMain: &scriptedAttemptsMain{attempts: []attemptScript{
 		{closed: true, err: errors.New("the vendor stopped")},
@@ -825,6 +839,7 @@ func (c mintingVendorChild) ProviderHandle() string {
 // The same holds for a child: a continuation that never arrived leaves the
 // task on the conversation it was saved on, confirmation included.
 func TestAChildAttemptThatNeverArrivedKeepsItsConversation(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_child_keeps_handle", "parent")}
 	opts := Options{Backend: reviewPlanner{titles: []string{"first", "second"}}, Model: "parent", Mode: ModeAgent, Effort: EffortMedium,
 		Permission: PermissionFullAuto, Sess: sess, Root: t.TempDir(), Out: io.Discard, MaxConcurrentTasks: 1}
@@ -866,6 +881,7 @@ func TestAChildAttemptThatNeverArrivedKeepsItsConversation(t *testing.T) {
 // conversation, and only one whose vendor call stopped is a continuation: an
 // ordinary second request is sent as itself.
 func TestAFreshRequestOnAVendorConversationIsNotAContinuation(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_fresh_request", "mock/model")}
 	sess.SetProviderStateName("main-h")
 	main := &scriptedAttemptsMain{attempts: []attemptScript{{closed: true, reply: "one"}, {closed: true, reply: "two"}}}
@@ -905,6 +921,7 @@ func (m *forgettingMain) ForgetConversation() { m.forgot.Add(1) }
 // conversation: that belonged to the old session, whose saved work may wait
 // there.
 func TestANewSessionLeavesTheOldSessionsConversation(t *testing.T) {
+	t.Parallel()
 	main := &forgettingMain{scriptedAttemptsMain: &scriptedAttemptsMain{attempts: []attemptScript{{closed: true}}}}
 	agent := New(Options{Backend: main, Model: "mock/model", Mode: ModeCode, Effort: EffortMedium,
 		Permission: PermissionFullAuto, Sess: enginetest.NewFakeSession("s_old", "mock/model"), Root: t.TempDir(), Out: io.Discard})
@@ -919,6 +936,7 @@ func TestANewSessionLeavesTheOldSessionsConversation(t *testing.T) {
 // flight) plans afresh on resume: there is nothing to continue, and a
 // continuation would tell the vendor it had started something it never saw.
 func TestAPlannerThatWasNeverSentIsNotContinued(t *testing.T) {
+	t.Parallel()
 	plan := `[{"title":"first","kind":"explain"},{"title":"second","kind":"explain"}]`
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_planner_unsent", "parent")}
 	main := &scriptedAttemptsMain{attempts: []attemptScript{{closed: true, err: round5Limit()}, {closed: true, reply: plan}, {closed: true, reply: "all done"}}}
@@ -971,6 +989,7 @@ func (n nativeAttemptsMain) StreamChat(ctx context.Context, model string, msgs [
 // synthesizing has nothing on the provider's side to continue, so its call
 // is made again as itself, never with the vendor continuation message.
 func TestANativeMainIsNeverSentAVendorContinuation(t *testing.T) {
+	t.Parallel()
 	plan := `[{"title":"first","kind":"explain"},{"title":"second","kind":"explain"}]`
 	for _, stopAt := range []string{"planner", "synthesis"} {
 		t.Run(stopAt, func(t *testing.T) {

@@ -65,6 +65,7 @@ func limitedAgent(t *testing.T, out *bytes.Buffer, mode, selection string, choos
 // turn, so the person sees the answer, the hop printed above it, and no
 // pause left behind. Off, the default, stays a pause.
 func TestModeOnWalksTheChainByItselfAndFinishesTheTurn(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	next := &answeringBackend{}
 	a := limitedAgent(t, &out, "on", "auto", nil, next)
@@ -92,6 +93,7 @@ func TestModeOnWalksTheChainByItselfAndFinishesTheTurn(t *testing.T) {
 // and "pause and resume later" — asked once per run; the answer is walked
 // from, and declining keeps the pause.
 func TestSelectAskAsksOnceAndWalksFromTheAnswer(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	next := &answeringBackend{}
 	chooser := &fixedChooser{answer: "gemini-2.5-pro (API key, metered)"}

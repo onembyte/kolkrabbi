@@ -9346,3 +9346,49 @@ run — no second agent was active in the tree. Next in O10.2: engine,
 checkpoint, keystore, arch — one package per firing; then the O4
 gate with the owner (delta-watermark design and the cli isolation
 decision; the budget fork is now shipped).
+
+## O10.2 part 7 — engine converted: the biggest pool yet, green on every gate (2026-10-28)
+
+engine is the queue's largest package: 64 production files, 134
+test files, 695 tests (696 `func Test` grep hits minus the TestMain
+dispatcher, whose re-exec child never runs tests and which the
+classifier excludes by signature — the inserts cannot reach it).
+689 clean / 6 serial, all six t.Chdir, self-protecting under
+parallel. No fixpoint propagation: engine's helpers are pure, its
+tests chdir directly.
+
+The hazard set was derived mechanically from the 22 production
+globals (including var blocks) plus the four test-file top-level
+vars — keptFields, renewedFields, finishedTool, vendorLimit, all
+static or read-only today, swept anyway — with a generalized
+target-path write pattern: G, G[i], G[i].f, G.f, G[i][j], G.f[i],
+any assignment landing on a path rooted at a global taints, and
+RHS mentions never match. The sweep earned two fixes before its
+verdicts were trusted: string literals are now stripped before
+comments (TestUltraIsTheFifthRungOfTheDial's t.Fatalf message
+"CanonicalEfforts = %v" was a false-positive write match — and
+the string-first order also removes the older // inside a string
+false-clean risk), and the diff-match now captures names into
+lexicals because $1 does not survive a following groupless perl
+match.
+
+Order-independence proven first: untouched -shuffle=on green at
+7.470 s against the 7.602 s plain baseline (the audit queue's
+11.8 s was an older, colder measurement). 689 inserts across 133
+files, every added line exactly one t.Parallel(), set-matched 1:1
+against the clean list; GOOS=linux vet green. Converted plain:
+7.602 → 2.746 s, the package's real shape at last — the wall was
+spawn-bound, not CPU-bound. -race -shuffle=on -count=2 exit 0 at
+5.839 s, green on the first run: the classification missed
+nothing the race detector could find.
+
+Full make check exit 0 (2026-10-28): 5,283 tests over the floor
+4,662, plan 110, workflow pins 57, zero errors — and the
+contention-immune budget held under the largest pool it has
+faced: in-suite min 11.6 ms (p50s 5.1→5.5/21.0 ms carrying the
+load), after 8.9 ms and 9.3 ms under the smaller pools. The
+floor's stability across three pool sizes is the design's proof.
+No push, published tags untouched; verification was the author's
+own run — no second agent was active in the tree. Next in O10.2:
+checkpoint, keystore, arch — one package per firing; then the O4
+gate with the owner.

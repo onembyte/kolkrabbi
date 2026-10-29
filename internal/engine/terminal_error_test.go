@@ -18,6 +18,7 @@ import (
 // turn.finished is open by contract, so the error is a finished turn with
 // reason "error" and the scrubbed message as raw_reason.
 func TestAnOrdinaryErrorEndsTheTurnWithOneTerminalEvent(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{StatusCode: 400, ErrorBody: `{"error":{"message":"model exploded"}}`})
 	defer srv.Close()
 	b := newTestBus(t)

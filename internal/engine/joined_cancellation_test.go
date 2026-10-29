@@ -35,6 +35,7 @@ func (b *slowShutdownBackend) Close() error { b.closed.Store(true); return nil }
 // results, ending checkpoints, recording cost and publishing events into a
 // turn the caller has already declared finished.
 func TestACancelledRunReturnsOnlyAfterEverySubagentHasStopped(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "unused"})
 	defer srv.Close()
 	agent, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -108,6 +109,7 @@ func (b *slowCloseBackend) Close() error {
 // On success too: a task's result is reported only once its backend is closed,
 // so the caller never sees a finished run with a child still alive.
 func TestASubagentBackendIsClosedBeforeItsResultIsReported(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "done"})
 	defer srv.Close()
 	agent, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)

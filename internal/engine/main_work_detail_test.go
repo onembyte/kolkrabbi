@@ -16,6 +16,7 @@ func (d *detailWork) WorkDetail(step string)                   { d.steps = appen
 // The main turn's steps reach the screen's activity line through the work
 // port, with or without an event bus: the screen is the reader that matters.
 func TestMainWorkStepsReachTheScreensActivity(t *testing.T) {
+	t.Parallel()
 	work := &detailWork{}
 	a := &Agent{Options: Options{Work: work, Out: io.Discard}}
 	a.lastTurnID = "t_01ARYZ6S41TSV4RRFFQ69G5FAW"

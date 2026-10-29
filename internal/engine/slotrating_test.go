@@ -6,6 +6,7 @@ import "testing"
 // person used this model for this kind of work. A model they rated badly should
 // stop being chosen for them.
 func TestABadlyRatedModelIsDemoted(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{
 		Model: "vendor/main", Effort: EffortMedium, Catalog: catalogue(),
 		ModelRatings: map[string]ModelRating{
@@ -19,6 +20,7 @@ func TestABadlyRatedModelIsDemoted(t *testing.T) {
 
 // And a well-rated one is preferred over an equally suited rival.
 func TestAWellRatedModelIsPreferred(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{
 		Model: "vendor/main", Effort: EffortMedium, Catalog: catalogue(),
 		ModelRatings: map[string]ModelRating{
@@ -35,6 +37,7 @@ func TestAWellRatedModelIsPreferred(t *testing.T) {
 // One bad turn is a bad turn, not a verdict. A single rating must not rearrange
 // a run, or a person who mis-clicks once loses a model.
 func TestASingleRatingDoesNotMoveTheChoice(t *testing.T) {
+	t.Parallel()
 	withRating := &Agent{Options: Options{
 		Model: "vendor/main", Effort: EffortMedium, Catalog: catalogue(),
 		ModelRatings: map[string]ModelRating{"vendor/strong-coder": {Average: 1, Count: 1}},
@@ -48,6 +51,7 @@ func TestASingleRatingDoesNotMoveTheChoice(t *testing.T) {
 // A middling average is not a signal. Only clear opinions move anything, or the
 // ranking becomes noise with a numeric face.
 func TestAMiddlingRatingChangesNothing(t *testing.T) {
+	t.Parallel()
 	withRating := &Agent{Options: Options{
 		Model: "vendor/main", Effort: EffortMedium, Catalog: catalogue(),
 		ModelRatings: map[string]ModelRating{"vendor/strong-coder": {Average: 3, Count: 10}},
@@ -60,6 +64,7 @@ func TestAMiddlingRatingChangesNothing(t *testing.T) {
 
 // Demotion is not exclusion: a badly rated model is still better than no model.
 func TestABadlyRatedModelIsStillUsedWhenItIsTheOnlyOne(t *testing.T) {
+	t.Parallel()
 	only := []struct{}{}
 	_ = only
 	a := &Agent{Options: Options{
@@ -77,6 +82,7 @@ func TestABadlyRatedModelIsStillUsedWhenItIsTheOnlyOne(t *testing.T) {
 
 // No ratings at all is the normal state and must change nothing.
 func TestNoRatingsLeavesTheRankingAlone(t *testing.T) {
+	t.Parallel()
 	withEmpty := &Agent{Options: Options{
 		Model: "vendor/main", Effort: EffortMedium, Catalog: catalogue(),
 		ModelRatings: map[string]ModelRating{},

@@ -12,6 +12,7 @@ import (
 )
 
 func TestVendorFailedToolWritesRecovery(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{ModeCode, ModeAgent} {
 		t.Run(mode, func(t *testing.T) {
 			sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_vendor_error", "mock/model")}
@@ -75,6 +76,7 @@ func (b *capturePhaseErrorBackend) StreamChatObserved(_ context.Context, _ strin
 	return provider.Message{Role: "assistant", Content: text}, provider.Meta{}, nil
 }
 func TestVendorFailedToolPlannerSynthesisRecovery(t *testing.T) {
+	t.Parallel()
 	for _, phase := range []string{"planner", "synthesis"} {
 		t.Run(phase, func(t *testing.T) {
 			sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_vendor_phase", "mock/model")}
@@ -105,6 +107,7 @@ func TestVendorFailedToolPlannerSynthesisRecovery(t *testing.T) {
 }
 
 func TestVendorToolFailureSaveFailureStopsFurtherWork(t *testing.T) {
+	t.Parallel()
 	for _, phase := range []string{"planner", "synthesis", "child", "direct"} {
 		t.Run(phase, func(t *testing.T) {
 			sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_vendor_failed_write", "mock/model"), fail: map[string]error{"error": fmt.Errorf("disk unavailable")}}

@@ -42,6 +42,7 @@ func (b *openedBackend) wasClosed() bool {
 // and its mutex: several tasks would serialise on one process and write their
 // briefings into one transcript. Each gets its own.
 func TestEachSubagentTalksToItsOwnProvider(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: "one"}, enginetest.Step{Text: "two"},
 		enginetest.Step{Text: "three"}, enginetest.Step{Text: "four"},
@@ -78,6 +79,7 @@ func TestEachSubagentTalksToItsOwnProvider(t *testing.T) {
 }
 
 func TestCapabilityAwareSubagentBackendReceivesTheDeclaredEnvelope(t *testing.T) {
+	t.Parallel()
 	workspace := t.TempDir()
 	additional := t.TempDir()
 	var got SubagentCapabilities
@@ -113,6 +115,7 @@ func TestCapabilityAwareSubagentBackendReceivesTheDeclaredEnvelope(t *testing.T)
 }
 
 func TestCapabilityAwareSubagentBackendRejectsAnUnverifiedWorkspace(t *testing.T) {
+	t.Parallel()
 	called := false
 	// Deliberately no Root: this is the case the guard exists for.
 	agent := &Agent{Options: Options{
@@ -132,6 +135,7 @@ func TestCapabilityAwareSubagentBackendRejectsAnUnverifiedWorkspace(t *testing.T
 
 // A provider owns a child process, and nothing else will release it.
 func TestASubagentBackendIsClosedOnEveryPathOutOfATask(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		step enginetest.Step
@@ -165,6 +169,7 @@ func TestASubagentBackendIsClosedOnEveryPathOutOfATask(t *testing.T) {
 // A subagent runs one supervised vendor call. It is never the session's own
 // mode, because agent mode on a child would ask the vendor to orchestrate.
 func TestASubagentIsAlwaysOpenedInCodeMode(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "done"})
 	defer srv.Close()
 	agent, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -185,6 +190,7 @@ func TestASubagentIsAlwaysOpenedInCodeMode(t *testing.T) {
 // With no port configured, everything works exactly as it did: every task
 // shares the session's backend.
 func TestWithoutThePortEverySubagentSharesTheSessionBackend(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "one"}, enginetest.Step{Text: "two"})
 	defer srv.Close()
 	agent, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -205,6 +211,7 @@ func TestWithoutThePortEverySubagentSharesTheSessionBackend(t *testing.T) {
 // A provider that will not open must fail the task, not the run, and must not
 // be reported as a success.
 func TestATaskWhoseProviderWillNotOpenFails(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "unused"})
 	defer srv.Close()
 	agent, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
@@ -226,6 +233,7 @@ func TestATaskWhoseProviderWillNotOpenFails(t *testing.T) {
 // for one model must not be handed another. A claude process asked for a
 // gateway id burns the turn to discover it.
 func TestAPinnedProviderIsDroppedOnceTheModelMoves(t *testing.T) {
+	t.Parallel()
 	pinned := pinnedBackend{backend: &openedBackend{}, model: "claude-sonnet"}
 
 	if got := pinned.forModel("claude-sonnet"); got == nil {
@@ -241,6 +249,7 @@ func TestAPinnedProviderIsDroppedOnceTheModelMoves(t *testing.T) {
 // An empty pin is what every non-subagent call passes, and it must never
 // shadow the route.
 func TestAnEmptyPinNeverShadowsTheRoute(t *testing.T) {
+	t.Parallel()
 	var empty pinnedBackend
 	for _, model := range []string{"claude-sonnet", "", "anything"} {
 		if got := empty.forModel(model); got != nil {
@@ -252,6 +261,7 @@ func TestAnEmptyPinNeverShadowsTheRoute(t *testing.T) {
 // Releasing is safe to call whatever happened, because the caller defers it
 // before it can know which case it got.
 func TestReleasingASubagentProviderIsAlwaysSafe(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{}
 
 	// No port at all.
@@ -292,6 +302,7 @@ func (notACloser) StreamChat(context.Context, string, []provider.Message, []prov
 // flag are all written from this answer, so it is the only place a child's
 // network access is decided.
 func TestSubagentNetworkFollowsPolicyKindAndVendorSwitch(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		policy string
 		kind   Kind
@@ -323,6 +334,7 @@ func TestSubagentNetworkFollowsPolicyKindAndVendorSwitch(t *testing.T) {
 // The envelope the factory receives is the one the task's kind earned, and
 // the summary written next to it agrees.
 func TestBackgroundTaskKindsRunWithoutNetwork(t *testing.T) {
+	t.Parallel()
 	workspace := t.TempDir()
 	var got []SubagentCapabilities
 	agent := &Agent{Options: Options{
@@ -355,6 +367,7 @@ func TestBackgroundTaskKindsRunWithoutNetwork(t *testing.T) {
 // there is no second copy to drift. The host maps it onto the vendor's own
 // bypass; what it must never do is invent the tier.
 func TestSubagentEnvelopeCarriesTheAgentsPermissionTier(t *testing.T) {
+	t.Parallel()
 	agent := &Agent{Options: Options{Root: t.TempDir(), Permission: PermissionFullAuto}}
 	if got := agent.subagentCapabilities(KindEdit, "claude-sonnet", "", "").Permission; got != PermissionFullAuto {
 		t.Fatalf("envelope tier = %q, want the agent's %q", got, PermissionFullAuto)

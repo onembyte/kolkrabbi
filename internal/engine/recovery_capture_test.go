@@ -65,6 +65,7 @@ func (b partialFailureBackend) StreamChat(_ context.Context, _ string, _ []provi
 }
 
 func TestAnExceptionalRecoveryRetainsTheCompletePartialMainStream(t *testing.T) {
+	t.Parallel()
 	sess := &captureRecoverySession{FakeSession: enginetest.NewFakeSession("s_capture", "mock/model")}
 	wantPartial := strings.Repeat("unfinished ", 20000)
 	agent := New(Options{
@@ -120,6 +121,7 @@ func (b mintedChildBackend) StreamChat(context.Context, string, []provider.Messa
 // Deliberately no ProviderHandleConfirmed method: a handle alone is not an
 // acknowledgement, which is the distinction Claude's locally minted id needs.
 func TestAMintedChildHandleIsNotRecordedAsConfirmed(t *testing.T) {
+	t.Parallel()
 	sess := enginetest.NewFakeSession("s_minted_child", "parent")
 	agent := New(Options{Backend: &answeringBackend{}, Model: "parent", Mode: ModeAgent,
 		Sess: sess, Root: t.TempDir(), Out: io.Discard})
@@ -135,6 +137,7 @@ func TestAMintedChildHandleIsNotRecordedAsConfirmed(t *testing.T) {
 }
 
 func TestAChildFailureIsSavedBeforeTheSchedulerAdmitsMoreWork(t *testing.T) {
+	t.Parallel()
 	sess := &captureRecoverySession{FakeSession: enginetest.NewFakeSession("s_child_capture", "parent")}
 	secondStarted := false
 	sess.before = func(reason string, run *continuity.Run) {
@@ -207,6 +210,7 @@ func (f contextChildBackendFunc) StreamChat(ctx context.Context, _ string, _ []p
 func executionPauseRecorded(ctx context.Context) bool { return pauseGate(ctx).stopped() != nil }
 
 func TestAChildErrorRecoveryDrainsAnInflightSiblingBeforeSaving(t *testing.T) {
+	t.Parallel()
 	sess := &captureRecoverySession{FakeSession: enginetest.NewFakeSession("s_child_drain", "parent")}
 	var recovered, thirdStarted atomic.Bool
 	secondStarted := make(chan struct{})
@@ -296,6 +300,7 @@ func TestAChildErrorRecoveryDrainsAnInflightSiblingBeforeSaving(t *testing.T) {
 }
 
 func TestAPauseRecoveryWaitsForEveryInflightChildAndKeepsNewWorkQueued(t *testing.T) {
+	t.Parallel()
 	sess := &captureRecoverySession{FakeSession: enginetest.NewFakeSession("s_pause_capture", "parent")}
 	secondStarted := make(chan struct{})
 	limitSeen := make(chan struct{})
@@ -388,6 +393,7 @@ func (f childCaptureBackendFunc) StreamChat(_ context.Context, _ string, _ []pro
 }
 
 func TestAFailedPauseRecoveryPublishesNoDurablePause(t *testing.T) {
+	t.Parallel()
 	b := newTestBus(t)
 	var attempted []string
 	sess := &captureRecoverySession{

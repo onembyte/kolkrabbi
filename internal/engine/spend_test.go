@@ -9,6 +9,7 @@ import (
 )
 
 func TestARunAddsUpWhatItSpent(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"a"},{"title":"b"}]`, Cost: 0.01},
 		enginetest.Step{Text: "did a", Cost: 0.02},
@@ -30,6 +31,7 @@ func TestARunAddsUpWhatItSpent(t *testing.T) {
 }
 
 func TestACeilingStopsTheRunAndKeepsTheWork(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"a"},{"title":"b"},{"title":"c"}]`, Cost: 0.10},
 		enginetest.Step{Text: "did a", Cost: 0.40},
@@ -57,6 +59,7 @@ func TestACeilingStopsTheRunAndKeepsTheWork(t *testing.T) {
 }
 
 func TestNoCeilingMeansNoCeiling(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"a"},{"title":"b"}]`, Cost: 5},
 		enginetest.Step{Text: "did a", Cost: 5},
@@ -77,6 +80,7 @@ func TestNoCeilingMeansNoCeiling(t *testing.T) {
 }
 
 func TestSynthesisIsToldTheRunWasCutShort(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"gather"},{"title":"decide"}]`, Cost: 0.5},
 		enginetest.Step{Text: "gathered", Cost: 0.5},
@@ -97,6 +101,7 @@ func TestSynthesisIsToldTheRunWasCutShort(t *testing.T) {
 }
 
 func TestTheCeilingIsCheckedBeforeSpendingNotAfter(t *testing.T) {
+	t.Parallel()
 	tracker := &spend{limit: 1.0}
 	tracker.add(0.99)
 	if tracker.exhausted() {

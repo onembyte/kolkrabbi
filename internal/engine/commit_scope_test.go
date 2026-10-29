@@ -11,6 +11,7 @@ import (
 // artifact, and the user's edit stays exactly where it was -- uncommitted, in
 // the tree, theirs to commit or not.
 func TestAChapterCommitHoldsOnlyTheChaptersOwnChanges(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	writeFile(t, repo, "user.txt", "the user's uncommitted edit\n")
 	writeFile(t, repo, "user-notes.txt", "the user's untracked notes\n")

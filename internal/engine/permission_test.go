@@ -20,6 +20,7 @@ func bashOf(command string) tools.Request {
 }
 
 func TestAskTierAsksBeforeChangingAnything(t *testing.T) {
+	t.Parallel()
 	for _, tool := range []string{"write_file", "edit_file"} {
 		if verdict, _ := PermissionAsk.Judge(inRoot(tool)); verdict != VerdictAsk {
 			t.Fatalf("%s in ask tier = %v, want a prompt", tool, verdict)
@@ -31,6 +32,7 @@ func TestAskTierAsksBeforeChangingAnything(t *testing.T) {
 }
 
 func TestReadingInsideTheRootNeverAsks(t *testing.T) {
+	t.Parallel()
 	// Reads inside the project are the bulk of the work and carry no risk the
 	// user has not already accepted by running Kolkrabbi here.
 	for _, tier := range []Permission{PermissionAsk, PermissionAutoApprove, PermissionFullAuto} {
@@ -43,6 +45,7 @@ func TestReadingInsideTheRootNeverAsks(t *testing.T) {
 }
 
 func TestAutoApproveTakesEditsButStillAsksForCommands(t *testing.T) {
+	t.Parallel()
 	// The same floor Claude Code draws: edits flow, shell commands do not.
 	for _, tool := range []string{"write_file", "edit_file"} {
 		if verdict, _ := PermissionAutoApprove.Judge(inRoot(tool)); verdict != VerdictAllow {
@@ -55,6 +58,7 @@ func TestAutoApproveTakesEditsButStillAsksForCommands(t *testing.T) {
 }
 
 func TestLeavingTheRootAlwaysAsksExceptInFullAuto(t *testing.T) {
+	t.Parallel()
 	for _, tier := range []Permission{PermissionAsk, PermissionAutoApprove} {
 		for _, tool := range []string{"read_file", "write_file", "edit_file", "list_dir"} {
 			verdict, reason := tier.Judge(outsideRoot(tool))
@@ -77,6 +81,7 @@ func TestLeavingTheRootAlwaysAsksExceptInFullAuto(t *testing.T) {
 }
 
 func TestFullAutoStillHasAFloor(t *testing.T) {
+	t.Parallel()
 	denied := []tools.Request{
 		{Tool: "read_file", Path: "/home/me/.ssh/id_ed25519", Display: "/home/me/.ssh/id_ed25519", Outside: true},
 		{Tool: "write_file", Path: "/home/me/.aws/credentials", Display: "/home/me/.aws/credentials", Outside: true},
@@ -107,6 +112,7 @@ func TestFullAutoStillHasAFloor(t *testing.T) {
 }
 
 func TestTheFloorDoesNotSwallowOrdinaryWork(t *testing.T) {
+	t.Parallel()
 	// A floor that catches normal commands teaches people to work around it.
 	allowed := []string{
 		"go test ./...",
@@ -125,6 +131,7 @@ func TestTheFloorDoesNotSwallowOrdinaryWork(t *testing.T) {
 }
 
 func TestTrailingPipeDoesNotCrashThePermissionGuard(t *testing.T) {
+	t.Parallel()
 	for _, command := range []string{"echo x |", "echo x ||", "|"} {
 		verdict, _ := PermissionFullAuto.Judge(bashOf(command))
 		if verdict == VerdictDeny {
@@ -134,6 +141,7 @@ func TestTrailingPipeDoesNotCrashThePermissionGuard(t *testing.T) {
 }
 
 func TestNormalizePermissionAcceptsWhatPeopleType(t *testing.T) {
+	t.Parallel()
 	for input, want := range map[string]Permission{
 		"ask": PermissionAsk, "ASK": PermissionAsk,
 		"auto-approve": PermissionAutoApprove, "auto": PermissionAutoApprove, "autoapprove": PermissionAutoApprove,

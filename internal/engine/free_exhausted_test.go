@@ -11,6 +11,7 @@ import (
 )
 
 func TestNormalizeFreeExhausted(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ in, want string }{
 		{"", OnFreeExhaustedFree},
 		{"free", OnFreeExhaustedFree},
@@ -58,6 +59,7 @@ func freeAgent(backend ChatBackend, policy string, out *strings.Builder) *Agent 
 // see the error than discover afterwards that three models answered one
 // question.
 func TestStopRefusesToRotateAtAll(t *testing.T) {
+	t.Parallel()
 	backend := &freeThenMetered{metered: "vendor/metered"}
 	out := &strings.Builder{}
 	a := freeAgent(backend, OnFreeExhaustedStop, out)
@@ -77,6 +79,7 @@ func TestStopRefusesToRotateAtAll(t *testing.T) {
 // `paid` is the opt-in: free is still tried first and exhausted first, and only
 // then does anything cost money.
 func TestPaidMovesToAMeteredModelOnlyAfterEveryFreeOneIsTried(t *testing.T) {
+	t.Parallel()
 	backend := &freeThenMetered{metered: "vendor/metered"}
 	out := &strings.Builder{}
 	a := freeAgent(backend, OnFreeExhaustedPaid, out)
@@ -105,6 +108,7 @@ func TestPaidMovesToAMeteredModelOnlyAfterEveryFreeOneIsTried(t *testing.T) {
 // The default stays free. Every free model is tried and the run stops rather
 // than reaching for the metered one that is sitting right there.
 func TestFreeStaysFreeEvenWithAMeteredModelAvailable(t *testing.T) {
+	t.Parallel()
 	backend := &freeThenMetered{metered: "vendor/metered"}
 	out := &strings.Builder{}
 	a := freeAgent(backend, OnFreeExhaustedFree, out)
@@ -127,6 +131,7 @@ func TestFreeStaysFreeEvenWithAMeteredModelAvailable(t *testing.T) {
 // usually clears within. Rotation exists to give the last free model those
 // retries, and an earlier version of this feature took them away.
 func TestThePolicyDoesNotSkipTheBoundedRetries(t *testing.T) {
+	t.Parallel()
 	attempts := 0
 	backend := scriptedBackend(func(string) (provider.Message, error) {
 		attempts++
@@ -155,6 +160,7 @@ func TestThePolicyDoesNotSkipTheBoundedRetries(t *testing.T) {
 // the surprise this whole setting exists to prevent. Pinning is a decision;
 // `paid` does not overrule it.
 func TestAPinnedFreeModelIsNeverBilledInstead(t *testing.T) {
+	t.Parallel()
 	backend := &freeThenMetered{metered: "vendor/metered"}
 	out := &strings.Builder{}
 	a := freeAgent(backend, OnFreeExhaustedPaid, out)

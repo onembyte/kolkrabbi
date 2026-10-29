@@ -25,6 +25,7 @@ func (b delayedReportBackend) StreamChat(ctx context.Context, model string, _ []
 }
 
 func TestConcurrentTaskMilestonesStayChronologicalWhileReportsFlushInPlanOrder(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	a := &Agent{Options: Options{
 		Mode: ModeAgent, Out: &out, Permission: PermissionFullAuto, MaxConcurrentTasks: 2,

@@ -12,6 +12,7 @@ func toolCall(name, args string) provider.ToolCall {
 }
 
 func TestAShortPathIsShownWhole(t *testing.T) {
+	t.Parallel()
 	got := describeToolCall(toolCall("write_file", `{"path":"internal/engine/agent.go"}`))
 	if got != "Writing file — internal/engine/agent.go" {
 		t.Fatalf("got %q", got)
@@ -19,6 +20,7 @@ func TestAShortPathIsShownWhole(t *testing.T) {
 }
 
 func TestALongPathKeepsTheFilename(t *testing.T) {
+	t.Parallel()
 	// The path that actually broke CI, from a macOS runner.
 	long := "/private/var/folders/df/djsxfhc17x95674wsm_g8s980000gn/T/TestE2E_ToolLoopWithPersistenceAndRewind3553888001/001/hello.txt"
 	got := describeToolCall(toolCall("write_file", `{"path":"`+long+`"}`))
@@ -37,6 +39,7 @@ func TestALongPathKeepsTheFilename(t *testing.T) {
 }
 
 func TestALongCommandKeepsItsBeginning(t *testing.T) {
+	t.Parallel()
 	command := "go test ./internal/engine -run TestSomething -count=1 -race -v " + strings.Repeat("-tag x ", 20)
 	got := describeToolCall(toolCall("bash", `{"command":"`+command+`"}`))
 
@@ -51,6 +54,7 @@ func TestALongCommandKeepsItsBeginning(t *testing.T) {
 }
 
 func TestTheArgumentPayloadNeverReachesTheLine(t *testing.T) {
+	t.Parallel()
 	got := describeToolCall(toolCall("write_file", `{"path":"a.txt","content":"OPENROUTER_API_KEY=whatever"}`))
 	if strings.Contains(got, "OPENROUTER_API_KEY") {
 		t.Fatalf("the payload reached the activity line: %q", got)
@@ -58,6 +62,7 @@ func TestTheArgumentPayloadNeverReachesTheLine(t *testing.T) {
 }
 
 func TestControlCharactersCannotDrawOnTheTerminal(t *testing.T) {
+	t.Parallel()
 	escaped := "a" + string(rune(27)) + "[31mb.txt"
 	got := describeToolCall(toolCall("read_file", `{"path":"`+escaped+`"}`))
 	if strings.ContainsRune(got, rune(27)) {

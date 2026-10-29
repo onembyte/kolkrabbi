@@ -13,6 +13,7 @@ import (
 // the way in, not a call into a backend that is not there.
 
 func TestTurnWithoutAProviderRefusesWithTheWayIn(t *testing.T) {
+	t.Parallel()
 	agent := New(Options{Model: "mock/model", Sess: session.New(t.TempDir(), "mock/model")})
 	err := agent.RunTurn(context.Background(), "hello")
 	if err == nil {

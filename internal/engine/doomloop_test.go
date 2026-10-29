@@ -14,6 +14,7 @@ import (
 // Three consecutive calls with the same arguments AND the same result are not a
 // fourth attempt, they are a loop (docs/plan/30-doom-loop-guard.md).
 func TestALoopIsThreeIdenticalCallsWithIdenticalResults(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	if d.observe("read_file", `{"path":"a.go"}`, "package a") {
 		t.Error("the first call was called a loop")
@@ -29,6 +30,7 @@ func TestALoopIsThreeIdenticalCallsWithIdenticalResults(t *testing.T) {
 // The results half is the load-bearing one: a test that fails differently each
 // run is progress, because the error is moving.
 func TestAChangingResultIsProgressEvenWhenTheCommandIsTheSame(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	for i, result := range []string{"FAIL: 3 tests", "FAIL: 2 tests", "FAIL: 1 test"} {
 		if d.observe("bash", `{"command":"go test ./..."}`, result) {
@@ -40,6 +42,7 @@ func TestAChangingResultIsProgressEvenWhenTheCommandIsTheSame(t *testing.T) {
 // And the other way round: success is not the discriminator. Reading one file
 // three times is waste even though every call returned fine.
 func TestASucceedingCallCanStillBeALoop(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	d.observe("read_file", `{"path":"go.mod"}`, "module x")
 	d.observe("read_file", `{"path":"go.mod"}`, "module x")
@@ -51,6 +54,7 @@ func TestASucceedingCallCanStillBeALoop(t *testing.T) {
 // The false positive the naive rule would produce, excluded by the rule itself
 // rather than by a special case.
 func TestAnEditBetweenTwoTestRunsIsNotALoop(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	d.observe("bash", `{"command":"go test ./..."}`, "FAIL")
 	d.observe("edit_file", `{"path":"a.go","old":"x","new":"y"}`, "edited")
@@ -63,6 +67,7 @@ func TestAnEditBetweenTwoTestRunsIsNotALoop(t *testing.T) {
 // Providers re-serialize the same call differently. A formatting difference is
 // not a different intention.
 func TestReserializationIsNotADifferentCall(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	d.observe("read_file", `{"path":"a.go","limit":10}`, "x")
 	d.observe("read_file", `{ "limit": 10, "path": "a.go" }`, "x")
@@ -75,6 +80,7 @@ func TestReserializationIsNotADifferentCall(t *testing.T) {
 // different edit, and merging it with its neighbour would fire the guard on
 // work that is progressing.
 func TestNothingBeyondReserializationIsNormalized(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	d.observe("edit_file", `{"old":"a b"}`, "ok")
 	d.observe("edit_file", `{"old":"a  b"}`, "ok")
@@ -86,6 +92,7 @@ func TestNothingBeyondReserializationIsNormalized(t *testing.T) {
 // Arguments that are not valid JSON still have to be comparable: a model that
 // sends the same malformed blob three times is looping too.
 func TestMalformedArgumentsAreComparedAsText(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	d.observe("bash", "not json at all", "err")
 	d.observe("bash", "not json at all", "err")
@@ -97,6 +104,7 @@ func TestMalformedArgumentsAreComparedAsText(t *testing.T) {
 // The counter belongs to a turn. Asking for the same thing twice in two turns
 // is a person repeating themselves, which is allowed.
 func TestTheCounterResetsWithTheTurn(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	d.observe("read_file", `{"path":"a"}`, "x")
 	d.observe("read_file", `{"path":"a"}`, "x")
@@ -110,6 +118,7 @@ func TestTheCounterResetsWithTheTurn(t *testing.T) {
 // not report the same loop again on the next identical call, or a single stuck
 // model would produce a prompt per round.
 func TestALoopIsReportedOnceUntilSomethingChanges(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	d.observe("read_file", `{"path":"a"}`, "x")
 	d.observe("read_file", `{"path":"a"}`, "x")
@@ -125,6 +134,7 @@ func TestALoopIsReportedOnceUntilSomethingChanges(t *testing.T) {
 // has to happen before the call runs — while still using the result half of the
 // rule, which can only come from the two calls that already settled.
 func TestAPendingCallIsRecognisedBeforeItRuns(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	if d.wouldRepeat("read_file", `{"path":"a"}`) {
 		t.Error("the very first call was blocked before running")
@@ -141,6 +151,7 @@ func TestAPendingCallIsRecognisedBeforeItRuns(t *testing.T) {
 
 // Two identical calls whose results differed are not two-thirds of a loop.
 func TestAPendingCallIsNotARepeatWhenTheResultsMoved(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	d.observe("bash", `{"command":"go test"}`, "FAIL: 2")
 	d.observe("bash", `{"command":"go test"}`, "FAIL: 1")
@@ -152,6 +163,7 @@ func TestAPendingCallIsNotARepeatWhenTheResultsMoved(t *testing.T) {
 // "Run it again" has to mean it: the counter starts over, or the user is asked
 // again on the very next call.
 func TestAllowingARepeatClearsTheCount(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	d.observe("read_file", `{"path":"a"}`, "x")
 	d.observe("read_file", `{"path":"a"}`, "x")
@@ -203,6 +215,7 @@ func repeatedCallSteps(n int) []enginetest.Step {
 // call. There is deliberately no rule to keep — "always allow" here would mean
 // "always allow me to spend your budget achieving nothing".
 func TestAnInteractiveTierAsksAndOffersNoStandingRule(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(repeatedCallSteps(8)...)
 	defer srv.Close()
 
@@ -230,6 +243,7 @@ func TestAnInteractiveTierAsksAndOffersNoStandingRule(t *testing.T) {
 // Full-auto has nobody to ask, and "proceed anyway" is the behaviour the guard
 // exists to prevent. It stops, and it says what it stopped.
 func TestFullAutoStopsAndSaysWhat(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(repeatedCallSteps(8)...)
 	defer srv.Close()
 
@@ -252,6 +266,7 @@ func TestFullAutoStopsAndSaysWhat(t *testing.T) {
 // A permission rule answers "is this dangerous?". This answers "is this
 // futile?". A rule that allows everything must not disable it.
 func TestAWideOpenRuleDoesNotDisableTheGuard(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(repeatedCallSteps(8)...)
 	defer srv.Close()
 
@@ -272,6 +287,7 @@ func TestAWideOpenRuleDoesNotDisableTheGuard(t *testing.T) {
 // — until the turn was abandoned. Neither call ever followed itself, so a
 // consecutive counter reset every time and the guard never fired.
 func TestAnAlternatingCycleIsALoop(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	fired := 0
 	for range 6 {
@@ -289,6 +305,7 @@ func TestAnAlternatingCycleIsALoop(t *testing.T) {
 
 // A three-call rotation is the same failure with one more step.
 func TestAThreeCallRotationIsALoop(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	fired := false
 	for range 4 {
@@ -305,6 +322,7 @@ func TestAThreeCallRotationIsALoop(t *testing.T) {
 // file, editing it, and reading it back is a rhythm, not a cycle — every result
 // differs, which is what progress looks like.
 func TestAReadEditVerifyRhythmIsNotALoop(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	for round := range 4 {
 		suffix := string(rune('a' + round))
@@ -323,6 +341,7 @@ func TestAReadEditVerifyRhythmIsNotALoop(t *testing.T) {
 // A cycle is reported once, not once per lap: a stuck model must not produce a
 // prompt per round while the caller decides what to do.
 func TestACycleIsReportedOnce(t *testing.T) {
+	t.Parallel()
 	var d doomLoop
 	fired := 0
 	for range 8 {

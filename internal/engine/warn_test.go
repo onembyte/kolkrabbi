@@ -49,6 +49,7 @@ func (s *failingSaveSession) ArchiveMessages([]provider.Message) (string, error)
 // terminal renderer, which owns the screen. A warning printed straight to
 // os.Stderr lands outside the renderer's rows and scribbles over the composer.
 func TestSaveWarningGoesThroughTheConfiguredWriter(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Sess: &failingSaveSession{}}}
 
@@ -60,6 +61,7 @@ func TestSaveWarningGoesThroughTheConfiguredWriter(t *testing.T) {
 }
 
 func TestSaveWarningIsPrintedOnlyOnce(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	session := &failingSaveSession{}
 	agent := &Agent{Options: Options{Out: &out, Sess: session}}
@@ -78,6 +80,7 @@ func TestSaveWarningIsPrintedOnlyOnce(t *testing.T) {
 }
 
 func TestRestoringACompactionReportsAFailedSave(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	session := &failingSaveSession{}
 	agent := &Agent{Options: Options{Out: &out, Sess: session}}
@@ -121,6 +124,7 @@ func (s *flakySaveSession) SaveInterim() error { return s.Save() }
 // One warning per failing streak, not per session: a disk that recovers and
 // fails again is a new failure the person has not been told about.
 func TestSaveWarningReturnsAfterTheDiskRecovers(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	session := &flakySaveSession{fail: true}
 	agent := &Agent{Options: Options{Out: &out, Sess: session}}
@@ -142,6 +146,7 @@ func TestSaveWarningReturnsAfterTheDiskRecovers(t *testing.T) {
 // could not be saved, that promise holds only while this session runs, so it
 // is said every time, even in the middle of a streak already reported.
 func TestAFailedPauseSaveIsAlwaysReported(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	agent := &Agent{Options: Options{Out: &out, Sess: &failingSaveSession{}}}
 

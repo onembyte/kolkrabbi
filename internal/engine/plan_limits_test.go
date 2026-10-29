@@ -11,6 +11,7 @@ import (
 // window, in a fixed order: the five-hour first, the seven-day next, then
 // any model-specific ones by name.
 func TestPlanLimitsAreKeptPerWindowInOrder(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{Out: &bytes.Buffer{}}}
 	a.record("main", provider.Meta{Billing: provider.BillingSubscription, Limits: []provider.PlanLimit{
 		{Window: "seven_day_fable", Used: 0.6}, {Window: "seven_day", Used: 0.4},
@@ -30,6 +31,7 @@ func TestPlanLimitsAreKeptPerWindowInOrder(t *testing.T) {
 // A subscription is not billed by the dollar, so the run's cost line stays
 // out of the transcript; a metered session keeps it.
 func TestRunCostLineStaysOutOnASubscription(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		billing string
 		want    bool

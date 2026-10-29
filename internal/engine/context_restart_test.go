@@ -18,6 +18,7 @@ import (
 )
 
 func TestChildCompactionThenPauseRetainsHistoryAcrossRestart(t *testing.T) {
+	t.Parallel()
 	root := resolvedTempDir(t)
 	path := filepath.Join(root, "evidence.txt")
 	const marker = "MIDDLE_EVIDENCE_RETAINED_ONLY_IN_ARCHIVE"

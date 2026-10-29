@@ -12,6 +12,7 @@ import (
 // --- FileGateDetector tests ---
 
 func TestDetectGoProject(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x"), 0644); err != nil {
 		t.Fatal(err)
@@ -30,6 +31,7 @@ func TestDetectGoProject(t *testing.T) {
 }
 
 func TestDetectNodeProject(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte("{}"), 0644); err != nil {
 		t.Fatal(err)
@@ -45,6 +47,7 @@ func TestDetectNodeProject(t *testing.T) {
 }
 
 func TestDetectRustProject(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "Cargo.toml"), []byte("[package]"), 0644); err != nil {
 		t.Fatal(err)
@@ -60,6 +63,7 @@ func TestDetectRustProject(t *testing.T) {
 }
 
 func TestDetectMakefileProject(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "Makefile"), []byte("test:"), 0644); err != nil {
 		t.Fatal(err)
@@ -75,6 +79,7 @@ func TestDetectMakefileProject(t *testing.T) {
 }
 
 func TestDetectMultiProjectOrder(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	// Go + Makefile
 	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x"), 0644)
@@ -94,6 +99,7 @@ func TestDetectMultiProjectOrder(t *testing.T) {
 }
 
 func TestDetectEmptyDir(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	gates := engine.FileGateDetector{}.Detect(dir)
 	if len(gates) != 0 {
@@ -155,6 +161,7 @@ func (f *fakeDetector) Detect(_ string) []engine.QualityGate {
 // --- ChapterVerifier tests ---
 
 func TestVerifyCommitsOnGreen(t *testing.T) {
+	t.Parallel()
 	cp := &fakeCheckpointer{hasChanges: true, commitHash: "abc1234"}
 	cv := &engine.ChapterVerifier{
 		Detector:     &fakeDetector{gates: []engine.QualityGate{{Name: "go", Command: "go test ./..."}}},
@@ -182,6 +189,7 @@ func TestVerifyCommitsOnGreen(t *testing.T) {
 }
 
 func TestVerifyRollsBackOnFail(t *testing.T) {
+	t.Parallel()
 	cp := &fakeCheckpointer{hasChanges: true, commitHash: "abc1234"}
 	cv := &engine.ChapterVerifier{
 		Detector:     &fakeDetector{gates: []engine.QualityGate{{Name: "go", Command: "go test ./..."}}},
@@ -209,6 +217,7 @@ func TestVerifyRollsBackOnFail(t *testing.T) {
 }
 
 func TestVerifyNoChangesSkips(t *testing.T) {
+	t.Parallel()
 	cp := &fakeCheckpointer{hasChanges: false}
 	cv := &engine.ChapterVerifier{
 		Detector:     &fakeDetector{gates: []engine.QualityGate{{Name: "go", Command: "go test ./..."}}},
@@ -230,6 +239,7 @@ func TestVerifyNoChangesSkips(t *testing.T) {
 }
 
 func TestVerifyNoGatesCommitsUnconditionally(t *testing.T) {
+	t.Parallel()
 	cp := &fakeCheckpointer{hasChanges: true, commitHash: "def5678"}
 	cv := &engine.ChapterVerifier{
 		Detector:     &fakeDetector{gates: nil}, // no gates

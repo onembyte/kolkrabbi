@@ -85,6 +85,7 @@ func (a *recordingActivity) Start(ctx context.Context, phase string) func() {
 }
 
 func TestActivityStopsBeforeFirstVisibleToken(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "visible answer"})
 	defer srv.Close()
 
@@ -108,6 +109,7 @@ func TestActivityStopsBeforeFirstVisibleToken(t *testing.T) {
 }
 
 func TestPersistentActivityStaysVisibleThroughVisibleTokens(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "visible answer"})
 	defer srv.Close()
 
@@ -131,6 +133,7 @@ func TestPersistentActivityStaysVisibleThroughVisibleTokens(t *testing.T) {
 }
 
 func TestBufferedSubagentTokensKeepActivityUntilEachBackendReturns(t *testing.T) {
+	t.Parallel()
 	first, second := newBlockedTokenBackend(), newBlockedTokenBackend()
 	t.Cleanup(first.releaseNow)
 	t.Cleanup(second.releaseNow)
@@ -208,6 +211,7 @@ func waitForEventCount(t *testing.T, events *activityEvents, want string, count 
 }
 
 func TestActivityStopsBeforeToolHandlingAndErrors(t *testing.T) {
+	t.Parallel()
 	t.Run("tool-only response", func(t *testing.T) {
 		srv := enginetest.New(
 			enginetest.Step{ToolCalls: []provider.ToolCall{{
@@ -270,6 +274,7 @@ func TestActivityStopsBeforeToolHandlingAndErrors(t *testing.T) {
 }
 
 func TestAgentActivityPhasesAreDeterministic(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `["first task","second task"]`},
 		enginetest.Step{Text: "first done"},
@@ -298,6 +303,7 @@ func TestAgentActivityPhasesAreDeterministic(t *testing.T) {
 }
 
 func TestCancelledTurnDoesNotStartActivityOrProviderWork(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "unused"})
 	defer srv.Close()
 	ag, _, _, _ := newTestAgentInternal(t, srv, ModeCode)

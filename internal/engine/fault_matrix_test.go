@@ -17,6 +17,7 @@ import (
 // back, and the retry's commit holds the retry's work and none of the failed
 // attempt's.
 func TestAFailedVerificationLeavesNothingOfTheAttemptInTheNextCommit(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	ctx := context.Background()
 	head := strings.TrimSpace(gitOut(t, repo, "rev-parse", "HEAD"))
@@ -55,6 +56,7 @@ func TestAFailedVerificationLeavesNothingOfTheAttemptInTheNextCommit(t *testing.
 // restart must not roll the committed work back out of the tree and redo it;
 // it must find the chapter already done.
 func TestAPersistenceFailureAfterCommitDoesNotUndoTheCommittedChapterOnRestart(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	ctx := context.Background()
 	state := &SagaState{Goal: "make it work", Status: "in_progress", MaxStrikes: 3,
@@ -109,6 +111,7 @@ func TestAPersistenceFailureAfterCommitDoesNotUndoTheCommittedChapterOnRestart(t
 // restart that rolled back to it would revert the committed chapter's files in
 // the worktree and redo the chapter on top of its own commit.
 func TestAPersistenceFailureAfterCommitOverADirtyTreeDoesNotRevertTheChapter(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	ctx := context.Background()
 	writeFile(t, repo, "user.txt", "the user's uncommitted edit\n")

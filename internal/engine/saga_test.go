@@ -8,6 +8,7 @@ import (
 )
 
 func TestSagaMarkdownRoundTrip(t *testing.T) {
+	t.Parallel()
 	started, _ := time.Parse("2006-01-02 15:04:05", "2026-08-26 00:40:12")
 	original := &engine.SagaState{
 		Goal:           "Replace cgo sqlite driver with pure-Go modernc.org/sqlite and ensure zero cgo build",
@@ -89,6 +90,7 @@ func TestSagaMarkdownRoundTrip(t *testing.T) {
 }
 
 func TestValidateChapterTransition(t *testing.T) {
+	t.Parallel()
 	// Legal happy path
 	validSteps := []struct {
 		from, to engine.ChapterStatus

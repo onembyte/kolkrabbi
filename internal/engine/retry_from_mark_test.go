@@ -47,6 +47,7 @@ func realRunnerFor(repo string, worker *writingWorker) *SagaRunner {
 // from the abandoned attempt, or the abandoned work rides into the retry's
 // commit as if it had been meant.
 func TestARetriedChapterStartsFromItsMarkNotFromAbandonedWork(t *testing.T) {
+	t.Parallel()
 	repo := gitRepo(t)
 	ctx := context.Background()
 	state := &SagaState{Goal: "make it work", Status: "in_progress", Chapters: []Chapter{{Number: 1, Title: "first", Status: StatusPending}}}

@@ -11,6 +11,7 @@ import (
 // snapshot exists so a task that makes a mess can be taken back alone, and a
 // task that changes no files can make no mess.
 func TestOnlyWritingSubagentsGetASnapshot(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"read the code","kind":"research"},{"title":"change the code","kind":"edit"},{"title":"explain it","kind":"explain"}]`},
 		enginetest.Step{Text: "read"},
@@ -42,6 +43,7 @@ func TestOnlyWritingSubagentsGetASnapshot(t *testing.T) {
 // for: a task that died half-way is exactly the one leaving a tree nobody
 // asked for, and it is the one a snapshot must cover.
 func TestAFailedWritingSubagentIsStillSnapshotted(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(
 		enginetest.Step{Text: `[{"title":"break things","kind":"edit"},{"title":"read about it","kind":"research"}]`},
 		enginetest.Step{StatusCode: 400, ErrorBody: `{"error":{"message":"model exploded"}}`},

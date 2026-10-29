@@ -26,6 +26,7 @@ func longTaskContext() []provider.Message {
 }
 
 func TestCompactCurrentToolRoundsPreservesGoalAndLatestTransaction(t *testing.T) {
+	t.Parallel()
 	before := longTaskContext()
 	sess := enginetest.NewFakeSession("s1", "vendor/model")
 	sess.SetMessages(before)
@@ -55,6 +56,7 @@ func TestCompactCurrentToolRoundsPreservesGoalAndLatestTransaction(t *testing.T)
 }
 
 func TestContextArchiveFailureKeepsConversation(t *testing.T) {
+	t.Parallel()
 	a, sess, _ := compactionAgent(t, 20_000, 19_000)
 	before := sess.GetMessages()
 	a.ArchiveCompaction = func([]provider.Message) (string, error) { return "", errors.New("disk full") }
@@ -67,6 +69,7 @@ func TestContextArchiveFailureKeepsConversation(t *testing.T) {
 }
 
 func TestOverflowRecoveryShrinksDespiteStaleLargeWindow(t *testing.T) {
+	t.Parallel()
 	a, sess, _ := compactionAgent(t, 2_000_000, 0)
 	sess.SetMessages(longTaskContext())
 	before := estimateTokens(sess.GetMessages())
@@ -76,6 +79,7 @@ func TestOverflowRecoveryShrinksDespiteStaleLargeWindow(t *testing.T) {
 }
 
 func TestContextSaveFailureKeepsConversation(t *testing.T) {
+	t.Parallel()
 	before := longTaskContext()
 	sess := &failingSaveSession{messages: before}
 	a := &Agent{Options: Options{Sess: sess, Out: &strings.Builder{}}}
@@ -88,6 +92,7 @@ func TestContextSaveFailureKeepsConversation(t *testing.T) {
 }
 
 func TestRecentToolRoundsCompactWithoutSummaryProvider(t *testing.T) {
+	t.Parallel()
 	msgs := append([]provider.Message{{Role: "system", Content: "rules"}, {Role: "user", Content: "first goal"}, {Role: "assistant", Content: "first answer"}}, longTaskContext()[1:]...)
 	called := false
 	result, err := CompactMessages(msgs, 2, estimateTokens(msgs)/2, func([]provider.Message) (string, error) {
@@ -100,6 +105,7 @@ func TestRecentToolRoundsCompactWithoutSummaryProvider(t *testing.T) {
 }
 
 func TestCompactionPreservesAnUnfinishedBatch(t *testing.T) {
+	t.Parallel()
 	msgs := longTaskContext()
 	msgs = append(msgs, provider.Message{Role: "assistant", ToolCalls: []provider.ToolCall{{ID: "done"}, {ID: "pending"}}}, provider.Message{Role: "tool", ToolCallID: "done", Content: "side effect completed"})
 	result, err := CompactMessages(msgs, 2, 10, nil)
@@ -109,6 +115,7 @@ func TestCompactionPreservesAnUnfinishedBatch(t *testing.T) {
 }
 
 func TestSummaryReceivesOriginalToolFacts(t *testing.T) {
+	t.Parallel()
 	msgs := longSession()
 	msgs[2].Content = "DECISION preserve the config format"
 	msgs[3].Content = "edited important.go " + msgs[3].Content
@@ -124,6 +131,7 @@ func TestSummaryReceivesOriginalToolFacts(t *testing.T) {
 }
 
 func TestCompactionUndoRetainsProgressMadeAfterTheShrink(t *testing.T) {
+	t.Parallel()
 	a, sess, _ := compactionAgent(t, 20_000, 19_000)
 	a.compactIfNeeded(context.Background())
 	sess.AppendMessage(provider.Message{Role: "user", Content: "follow-up goal"})

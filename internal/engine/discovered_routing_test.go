@@ -11,6 +11,7 @@ import (
 )
 
 func TestDiscoveredTaskRoutesKeepRequestStatusAndAccountingTogether(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New()
 	defer srv.Close()
 	a, _, _, records := newTestAgentInternal(t, srv, ModeAgent)
@@ -58,6 +59,7 @@ func TestDiscoveredTaskRoutesKeepRequestStatusAndAccountingTogether(t *testing.T
 }
 
 func TestDiscoveredFallbackUsesTheCeilingsOfferedEffort(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New()
 	defer srv.Close()
 	a, _, _, records := newTestAgentInternal(t, srv, ModeAgent)
@@ -99,6 +101,7 @@ func TestDiscoveredFallbackUsesTheCeilingsOfferedEffort(t *testing.T) {
 }
 
 func TestNewDiscoveredClaudeNameKeepsItsAdapterCapabilities(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{Root: t.TempDir()}}
 	caps := a.subagentCapabilities(KindEdit, "future-model", "", "claude")
 	if caps.Provider != "claude" || !caps.NetworkAccess {
@@ -111,6 +114,7 @@ func TestNewDiscoveredClaudeNameKeepsItsAdapterCapabilities(t *testing.T) {
 }
 
 func TestDiscoveredCeilingBoundsSlotsAndPlanner(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{Model: "new-selected", Slots: map[string]string{SlotFast: "new-strong", SlotOrchestrator: "unknown-provider/model"},
 		AgentRoster: func(ceiling, _ string) Roster {
 			return Roster{Rungs: []Rung{{Model: ceiling}, {Model: "new-small", Depth: 1}}}
@@ -127,6 +131,7 @@ func TestDiscoveredCeilingBoundsSlotsAndPlanner(t *testing.T) {
 }
 
 func TestBlankConfiguredSlotKeepsAutomaticTaskRouting(t *testing.T) {
+	t.Parallel()
 	a := &Agent{Options: Options{Model: "selected", Slots: map[string]string{SlotExplore: " \t "},
 		AgentRoster: func(ceiling, _ string) Roster {
 			return Roster{Rungs: []Rung{{Model: ceiling}, {Model: "small", Depth: 1}}}
@@ -143,6 +148,7 @@ func TestBlankConfiguredSlotKeepsAutomaticTaskRouting(t *testing.T) {
 // The task's own level routes it instead, which for a cheap slot is the cheap
 // work it was set for, never the ceiling's price, and never above the ceiling.
 func TestAnOutOfMenuSlotFallsBackToTheLevelsRung(t *testing.T) {
+	t.Parallel()
 	var out strings.Builder
 	a := &Agent{Options: Options{Model: "sel", Out: &out, Slots: map[string]string{SlotFast: "ollama/qwen3:8b", SlotExplore: "claude-haiku"},
 		AgentRoster: func(ceiling, _ string) Roster {

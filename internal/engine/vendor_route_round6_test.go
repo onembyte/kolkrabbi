@@ -36,6 +36,7 @@ func (b *round6RecordingBackend) StreamChat(_ context.Context, _ string, msgs []
 // "continue the saved conversation" message reaches a backend that never saw
 // the vendor's planner turn.
 func TestRound6PlannerContinuationStaysOnTheSavedConversation(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_r6_route", "mock/model")}
 	main := &scriptedAttemptsMain{attempts: []attemptScript{{closed: true, err: round5Limit()}, {closed: true, reply: "plan?"}, {closed: true, reply: "all done"}}}
 	alt := &round6RecordingBackend{}
@@ -82,6 +83,7 @@ func TestRound6PlannerContinuationStaysOnTheSavedConversation(t *testing.T) {
 // R6-L2. The same for a code-mode (direct) request: the tier for the
 // session's effort is routed elsewhere before /resume after a restart.
 func TestRound6DirectContinuationStaysOnTheSavedConversation(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_r6_route2", "mock/model")}
 	main := &scriptedAttemptsMain{attempts: []attemptScript{{closed: true, err: round5Limit()}, {closed: true, reply: "done"}}}
 	alt := &round6RecordingBackend{}
@@ -127,6 +129,7 @@ func TestRound6DirectContinuationStaysOnTheSavedConversation(t *testing.T) {
 // The same for a synthesis the vendor closed: restarted with the orchestrator
 // slot routed elsewhere, the synthesis continues on the saved conversation.
 func TestRound6SynthesisContinuationStaysOnTheSavedConversation(t *testing.T) {
+	t.Parallel()
 	plan := `[{"title":"first","kind":"explain"},{"title":"second","kind":"explain"}]`
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_r6_route3", "mock/model")}
 	main := &scriptedAttemptsMain{attempts: []attemptScript{{closed: true, reply: plan}, {closed: true, err: round5Limit()}, {closed: true, reply: "all done"}}}

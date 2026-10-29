@@ -34,6 +34,7 @@ var (
 )
 
 func TestEveryAgentFieldIsClassifiedForANewSession(t *testing.T) {
+	t.Parallel()
 	renewed, kept := renewedFields, keptFields
 	classified := map[string]bool{}
 	for _, name := range append(append([]string{}, renewed...), kept...) {
@@ -71,6 +72,7 @@ func (c *countingTools) Execute(context.Context, string, string) (string, bool, 
 // measured, no run or turn carried over, the system prompt in place. What
 // belongs to the process stays: the extra tool servers are not started again.
 func TestANewSessionStartsFreshAndKeepsTheProcess(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "one"}, enginetest.Step{Text: "two"})
 	defer srv.Close()
 	old := enginetest.NewFakeSession("s_old", "mock/model")
@@ -120,6 +122,7 @@ func TestANewSessionStartsFreshAndKeepsTheProcess(t *testing.T) {
 // and nothing probes on the old session's behalf afterwards. The status line
 // reads the agent from its own goroutine throughout (run under -race).
 func TestANewSessionStopsThePreviousPausesWatch(t *testing.T) {
+	t.Parallel()
 	old := enginetest.NewFakeSession("s_old", "mock/model")
 	pause := continuity.Pause{Kind: string(provider.LimitSubscriptionAllowance), Scope: string(provider.ScopeAccount),
 		Connector: "claude", Model: "mock/model", Since: time.Now(), ResetAt: time.Now().Add(time.Hour), PendingTurn: "waiting"}
@@ -209,6 +212,7 @@ func TestANewSessionStopsThePreviousPausesWatch(t *testing.T) {
 // Every renewed field is back to its zero value after the swap, each one set
 // first: a reset line dropped from ReplaceSession fails here by name.
 func TestANewSessionRenewsEveryRenewedField(t *testing.T) {
+	t.Parallel()
 	a := New(Options{Model: "mock/model", Sess: enginetest.NewFakeSession("s_old", "mock/model"), Out: io.Discard})
 	defer a.Close()
 	a.lastTurnID, a.hopsThisRun, a.askedThisRun, a.resumeClaim = "t", 1, true, "c"
@@ -243,6 +247,7 @@ func TestANewSessionRenewsEveryRenewedField(t *testing.T) {
 // A delivery in flight is cancelled and joined before the swap. Its pause goes
 // back on the session it came from; the new session never receives it.
 func TestANewSessionJoinsADeliveryInFlight(t *testing.T) {
+	t.Parallel()
 	old := enginetest.NewFakeSession("s_old", "mock/model")
 	old.SetPaused(&continuity.Pause{Kind: string(provider.LimitEndpointCapacity), Scope: string(provider.ScopeEndpoint),
 		Model: "mock/model", Since: time.Now(), ResetAt: time.Now(), PendingTurn: "waiting"})
@@ -283,6 +288,7 @@ func TestANewSessionJoinsADeliveryInFlight(t *testing.T) {
 // joins that whole lifetime, not only the delivery, or the swap races the
 // read, however long ago it seemed to finish (run under -race).
 func TestANewSessionJoinsAWatchsWholeLifetime(t *testing.T) {
+	t.Parallel()
 	old := enginetest.NewFakeSession("s_old", "mock/model")
 	old.SetPaused(&continuity.Pause{Kind: string(provider.LimitEndpointCapacity), Scope: string(provider.ScopeEndpoint),
 		Model: "mock/model", Since: time.Now(), ResetAt: time.Now(), PendingTurn: "waiting"})

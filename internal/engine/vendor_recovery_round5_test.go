@@ -25,6 +25,7 @@ func round5Limit() error {
 // the same conversation; the stopped turn is never sent again. In agent mode
 // the main vendor serves the planner (with its own tools: claude.go:120-124).
 func TestRound5AgentPlannerStopIsContinuedNotResent(t *testing.T) {
+	t.Parallel()
 	for _, stopAt := range []string{"planner", "synthesis"} {
 		t.Run(stopAt, func(t *testing.T) {
 			plan := `[{"title":"first","kind":"explain"},{"title":"second","kind":"explain"}]`

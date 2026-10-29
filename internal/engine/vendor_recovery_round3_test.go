@@ -19,6 +19,7 @@ import (
 // closed by another limit. The restore for child 1 must leave its journal as
 // it was (handle, closure, open turn), and must not touch child 2.
 func TestRound3ConcurrentChildrenRestoreOnlyTheAttemptThatNeverArrived(t *testing.T) {
+	t.Parallel()
 	sess := &reviewSession{FakeSession: enginetest.NewFakeSession("s_r3_concurrent", "parent")}
 	root := t.TempDir()
 	opts := Options{Backend: reviewPlanner{titles: []string{"first", "second"}}, Model: "parent", Mode: ModeAgent, Effort: EffortMedium,
