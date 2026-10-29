@@ -600,6 +600,26 @@ the shared full gate is GREEN.
   tags untouched; verification was the author's own run — no second
   agent active.
 
+- O4.4 (2026-10-29): the watermark documented in the doc that owns
+  the subscription backend design — new §4.5 in
+  docs/plan/04-subscription-backends.md: the O(N²) resend law with
+  O4.1's measured numbers; the O4.0 decision (A, under V43) with
+  the boundary, the delta and the reply skip; O4.2's measured 261
+  wire-bytes/turn flat; every doubt path keeping the pre-watermark
+  full replay with the proceed/refuse decision byte-identical;
+  where each doubt path is pinned, cell by cell; the probe results
+  including the two that bite nothing, recorded as
+  belt-and-braces-plus-architecture; the vendor's own compaction
+  interaction (the delta continues on the compacted conversation,
+  WarnHistoryTruncated unchanged); and pointers to the evidence
+  records. Two stale claims corrected: the §2.3 HistoryOwned
+  comment and the §4.1 spine's stdin line now state the delta and
+  cite §4.5; the Status line records the amendment. §7.1's honesty
+  list needed no change. **O4 complete: all five leaves ticked.**
+  Gate: full make check exit 0 (5,294 tests, unchanged — a docs leaf).
+  No push, published tags untouched; verification was the author's
+  own run — no second agent active.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

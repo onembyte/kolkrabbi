@@ -435,6 +435,26 @@ push, published tags untouched. **Next: O4.4 docs
 (docs/plan/04-subscription-backends.md), then the approved cli
 isolation leaf, then O13 per the audit's order.**
 
+**O4.4, 2026-10-29 (same session): the watermark documented and O4 is
+complete.** New §4.5 in docs/plan/04-subscription-backends.md — the
+O(N²) resend law with O4.1's numbers, the O4.0 decision (A, under
+V43) with the boundary and the reply skip, O4.2's measured 261
+wire-bytes/turn flat, every doubt path keeping the pre-watermark
+full replay with the proceed/refuse decision byte-identical, the
+pin locations cell by cell, the probe results including the two that
+bite nothing (recorded as belt-and-braces-plus-architecture), and
+the vendor's own compaction interaction (the delta continues on
+the compacted conversation — the vendor's own continuity model —
+with WarnHistoryTruncated unchanged). Two stale claims corrected:
+the §2.3 HistoryOwned comment and the §4.1 spine's stdin line now
+state the delta and cite §4.5; the Status line records the
+amendment. §7.1's honesty list needed no change. Gate: full make
+check exit 0 (5,294 tests, unchanged — a docs leaf). Its own
+commit, no push, published tags untouched. **O4 is closed: all
+five leaves ticked. Next: the approved cli
+serial-isolation leaf (the owner's d2, with his TUI priority), then
+O13 per the audit's order.**
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

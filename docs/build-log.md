@@ -9612,3 +9612,31 @@ minting it, and persisting the watermark.
 Gates: plain package 11.203 s, GOOS=linux vet, -race -shuffle=on -count=2 23.350 s, full make
 check exit 0 (5,294 tests). No push, published tags untouched; verification was the author's own
 run — no second agent active. Next: O4.4 docs, then the approved cli isolation leaf, then O13 per the audit's order.
+
+### O4.4 — the watermark documented, and O4 complete (2026-10-29)
+
+`docs/plan/04-subscription-backends.md` gains **§4.5 — the delta watermark — what each turn's stdin
+prompt carries**, in the doc that owns the subscription backend's design. The section records the
+whole leaf: the O(N²) resend law with O4.1's measured numbers (29,952 B at turn 10 → 392,842 B at
+120; 23,033 KiB over a 120-turn session); the owner's O4.0 decision (A, under the V43 contract) with
+what advances the boundary, what the next turn ships and the reply skip by exact content match;
+O4.2's measured result (261 wire-bytes/turn flat, ~750× contrast); every doubt path keeping the
+pre-watermark full replay with the proceed/refuse decision byte-identical and unchanged; where each
+doubt path is pinned (`watermark_test.go` and `watermark_adversarial_test.go`, cell by cell); the
+probe results — the skip-length guard and the reply match each bite their cell, the turn-start
+reset's bite is the V43 facts suite, and the two probes that bite nothing are recorded as
+belt-and-braces-plus-architecture with the two redesigns they hold the line against; and the
+vendor's own compaction interaction (the delta continues on the compacted conversation — the
+vendor's own continuity model for its interactive users — with `WarnHistoryTruncated` unchanged).
+
+Two stale claims in the doc are corrected with the section: the §2.3 `HistoryOwned` comment ("only
+the newest user turn goes over") now says "on the happy path — the delta watermark since 2026-10-29
+(§4.5); every doubt path still replays the whole transcript", and the §4.1 spine diagram's stdin
+line notes the turn-≥2 delta. The Status line records the amendment. §7.1's honesty list needed no
+change: a rewind below the boundary still costs the full re-prompt, exactly what it says.
+
+**O4 is complete**: O4.0 decision · O4.1 bench · O4.2 watermark · O4.3 adversarial · O4.4 docs, all
+ticked. Gates for this leaf: full make check exit 0 (5,294 tests, unchanged — a docs leaf). No
+push, published tags untouched; verification was the author's own run — no second agent active.
+Next: the approved cli serial-isolation leaf (the owner's d2: "we need the TUI to be as intuitive,
+easy to use and UX-UI friendly"), then O13 per the audit's order.

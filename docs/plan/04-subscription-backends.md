@@ -1,6 +1,6 @@
 # 4. Subscription backends — Claude Max via the vendor's own CLI
 
-Status: hardened on 2026-08-22 · supersedes: — · PLAN.md item 4
+Status: hardened on 2026-08-22 · amended 2026-10-29 (§4.5, the delta watermark) · supersedes: — · PLAN.md item 4
 
 ## Decision (the short version)
 
@@ -382,7 +382,9 @@ func floor(model string) provider.Capabilities {
 		// ── the backend-shape facts. Declared, never inferred from a silent zero.
 		ExecutesOwnTools:    true,   // the premise; the engine's tool branch is unreachable here
 		AcceptsToolSchemas:  false,  // --allowedTools takes NAMES and rule strings
-		HistoryOwned:        true,   // only the newest user turn goes over; continuity is --resume
+		HistoryOwned:        true,   // only the newest user turn goes over on the happy path —
+		                             //   the delta watermark since 2026-10-29 (§4.5); every doubt
+		                             //   path still replays the whole transcript
 		AcceptsFallbackList: true,   // ★ CORRECTS §8.2 (`false`). `--fallback-model` help, verbatim:
 		                             //   "Accepts a comma-separated list to try each in order."
 		EchoesReasoning:     false,  // we never resend history, so nothing to round-trip
@@ -706,6 +708,7 @@ claude
   --session-id <uuid kolk minted>   (turn 1)   |   --resume <uuid>   (turn >= 2)
                                     + the ENTIRE argv re-passed every turn (§4.4 #4)
                                   ← prompt on STDIN, written async, pipe closed immediately
+                                    (turn ≥2 after a vendor-closed turn: only the delta — §4.5)
 ```
 
 **`--safe-mode` verified live to do what this design needs** (2026-08-22, zero quota — the run failed
@@ -821,6 +824,62 @@ transcript into **one explicitly delimited `<prior-conversation>` prelude** (wit
 tool calls flattened to prose per A4), emits `WarnHistoryReplayed`, and the UI prints one line.
 Refusing to switch is user-hostile; passing it **unlabelled** would let the vendor read kolk's
 transcript as if the user had typed it.
+
+#### 4.5 The delta watermark — what each turn's stdin prompt carries (2026-10-29)
+
+The spine above opens turn ≥2 with `--resume`: the vendor already holds the conversation. Until
+2026-10-29 the stdin prompt ignored that fact — every turn serialised the **whole** kolk transcript
+(`promptFromMessages`), so a session shipped O(N) bytes per turn and O(N²) over its life into a
+conversation the vendor was re-reading from its own memory anyway. Measured (O4.1,
+`prompt_bytes_bench_test.go`): 29,952 B at turn 10 growing to 392,842 B at turn 120; 23,033 KiB
+over a 120-turn session. On a metered gateway that is O(N²) tokens read; on a subscription it is
+latency and the vendor's context window.
+
+**The watermark** (owner decision O4.0, 2026-10-29: design A under the V43 recovery contract).
+`ClaudeBackend` carries `vendorSawUpTo`/`vendorReply` — the transcript length the vendor's
+conversation provably holds through the last turn the vendor closed **itself** (its own result
+frame) on a **confirmed** conversation. The next turn ships only the messages after that boundary,
+skipping the vendor's own reply by exact content match — the engine appends the reply to the
+transcript after a closed turn, and the vendor holds it in its conversation already. Measured
+(O4.2, `BenchmarkHappyPathDeltaTurn`): **261 wire-bytes/turn, flat at 10/30/60 turns**; 30.6 KiB
+over a 120-turn session against the resend law's 23,033 KiB — a ~750× contrast.
+
+**Every doubt path keeps the pre-watermark bytes — the full replay.** A fresh conversation, an
+`/undo` that rewinds below the boundary (the watermark then describes a transcript that no longer
+exists and is dropped), an unclosed predecessor, a retired or expired conversation, and a kolk
+restart that never learned the watermark all replay the whole transcript at proven-closed
+boundaries. Wherever the boundary is not proven, the proceed/refuse decision stays exactly the V43
+journal's — unknown vendor state refuses, never falls back to replaying a possibly-accepted
+request. The watermark changed no engine file and no fact setter, so that decision is
+byte-identical to the pre-watermark tree; the rounds 2–6 suites remain its guards.
+
+**The doubt paths are pinned at the seam where the watermark's state lives.** `watermark_test.go`
+holds the happy-path delta, the process replacement (an idle-exited process whose never-delivered
+retry carries the same delta), the unclosed predecessor, `/undo` below the watermark, and the
+expired conversation — whose expiring turn is itself a delta turn. `watermark_adversarial_test.go`
+holds the matrix: a killed delta turn retires the conversation (the journal's rule-4 fact set —
+delivered, not closed, nothing confirmed — asserted at the source) and the next turn briefs a
+fresh `--session-id` conversation whole; a restarted backend built by the real constructor resumes
+the saved handle yet replays the whole transcript for its first turn, the delta re-arming only
+after the vendor re-confirms and re-closes a turn in the new process; `/new` — the one retirement
+that can arrive after a closed turn with the watermark armed — mints a fresh conversation briefed
+whole; slices ending at the watermark keep the full replay and never produce an empty send; and a
+message at the watermark that is not the vendor's reply rides the delta instead of being
+swallowed. One-line probes proved where the bites are: the skip-length guard and the reply content
+match each fail exactly their cell; removing the turn-start reset fails the V43 facts suite (the
+same line makes the facts prove nothing on a refused turn); trusting a minted handle as confirmed
+and letting the watermark survive retirement each fail nothing — `resumable` is read before the
+fresh handle exists, and every retirement path left the turn unclosed — so those cells are
+belt-and-braces-plus-architecture, pinned against the two redesigns that would break all guards at
+once (reading the handle after minting it; persisting the watermark).
+
+**The vendor's own compaction is unchanged.** After a `system/compact_boundary` the vendor holds
+a summary, not the verbatim transcript; the delta continues on the compacted conversation, which
+is the vendor's own continuity model for its interactive users, and `WarnHistoryTruncated` (§3.2)
+still says so.
+
+The records with the full evidence: `OPTIMIZATION_PLAN.md` O4, `docs/build-log.md` (O4.1–O4.3),
+`docs/v43-resume-snapshot.md` for the recovery contract the watermark lives under.
 
 ---
 

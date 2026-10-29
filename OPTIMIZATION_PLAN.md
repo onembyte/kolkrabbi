@@ -928,6 +928,18 @@ because `resumable` is read before the fresh handle exists and every retirement 
 unclosed — those cells are belt-and-braces-plus-architecture, pinned against a future redesign that
 reads the handle after minting it or persists the watermark.
 
+**2026-10-29 O4.4 documented.** `docs/plan/04-subscription-backends.md` gains **§4.5 — the delta
+watermark**, in the doc that owns the subscription backend design: the O(N²) resend law with its
+measured numbers; design A under the V43 contract (what advances the boundary, what the next turn
+ships, the reply skip by exact content match); every doubt path keeping the pre-watermark full
+replay with the proceed/refuse decision unchanged and byte-identical; where each doubt path is
+pinned (`watermark_test.go`, `watermark_adversarial_test.go`); the probe results — which cells bite
+and which are belt-and-braces-plus-architecture; the vendor's own compaction interaction (the
+delta continues on the compacted conversation, the vendor's own continuity model,
+`WarnHistoryTruncated` unchanged); and pointers to the evidence records. The §2.3 `HistoryOwned`
+comment and the §4.1 spine diagram now state the delta and cite §4.5; the Status line records the
+amendment. **O4 is complete.**
+
 **2026-10-29 O4.0 decided: A — the delta watermark, under the V43 contract.** The owner chose A.
 The watermark advances only at a proven boundary: a vendor-closed turn (the vendor's own result
 frame, `TurnClosed`) on a confirmed conversation (`ProviderHandleConfirmed`), and it advances to
@@ -979,7 +991,7 @@ implement the watermark; adversarial tests for kill-mid-turn, handle expiry, kol
 **Success.** Prompt bytes per turn flat in session length on the happy path; every abnormal path
 test still sends the full transcript.
 
-- [x] O4.0 owner decision · [x] O4.1 bench · [x] O4.2 watermark · [x] O4.3 adversarial · [ ] O4.4 docs
+- [x] O4.0 owner decision · [x] O4.1 bench · [x] O4.2 watermark · [x] O4.3 adversarial · [x] O4.4 docs
 
 ### O13 — Four functions become tables and small functions  ·  P2
 
