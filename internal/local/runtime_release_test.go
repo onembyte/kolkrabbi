@@ -23,6 +23,7 @@ func fixtureRuntimeRelease(platform string) runtimeRelease {
 }
 
 func TestRuntimeReleaseSelectionAndTrust(t *testing.T) {
+	t.Parallel()
 	for platform := range runtimePlatforms {
 		t.Run(platform, func(t *testing.T) {
 			release := fixtureRuntimeRelease(platform)
@@ -82,6 +83,7 @@ func TestRuntimeReleaseSelectionAndTrust(t *testing.T) {
 // the same checks: one asset, the exact official URL for that tag, a bounded
 // size and a SHA-256 digest. Any failure refuses the whole release.
 func TestRuntimeCompanionReleaseSelectionAndTrust(t *testing.T) {
+	t.Parallel()
 	withCompanion := func(platform, name string) runtimeRelease {
 		r := fixtureRuntimeRelease(platform)
 		asset := runtimeCompanions[platform][name].Asset
@@ -150,6 +152,7 @@ func TestRuntimeCompanionReleaseSelectionAndTrust(t *testing.T) {
 }
 
 func TestRuntimeHTTPRefusesRedirectToOtherOrigins(t *testing.T) {
+	t.Parallel()
 	for _, target := range []string{"http://github.com/ollama", "https://example.com/ollama", "https://github.com.evil.test/file", "https://github.com:444/file", "https://user@github.com/file", "http://127.0.0.1:1234/private"} {
 		t.Run(target, func(t *testing.T) {
 			calls := 0

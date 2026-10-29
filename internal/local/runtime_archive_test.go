@@ -81,6 +81,7 @@ func smallArchiveLimits() archiveLimits {
 }
 
 func TestRuntimeArchivePreservesBundle(t *testing.T) {
+	t.Parallel()
 	for _, format := range []string{"tgz", "tar.zst"} {
 		t.Run(format, func(t *testing.T) {
 			dir := t.TempDir()
@@ -119,6 +120,7 @@ func TestRuntimeArchivePreservesBundle(t *testing.T) {
 }
 
 func TestRuntimeArchiveRejectsUnsafeMembers(t *testing.T) {
+	t.Parallel()
 	tests := map[string][]archiveMember{
 		"escape":            {{name: "../escape", body: "bad"}},
 		"absolute":          {{name: "/tmp/escape", body: "bad"}},
@@ -148,6 +150,7 @@ func TestRuntimeArchiveRejectsUnsafeMembers(t *testing.T) {
 }
 
 func TestRuntimeArchiveBoundsAndDamage(t *testing.T) {
+	t.Parallel()
 	payload := runtimeTar(t, archiveMember{name: "file", body: strings.Repeat("payload", 1000)})
 	for _, format := range []string{"tgz", "tar.zst"} {
 		for _, damage := range []string{"compressed limit", "expanded limit", "file limit", "member limit", "path limit", "truncated", "trailing content", "checksum"} {
@@ -199,6 +202,7 @@ func (r *cancelArchiveReader) Read(p []byte) (int, error) {
 }
 
 func TestRuntimeArchiveCancellationAndOccupiedDestination(t *testing.T) {
+	t.Parallel()
 	data := runtimeCompressed(t, "tar.zst", runtimeTar(t, archiveMember{name: "file", body: strings.Repeat("x", 128<<10)}))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

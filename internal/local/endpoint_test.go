@@ -34,6 +34,7 @@ func modelList(t *testing.T, base string, ids ...string) *httptest.Server {
 // it serves, at the root, under /v1, or under /engines/v1 where Docker's
 // model runner puts it.
 func TestIdentifyTellsTheRuntimesApart(t *testing.T) {
+	t.Parallel()
 	ollama := ollamaLike(t, "0.5.7")
 	found, err := Identify(context.Background(), strings.TrimPrefix(ollama.URL, "http://"))
 	if err != nil {
@@ -70,6 +71,7 @@ func TestIdentifyTellsTheRuntimesApart(t *testing.T) {
 // An address where nothing answers is refused, and says what was tried
 // rather than leaving the user to guess.
 func TestIdentifyRefusesWhatItCannotReach(t *testing.T) {
+	t.Parallel()
 	quiet := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.NotFound(w, nil)
 	}))
@@ -91,6 +93,7 @@ func TestIdentifyRefusesWhatItCannotReach(t *testing.T) {
 // A runtime that demands a key is not what this is for, and says so: no
 // key of the user's is ever sent to a local endpoint.
 func TestIdentifyRefusesAnEndpointThatWantsAKey(t *testing.T) {
+	t.Parallel()
 	guarded := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 	}))
@@ -104,6 +107,7 @@ func TestIdentifyRefusesAnEndpointThatWantsAKey(t *testing.T) {
 // A slow endpoint does not hold the session: the probe has a deadline, and
 // a cancelled context stops it at once.
 func TestIdentifyKeepsItsDeadline(t *testing.T) {
+	t.Parallel()
 	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
 	}))
@@ -120,6 +124,7 @@ func TestIdentifyKeepsItsDeadline(t *testing.T) {
 // An address may be written the way a person writes one: bare host:port, a
 // scheme, or a scheme with the base path the runtime serves at.
 func TestIdentifyAcceptsTheWaysAnAddressIsWritten(t *testing.T) {
+	t.Parallel()
 	server := modelList(t, "/engines/v1", "qwen3")
 	host := strings.TrimPrefix(server.URL, "http://")
 	for _, written := range []string{host, "http://" + host, server.URL + "/engines/v1", "http://" + host + "/engines/v1/"} {
@@ -136,6 +141,7 @@ func TestIdentifyAcceptsTheWaysAnAddressIsWritten(t *testing.T) {
 // An endpoint's name is its model-id prefix, so it has to be one plain word
 // and cannot be one of the names the feature reserves for itself.
 func TestEndpointNamesAreOneWordAndNotReserved(t *testing.T) {
+	t.Parallel()
 	for _, good := range []string{"shop", "rig", "gpu-2", "a"} {
 		if err := ValidEndpointName(good); err != nil {
 			t.Errorf("%q refused: %v", good, err)

@@ -28,6 +28,7 @@ func model(storage, vram, ram uint64) ModelRequirement {
 }
 
 func TestPlanFitPrefersAGPUThatFitsAfterHeadroom(t *testing.T) {
+	t.Parallel()
 	plan, err := PlanFit(machine(gpu("RTX 4090", 24*gib, 22*gib)), Config{GPUMode: "auto", ReservedVRAMFraction: 0.1},
 		model(12*gib, 14*gib, 20*gib))
 	if err != nil {
@@ -43,6 +44,7 @@ func TestPlanFitPrefersAGPUThatFitsAfterHeadroom(t *testing.T) {
 }
 
 func TestPlanFitFallsBackToTheCPUAndSaysSo(t *testing.T) {
+	t.Parallel()
 	plan, err := PlanFit(machine(gpu("GTX 1060", 6*gib, 6*gib)), Config{GPUMode: "auto"},
 		model(12*gib, 14*gib, 20*gib))
 	if err != nil {
@@ -57,6 +59,7 @@ func TestPlanFitFallsBackToTheCPUAndSaysSo(t *testing.T) {
 }
 
 func TestPlanFitRefusesRatherThanSwapping(t *testing.T) {
+	t.Parallel()
 	// Needs more RAM than the machine has once headroom is reserved.
 	_, err := PlanFit(machine(), Config{GPUMode: "cpu", ReservedRAMBytes: 4 * gib}, model(12*gib, 0, 30*gib))
 	if err == nil {
@@ -68,6 +71,7 @@ func TestPlanFitRefusesRatherThanSwapping(t *testing.T) {
 }
 
 func TestPlanFitRefusesAnExplicitGPUThatCannotHoldTheModel(t *testing.T) {
+	t.Parallel()
 	// gpu mode is a choice, not a hint: silently using the CPU would make a
 	// deliberate GPU run quietly slow instead of honestly refused.
 	_, err := PlanFit(machine(gpu("GTX 1060", 6*gib, 6*gib)), Config{GPUMode: "gpu"}, model(12*gib, 14*gib, 20*gib))
@@ -80,6 +84,7 @@ func TestPlanFitRefusesAnExplicitGPUThatCannotHoldTheModel(t *testing.T) {
 }
 
 func TestPlanFitRefusesWhenCapacityIsUnknown(t *testing.T) {
+	t.Parallel()
 	unknown := Hardware{SystemRAM: Capacity{}, DiskFree: Capacity{Bytes: 200 * gib, Known: true}}
 	_, err := PlanFit(unknown, Config{GPUMode: "cpu"}, model(12*gib, 0, 8*gib))
 	if err == nil {
@@ -91,6 +96,7 @@ func TestPlanFitRefusesWhenCapacityIsUnknown(t *testing.T) {
 }
 
 func TestPlanFitRefusesWhenTheModelDoesNotFitOnDisk(t *testing.T) {
+	t.Parallel()
 	small := machine()
 	small.DiskFree = Capacity{Bytes: 8 * gib, Known: true}
 	_, err := PlanFit(small, Config{GPUMode: "cpu"}, model(12*gib, 0, 8*gib))
@@ -100,6 +106,7 @@ func TestPlanFitRefusesWhenTheModelDoesNotFitOnDisk(t *testing.T) {
 }
 
 func TestPlanFitHonoursAnExplicitGPUIndex(t *testing.T) {
+	t.Parallel()
 	plan, err := PlanFit(
 		machine(gpu("GTX 1060", 6*gib, 6*gib), gpu("RTX 4090", 24*gib, 24*gib)),
 		Config{GPUMode: "gpu", GPUIndex: 1}, model(12*gib, 14*gib, 20*gib))
@@ -112,6 +119,7 @@ func TestPlanFitHonoursAnExplicitGPUIndex(t *testing.T) {
 }
 
 func TestPlanFitDoesNotSpreadAcrossGPUs(t *testing.T) {
+	t.Parallel()
 	// Two cards that only fit the model together must not be treated as one.
 	_, err := PlanFit(
 		machine(gpu("A", 8*gib, 8*gib), gpu("B", 8*gib, 8*gib)),

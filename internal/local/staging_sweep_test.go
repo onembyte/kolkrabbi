@@ -32,6 +32,7 @@ func staleStaging(t *testing.T, dir, name string) string {
 // kept they count against every later attempt. Nothing else in the storage
 // directory is touched, and a symlink is never followed.
 func TestSetupSweepsStagingAKilledSetupLeftBehind(t *testing.T) {
+	t.Parallel()
 	i, _, _ := runtimeInstallFixture(t, "darwin/arm64")
 	if err := os.MkdirAll(i.Dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -71,6 +72,7 @@ func TestSetupSweepsStagingAKilledSetupLeftBehind(t *testing.T) {
 // A setup that only reuses the installed runtime sweeps too: the space comes
 // back without waiting for the next download.
 func TestReusingTheRuntimeSweepsStagingToo(t *testing.T) {
+	t.Parallel()
 	i, calls, _ := runtimeInstallFixture(t, "darwin/arm64")
 	if _, err := i.Ensure(context.Background()); err != nil {
 		t.Fatal(err)
@@ -91,6 +93,7 @@ func TestReusingTheRuntimeSweepsStagingToo(t *testing.T) {
 // While another setup holds install.lock its staging is live, and waiting for
 // the lock never touches it; once the lock is ours, what is left is stale.
 func TestTheSweepWaitsForTheLock(t *testing.T) {
+	t.Parallel()
 	i, _, _ := runtimeInstallFixture(t, "darwin/arm64")
 	if err := os.MkdirAll(i.Dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -141,6 +144,7 @@ func used(dir string) uint64 {
 // held. With only the fresh download's room free once the leftover is gone,
 // setup succeeds on the first attempt, not the one after.
 func TestTheRoomCheckSeesTheSweptSpace(t *testing.T) {
+	t.Parallel()
 	i, _, _ := runtimeInstallFixture(t, "darwin/arm64")
 	if err := os.MkdirAll(i.Dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -161,6 +165,7 @@ func TestTheRoomCheckSeesTheSweptSpace(t *testing.T) {
 // Every leftover goes, not the first: a killed download and a killed retry
 // leave two.
 func TestSetupSweepsEveryStaleStaging(t *testing.T) {
+	t.Parallel()
 	i, _, _ := runtimeInstallFixture(t, "darwin/arm64")
 	if err := os.MkdirAll(i.Dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -178,6 +183,7 @@ func TestSetupSweepsEveryStaleStaging(t *testing.T) {
 // housekeeping never blocks a runtime, but a later "not enough disk space"
 // must not leave someone guessing what holds it.
 func TestALeftoverThatWillNotGoIsReported(t *testing.T) {
+	t.Parallel()
 	i, _, _ := runtimeInstallFixture(t, "darwin/arm64")
 	if err := os.MkdirAll(i.Dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -215,6 +221,7 @@ func TestALeftoverThatWillNotGoIsReported(t *testing.T) {
 // reaches setup. It never waits on a setup in progress, never creates the
 // storage directory, and never sweeps through a symlinked one.
 func TestAStartSweepsWithoutWaitingOnASetup(t *testing.T) {
+	t.Parallel()
 	t.Run("free", func(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "installations")
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -273,6 +280,7 @@ func TestAStartSweepsWithoutWaitingOnASetup(t *testing.T) {
 // paths that never provision (a complete runtime, the user's own Ollama) run
 // it as well.
 func TestAStarterTidiesBeforeItStarts(t *testing.T) {
+	t.Parallel()
 	for _, host := range []Host{
 		{State: HostInstalled, Managed: true, Binary: "/opt/ollama"},
 		{State: HostRunning, Addr: "127.0.0.1:11434"},
@@ -296,6 +304,7 @@ func TestAStarterTidiesBeforeItStarts(t *testing.T) {
 // lose it. A leftover that will not go is reported from inside the sweep, and
 // the lock is held right there.
 func TestTheStartSweepHoldsTheLock(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "installations")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -334,6 +343,7 @@ func TestTheStartSweepHoldsTheLock(t *testing.T) {
 // Housekeeping runs once per start, on the sign-in path too, and writes where
 // the starter writes: SetOutput moves it with everything else.
 func TestAStarterTidiesOncePerStartIntoItsOwnOutput(t *testing.T) {
+	t.Parallel()
 	for _, installed := range []bool{false, true} {
 		f := newStarterFixture(0, 43111)
 		surface := &strings.Builder{}
@@ -366,6 +376,7 @@ func TestAStarterTidiesOncePerStartIntoItsOwnOutput(t *testing.T) {
 // A starter built without an output still tidies: housekeeping that writes a
 // note must not panic on the nil writer a bare HostStarter has.
 func TestAStarterWithoutAnOutputStillTidies(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(0, 43111)
 	f.starter.Out = nil
 	tidied := false

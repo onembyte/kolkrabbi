@@ -29,6 +29,7 @@ func stopFixture(t *testing.T) (*HostStarter, *HostStarter, *atomic.Int32) {
 }
 
 func TestStopKeptRuntimeChecksIdentityAddressAndRemovesRecord(t *testing.T) {
+	t.Parallel()
 	first, next, signals := stopFixture(t)
 	if err := next.StopKept(context.Background()); err != nil {
 		t.Fatal(err)
@@ -45,6 +46,7 @@ func TestStopKeptRuntimeChecksIdentityAddressAndRemovesRecord(t *testing.T) {
 }
 
 func TestStopKeptRuntimeRefusesUnverifiedTargets(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		edit func(*testing.T, *HostStarter)
@@ -100,6 +102,7 @@ func TestStopKeptRuntimeRefusesUnverifiedTargets(t *testing.T) {
 }
 
 func TestStopKeptRuntimeRefusesIdentityChangeDuringProbe(t *testing.T) {
+	t.Parallel()
 	first, next, signals := stopFixture(t)
 	var checks atomic.Int32
 	next.Identity = func(context.Context, int) (string, error) {
@@ -117,6 +120,7 @@ func TestStopKeptRuntimeRefusesIdentityChangeDuringProbe(t *testing.T) {
 }
 
 func TestStopKeptRuntimePreservesRecordWhenSignalFails(t *testing.T) {
+	t.Parallel()
 	first, next, _ := stopFixture(t)
 	next.Signal = func(context.Context, int) error { return errors.New("signal refused") }
 	if err := next.StopKept(context.Background()); err == nil || !strings.Contains(err.Error(), "signal refused") {
@@ -128,6 +132,7 @@ func TestStopKeptRuntimePreservesRecordWhenSignalFails(t *testing.T) {
 }
 
 func TestConcurrentStopKeptRuntimeSignalsOnce(t *testing.T) {
+	t.Parallel()
 	_, first, signals := stopFixture(t)
 	second, _ := persistentFixture(t, first.StateDir, first.Project, new(atomic.Int32))
 	second.EndpointOwner, second.Signal = first.EndpointOwner, first.Signal

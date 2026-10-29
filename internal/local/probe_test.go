@@ -7,6 +7,7 @@ import (
 )
 
 func TestProbeReadsSystemRAMFromMeminfo(t *testing.T) {
+	t.Parallel()
 	prober := Prober{Root: fstest.MapFS{
 		"proc/meminfo": &fstest.MapFile{Data: []byte("MemTotal:       32764700 kB\nMemFree:  100 kB\n")},
 	}}
@@ -21,6 +22,7 @@ func TestProbeReadsSystemRAMFromMeminfo(t *testing.T) {
 }
 
 func TestProbeLeavesRAMUnknownWhenItCannotBeRead(t *testing.T) {
+	t.Parallel()
 	for name, root := range map[string]fstest.MapFS{
 		"absent":    {},
 		"malformed": {"proc/meminfo": &fstest.MapFile{Data: []byte("MemTotal: not-a-number kB\n")}},
@@ -36,6 +38,7 @@ func TestProbeLeavesRAMUnknownWhenItCannotBeRead(t *testing.T) {
 }
 
 func TestProbeReadsAmdVramFromSysfs(t *testing.T) {
+	t.Parallel()
 	prober := Prober{Root: fstest.MapFS{
 		"sys/class/drm/card0/device/vendor":              &fstest.MapFile{Data: []byte("0x1002\n")},
 		"sys/class/drm/card0/device/mem_info_vram_total": &fstest.MapFile{Data: []byte("17163091968\n")},
@@ -59,6 +62,7 @@ func TestProbeReadsAmdVramFromSysfs(t *testing.T) {
 }
 
 func TestProbeListsACardWhoseVramItCannotRead(t *testing.T) {
+	t.Parallel()
 	// An NVIDIA card exposes no VRAM counters in sysfs. Hiding the card would
 	// be worse than listing it as unmeasured: the planner can refuse on
 	// unknown, but it cannot refuse on absent.
@@ -79,6 +83,7 @@ func TestProbeListsACardWhoseVramItCannotRead(t *testing.T) {
 }
 
 func TestProbeIgnoresConnectorsAndRenderNodes(t *testing.T) {
+	t.Parallel()
 	hardware := Prober{Root: fstest.MapFS{
 		"sys/class/drm/card0/device/vendor":      &fstest.MapFile{Data: []byte("0x1002\n")},
 		"sys/class/drm/card0-DP-1/device/vendor": &fstest.MapFile{Data: []byte("0x1002\n")},
@@ -91,6 +96,7 @@ func TestProbeIgnoresConnectorsAndRenderNodes(t *testing.T) {
 }
 
 func TestProbeReportsDiskFreeThroughTheInjectedSeam(t *testing.T) {
+	t.Parallel()
 	prober := Prober{
 		Root:     fstest.MapFS{},
 		ModelDir: "/var/lib/kolk/models",
@@ -109,12 +115,14 @@ func TestProbeReportsDiskFreeThroughTheInjectedSeam(t *testing.T) {
 }
 
 func TestProbeLeavesDiskUnknownWithoutASeam(t *testing.T) {
+	t.Parallel()
 	if hardware := (Prober{Root: fstest.MapFS{}}).Probe(context.Background()); hardware.DiskFree.Known {
 		t.Fatal("disk free was claimed without any way to measure it")
 	}
 }
 
 func TestProbeFillsNvidiaVramFromTheVendorTool(t *testing.T) {
+	t.Parallel()
 	prober := Prober{
 		Root: fstest.MapFS{
 			"sys/class/drm/card0/device/vendor": &fstest.MapFile{Data: []byte("0x10de\n")},
@@ -142,6 +150,7 @@ func TestProbeFillsNvidiaVramFromTheVendorTool(t *testing.T) {
 }
 
 func TestProbeLeavesNvidiaUnknownWhenTheCountsDoNotLineUp(t *testing.T) {
+	t.Parallel()
 	// Two cards in sysfs and one line from the vendor tool: which card the line
 	// describes is unknowable, and guessing would put one card's VRAM on
 	// another. Unknown refuses; a wrong number approves.
@@ -163,6 +172,7 @@ func TestProbeLeavesNvidiaUnknownWhenTheCountsDoNotLineUp(t *testing.T) {
 }
 
 func TestProbeIgnoresUnusableVendorToolOutput(t *testing.T) {
+	t.Parallel()
 	prober := Prober{
 		Root: fstest.MapFS{
 			"sys/class/drm/card0/device/vendor": &fstest.MapFile{Data: []byte("0x10de\n")},
@@ -182,6 +192,7 @@ func TestProbeIgnoresUnusableVendorToolOutput(t *testing.T) {
 }
 
 func TestProbeDoesNotTouchNonNvidiaCardsWithTheVendorTool(t *testing.T) {
+	t.Parallel()
 	prober := Prober{
 		Root: fstest.MapFS{
 			"sys/class/drm/card0/device/vendor":              &fstest.MapFile{Data: []byte("0x1002\n")},
@@ -196,6 +207,7 @@ func TestProbeDoesNotTouchNonNvidiaCardsWithTheVendorTool(t *testing.T) {
 }
 
 func TestNewSystemProberWiresEverySeam(t *testing.T) {
+	t.Parallel()
 	prober := NewSystemProber("/var/lib/kolk/models")
 	if prober.Root == nil || prober.DiskFree == nil || prober.NvidiaSMI == nil {
 		t.Fatalf("system prober left a seam unwired: %+v", prober)

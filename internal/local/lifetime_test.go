@@ -31,6 +31,7 @@ func persistentFixture(t *testing.T, dir, project string, starts *atomic.Int32) 
 }
 
 func TestPersistentRuntimeSurvivesCloseAndIsReusedConcurrently(t *testing.T) {
+	t.Parallel()
 	dir, project := t.TempDir(), t.TempDir()
 	var starts atomic.Int32
 	first, p := persistentFixture(t, dir, project, &starts)
@@ -64,6 +65,7 @@ func TestPersistentRuntimeSurvivesCloseAndIsReusedConcurrently(t *testing.T) {
 }
 
 func TestPersistentRuntimeStaleIdentityAndProjectIsolation(t *testing.T) {
+	t.Parallel()
 	dir, project := t.TempDir(), t.TempDir()
 	var starts atomic.Int32
 	first, p := persistentFixture(t, dir, project, &starts)
@@ -88,6 +90,7 @@ func TestPersistentRuntimeStaleIdentityAndProjectIsolation(t *testing.T) {
 }
 
 func TestPersistentRuntimePublishFailureStopsOnlyNewProcess(t *testing.T) {
+	t.Parallel()
 	var starts atomic.Int32
 	h, p := persistentFixture(t, t.TempDir(), t.TempDir(), &starts)
 	start := h.DetachedStart
@@ -109,6 +112,7 @@ func TestPersistentRuntimePublishFailureStopsOnlyNewProcess(t *testing.T) {
 }
 
 func TestPersistentRuntimeConcurrentFirstUseStartsOnce(t *testing.T) {
+	t.Parallel()
 	dir, project := t.TempDir(), t.TempDir()
 	var starts atomic.Int32
 	var wg sync.WaitGroup
@@ -129,6 +133,7 @@ func TestPersistentRuntimeConcurrentFirstUseStartsOnce(t *testing.T) {
 }
 
 func TestAdoptedServerIsNeverStopped(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(0, 43111)
 	f.starter.Discover = func(context.Context) Host { return Host{State: HostRunning, Addr: DefaultHostAddr} }
 	if addr, err := f.starter.Ensure(context.Background()); err != nil || addr != DefaultHostAddr {
@@ -141,6 +146,7 @@ func TestAdoptedServerIsNeverStopped(t *testing.T) {
 }
 
 func TestPersistentRuntimeNeverDuplicatesALiveUnreadyServer(t *testing.T) {
+	t.Parallel()
 	var starts atomic.Int32
 	dir, project := t.TempDir(), t.TempDir()
 	first, p := persistentFixture(t, dir, project, &starts)
@@ -158,6 +164,7 @@ func TestPersistentRuntimeNeverDuplicatesALiveUnreadyServer(t *testing.T) {
 }
 
 func TestPersistentFollowersFollowAReplacementRuntime(t *testing.T) {
+	t.Parallel()
 	for _, surface := range []string{"request", "status"} {
 		t.Run(surface, func(t *testing.T) {
 			dir, project := t.TempDir(), t.TempDir()
@@ -197,6 +204,7 @@ func TestPersistentFollowersFollowAReplacementRuntime(t *testing.T) {
 }
 
 func TestPersistentRuntimeRejectsForeignRecordsBeforeProbing(t *testing.T) {
+	t.Parallel()
 	for _, mutate := range []func(*runtimeRecord){
 		func(r *runtimeRecord) { r.Addr = "10.0.0.1:43210" },
 		func(r *runtimeRecord) { r.Addr = DefaultHostAddr },
@@ -227,6 +235,7 @@ func TestPersistentRuntimeRejectsForeignRecordsBeforeProbing(t *testing.T) {
 // says it was kept, and leaves it running: nothing signals a process another
 // session started.
 func TestEphemeralSessionReusesAPersistentRuntimeLeftRunning(t *testing.T) {
+	t.Parallel()
 	dir, project := t.TempDir(), t.TempDir()
 	var starts atomic.Int32
 	persistent, kept := persistentFixture(t, dir, project, &starts)
@@ -264,6 +273,7 @@ func TestEphemeralSessionReusesAPersistentRuntimeLeftRunning(t *testing.T) {
 // and leaves the kept one alone. Before a start, Host names the stall rather
 // than calling the runtime installed and idle.
 func TestEphemeralSessionStartsItsOwnBesideAStalledKeptRuntime(t *testing.T) {
+	t.Parallel()
 	for _, when := range []string{"before reuse", "mid-session"} {
 		t.Run(when, func(t *testing.T) {
 			dir, project := t.TempDir(), t.TempDir()
@@ -314,6 +324,7 @@ func TestEphemeralSessionStartsItsOwnBesideAStalledKeptRuntime(t *testing.T) {
 // A persistent session keeps its one runtime per project: a stalled one is
 // an error, never a second server, and Host names the stall.
 func TestPersistentSessionNamesAStalledRuntime(t *testing.T) {
+	t.Parallel()
 	var starts atomic.Int32
 	dir, project := t.TempDir(), t.TempDir()
 	first, _ := persistentFixture(t, dir, project, &starts)
@@ -348,6 +359,7 @@ func TestPersistentSessionNamesAStalledRuntime(t *testing.T) {
 // Both hold the starter's lock, so under -race there is no data race, and the
 // session ends with exactly one server of its own at one address.
 func TestHostAndEnsureRaceBesideAStalledKeptRuntime(t *testing.T) {
+	t.Parallel()
 	dir, project := t.TempDir(), t.TempDir()
 	var starts atomic.Int32
 	persistent, kept := persistentFixture(t, dir, project, &starts)

@@ -20,6 +20,7 @@ import (
 // is full to check the network. RLIMIT_FSIZE is process-wide, so the failing
 // install runs in a helper process and no other test sees the limit.
 func TestDownloadWriteFailureIsNotAFetch(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("KOLK_FSIZE_HELPER") == "1" {
 		downloadPastTheFileSizeLimit(t)
 		return

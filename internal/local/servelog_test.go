@@ -12,6 +12,7 @@ import (
 // type exists.
 
 func TestServeLogSplitsLinesAcrossWritesAndKeepsThePartialTail(t *testing.T) {
+	t.Parallel()
 	log := NewServeLog(10)
 	if _, err := log.Write([]byte("loading model\nloading gguf")); err != nil {
 		t.Fatalf("write: %v", err)
@@ -28,6 +29,7 @@ func TestServeLogSplitsLinesAcrossWritesAndKeepsThePartialTail(t *testing.T) {
 }
 
 func TestServeLogKeepsOnlyTheMostRecentLines(t *testing.T) {
+	t.Parallel()
 	log := NewServeLog(3)
 	for index := 0; index < 6; index++ {
 		if _, err := log.Write([]byte{byte('a' + index), '\n'}); err != nil {
@@ -40,6 +42,7 @@ func TestServeLogKeepsOnlyTheMostRecentLines(t *testing.T) {
 }
 
 func TestServeLogSignalsEveryWriteWithoutBlockingTheServer(t *testing.T) {
+	t.Parallel()
 	log := NewServeLog(10)
 	select {
 	case <-log.Changed():
@@ -71,6 +74,7 @@ func TestServeLogSignalsEveryWriteWithoutBlockingTheServer(t *testing.T) {
 }
 
 func TestServeLogSurvivesConcurrentWritesAndSnapshots(t *testing.T) {
+	t.Parallel()
 	log := NewServeLog(16)
 	var group sync.WaitGroup
 	for writer := 0; writer < 4; writer++ {

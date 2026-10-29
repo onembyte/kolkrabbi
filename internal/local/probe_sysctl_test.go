@@ -13,6 +13,7 @@ import (
 // "system RAM is unknown". This runs on the real machine and is skipped
 // elsewhere; the parsing tests below are the platform-independent proof.
 func TestTheProbeReadsThisMacsMemoryAndChip(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS != "darwin" {
 		t.Skip("a Mac's own probe")
 	}
@@ -36,6 +37,7 @@ func sysctlOf(values map[string]string) func(context.Context, string) (string, b
 // as an accelerator whose memory is the machine's, so the planner can place
 // on it with its usual headroom rather than refuse on an unknown.
 func TestProbeReportsAppleSiliconAsAUnifiedMemoryAccelerator(t *testing.T) {
+	t.Parallel()
 	p := Prober{Sysctl: sysctlOf(map[string]string{
 		"hw.memsize":               "17179869184",
 		"machdep.cpu.brand_string": "Apple M3",
@@ -59,6 +61,7 @@ func TestProbeReportsAppleSiliconAsAUnifiedMemoryAccelerator(t *testing.T) {
 // An Intel Mac has RAM sysctl can read and a GPU it cannot describe: RAM is
 // known and no accelerator is invented.
 func TestProbeReportsAnIntelMacAsRAMOnly(t *testing.T) {
+	t.Parallel()
 	p := Prober{Sysctl: sysctlOf(map[string]string{
 		"hw.memsize":               "34359738368",
 		"machdep.cpu.brand_string": "Intel(R) Core(TM) i9-9980HK CPU @ 2.40GHz",
@@ -74,6 +77,7 @@ func TestProbeReportsAnIntelMacAsRAMOnly(t *testing.T) {
 
 // A sysctl that answers nonsense, or nothing, leaves the value unknown.
 func TestProbeLeavesRAMUnknownWhenSysctlIsUnusable(t *testing.T) {
+	t.Parallel()
 	for name, values := range map[string]map[string]string{
 		"garbage": {"hw.memsize": "lots"},
 		"absent":  {},

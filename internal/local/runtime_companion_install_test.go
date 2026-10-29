@@ -97,6 +97,7 @@ func installedTree(t *testing.T, i *RuntimeInstaller, host Host) string {
 // names both. A standard-only tree of the same release is a different
 // directory, so a runtime already running from it is never modified.
 func TestRuntimeInstallerAddsTheCompanionToANewTree(t *testing.T) {
+	t.Parallel()
 	for platform, companions := range runtimeCompanions {
 		for name := range companions {
 			t.Run(platform+"/"+name, func(t *testing.T) {
@@ -149,6 +150,7 @@ func TestRuntimeInstallerAddsTheCompanionToANewTree(t *testing.T) {
 // standard bundle. On a first install an overlapping or tampered companion is
 // dropped and the standard runtime installed; too little room refuses both.
 func TestRuntimeInstallerRefusesAnUntrustedCompanion(t *testing.T) {
+	t.Parallel()
 	const platform = "linux/amd64"
 	spec := runtimePlatforms[platform]
 	cases := map[string]func(*companionFixture){
@@ -223,6 +225,7 @@ func TestRuntimeInstallerRefusesAnUntrustedCompanion(t *testing.T) {
 // A completion pointer naming a companion that is not official for the
 // platform, or one without a valid digest, is refused rather than trusted.
 func TestRuntimeInstallerRefusesATamperedCompanionRecord(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	if _, err := f.installer.Ensure(context.Background()); err != nil {
 		t.Fatal(err)
@@ -259,6 +262,7 @@ func TestRuntimeInstallerRefusesATamperedCompanionRecord(t *testing.T) {
 // a new tree beside the old one, which is left exactly as it was; a companion
 // no longer needed is kept, since the tree still runs without that hardware.
 func TestRuntimeInstallerAddsANeededCompanionBesideTheInstalledTree(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	amd := f.installer.Hardware
 	f.installer.Hardware = nil
@@ -308,6 +312,7 @@ func TestRuntimeInstallerAddsANeededCompanionBesideTheInstalledTree(t *testing.T
 // a companion that cannot be added leaves the working runtime in use and says
 // why. Cancellation still stops Ensure.
 func TestRuntimeInstallerKeepsTheWorkingRuntimeWhenACompanionCannotBeAdded(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	amd := f.installer.Hardware
 	f.installer.Hardware = nil
@@ -344,6 +349,7 @@ func TestRuntimeInstallerKeepsTheWorkingRuntimeWhenACompanionCannotBeAdded(t *te
 // can name what a yes downloads. A tree carrying it, or a machine needing
 // none, reports nothing missing.
 func TestRuntimeInstallerFindReportsAMissingCompanion(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	amd := f.installer.Hardware
 	if absent, err := f.installer.Find(); err != nil || absent.State != HostAbsent || absent.MissingCompanion != "ROCm bundle for AMD GPU card0" {
@@ -371,6 +377,7 @@ func TestRuntimeInstallerFindReportsAMissingCompanion(t *testing.T) {
 // through the same setup that installs a missing runtime; a complete tree,
 // or a user's own Ollama, starts as it is.
 func TestHostStarterCompletesAManagedTreeMissingItsCompanion(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name       string
 		host       Host
@@ -412,6 +419,7 @@ func TestHostStarterCompletesAManagedTreeMissingItsCompanion(t *testing.T) {
 // Hardware no official bundle serves is described, never guessed into a
 // companion: an AMD GPU on arm64 has no ROCm bundle.
 func TestRuntimeInstallerFindDescribesUnservedAccelerators(t *testing.T) {
+	t.Parallel()
 	i, _, _ := runtimeInstallFixture(t, "linux/arm64")
 	amd := fstest.MapFS{}
 	drmCard(amd, "card0", "0x1002")
@@ -427,6 +435,7 @@ func TestRuntimeInstallerFindDescribesUnservedAccelerators(t *testing.T) {
 // status calls unused. A remembered failure is not carried: a fresh install
 // ignores it and tries the bundle again.
 func TestHostStarterWithNoRuntimeKeepsWhatSetupCannotServe(t *testing.T) {
+	t.Parallel()
 	i, _, _ := runtimeInstallFixture(t, "linux/arm64")
 	amd := fstest.MapFS{}
 	drmCard(amd, "card0", "0x1002")
@@ -453,6 +462,7 @@ func TestHostStarterWithNoRuntimeKeepsWhatSetupCannotServe(t *testing.T) {
 // EnsureInstalled starts only what is installed: it neither completes a tree
 // missing its companion nor sets up an absent runtime.
 func TestHostStarterEnsureInstalledNeverSetsUp(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name string
 		host Host
@@ -481,6 +491,7 @@ func TestHostStarterEnsureInstalledNeverSetsUp(t *testing.T) {
 // A runtime the session started still says what it lacks: a fallback that
 // kept the old tree reports the missing bundle, and a completed tree does not.
 func TestHostStarterRemembersAMissingCompanionAfterStarting(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name, provisioned, want string
 	}{
@@ -539,6 +550,7 @@ func jetpackSwitchFixture(t *testing.T) (*RuntimeInstaller, *[]string) {
 // A Jetson upgraded from L4T R35 to R36 needs the JetPack 6 bundle: a tree
 // carrying JetPack 5 is reported incomplete and a new tree is built beside it.
 func TestRuntimeInstallerSwitchesJetPackBundles(t *testing.T) {
+	t.Parallel()
 	i, downloads := jetpackSwitchFixture(t)
 	i.Hardware = companionHardware("jetpack5")
 	five, err := i.Ensure(context.Background())
@@ -573,6 +585,7 @@ func TestRuntimeInstallerSwitchesJetPackBundles(t *testing.T) {
 // Cancelling setup mid-upgrade is a cancellation, not a companion that could
 // not be added: Ensure returns it, emits no note and keeps the pointer.
 func TestRuntimeInstallerCancelledUpgradeIsNotAFallback(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	amd := f.installer.Hardware
 	f.installer.Hardware = nil
@@ -612,6 +625,7 @@ func TestRuntimeInstallerCancelledUpgradeIsNotAFallback(t *testing.T) {
 // A completed tree left without its pointer is reused only after its record
 // validates; a damaged one is refused, never pointed at.
 func TestRuntimeInstallerRefusesADamagedTreeWithoutAPointer(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	host, err := f.installer.Ensure(context.Background())
 	if err != nil {
@@ -663,6 +677,7 @@ func releaseServer(t *testing.T, tag string, bodies, declared map[string][]byte,
 // it keeps the working runtime and says an earlier attempt failed. A new
 // release is tried afresh.
 func TestRuntimeInstallerDoesNotRepeatAFailedCompanionForItsRelease(t *testing.T) {
+	t.Parallel()
 	const platform = "linux/amd64"
 	standardName, rocmName := runtimePlatforms[platform].Asset, runtimeCompanions[platform]["rocm"].Asset
 	i, _, standard := runtimeInstallFixture(t, platform)
@@ -719,6 +734,7 @@ func TestRuntimeInstallerDoesNotRepeatAFailedCompanionForItsRelease(t *testing.T
 // A download interrupted by the network says nothing about the release, so
 // the next session tries it again.
 func TestRuntimeInstallerRetriesACompanionAfterATransportFailure(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	amd := f.installer.Hardware
 	f.installer.Hardware = nil
@@ -749,6 +765,7 @@ func TestRuntimeInstallerRetriesACompanionAfterATransportFailure(t *testing.T) {
 // Running out of disk while unpacking says nothing about the release: once
 // space is freed, the next session downloads and installs it.
 func TestRuntimeInstallerDoesNotRememberRunningOutOfRoom(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	amd := f.installer.Hardware
 	f.installer.Hardware = nil
@@ -778,6 +795,7 @@ func TestRuntimeInstallerDoesNotRememberRunningOutOfRoom(t *testing.T) {
 // A remembered failure is visible, so status can say why the bundle is still
 // missing, and an explicit setup can forget it and try the release again.
 func TestRuntimeInstallerReportsAndForgetsARememberedFailure(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	amd := f.installer.Hardware
 	f.installer.Hardware = nil
@@ -820,6 +838,7 @@ func TestRuntimeInstallerReportsAndForgetsARememberedFailure(t *testing.T) {
 // A reused persistent runtime that died leaves no gap behind: when the user's
 // own server answers instead, nothing is reported missing from it.
 func TestHostStarterAdoptingAUserServerClearsTheMissingCompanion(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(0, 43111)
 	f.starter.Persistent = true
 	f.starter.addr, f.starter.managed, f.starter.missing = "127.0.0.1:43218", true, "ROCm bundle for AMD GPU card0"
@@ -837,6 +856,7 @@ func TestHostStarterAdoptingAUserServerClearsTheMissingCompanion(t *testing.T) {
 // A later session reusing a persistent runtime still reports what its tree
 // lacks, like the session that started it.
 func TestPersistentReuseKeepsTheMissingCompanion(t *testing.T) {
+	t.Parallel()
 	dir, project := t.TempDir(), t.TempDir()
 	var starts atomic.Int32
 	incomplete := func(context.Context) Host {
@@ -904,6 +924,7 @@ func upgradeWithTamperedCompanion(t *testing.T) (companionFixture, func()) {
 // A fresh installation never consults remembered failures: with no working
 // runtime to fall back to, it downloads and reports the real error.
 func TestFreshInstallIgnoresRememberedFailures(t *testing.T) {
+	t.Parallel()
 	f, _ := upgradeWithTamperedCompanion(t)
 	if err := os.Remove(filepath.Join(f.installer.Dir, f.installer.currentRecordName())); err != nil {
 		t.Fatal(err)
@@ -930,6 +951,7 @@ func TestFreshInstallIgnoresRememberedFailures(t *testing.T) {
 // start downloads that release again to add it and remembers a second
 // failure; the start after that downloads nothing.
 func TestAFirstInstallFailureIsRememberedOnlyByTheNextStart(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	base := f.installer.client.Transport
 	rocm := runtimeCompanions["linux/amd64"]["rocm"].Asset
@@ -971,6 +993,7 @@ func TestAFirstInstallFailureIsRememberedOnlyByTheNextStart(t *testing.T) {
 // runtime at all) remembers nothing either: a one-off bad download must not
 // hold back that release's bundle once the runtime is installed.
 func TestAFailedFirstInstallRemembersNothing(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	base := f.installer.client.Transport
 	standard := runtimePlatforms["linux/amd64"].Asset
@@ -997,6 +1020,7 @@ func TestAFailedFirstInstallRemembersNothing(t *testing.T) {
 // Only a small regular file with a reason is a remembered failure. A symlink
 // or an empty reason is ignored, and the upgrade is tried.
 func TestMalformedFailureMarkersAreIgnored(t *testing.T) {
+	t.Parallel()
 	for _, shape := range []string{"symlink", "empty reason"} {
 		t.Run(shape, func(t *testing.T) {
 			f, repair := upgradeWithTamperedCompanion(t)
@@ -1034,6 +1058,7 @@ func TestMalformedFailureMarkersAreIgnored(t *testing.T) {
 // A companion that overlaps the standard bundle fails the same way every
 // time, so that release is remembered like a checksum mismatch.
 func TestAnOverlappingCompanionIsRemembered(t *testing.T) {
+	t.Parallel()
 	spec := runtimePlatforms["linux/amd64"]
 	members := append(companionMembers("rocm"), archiveMember{name: spec.Binary, body: "a companion replacing the runtime", mode: 0o755})
 	f := companionInstallFixture(t, "linux/amd64", "rocm", members...)
@@ -1059,6 +1084,7 @@ func TestAnOverlappingCompanionIsRemembered(t *testing.T) {
 // A runtime started after setup kept the old tree says why the bundle is
 // missing: a failure remembered before, or one remembered by this very attempt.
 func TestHostStarterCarriesARememberedFailureIntoTheRunningRuntime(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name          string
 		failedAlready bool
@@ -1091,6 +1117,7 @@ func TestHostStarterCarriesARememberedFailureIntoTheRunningRuntime(t *testing.T)
 // Disk exhaustion is never a failure of the release, however deeply the
 // error is wrapped; anything else that breaks unpacking is.
 func TestRuntimeContentFailureClassification(t *testing.T) {
+	t.Parallel()
 	enospc := fmt.Errorf("unpacking: %w", errors.Join(errors.New("closing"), &os.PathError{Op: "write", Path: "lib/x.so", Err: syscall.ENOSPC}))
 	room := fmt.Errorf("unpacking: %w", fmt.Errorf("%w: need 1 GiB", errRuntimeNoRoom))
 	for _, err := range []error{enospc, room} {
@@ -1108,6 +1135,7 @@ func TestRuntimeContentFailureClassification(t *testing.T) {
 // Status reports only a failure for this platform's needed companion, and
 // the newest one when several releases failed.
 func TestRememberedFailureMatchesPlatformAndCompanion(t *testing.T) {
+	t.Parallel()
 	i := &RuntimeInstaller{Dir: t.TempDir(), platform: "linux/arm64"}
 	write := func(name, reason string, age time.Duration) {
 		path := filepath.Join(i.Dir, name)
@@ -1137,6 +1165,7 @@ func TestRememberedFailureMatchesPlatformAndCompanion(t *testing.T) {
 // A companion archive that verifies but will not unpack fails the same way
 // every time, so it is remembered.
 func TestACorruptCompanionArchiveIsRemembered(t *testing.T) {
+	t.Parallel()
 	const platform = "linux/amd64"
 	standardName, rocmName := runtimePlatforms[platform].Asset, runtimeCompanions[platform]["rocm"].Asset
 	i, _, standard := runtimeInstallFixture(t, platform)
@@ -1157,6 +1186,7 @@ func TestACorruptCompanionArchiveIsRemembered(t *testing.T) {
 // A runtime started from an installed tree reports the version discovery
 // read from that tree, as one started after setup does.
 func TestHostStarterKeepsTheInstalledVersion(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(0, 43111)
 	f.starter.Binary = ""
 	f.starter.Discover = func(context.Context) Host {
@@ -1173,6 +1203,7 @@ func TestHostStarterKeepsTheInstalledVersion(t *testing.T) {
 // A release without the companion asset still installs the standard runtime
 // on a first install, as the official installer would.
 func TestFreshInstallWithoutTheCompanionAssetInstallsTheRuntime(t *testing.T) {
+	t.Parallel()
 	const platform = "linux/amd64"
 	i, _, standard := runtimeInstallFixture(t, platform)
 	standardName := runtimePlatforms[platform].Asset
@@ -1201,6 +1232,7 @@ func TestFreshInstallWithoutTheCompanionAssetInstallsTheRuntime(t *testing.T) {
 // staging tree; a first install rebuilds the standard tree before publishing
 // it, so no fragment of the dropped bundle ships.
 func TestFreshInstallRebuildsTheTreeAfterAPartialMerge(t *testing.T) {
+	t.Parallel()
 	members := []archiveMember{
 		{name: "lib/ollama/aaa_gpu/", kind: tar.TypeDir, mode: 0o755},
 		{name: "lib/ollama/aaa_gpu/libggml-gpu.so", body: "moved before the overlap", mode: 0o644},
@@ -1224,6 +1256,7 @@ func TestFreshInstallRebuildsTheTreeAfterAPartialMerge(t *testing.T) {
 // session still reports the bundle missing, and the GPU as unusable by the
 // runtime it just started.
 func TestHostStarterKeepsTheGapAfterAFirstInstallDroppedTheBundle(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(0, 43111)
 	f.starter.Binary = ""
 	var discoveries atomic.Int32

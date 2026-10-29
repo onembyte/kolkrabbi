@@ -13,6 +13,7 @@ import (
 // companion, shows no GPU note, and discovery reports nothing missing. Every
 // companion, ROCm and each JetPack alike.
 func TestChoosingCPUSkipsEveryCompanion(t *testing.T) {
+	t.Parallel()
 	for platform, companions := range runtimeCompanions {
 		for name := range companions {
 			t.Run(platform+"/"+name, func(t *testing.T) {
@@ -55,6 +56,7 @@ func TestChoosingCPUSkipsEveryCompanion(t *testing.T) {
 // A tree installed without the companion stays as it is once CPU is chosen:
 // reuse is offline, with nothing to add.
 func TestChoosingCPUReusesAStandardTree(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	amd := f.installer.Hardware
 	f.installer.Hardware = nil // installed before the AMD card was there: standard only
@@ -79,6 +81,7 @@ func TestChoosingCPUReusesAStandardTree(t *testing.T) {
 // models run on the CPU. Only the fetch, the "missing" report and the GPU
 // notes go.
 func TestCPUChosenKeepsTheCardsATreeCannotServe(t *testing.T) {
+	t.Parallel()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	amd := f.installer.Hardware
 	f.installer.Hardware = nil
@@ -103,6 +106,7 @@ func TestCPUChosenKeepsTheCardsATreeCannotServe(t *testing.T) {
 // recognises, and an AMD card on a platform with no ROCm bundle. The AMD card
 // there stays unserved, a fact rather than a note.
 func TestCPUChosenSilencesEveryGPUNote(t *testing.T) {
+	t.Parallel()
 	amdOnArm := fstest.MapFS{}
 	drmCard(amdOnArm, "card0", "0x1002")
 	for name, c := range map[string]struct {
@@ -146,6 +150,7 @@ func TestCPUChosenSilencesEveryGPUNote(t *testing.T) {
 // from the tree it runs, so a /config change mid-session shows at once, in
 // both directions. A tree setup replaced since keeps the facts it started with.
 func TestARunningRuntimeReportsTheChoiceInForce(t *testing.T) {
+	t.Parallel()
 	cpu, binary := false, "/opt/ollama"
 	f := newStarterFixture(0, 43111)
 	f.starter.Discover = func(context.Context) Host {

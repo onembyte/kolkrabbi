@@ -13,6 +13,7 @@ import (
 )
 
 func TestCloudModelAliasUsesOllamaSourceSuffixRules(t *testing.T) {
+	t.Parallel()
 	tests := map[string]string{
 		"gpt-oss:120b":        "gpt-oss:120b-cloud",
 		"glm-5.1":             "glm-5.1:cloud",
@@ -32,6 +33,7 @@ func TestCloudModelAliasUsesOllamaSourceSuffixRules(t *testing.T) {
 // a failing or unreachable one, and a cancelled check each say something else,
 // and none of them may be reported as the model's nature.
 func TestCloudModelRemoteHostNeedsTheServersProof(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		switch {
@@ -80,6 +82,7 @@ func TestCloudModelRemoteHostNeedsTheServersProof(t *testing.T) {
 }
 
 func TestIsCloudModelNameAcceptsOnlyCloudSelectors(t *testing.T) {
+	t.Parallel()
 	for name, want := range map[string]bool{
 		"gpt-oss:120b-cloud": true, "glm-5.1:cloud": true, "owner/model:latest-cloud": true,
 		"qwen2.5-coder:7b": false, "glm-5.1": false, "registry:5000/model": false,
@@ -92,6 +95,7 @@ func TestIsCloudModelNameAcceptsOnlyCloudSelectors(t *testing.T) {
 }
 
 func TestListCloudModelsRequiresRemoteProofAndUsesShowMetadata(t *testing.T) {
+	t.Parallel()
 	server, shows := hostWithModels(t, "0.33.1", `{"models":[]}`, map[string]string{
 		"gpt-oss:120b-cloud": `{"remote_model":"gpt-oss:120b","remote_host":"https://ollama.com:443",
       "capabilities":["completion","tools","thinking"],"details":{"context_length":131072}}`,
@@ -127,6 +131,7 @@ func TestListCloudModelsRequiresRemoteProofAndUsesShowMetadata(t *testing.T) {
 }
 
 func TestListCloudModelsRejectsAnUnboundedCandidateList(t *testing.T) {
+	t.Parallel()
 	server, shows := hostWithModels(t, "0.33.1", `{"models":[]}`, nil)
 	catalog := make([]CloudCatalogModel, cloudCatalogMaxRows+1)
 	for index := range catalog {
@@ -142,6 +147,7 @@ func TestListCloudModelsRejectsAnUnboundedCandidateList(t *testing.T) {
 }
 
 func TestListCloudModelsHonorsCancellation(t *testing.T) {
+	t.Parallel()
 	server, _ := hostWithModels(t, "0.33.1", `{"models":[]}`, map[string]string{
 		"model:cloud": `{"remote_host":"https://ollama.com:443"}`,
 	})
@@ -154,6 +160,7 @@ func TestListCloudModelsHonorsCancellation(t *testing.T) {
 }
 
 func TestListCloudModelsCachesRemoteShowByDigest(t *testing.T) {
+	t.Parallel()
 	server, shows := hostWithModels(t, "0.33.1", `{"models":[]}`, map[string]string{
 		"gpt-oss:120b-cloud": `{"remote_host":"https://ollama.com:443","capabilities":["completion","tools"]}`,
 	})
@@ -172,6 +179,7 @@ func TestListCloudModelsCachesRemoteShowByDigest(t *testing.T) {
 }
 
 func TestListCloudModelsProbesDuplicateAliasesOnce(t *testing.T) {
+	t.Parallel()
 	server, shows := hostWithModels(t, "0.33.1", `{"models":[]}`, map[string]string{
 		"gpt-oss:120b-cloud": `{"remote_host":"https://ollama.com:443","capabilities":["tools"]}`,
 	})
@@ -190,6 +198,7 @@ func TestListCloudModelsProbesDuplicateAliasesOnce(t *testing.T) {
 }
 
 func TestListCloudModelsRejectsAnOversizedShowResponse(t *testing.T) {
+	t.Parallel()
 	server, _ := hostWithModels(t, "0.33.1", `{"models":[]}`, map[string]string{
 		"gpt-oss:120b-cloud": `{"remote_host":"https://ollama.com:443"}` + strings.Repeat(" ", hostShowMaxBodyBytes),
 	})
@@ -204,6 +213,7 @@ func TestListCloudModelsRejectsAnOversizedShowResponse(t *testing.T) {
 }
 
 func TestListCloudModelsDoesNotTrustANonRemoteCacheEntry(t *testing.T) {
+	t.Parallel()
 	server, shows := hostWithModels(t, "0.33.1", `{"models":[]}`, map[string]string{
 		"gpt-oss:120b-cloud": `{"remote_host":"https://ollama.com:443","capabilities":["tools"]}`,
 	})

@@ -419,6 +419,28 @@ the shared full gate is GREEN.
   plan 110, workflow pins 57. No push, published tags untouched;
   verification was the author's own run — no second agent active.
 
+- O10.2 part 6 (2026-10-28): local's process-safe tests run
+  parallel (173 of 174; the serial one is
+  TestDiscoverHostIgnoresOLLAMAHOST, t.Setenv) — behind a budget
+  redesign the owner approved with "continue": the in-suite p50 hit
+  112.8 ms against the same test's 10.9 ms alone, so the enforced
+  number is now the sampled minimum, the one number load cannot
+  inflate (cross-package contention made serializing the test in
+  shell useless — test.sh runs package binaries concurrently and
+  check-budgets.sh enforces the same in-suite line).
+  Order-independence proven first (untouched -shuffle=on green
+  12.465 s); 173 inserts across 27 files diff-matched 1:1;
+  GOOS=linux vet green. local plain 12.382 → 5.197 s,
+  -race -shuffle=on -count=2 16.742 s. Budget contract pinned
+  RED-first (TestFloorOverheadEstimateIgnoresLoadedRuns — it caught
+  a unit bug in its own samples on first run). Causality proven
+  with two full make checks: budget change alone (local serial)
+  exit 0 — in-suite min 8.9 ms; local's pool back in exit 0 —
+  in-suite min 9.3 ms with the load visible in the diagnostic p50s
+  (5.1/21.9). 5,283 tests, floor 4,662, plan 110, workflow pins 57.
+  No push, published tags untouched; verification was the author's
+  own run — no second agent active.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

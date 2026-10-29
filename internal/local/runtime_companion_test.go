@@ -14,6 +14,7 @@ func drmCard(fsys fstest.MapFS, card, vendor string) {
 // bundle by /etc/nv_tegra_release; NVIDIA and everything else need only the
 // standard bundle. Detection follows the same rules, per official asset.
 func TestDetectRuntimeCompanionFollowsTheOfficialInstaller(t *testing.T) {
+	t.Parallel()
 	tegra := func(line string) fstest.MapFS {
 		return fstest.MapFS{"etc/nv_tegra_release": &fstest.MapFile{Data: []byte(line + "\n")}}
 	}
@@ -88,6 +89,7 @@ func TestDetectRuntimeCompanionFollowsTheOfficialInstaller(t *testing.T) {
 // Only the official companions exist: MLX is published but the official
 // installer never adds it, and there is no arm64 ROCm or amd64 JetPack.
 func TestRuntimeCompanionsAreTheOfficialAssets(t *testing.T) {
+	t.Parallel()
 	want := map[string]string{
 		"linux/amd64/rocm":     "ollama-linux-amd64-rocm.tar.zst",
 		"linux/arm64/jetpack5": "ollama-linux-arm64-jetpack5.tar.zst",

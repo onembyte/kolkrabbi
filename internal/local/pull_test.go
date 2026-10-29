@@ -33,6 +33,7 @@ func pullServer(t *testing.T, lines []string, status int) (*httptest.Server, *[]
 // approved it watches it happen rather than staring at a cursor for a 4 GB
 // download.
 func TestPullHostModelStreamsProgressAndEndsOnSuccess(t *testing.T) {
+	t.Parallel()
 	server, sent := pullServer(t, []string{
 		`{"status":"pulling manifest"}`,
 		`{"status":"pulling sha256:abc","digest":"sha256:abc","total":1000,"completed":100}`,
@@ -61,6 +62,7 @@ func TestPullHostModelStreamsProgressAndEndsOnSuccess(t *testing.T) {
 // The guard that matters: an error in the stream is a failed pull, not a
 // finished one. Ollama reports failures as a line with "error", after 200 OK.
 func TestPullHostModelFailsOnAnErrorLine(t *testing.T) {
+	t.Parallel()
 	server, _ := pullServer(t, []string{
 		`{"status":"pulling manifest"}`,
 		`{"error":"pull model manifest: file does not exist"}`,

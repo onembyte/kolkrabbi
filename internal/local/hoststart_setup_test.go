@@ -60,6 +60,7 @@ func (s *blockedSetup) waitEntered(t *testing.T) {
 // run downloads the runtime inside the first turn, so the window must answer
 // from what is known instead of waiting minutes behind that download.
 func TestContextWindowDoesNotWaitForRuntimeSetup(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(0, 43111)
 	f.starter.Binary = ""
 	setup := newBlockedSetup()
@@ -102,6 +103,7 @@ func TestContextWindowDoesNotWaitForRuntimeSetup(t *testing.T) {
 // caller. A second caller waiting on the same session runtime sets it up
 // itself, and exactly one server runs and is stopped at session exit.
 func TestCancelledSetupDoesNotCancelTheNextCaller(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(0, 43111)
 	f.starter.Binary = ""
 	setup := newBlockedSetup()
@@ -158,6 +160,7 @@ func TestCancelledSetupDoesNotCancelTheNextCaller(t *testing.T) {
 // hitting a limit: it must not be classified as one (which pauses the turn and
 // hides the cause), and it says what failed and what to do.
 func TestRuntimeSetupFailureIsNotAModelEndpointLimit(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(0, 43111)
 	f.starter.Binary = ""
 	dns := &url.Error{Op: "Get", URL: "https://api.github.com/repos/ollama/ollama/releases/latest",
@@ -194,6 +197,7 @@ func TestRuntimeSetupFailureIsNotAModelEndpointLimit(t *testing.T) {
 // drops traffic) is a setup failure, not the caller's cancellation: only the
 // caller's own context ending passes through unwrapped.
 func TestSetupDeadlineIsASetupFailureNotAnEndpointLimit(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(0, 43113)
 	f.starter.Binary = ""
 	f.starter.Provision = func(context.Context, io.Writer) (Host, error) {
@@ -213,6 +217,7 @@ func TestSetupDeadlineIsASetupFailureNotAnEndpointLimit(t *testing.T) {
 // Kolk cannot set up already names its remedy, and no retry changes it. A
 // bundle that fails verification gets no network advice either.
 func TestRuntimeSetupErrorAdvisesOnlyWhatCanFixIt(t *testing.T) {
+	t.Parallel()
 	const network, room, own = "check the network and retry", "free some disk space and retry", "installing Ollama yourself also works"
 	serve := func(i *RuntimeInstaller, asset func(data []byte) *http.Response) {
 		base := i.client.Transport

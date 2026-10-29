@@ -76,6 +76,7 @@ func has(env []string, entry string) bool {
 // only key kolk holds is the OpenRouter key, and a child process on this
 // machine has no business seeing it.
 func TestCuratedEnvNeverCarriesACredential(t *testing.T) {
+	t.Parallel()
 	env := CuratedEnv([]string{
 		"HOME=/home/x", "PATH=/usr/bin", "LD_LIBRARY_PATH=/opt/cuda/lib", "CUDA_VISIBLE_DEVICES=0",
 		"OLLAMA_MODELS=/data/models", "OLLAMA_HOST=10.0.0.9:11434",
@@ -99,6 +100,7 @@ func TestCuratedEnvNeverCarriesACredential(t *testing.T) {
 }
 
 func TestEnsureStartsOnceAndWaitsForReady(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(2, 43111)
 	addr, err := f.starter.Ensure(context.Background())
 	if err != nil {
@@ -123,6 +125,7 @@ func TestEnsureStartsOnceAndWaitsForReady(t *testing.T) {
 }
 
 func TestEnsureGivesUpWhenTheServerNeverAnswers(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(1_000_000, 43111)
 	start := time.Now()
 	_, err := f.starter.Ensure(context.Background())
@@ -144,6 +147,7 @@ func TestEnsureGivesUpWhenTheServerNeverAnswers(t *testing.T) {
 // server on it would be adopted by the next session as a host server it must
 // never stop — and outlive every kolk on a SIGKILL.
 func TestEnsureNeverBindsTheDefaultPort(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(0, 11434, 43112)
 	addr, err := f.starter.Ensure(context.Background())
 	if err != nil {
@@ -155,6 +159,7 @@ func TestEnsureNeverBindsTheDefaultPort(t *testing.T) {
 }
 
 func TestCloseStopsOnlyWhatItStarted(t *testing.T) {
+	t.Parallel()
 	idle := newStarterFixture(0, 43111)
 	if err := idle.starter.Close(); err != nil || idle.process.closed.Load() {
 		t.Fatal("closing a starter that never started touched a process")
@@ -172,6 +177,7 @@ func TestCloseStopsOnlyWhatItStarted(t *testing.T) {
 // idle: nothing starts until the first turn asks for a host model, and then
 // the turn is answered by the server that was just started.
 func TestLazyHostBackendStartsOnTheFirstTurn(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/":
@@ -212,6 +218,7 @@ func TestLazyHostBackendStartsOnTheFirstTurn(t *testing.T) {
 // with that request. The fake here honours its context the way the real
 // starter does, which the earlier fixture did not.
 func TestEnsureDoesNotTieTheServerToTheRequestThatStartedIt(t *testing.T) {
+	t.Parallel()
 	f := newStarterFixture(0, 43111)
 	var started context.Context
 	f.starter.Start = func(ctx context.Context, _ string, _, _ []string) (Process, error) {
@@ -235,6 +242,7 @@ func TestEnsureDoesNotTieTheServerToTheRequestThatStartedIt(t *testing.T) {
 // surface: the serve panel shows what the server itself says. The production
 // start (no injected Start seam) must pipe the child's output to ServeOutput.
 func TestEnsureStreamsTheStartedServerOwnOutput(t *testing.T) {
+	t.Parallel()
 	log := NewServeLog(20)
 	starter := &HostStarter{
 		Binary:      "sh",

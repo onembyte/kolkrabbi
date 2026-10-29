@@ -61,6 +61,7 @@ const loadedAt8k = `{"models":[{"name":"qwen2.5-coder:7b","model":"qwen2.5-coder
 // tool schemas first — so a window that is unknown must be treated as small,
 // and the real one read from the server as soon as it can be.
 func TestHostBackendTreatsAnUnknownWindowAsSmall(t *testing.T) {
+	t.Parallel()
 	server, _, _ := windowServer(t, `{"models":[]}`, nil)
 	backend := NewHostBackend(addrOf(server))
 	if got := backend.ContextWindow("qwen2.5-coder:7b"); got != hostFloorContext {
@@ -69,6 +70,7 @@ func TestHostBackendTreatsAnUnknownWindowAsSmall(t *testing.T) {
 }
 
 func TestHostBackendReadsTheEffectiveWindowAfterTheFirstTurn(t *testing.T) {
+	t.Parallel()
 	server, psCalls, _ := windowServer(t, loadedAt8k, nil)
 	backend := NewHostBackend(addrOf(server))
 	for range 3 {
@@ -87,6 +89,7 @@ func TestHostBackendReadsTheEffectiveWindowAfterTheFirstTurn(t *testing.T) {
 // A cloud model is never "loaded" here, so /api/ps has nothing to say; its
 // window is the trained one the proxy reports through /api/show.
 func TestHostBackendUsesTheTrainedWindowForACloudModel(t *testing.T) {
+	t.Parallel()
 	shows := map[string]string{"gpt-oss:120b-cloud": `{"remote_host":"https://ollama.com","capabilities":["completion","tools"],"model_info":{"general.architecture":"gptoss","gptoss.context_length":131072}}`}
 	server, _, _ := windowServer(t, `{"models":[]}`, shows)
 	backend := NewHostBackend(addrOf(server))
@@ -101,6 +104,7 @@ func TestHostBackendUsesTheTrainedWindowForACloudModel(t *testing.T) {
 // Warming on selection loads the model so the first turn is not a cold load,
 // and records the window the load produced.
 func TestWarmLoadsTheModelAndRecordsItsWindow(t *testing.T) {
+	t.Parallel()
 	server, _, generated := windowServer(t, loadedAt8k, nil)
 	backend := NewHostBackend(addrOf(server))
 	backend.Warm(context.Background(), "qwen2.5-coder:7b")

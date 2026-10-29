@@ -811,6 +811,23 @@ diff-matched 1:1; wall 3.283 → 2.834 s — the seven instant tests now overlap
 halving claimed. Gates green first run: -race -shuffle=on -count=2 8.699 s, full make check
 exit 0 (5,282 tests). Remaining: local, engine, checkpoint, keystore, arch — one per firing.
 
+**O10.2 part 6 done 2026-10-28: local converted behind an owner-approved budget redesign — the
+sandbox overhead now budgets the sampled minimum, immune to suite load.** local classified 174
+tests (173 clean; TestDiscoverHostIgnoresOLLAMAHOST serial on t.Setenv), order-independence
+proven first (untouched -shuffle=on 12.465 s), 173 inserts across 27 files diff-matched 1:1,
+GOOS=linux vet green. Its own gates green: plain 12.382 → 5.197 s, -race -shuffle=on -count=2
+16.742 s. The first full make check went RED on shell's overhead budget at p50 112.8 ms
+in-suite vs 10.9 ms alone — O10.2's parallel pools colliding with O9's one-run budget pipeline
+(check-budgets.sh enforces the same in-suite line, and the contention is cross-package, so
+serializing the test in shell could not fix it). The owner's "continue" took the recommended
+min-of-21 sampling: the enforced number is now floorOf(boxed) − floorOf(bare) with the two
+classes interleaved so both share load windows, the medians kept in the log line for diagnosis,
+check-budgets.sh parsing the min, and the contract pinned RED-first in
+TestFloorOverheadEstimateIgnoresLoadedRuns (it caught a unit bug in its own first samples).
+Two make checks prove causality: budget change alone exit 0 (in-suite min 8.9 ms), local's
+pool back in exit 0 (in-suite min 9.3 ms, diagnostic p50s 5.1/21.9). Remaining: engine,
+checkpoint, keystore, arch — one per firing, then the O4 gate.
+
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.
 

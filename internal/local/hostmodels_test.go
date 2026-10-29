@@ -64,6 +64,7 @@ var twoModelShows = map[string]string{
 }
 
 func TestListHostModelsDecodesTagsAndShow(t *testing.T) {
+	t.Parallel()
 	server, _ := hostWithModels(t, "0.33.1", twoModelTags, twoModelShows)
 	models, err := ListHostModels(context.Background(), addrOf(server), filepath.Join(t.TempDir(), "host.json"))
 	if err != nil {
@@ -87,6 +88,7 @@ func TestListHostModelsDecodesTagsAndShow(t *testing.T) {
 // An empty server says "models": null on /v1/models and may on /api/tags; that
 // is a user with nothing pulled, not a broken server.
 func TestListHostModelsTreatsNullAsEmpty(t *testing.T) {
+	t.Parallel()
 	server, _ := hostWithModels(t, "0.33.1", `{"models":null}`, nil)
 	models, err := ListHostModels(context.Background(), addrOf(server), filepath.Join(t.TempDir(), "host.json"))
 	if err != nil {
@@ -102,6 +104,7 @@ func TestListHostModelsTreatsNullAsEmpty(t *testing.T) {
 // nothing can be claimed — and a slot ranker that trusted a claim here would
 // send tool schemas to a model that will 400 on them.
 func TestListHostModelsClaimsNoToolsWhenCapabilitiesAreUnknown(t *testing.T) {
+	t.Parallel()
 	oldShows := map[string]string{
 		"qwen2.5-coder:7b": `{"details":{"context_length":32768},"model_info":{}}`,
 	}
@@ -122,6 +125,7 @@ func TestListHostModelsClaimsNoToolsWhenCapabilitiesAreUnknown(t *testing.T) {
 
 // One model that /api/show cannot describe must not take the list with it.
 func TestListHostModelsKeepsAModelWhoseShowFailed(t *testing.T) {
+	t.Parallel()
 	shows := map[string]string{"qwen2.5-coder:7b": twoModelShows["qwen2.5-coder:7b"]}
 	server, _ := hostWithModels(t, "0.33.1", twoModelTags, shows)
 	models, err := ListHostModels(context.Background(), addrOf(server), filepath.Join(t.TempDir(), "host.json"))
@@ -137,6 +141,7 @@ func TestListHostModelsKeepsAModelWhoseShowFailed(t *testing.T) {
 }
 
 func TestHostModelProjectsToModelInfoWithTheRoutePrefix(t *testing.T) {
+	t.Parallel()
 	local := HostModel{Name: "qwen2.5-coder:7b", Parameters: "7.6B", Quantization: "Q4_K_M", ContextLength: 32768, Tools: true, CapabilitiesKnown: true}
 	info := local.ModelInfo()
 	if info.ID != "ollama/qwen2.5-coder:7b" {
@@ -158,6 +163,7 @@ func TestHostModelProjectsToModelInfoWithTheRoutePrefix(t *testing.T) {
 // /api/tags is one request; /api/show is one per model. The cache keeps the
 // per-model answers by digest, so a second startup pays for the list alone.
 func TestListHostModelsCachesShowByDigest(t *testing.T) {
+	t.Parallel()
 	server, shows := hostWithModels(t, "0.33.1", twoModelTags, twoModelShows)
 	cache := filepath.Join(t.TempDir(), "host.json")
 	if _, err := ListHostModels(context.Background(), addrOf(server), cache); err != nil {

@@ -6,6 +6,7 @@ import (
 )
 
 func TestCatalogFiltersByName(t *testing.T) {
+	t.Parallel()
 	all := Catalog("")
 	if len(all) == 0 {
 		t.Fatal("the catalog must offer something")
@@ -22,6 +23,7 @@ func TestCatalogFiltersByName(t *testing.T) {
 }
 
 func TestCatalogEntriesCarryAStorageSizeAndQuantization(t *testing.T) {
+	t.Parallel()
 	for _, entry := range Catalog("") {
 		if entry.StorageBytes == 0 {
 			t.Fatalf("%s has no storage size, so no pull could ever be sized", entry.Name)
@@ -33,6 +35,7 @@ func TestCatalogEntriesCarryAStorageSizeAndQuantization(t *testing.T) {
 }
 
 func TestRequirementIsAlwaysLargerThanTheFileOnDisk(t *testing.T) {
+	t.Parallel()
 	// Weights plus working memory. A planner that used the file size alone
 	// would approve models that load and then immediately fail.
 	for _, entry := range Catalog("") {
@@ -50,6 +53,7 @@ func TestRequirementIsAlwaysLargerThanTheFileOnDisk(t *testing.T) {
 }
 
 func TestLookupIsExactAndReportsWhatItKnows(t *testing.T) {
+	t.Parallel()
 	entry, err := LookupModel("qwen2.5-coder:7b")
 	if err != nil {
 		t.Fatal(err)

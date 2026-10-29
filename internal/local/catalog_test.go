@@ -10,6 +10,7 @@ import (
 // directory kolk has never created is "nothing pulled yet" — the picker has to
 // draw the same way on a fresh machine.
 func TestPulledNamesReadsTheSidecarManifestTree(t *testing.T) {
+	t.Parallel()
 	modelDir := t.TempDir()
 	if pulled := PulledNames(modelDir); len(pulled) != 0 {
 		t.Fatalf("empty model dir → %+v, want nothing pulled", pulled)
@@ -46,6 +47,7 @@ func TestPulledNamesReadsTheSidecarManifestTree(t *testing.T) {
 }
 
 func TestCachedModelsKeepNamespacesTagsAndIgnoreDirectories(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for _, name := range []string{"registry.ollama.ai/library/demo/latest", "registry.ollama.ai/team/custom/tiny", "registry.example.com:5000/team/custom/large"} {
 		file := filepath.Join(dir, "manifests", name)

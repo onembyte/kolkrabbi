@@ -9298,3 +9298,51 @@ pins 57. No push, published tags untouched; verification was the
 author's own run — no second agent was active in the tree. Next in
 O10.2: local, engine, checkpoint, keystore, arch, one package per
 firing; then the O4 gate with the owner.
+
+## O10.2 part 6 — local converted, and the budget that blocked it made contention-immune (2026-10-28)
+
+local classified 174 tests: 173 clean / 1 serial
+(TestDiscoverHostIgnoresOLLAMAHOST, t.Setenv; the RLIMIT re-exec
+helper is child-process-scoped by its own design — the failing
+install runs in a helper process, so no other test sees the limit).
+Order-independence proven first: untouched -shuffle=on green at
+12.465 s against the 12.382 s plain baseline. 173 inserts across all
+27 test files, diff-matched 1:1; GOOS=linux vet green. Converted
+plain: 12.382 → 5.197 s; -race -shuffle=on -count=2 exit 0 at
+16.742 s.
+
+The first full make check went RED outside local — and the finding
+was a design conflict, not a product fault: shell's
+TestSandboxWrapperOverheadStaysUnderTheColdStartBudget measured
+overhead p50 112.8 ms in-suite (its tripwire is 3× the 30 ms hard
+line) while the same test alone measured 10.9 ms, and the agentcli
+closeout's run — local out — had been ≤ 30 ms with the budgets job
+green. local's 173-parallel pool was the marginal load, and the
+poisoning is structural: test.sh runs the root module's package
+binaries concurrently, and check-budgets.sh enforces the 30 ms line
+from the same in-suite log line, so serializing the test in shell
+would not remove it. The fork — min-of-21 sampling, a dedicated
+quiet budgets run, or capping suite parallelism — went to the owner;
+the answer was "continue", taking the recommendation.
+
+The budget now estimates from the sampled minimum of each class —
+the one number load cannot inflate — with the two classes
+interleaved so both samples share load windows, and the medians kept
+in the same log line for diagnosis. check-budgets.sh parses the
+min. The contract is pinned RED-first in
+TestFloorOverheadEstimateIgnoresLoadedRuns (sandbox_floor_test.go):
+synthetic quiet-head/loaded-tail samples must leave the estimate at
+the quiet cost while the median collapses — a test that earned its
+keep immediately by catching a nanosecond-vs-millisecond bug in its
+own first samples.
+
+Two make checks prove the causality: the budget change alone (local
+reverted to serial) exit 0 — in-suite min 8.9 ms (p50s 4.4/15.5),
+5,283 tests, floor 4,662, plan 110, workflow pins 57, zero errors —
+and local's pool back in exit 0: in-suite min 9.3 ms (p50s 5.1/21.9,
+the load visible exactly where it belongs, in the diagnostics). No
+push, published tags untouched; verification was the author's own
+run — no second agent was active in the tree. Next in O10.2: engine,
+checkpoint, keystore, arch — one package per firing; then the O4
+gate with the owner (delta-watermark design and the cli isolation
+decision; the budget fork is now shipped).

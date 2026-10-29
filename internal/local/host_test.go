@@ -37,6 +37,7 @@ func found(path string) func(string) (string, error) {
 func notFound(string) (string, error) { return "", &exec.Error{Name: "ollama", Err: exec.ErrNotFound} }
 
 func TestDiscoverHostAdoptsARunningServer(t *testing.T) {
+	t.Parallel()
 	server := ollamaLike(t, "0.33.1")
 	host := DiscoverHost(context.Background(), HostDiscovery{Addr: addrOf(server), LookPath: found("/usr/bin/ollama")})
 	if host.State != HostRunning {
@@ -51,6 +52,7 @@ func TestDiscoverHostAdoptsARunningServer(t *testing.T) {
 // server, a proxy, an old experiment. Adopting it because it answered 200 would
 // send every local turn to a stranger.
 func TestDiscoverHostDoesNotAdoptAStranger(t *testing.T) {
+	t.Parallel()
 	// A plausible stranger: plenty of services answer /api/version with a
 	// version object. Only the root's "Ollama is running" tells them apart.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -71,6 +73,7 @@ func TestDiscoverHostDoesNotAdoptAStranger(t *testing.T) {
 }
 
 func TestDiscoverHostFindsTheBinaryWhenNothingListens(t *testing.T) {
+	t.Parallel()
 	host := DiscoverHost(context.Background(), HostDiscovery{Addr: "127.0.0.1:1", LookPath: found("/opt/ollama")})
 	if host.State != HostInstalled || host.Binary != "/opt/ollama" {
 		t.Fatalf("host = %+v, want installed at /opt/ollama", host)
@@ -78,6 +81,7 @@ func TestDiscoverHostFindsTheBinaryWhenNothingListens(t *testing.T) {
 }
 
 func TestDiscoverHostReportsAbsentWithAnInstallLine(t *testing.T) {
+	t.Parallel()
 	host := DiscoverHost(context.Background(), HostDiscovery{Addr: "127.0.0.1:1", LookPath: notFound})
 	if host.State != HostAbsent {
 		t.Fatalf("state = %v, want absent", host.State)
@@ -101,6 +105,7 @@ func TestDiscoverHostIgnoresOLLAMAHOST(t *testing.T) {
 
 // A port that accepts and then says nothing must not hang startup.
 func TestDiscoverHostIsBounded(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		time.Sleep(2 * time.Second)
 	}))

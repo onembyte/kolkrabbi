@@ -13,6 +13,7 @@ import (
 )
 
 func TestFetchCloudCatalogDecodesTags(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.URL.Path != "/api/tags" {
 			t.Errorf("request = %s %s, want GET /api/tags", r.Method, r.URL.Path)
@@ -44,6 +45,7 @@ func TestFetchCloudCatalogDecodesTags(t *testing.T) {
 }
 
 func TestFetchCloudCatalogAcceptsNullModelsAsEmpty(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, `{"models":null}`)
 	}))
@@ -59,6 +61,7 @@ func TestFetchCloudCatalogAcceptsNullModelsAsEmpty(t *testing.T) {
 }
 
 func TestFetchCloudCatalogRejectsNullDocument(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, `null`)
 	}))
@@ -70,6 +73,7 @@ func TestFetchCloudCatalogRejectsNullDocument(t *testing.T) {
 }
 
 func TestFetchCloudCatalogRejectsMalformedOversizedAndNonOKResponses(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		body string
@@ -95,6 +99,7 @@ func TestFetchCloudCatalogRejectsMalformedOversizedAndNonOKResponses(t *testing.
 }
 
 func TestFetchCloudCatalogRejectsTooManyRowsAndUnsafeNames(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		body string
@@ -120,6 +125,7 @@ func TestFetchCloudCatalogRejectsTooManyRowsAndUnsafeNames(t *testing.T) {
 }
 
 func TestFetchCloudCatalogHonorsCancellation(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		<-r.Context().Done()
 	}))
@@ -137,6 +143,7 @@ func TestFetchCloudCatalogHonorsCancellation(t *testing.T) {
 }
 
 func TestFetchCloudCatalogDoesNotFollowRedirects(t *testing.T) {
+	t.Parallel()
 	var followed bool
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		followed = true
@@ -157,6 +164,7 @@ func TestFetchCloudCatalogDoesNotFollowRedirects(t *testing.T) {
 }
 
 func TestFetchCloudCatalogDoesNotSendCallerCookies(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, err := r.Cookie("session"); err == nil {
 			t.Error("catalog request carried a caller cookie")

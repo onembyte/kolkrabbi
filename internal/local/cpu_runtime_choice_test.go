@@ -8,6 +8,7 @@ import (
 )
 
 func TestStartingOnCPUDoesNotForgetACompanionFailure(t *testing.T) {
+	t.Parallel()
 	t.Run("recorded before startup", func(t *testing.T) { testCPUCompanionFailure(t, true) })
 	t.Run("recorded while running", func(t *testing.T) { testCPUCompanionFailure(t, false) })
 }
@@ -83,6 +84,7 @@ func testCPUCompanionFailure(t *testing.T, beforeStartup bool) {
 }
 
 func TestCPUStartupKeepsOldTreeFactsAfterAnotherSetup(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	f := companionInstallFixture(t, "linux/amd64", "rocm", companionMembers("rocm")...)
 	f.installer.CPUOnly = true

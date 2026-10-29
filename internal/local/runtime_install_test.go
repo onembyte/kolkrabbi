@@ -58,6 +58,7 @@ func assertNoInstallStage(t *testing.T, dir string) {
 }
 
 func TestRuntimeInstallerPublishesAndReusesWithoutNetwork(t *testing.T) {
+	t.Parallel()
 	for platform := range runtimePlatforms {
 		t.Run(platform, func(t *testing.T) {
 			i, calls, _ := runtimeInstallFixture(t, platform)
@@ -107,6 +108,7 @@ func TestRuntimeInstallerPublishesAndReusesWithoutNetwork(t *testing.T) {
 }
 
 func TestRuntimeInstallerFailureDoesNotPublishOrRemoveOtherData(t *testing.T) {
+	t.Parallel()
 	for _, failure := range []string{"checksum", "short", "long", "wrong size", "bad archive", "missing executable", "not executable", "disk before download", "disk during extraction", "cancel download", "cancel extraction"} {
 		t.Run(failure, func(t *testing.T) {
 			i, _, data := runtimeInstallFixture(t, "linux/amd64")
@@ -197,6 +199,7 @@ func TestRuntimeInstallerFailureDoesNotPublishOrRemoveOtherData(t *testing.T) {
 }
 
 func TestRuntimeInstallerSerializesConcurrentProjects(t *testing.T) {
+	t.Parallel()
 	i, calls, _ := runtimeInstallFixture(t, "linux/amd64")
 	var wg sync.WaitGroup
 	results := make(chan Host, 8)
@@ -229,6 +232,7 @@ func TestRuntimeInstallerSerializesConcurrentProjects(t *testing.T) {
 }
 
 func TestRuntimeInstallerRefusesTamperedCompletionRecords(t *testing.T) {
+	t.Parallel()
 	for _, damage := range []string{"outside binary", "outside digest", "foreign platform", "missing completion", "missing binary", "symlink record", "symlink directory"} {
 		t.Run(damage, func(t *testing.T) {
 			i, _, _ := runtimeInstallFixture(t, "linux/amd64")
