@@ -9562,3 +9562,53 @@ make check exit 0. No push, published tags untouched; verification was the autho
 run — no second agent active. Next: O4.3's adversarial matrix (kill-mid-turn, handle
 expiry, restart, /undo at the journal level), then O4.4 docs, then the approved cli
 isolation leaf.
+
+### O4.3 — the adversarial matrix, and what the probes taught (2026-10-29)
+
+New `internal/provider/agentcli/watermark_adversarial_test.go`, at the seam the watermark's state
+lives in — the real backend against the real turn state machine, `--resume`/`--session-id` asserted
+from the spawn argv:
+
+- **Kill-mid-turn, watermark armed.** The killed turn is itself a delta turn (asserted: its queued
+  prompt was `USER:\ntwo`), the process dies hard with the prompt delivered and no result frame, and
+  the journal's rule-4 fact set is asserted at the source — delivered, not closed, nothing
+  confirmed, retired. The next turn spawns a fresh `--session-id` conversation (new handle, no
+  `--resume`) and briefs it with the whole transcript.
+- **Restart.** A backend built by the real constructor, `resume=true` on the saved handle, spawns
+  `--resume h1` — and still replays the whole transcript for its first turn, because no process in
+  this kolk has seen the vendor confirm anything. Rule 3's fact set is asserted at the source
+  (closed + confirmed), and the delta re-arms on turn 2.
+- **/new.** `ForgetConversation` is the one retirement that can arrive after a turn the vendor
+  closed, with the watermark armed and `turnClosed` still true. The fresh conversation it mints is
+  briefed whole.
+- **Slices ending at the watermark.** Length equal to the watermark, and one past it (the vendor's
+  own reply), keep the full replay — never an empty send, which would fail the turn with "claude
+  requires at least one non-empty message".
+- **A non-reply at the watermark rides the delta.** The skip is a positional content match; a
+  message that is not the vendor's own reply is sent, not swallowed.
+
+Handle expiry and `/undo` below the watermark were already pinned in `watermark_test.go` — the
+expiring turn there is itself a delta turn, and the engine's `/undo` (`trimLastTurn`) hands the
+backend a shorter slice and nothing else.
+
+**The journal level holds by construction, recorded so it stays held:** O4.2 changed no engine file
+and no fact setter (`noteTurn` untouched), so the proceed/refuse decision is byte-identical to the
+pre-watermark tree; the rounds 2–6 suites remain its guards, and the two cells above assert the
+fact sets the journal consumes, at the source that produces them.
+
+**Five one-line probes measured where the bites are.** P3 (drop the `skip < len(messages)` half of
+the skip guard) fails exactly the empty-send cell. P5 (blind skip, content match dropped) fails
+exactly the ride-the-delta cell. P1 (turn-start reset removed) leaves the watermark matrix green
+but fails the V43 facts suite — `TestEveryClaudeTurnStartsUnclosed` and three rounds-4/5 tests: the
+same line that makes `prevClosed` false makes the facts prove nothing on a refused turn, and the
+watermark inherits it. P2 (a minted handle trusted as confirmed — the form `ProviderHandleConfirmed`'s
+own comment warns is insufficient) fails nothing, and neither does P4 (the watermark surviving
+`forgetHandle`): `resumable` is read at the top of the turn, before `getSession` mints the fresh
+handle, and every retirement path left the turn unclosed — so the fresh-conversation cells are
+guarded by read timing and the zero value, belt-and-braces-plus-architecture. Their pins hold the
+line against the two redesigns that would break all guards at once: reading the handle after
+minting it, and persisting the watermark.
+
+Gates: plain package 11.203 s, GOOS=linux vet, -race -shuffle=on -count=2 23.350 s, full make
+check exit 0 (5,294 tests). No push, published tags untouched; verification was the author's own
+run — no second agent active. Next: O4.4 docs, then the approved cli isolation leaf, then O13 per the audit's order.

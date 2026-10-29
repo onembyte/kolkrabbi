@@ -401,6 +401,40 @@ record 9fdae88, then the implementation), no push, published tags
 untouched. Remaining in O4: the O4.3 adversarial matrix and O4.4 docs;
 then the approved cli isolation leaf; then O13 per the audit's order.
 
+**O4.3, 2026-10-29 (same session): the adversarial matrix is built and
+green, and the probes taught where the bites are.** New
+`watermark_adversarial_test.go`, at the seam the watermark's state lives
+in: a killed delta turn (asserted to be one) retires the conversation —
+the journal's rule-4 fact set pinned at the source — and the next turn
+briefs a fresh --session-id conversation whole; a restarted backend
+built by the real constructor spawns --resume on the saved handle yet
+replays the whole transcript for its first turn, the delta re-arming
+only after the vendor re-confirms and re-closes a turn in the new
+process (rule 3's fact set at the source); /new — the one retirement
+that can arrive after a closed turn with the watermark armed — mints a
+fresh conversation briefed whole; slices ending at the watermark never
+produce an empty send; and a message at the watermark that is not the
+vendor's reply rides the delta. Handle expiry and /undo were already
+pinned in watermark_test.go (the expiring turn there is itself a delta
+turn). The journal level holds by construction: O4.2 changed no engine
+file and no fact setter, so the proceed/refuse decision is
+byte-identical and the rounds 2–6 suites remain its guards. Five
+one-line probes: the skip-length guard and the reply content match each
+fail exactly their cell; removing the turn-start reset fails the V43
+facts suite (TestEveryClaudeTurnStartsUnclosed and three rounds-4/5
+tests) — the same line that makes prevClosed false makes the facts
+prove nothing on a refused turn; trusting a minted handle as confirmed
+and letting the watermark survive retirement each fail nothing, because
+resumable is read before the fresh handle exists and every retirement
+path left the turn unclosed — those cells are pinned against the
+redesigns that would break all guards at once (handle read after
+minting; persisted watermark). Gates: plain 11.203 s, -race
+-shuffle=on -count=2 23.350 s, linux vet, full make check exit 0
+(5,294 tests). No
+push, published tags untouched. **Next: O4.4 docs
+(docs/plan/04-subscription-backends.md), then the approved cli
+isolation leaf, then O13 per the audit's order.**
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

@@ -905,6 +905,29 @@ per-turn stdin bytes grow linearly with session length (29,952 B at 10 turns →
 flat 261 B/turn delta — a ~750× contrast), while the process is resumed on a conversation the
 vendor already holds. The O4.0 decision goes to the owner with these numbers in hand.
 
+**2026-10-29 O4.3 adversarial: the matrix is built and the probes taught the guard structure.**
+`watermark_adversarial_test.go` holds the cells at the seam the watermark's state lives in: a
+killed delta turn retires the conversation and the next turn briefs a fresh `--session-id`
+conversation whole (the journal's rule-4 fact set — delivered, not closed, nothing confirmed —
+asserted at the source); a restarted backend built by the real constructor resumes the saved handle
+(`--resume` asserted) yet replays the whole transcript for its first turn, the delta re-arming only
+after the vendor re-confirms and re-closes a turn in the new process (rule 3's fact set at the
+source); `/new` — the one retirement that can arrive after a closed turn with the watermark armed —
+mints a fresh conversation briefed whole; slices ending at the watermark keep the full replay and
+never produce an empty send; and a message at the watermark that is not the vendor's reply rides
+the delta instead of being swallowed. Handle expiry and `/undo` below the watermark were already
+pinned in `watermark_test.go` — the expiring turn there is itself a delta turn. The journal level
+holds by construction and is recorded so: O4.2 changed no engine file and no fact setter, so the
+proceed/refuse decision is byte-identical and the rounds 2–6 suites remain its guards. Five
+one-line probes measured the bite: the skip-length guard fails exactly the empty-send cell; a blind
+skip (content match dropped) fails exactly the ride-the-delta cell; removing the turn-start reset
+fails the V43 facts suite (`TestEveryClaudeTurnStartsUnclosed` and three rounds-4/5 tests) — the
+same line that makes `prevClosed` false makes the facts prove nothing on a refused turn; trusting a
+minted handle as confirmed, and letting the watermark survive retirement, each fail nothing,
+because `resumable` is read before the fresh handle exists and every retirement path left the turn
+unclosed — those cells are belt-and-braces-plus-architecture, pinned against a future redesign that
+reads the handle after minting it or persists the watermark.
+
 **2026-10-29 O4.0 decided: A — the delta watermark, under the V43 contract.** The owner chose A.
 The watermark advances only at a proven boundary: a vendor-closed turn (the vendor's own result
 frame, `TurnClosed`) on a confirmed conversation (`ProviderHandleConfirmed`), and it advances to
@@ -956,7 +979,7 @@ implement the watermark; adversarial tests for kill-mid-turn, handle expiry, kol
 **Success.** Prompt bytes per turn flat in session length on the happy path; every abnormal path
 test still sends the full transcript.
 
-- [x] O4.0 owner decision · [x] O4.1 bench · [x] O4.2 watermark · [ ] O4.3 adversarial · [ ] O4.4 docs
+- [x] O4.0 owner decision · [x] O4.1 bench · [x] O4.2 watermark · [x] O4.3 adversarial · [ ] O4.4 docs
 
 ### O13 — Four functions become tables and small functions  ·  P2
 

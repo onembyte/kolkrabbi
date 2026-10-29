@@ -555,8 +555,49 @@ the shared full gate is GREEN.
   and two test comments that claimed the whole conversation
   ships every turn were updated to the watermark story. Gates:
   plain 11.205 s, GOOS=linux vet, -race -shuffle=on -count=2
-  23.840 s, full make check exit 0. No push, published tags
+  23.840 s, full make check exit 0 (5,294 tests). No push, published
+ tags
   untouched; verification was the author's own run — no second
+  agent active.
+
+- O4.3 (2026-10-29): the adversarial matrix built at the seam the
+  watermark's state lives in — new
+  `internal/provider/agentcli/watermark_adversarial_test.go`, four
+  cells plus the two the matrix owes V43 on its own. Kill-mid-turn
+  with the watermark armed: the killed turn is itself a delta turn
+  (asserted), the retirement resets, the journal's rule-4 fact set
+  (delivered, not closed, nothing confirmed) is asserted at the
+  source, and the next turn briefs a fresh --session-id conversation
+  with the whole transcript. Restart: a backend built by the real
+  constructor with resume=true on the saved handle spawns --resume,
+  yet replays the whole transcript for its first turn — the delta
+  re-arms only after the vendor re-confirms and re-closes a turn in
+  the new process (rule 3's fact set at the source). /new
+  (ForgetConversation, the only retirement that can arrive after a
+  closed turn with the watermark armed) mints a fresh conversation
+  briefed whole. Slices ending at the watermark keep the full replay
+  and never produce an empty send. A message at the watermark that
+  is not the vendor's reply rides the delta instead of being
+  swallowed. Handle expiry and /undo below the watermark were
+  already pinned in watermark_test.go — the expiring turn there is
+  itself a delta turn. The journal level holds by construction and
+  is recorded so: O4.2 changed no engine file and no fact setter, so
+  the proceed/refuse decision is byte-identical; the rounds 2–6
+  suites remain its guards. Five one-line probes measured the bite:
+  the skip-length guard fails exactly the empty-send cell; the blind
+  skip (content match dropped) fails exactly the ride-the-delta
+  cell; removing the turn-start reset fails the V43 facts suite —
+  TestEveryClaudeTurnStartsUnclosed and three rounds-4/5 tests — the
+  same line that makes prevClosed false makes the facts prove
+  nothing on a refused turn; trusting a minted handle as confirmed
+  and letting the watermark survive retirement each fail nothing:
+  resumable is read before the fresh handle exists and every
+  retirement path left the turn unclosed, so those cells are
+  belt-and-braces-plus-architecture, pinned against a redesign that
+  reads the handle after minting it or persists the watermark. Gates:
+  plain package 11.203 s, GOOS=linux vet, -race -shuffle=on
+  -count=2 23.350 s, full make check exit 0 (5,294 tests). No push, published
+  tags untouched; verification was the author's own run — no second
   agent active.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
