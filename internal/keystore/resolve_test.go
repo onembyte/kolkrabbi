@@ -44,6 +44,7 @@ func env(m map[string]string) func(string) string {
 // hit records its source and the trace says what each other link held, so
 // `kolk key --why` can show what was shadowed.
 func TestResolveWalksTheChainAndRecordsTheFirstHit(t *testing.T) {
+	t.Parallel()
 	ref := Ref{Provider: "openrouter", Profile: "default"}
 	store := fakeStore{values: map[string]secret.Secret{"openrouter/default": secret.New("sk-or-v1-" + strings.Repeat("s", 20))}}
 
@@ -76,6 +77,7 @@ func TestResolveWalksTheChainAndRecordsTheFirstHit(t *testing.T) {
 // unavailable backend stops with a named error and never falls through to
 // "no credential"; nothing anywhere is ErrNotFound with the trace intact.
 func TestResolveStopsOnALockedBackendAndContinuesPastNothing(t *testing.T) {
+	t.Parallel()
 	ref := Ref{Provider: "anthropic", Profile: "default"}
 	_, err := Resolve(context.Background(), ref, env(nil), fakeStore{err: ErrLocked})
 	if !errors.Is(err, ErrLocked) || !strings.Contains(err.Error(), "anthropic/default") {
@@ -90,6 +92,7 @@ func TestResolveStopsOnALockedBackendAndContinuesPastNothing(t *testing.T) {
 // KOLK_API_KEY with a shape that belongs to another provider warns and is
 // still used for the provider asked; it is never re-routed.
 func TestResolveWarnsOnAShapeMismatchAndDoesNotReroute(t *testing.T) {
+	t.Parallel()
 	ref := Ref{Provider: "openrouter", Profile: "default"}
 	got, err := Resolve(context.Background(), ref, env(map[string]string{"KOLK_API_KEY": "sk-ant-api03-" + strings.Repeat("a", 20)}), fakeStore{})
 	if err != nil || got.Source != "KOLK_API_KEY" {
@@ -102,6 +105,7 @@ func TestResolveWarnsOnAShapeMismatchAndDoesNotReroute(t *testing.T) {
 
 // The curated provider variables, and nothing derived from an id.
 func TestProviderEnvIsACuratedList(t *testing.T) {
+	t.Parallel()
 	for provider, want := range map[string]string{"openrouter": "OPENROUTER_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "google": "GEMINI_API_KEY", "xai": "XAI_API_KEY", "groq": "GROQ_API_KEY", "mistral": "MISTRAL_API_KEY", "deepseek": "DEEPSEEK_API_KEY", "together": "TOGETHER_API_KEY", "perplexity": "PERPLEXITY_API_KEY", "some_new_thing": ""} {
 		if got := ProviderEnv(provider); got != want {
 			t.Fatalf("ProviderEnv(%s) = %q, want %q", provider, got, want)

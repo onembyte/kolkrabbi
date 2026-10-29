@@ -9420,3 +9420,35 @@ contention-immune budget floor read 8.3 ms in-suite (p50s
 verification was the author's own run — no second agent was active
 in the tree. Next in O10.2: keystore, arch — one package per
 firing; then the O4 gate with the owner.
+
+## O10.2 part 9 — keystore converted: the second ALL-CLEAN package (2026-10-28)
+
+keystore — 7 production files, 4 test files, 27 tests — came back
+ALL-CLEAN: 27 of 27 parallel, zero serial. Its production globals
+are 11 names — eight error sentinels, ErrLocked and ErrTimeout,
+and providerEnv, a curated static map that resolve.go only ever
+reads (the classifier's element-write pattern stands guard over
+it). No test-file top-level vars, no TestMain, and the only
+hazard-shaped text anywhere is an os.Args[0] READ in
+manifest_test.go's child-process re-exec for the concurrent-write
+test — a read taints nothing, and the child runs one test alone in
+its own process, where the inserted t.Parallel() is harmless (the
+local RLIMIT precedent).
+
+Order-independence proven first: untouched -shuffle=on green at
+3.033 s against the 4.046 s plain baseline (the audit queue's
+4.7 s was cold). 27 inserts across all 4 test files, every added
+line exactly one t.Parallel(), set-matched 1:1; GOOS=linux vet
+green.
+
+Gates green on the first run: plain exit 0 at 2.772 s
+(4.046 → 2.772 s — the remaining wall is the package's real work,
+its process-spawning concurrency tests); -race -shuffle=on
+-count=2 exit 0 at 8.719 s; full make check exit 0 (2026-10-28):
+5,283 tests over the floor 4,662, plan 110, workflow pins 57, zero
+errors — in-suite budget min 14.0 ms (p50s 5.9/23.7 ms), the fifth
+pool shape the floor has held through: 8.9 → 9.3 → 11.6 → 8.3 →
+14.0 ms, every one under the 20 ms soft line. No push, published
+tags untouched; verification was the author's own run — no second
+agent was active in the tree. Next in O10.2: arch, the last
+package — then the O4 gate with the owner.

@@ -478,6 +478,23 @@ the shared full gate is GREEN.
   untouched; verification was the author's own run — no second
   agent active.
 
+- O10.2 part 9 (2026-10-28): keystore's tests run parallel — 27 of
+  27, the second ALL-CLEAN package. Production globals are 11
+  names (eight sentinels, ErrLocked, ErrTimeout, providerEnv — a
+  static map only read); no test-file vars, no TestMain; the only
+  hazard-shaped text is an os.Args[0] READ in the child-process
+  re-exec, which taints nothing (local's RLIMIT precedent covers
+  the child). Baselines on the untouched tree: plain 4.046 s,
+  -shuffle=on green 3.033 s. 27 inserts across 4 files
+  diff-matched 1:1; GOOS=linux vet green. Converted: plain
+  4.046 → 2.772 s (the rest is real process-spawning work);
+  -race -shuffle=on -count=2 green 8.719 s. Full make check
+  exit 0: 5,283 tests, floor 4,662, plan 110, workflow pins 57,
+  zero errors — in-suite budget min 14.0 ms (p50s 5.9/23.7), the
+  fifth pool shape: 8.9 → 9.3 → 11.6 → 8.3 → 14.0 ms, all under
+  the soft line. No push, published tags untouched; verification
+  was the author's own run — no second agent active.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

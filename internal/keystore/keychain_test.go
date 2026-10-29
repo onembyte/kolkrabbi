@@ -92,6 +92,7 @@ func keychainUnderTest(t *testing.T, spawn Spawner) (*KeychainStore, *FileStore)
 // base64; the write is proven by reading it back; and the manifest records
 // the route with no value.
 func TestKeychainWritesThroughStdinAndProvesItByReadingBack(t *testing.T) {
+	t.Parallel()
 	sec := &fakeSecurity{}
 	store, manifest := keychainUnderTest(t, sec)
 	ref := Ref{Provider: "openrouter", Profile: "default"}
@@ -151,6 +152,7 @@ func TestKeychainWritesThroughStdinAndProvesItByReadingBack(t *testing.T) {
 // timeout; and a delete that says "password has been deleted." on stderr
 // with exit 0 is a success.
 func TestKeychainBranchesOnExitCodesNotMessages(t *testing.T) {
+	t.Parallel()
 	ref := Ref{Provider: "openrouter", Profile: "default"}
 	for code, want := range map[int]error{36: ErrLocked, 128: ErrLocked, 53: ErrUnavailable, 44: ErrUnavailable, 51: ErrUnavailable} {
 		sec := &fakeSecurity{items: map[string]string{"openrouter/default": "kolk-b64:c2s="}}
@@ -188,6 +190,7 @@ func TestKeychainBranchesOnExitCodesNotMessages(t *testing.T) {
 // which splits at 4096 and runs the tail as a bogus command; and a write the
 // read-back cannot confirm is an error, not a success.
 func TestKeychainGuardsTheLineAndTheReadBack(t *testing.T) {
+	t.Parallel()
 	ref := Ref{Provider: "openrouter", Profile: "default"}
 	sec := &fakeSecurity{}
 	store, _ := keychainUnderTest(t, sec)

@@ -855,6 +855,17 @@ across 7 files diff-matched 1:1; GOOS=linux vet green. Converted: plain 5.171 �
 in-suite budget min 8.3 ms (p50s 3.5/13.8) — the floor series now 8.9 → 9.3 → 11.6 → 8.3 ms
 across four pool shapes. Remaining: keystore, arch — one per firing, then the O4 gate.
 
+**O10.2 part 9 done 2026-10-28: keystore converted — the second ALL-CLEAN package.** 27 of 27
+tests parallel. Production globals: 11 names (eight sentinels, ErrLocked, ErrTimeout, providerEnv —
+a static map only read); no test-file vars, no TestMain; the only hazard-shaped text is an
+os.Args[0] read in the child-process re-exec, which taints nothing. Order-independence proven
+first (untouched -shuffle=on 3.033 s; plain baseline 4.046 s — the audit's 4.7 s was cold). 27
+inserts across 4 files diff-matched 1:1; GOOS=linux vet green. Converted: plain 4.046 → 2.772 s
+(the rest is real process-spawning work); -race -shuffle=on -count=2 green 8.719 s. Full make
+check exit 0: 5,283 tests, zero errors, in-suite budget min 14.0 ms (p50s 5.9/23.7) — the fifth
+pool shape: 8.9 → 9.3 → 11.6 → 8.3 → 14.0 ms, all under the soft line. Remaining: arch — one
+firing, then the O4 gate.
+
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.
 

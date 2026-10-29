@@ -24,6 +24,7 @@ import (
 const testKey = "sk-or-v1-0123456789abcdef0123456789abcdef"
 
 func TestFileStoreRoundTripsAProviderProfile(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "state", "credentials.json")
 	store := NewFileStore(path)
 	ref := Ref{Provider: " OpenRouter "}
@@ -92,6 +93,7 @@ func TestFileStoreRoundTripsAProviderProfile(t *testing.T) {
 }
 
 func TestFileStoreCommitsWriteMetadataWithTheCredential(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "credentials.json")
 	store := NewFileStore(path)
 	verified := time.Date(2026, time.August, 23, 12, 34, 56, 0, time.FixedZone("test", -3*60*60))
@@ -113,6 +115,7 @@ func TestFileStoreCommitsWriteMetadataWithTheCredential(t *testing.T) {
 }
 
 func TestFileStoreTaggedEncodingRoundTripsNonTextBytes(t *testing.T) {
+	t.Parallel()
 	store := NewFileStore(filepath.Join(t.TempDir(), "credentials.json"))
 	want := "prefix\x00\xff\ninside"
 	if err := store.Set(context.Background(), Ref{Provider: "binary"}, secret.New(want)); err != nil {
@@ -128,6 +131,7 @@ func TestFileStoreTaggedEncodingRoundTripsNonTextBytes(t *testing.T) {
 }
 
 func TestFileStorePermissions(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows ACL validation belongs to migration step 13")
 	}
@@ -180,6 +184,7 @@ func TestFileStorePermissions(t *testing.T) {
 }
 
 func TestConcurrentStoresLoseNoCredentials(t *testing.T) {
+	t.Parallel()
 	const writers = 40
 	path := filepath.Join(t.TempDir(), "credentials.json")
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -223,6 +228,7 @@ func TestConcurrentStoresLoseNoCredentials(t *testing.T) {
 }
 
 func TestConcurrentProcessesLoseNoCredentials(t *testing.T) {
+	t.Parallel()
 	const (
 		pathEnv  = "KOLK_TEST_KEYSTORE_PATH"
 		indexEnv = "KOLK_TEST_KEYSTORE_INDEX"
@@ -275,6 +281,7 @@ func TestConcurrentProcessesLoseNoCredentials(t *testing.T) {
 }
 
 func TestFileStoreHonorsTheLockContext(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "credentials.json")
 	if err := os.WriteFile(path, []byte("{\"version\":1,\"credentials\":{}}\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -301,6 +308,7 @@ func TestFileStoreHonorsTheLockContext(t *testing.T) {
 }
 
 func TestCanceledOperationsDoNotTouchDisk(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "not-created", "credentials.json")
 	store := NewFileStore(path)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -331,6 +339,7 @@ func TestCanceledOperationsDoNotTouchDisk(t *testing.T) {
 }
 
 func TestFileStoreRejectsUnsafeOrUnknownData(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	fixtures := []struct {
 		name string
@@ -362,6 +371,7 @@ func TestFileStoreRejectsUnsafeOrUnknownData(t *testing.T) {
 }
 
 func TestFileStoreRefusesSymlinksEmptyInputsAndOversizedValues(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	target := filepath.Join(dir, "target.json")
 	if err := os.WriteFile(target, []byte(`{"version":1,"credentials":{}}`), 0o600); err != nil {
@@ -395,6 +405,7 @@ func TestFileStoreRefusesSymlinksEmptyInputsAndOversizedValues(t *testing.T) {
 }
 
 func TestDelIsIdempotentAndScoped(t *testing.T) {
+	t.Parallel()
 	store := NewFileStore(filepath.Join(t.TempDir(), "credentials.json"))
 	ctx := context.Background()
 	openrouter := Ref{Provider: "openrouter"}
@@ -420,6 +431,7 @@ func TestDelIsIdempotentAndScoped(t *testing.T) {
 }
 
 func TestProbeDoesNotDecodeTheCredentialValue(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "credentials.json")
 	body := `{"version":1,"credentials":{"openrouter/default":{"backend":"file","value":"not-an-encoding","mask":"sk-or-v1-…cdef","key_hash":"safe-metadata"}}}`
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
@@ -439,6 +451,7 @@ func TestProbeDoesNotDecodeTheCredentialValue(t *testing.T) {
 }
 
 func TestFileStoreImplementsStore(t *testing.T) {
+	t.Parallel()
 	var store Store = NewFileStore(filepath.Join(t.TempDir(), "credentials.json"))
 	if err := store.Available(context.Background()); err != nil {
 		t.Fatal(err)
@@ -446,6 +459,7 @@ func TestFileStoreImplementsStore(t *testing.T) {
 }
 
 func TestEntryHasNoPlaintextField(t *testing.T) {
+	t.Parallel()
 	typeOf := reflect.TypeOf(Entry{})
 	for i := 0; i < typeOf.NumField(); i++ {
 		name := strings.ToLower(typeOf.Field(i).Name)

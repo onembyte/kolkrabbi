@@ -323,6 +323,22 @@ part 8. One commit, no push, published tags untouched. Next in
 O10.2: keystore, arch — one package per firing; then the O4 gate
 (delta-watermark design, cli isolation decision) with the owner.
 
+**O10.2 part 9, 2026-10-28 (same session): keystore converted — the
+second ALL-CLEAN package.** 27 of 27 tests parallel: production
+globals are 11 names (eight sentinels, ErrLocked, ErrTimeout,
+providerEnv — a static map only read); no test-file vars, no
+TestMain; the only hazard-shaped text is an os.Args[0] read in the
+child-process re-exec, which taints nothing. Baselines on the
+untouched tree: plain 4.046 s, -shuffle=on green 3.033 s.
+Converted plain 4.046 → 2.772 s; -race -shuffle=on -count=2 green
+8.719 s. Full make check exit 0: 5,283 tests, zero errors,
+in-suite budget min 14.0 ms (p50s 5.9/23.7) — the fifth pool shape:
+8.9 → 9.3 → 11.6 → 8.3 → 14.0 ms, all under the soft line.
+Records: CHECKPOINTS.md, docs/build-log.md, OPTIMIZATION_PLAN.md
+O10.2 part 9. One commit, no push, published tags untouched. Next
+in O10.2: arch, the last package — then the O4 gate
+(delta-watermark design, cli isolation decision) with the owner.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

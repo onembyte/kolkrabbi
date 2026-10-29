@@ -35,6 +35,7 @@ func legacyConfigFixture(t *testing.T) (string, string) {
 }
 
 func TestLegacyConfigKeyMigratesOnceWithoutLosingSettings(t *testing.T) {
+	t.Parallel()
 	configPath, manifestPath := legacyConfigFixture(t)
 	store := NewFileStore(manifestPath)
 
@@ -95,6 +96,7 @@ func TestLegacyConfigKeyMigratesOnceWithoutLosingSettings(t *testing.T) {
 }
 
 func TestLegacyMigrationNeverOverwritesADifferentManifestKey(t *testing.T) {
+	t.Parallel()
 	configPath, manifestPath := legacyConfigFixture(t)
 	store := NewFileStore(manifestPath)
 	const currentKey = "sk-or-v1-0123456789abcdef0123456789abcdef"
@@ -123,6 +125,7 @@ func TestLegacyMigrationNeverOverwritesADifferentManifestKey(t *testing.T) {
 }
 
 func TestLegacyMigrationRemovesAnAlreadyCopiedKeyWithoutRewritingIt(t *testing.T) {
+	t.Parallel()
 	configPath, manifestPath := legacyConfigFixture(t)
 	store := NewFileStore(manifestPath)
 	created := time.Date(2025, time.December, 1, 2, 3, 4, 0, time.UTC)
@@ -153,6 +156,7 @@ func TestLegacyMigrationRemovesAnAlreadyCopiedKeyWithoutRewritingIt(t *testing.T
 }
 
 func TestCanceledLegacyMigrationTouchesNothing(t *testing.T) {
+	t.Parallel()
 	configPath, manifestPath := legacyConfigFixture(t)
 	before, err := os.ReadFile(configPath)
 	if err != nil {
@@ -178,6 +182,7 @@ func TestCanceledLegacyMigrationTouchesNothing(t *testing.T) {
 }
 
 func TestLegacyMigrationCopiesBeforeAConfigRewriteFailure(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows permission bits do not make a directory unwritable")
 	}
@@ -209,6 +214,7 @@ func TestLegacyMigrationCopiesBeforeAConfigRewriteFailure(t *testing.T) {
 }
 
 func TestLegacyMigrationPreservesAConfigSymlink(t *testing.T) {
+	t.Parallel()
 	configPath, manifestPath := legacyConfigFixture(t)
 	target := filepath.Join(filepath.Dir(configPath), "dotfiles-config.json")
 	if err := os.Rename(configPath, target); err != nil {
