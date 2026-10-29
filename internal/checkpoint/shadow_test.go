@@ -56,6 +56,7 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 }
 
 func TestShadowSnapshotsTheWholeTreeIncludingWhatBashChanged(t *testing.T) {
+	t.Parallel()
 	gitOr(t, "git is required for the shadow store")
 	project := newProject(t)
 
@@ -91,6 +92,7 @@ func TestShadowSnapshotsTheWholeTreeIncludingWhatBashChanged(t *testing.T) {
 // The property the whole design exists to protect. If this test ever fails,
 // kolk is writing into someone's repository behind their back.
 func TestShadowNeverTouchesTheUsersOwnGitState(t *testing.T) {
+	t.Parallel()
 	gitOr(t, "git is required for the shadow store")
 	project := newProject(t)
 
@@ -131,6 +133,7 @@ func TestShadowNeverTouchesTheUsersOwnGitState(t *testing.T) {
 // Blob reuse is what makes a snapshot of a large checkout cheap. Without the
 // alternates file the store would copy the tree on every first snapshot.
 func TestShadowReusesTheProjectsObjectStore(t *testing.T) {
+	t.Parallel()
 	gitOr(t, "git is required for the shadow store")
 	project := newProject(t)
 	store := t.TempDir()
@@ -150,6 +153,7 @@ func TestShadowReusesTheProjectsObjectStore(t *testing.T) {
 }
 
 func TestShadowRefusesADirectoryThatIsNotARepository(t *testing.T) {
+	t.Parallel()
 	gitOr(t, "git is required for the shadow store")
 	if _, err := OpenShadow(context.Background(), t.TempDir(), t.TempDir()); err == nil {
 		t.Fatal("OpenShadow accepted a directory with no .git, so nothing would fall back to copying")
@@ -157,6 +161,7 @@ func TestShadowRefusesADirectoryThatIsNotARepository(t *testing.T) {
 }
 
 func TestStoreChoosesTheShadowStoreInARepository(t *testing.T) {
+	t.Parallel()
 	gitOr(t, "git is required for the shadow store")
 	store, err := Open(t.TempDir())
 	if err != nil {
@@ -174,6 +179,7 @@ func TestStoreChoosesTheShadowStoreInARepository(t *testing.T) {
 // Not a repository, no git, a store that will not open: all one answer to the
 // caller, because the alternative to falling back is failing the turn.
 func TestStoreFallsBackToCopyingOutsideARepository(t *testing.T) {
+	t.Parallel()
 	store, err := Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -190,6 +196,7 @@ func TestStoreFallsBackToCopyingOutsideARepository(t *testing.T) {
 // A snapshot that fails mid-session must not fail the turn, and must not be
 // retried every turn for the rest of the session.
 func TestAFailingShadowStoreDropsToCopyingForTheRestOfTheSession(t *testing.T) {
+	t.Parallel()
 	gitOr(t, "git is required for the shadow store")
 	project := newProject(t)
 	store, err := Open(t.TempDir())
@@ -223,6 +230,7 @@ func TestAFailingShadowStoreDropsToCopyingForTheRestOfTheSession(t *testing.T) {
 // The whole point of item 32, finally reachable: a change kolk never made
 // through a file tool is put back by /undo.
 func TestRewindRestoresWhatBashChanged(t *testing.T) {
+	t.Parallel()
 	gitOr(t, "git is required for the shadow store")
 	project := newProject(t)
 	store, err := Open(t.TempDir())
@@ -263,6 +271,7 @@ func TestRewindRestoresWhatBashChanged(t *testing.T) {
 // A rewind rewrites the work tree, which is the most destructive thing in this
 // package. It still must not touch the repository the user is working in.
 func TestRewindLeavesTheUsersGitStateAlone(t *testing.T) {
+	t.Parallel()
 	gitOr(t, "git is required for the shadow store")
 	project := newProject(t)
 	beforeLog := gitOut(t, project, "reflog", "--all")
@@ -302,6 +311,7 @@ func TestRewindLeavesTheUsersGitStateAlone(t *testing.T) {
 // the agent's to delete. Build output is the usual case and losing it to an
 // /undo would be a surprise nobody asked for.
 func TestRewindDoesNotDeleteIgnoredFiles(t *testing.T) {
+	t.Parallel()
 	gitOr(t, "git is required for the shadow store")
 	project := newProject(t)
 	if err := os.WriteFile(filepath.Join(project, ".gitignore"), []byte("build/\n"), 0o600); err != nil {
@@ -335,6 +345,7 @@ func TestRewindDoesNotDeleteIgnoredFiles(t *testing.T) {
 // A session that started before git existed, or outside a repository, still
 // rewinds the way its turns were captured.
 func TestRewindUsesWhicheverStoreCapturedTheTurn(t *testing.T) {
+	t.Parallel()
 	project := t.TempDir() // not a repository: the copy store
 	store, err := Open(t.TempDir())
 	if err != nil {

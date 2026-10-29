@@ -43,6 +43,7 @@ func storeOnProject(t *testing.T) (*Store, string) {
 }
 
 func TestRewindTaskTakesBackOneSubagentAndLeavesTheRest(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store, project := storeOnProject(t)
 
@@ -97,6 +98,7 @@ func TestRewindTaskTakesBackOneSubagentAndLeavesTheRest(t *testing.T) {
 }
 
 func TestRewindTaskRefusesAnIndexNobodyRan(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store, project := storeOnProject(t)
 	only := store.BeginTask(ctx, "the only task")
@@ -111,6 +113,7 @@ func TestRewindTaskRefusesAnIndexNobodyRan(t *testing.T) {
 }
 
 func TestBeginTaskIsSilentWithoutAShadowStore(t *testing.T) {
+	t.Parallel()
 	// The copy store snapshots single files before a write, so it cannot
 	// answer "what did this whole subagent change". Saying so once beats
 	// pretending, and it must never fail a run.

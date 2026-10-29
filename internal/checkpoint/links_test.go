@@ -15,6 +15,7 @@ import (
 // then write the backup's bytes into a file outside the project. The restore
 // has to notice, refuse, and leave both the target and the backup alone.
 func TestRewindRefusesToWriteThroughASymlinkPlantedAtThePath(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("symlink semantics")
 	}
@@ -62,6 +63,7 @@ func TestRewindRefusesToWriteThroughASymlinkPlantedAtThePath(t *testing.T) {
 // The same escape one level up: the file's directory is swapped for a symlink,
 // so the recorded path still "exists" but lives somewhere else now.
 func TestRewindRefusesToWriteThroughASymlinkedParentDirectory(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("symlink semantics")
 	}

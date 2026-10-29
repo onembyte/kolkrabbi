@@ -8,6 +8,7 @@ import (
 )
 
 func TestRewindRestoresEditedFile(t *testing.T) {
+	t.Parallel()
 	work, store := t.TempDir(), t.TempDir()
 	p := filepath.Join(work, "a.txt")
 	os.WriteFile(p, []byte("v1"), 0o644)
@@ -41,6 +42,7 @@ func TestRewindRestoresEditedFile(t *testing.T) {
 }
 
 func TestRewindDeletesCreatedFile(t *testing.T) {
+	t.Parallel()
 	work, store := t.TempDir(), t.TempDir()
 	p := filepath.Join(work, "new.txt")
 
@@ -60,6 +62,7 @@ func TestRewindDeletesCreatedFile(t *testing.T) {
 }
 
 func TestRewindIsPerTurnAndOrdered(t *testing.T) {
+	t.Parallel()
 	work, store := t.TempDir(), t.TempDir()
 	p := filepath.Join(work, "a.txt")
 	os.WriteFile(p, []byte("turn0"), 0o644)
@@ -96,6 +99,7 @@ func TestRewindIsPerTurnAndOrdered(t *testing.T) {
 }
 
 func TestStorePersistsAcrossReopen(t *testing.T) {
+	t.Parallel()
 	work, store := t.TempDir(), t.TempDir()
 	p := filepath.Join(work, "a.txt")
 	os.WriteFile(p, []byte("v1"), 0o644)

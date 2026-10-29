@@ -462,6 +462,22 @@ the shared full gate is GREEN.
   9.3 ms under the smaller pools. No push, published tags untouched;
   verification was the author's own run — no second agent active.
 
+- O10.2 part 8 (2026-10-28): checkpoint's tests run parallel — 28
+  of 28, the queue's first ALL-CLEAN package: zero production
+  globals, zero test-file top-level vars, no TestMain, and no
+  standing hazard (env/cwd/stream/Args/signal) anywhere in the test
+  files — the classifier's mechanical verdict agrees with the
+  direct greps. Baselines on the untouched tree: plain 5.171 s,
+  -shuffle=on green 3.925 s (the audit's 9.8 s was cold). 28
+  inserts across 7 files diff-matched 1:1; GOOS=linux vet green.
+  Converted: plain 5.171 → 1.491 s; -race -shuffle=on -count=2
+  green 3.614 s. Full make check exit 0: 5,283 tests, floor 4,662,
+  plan 110, workflow pins 57, zero errors — in-suite budget min
+  8.3 ms (p50s 3.5/13.8), the floor series now 8.9 → 9.3 → 11.6 →
+  8.3 ms across four pool shapes. No push, published tags
+  untouched; verification was the author's own run — no second
+  agent active.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

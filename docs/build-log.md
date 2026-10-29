@@ -9392,3 +9392,31 @@ No push, published tags untouched; verification was the author's
 own run — no second agent was active in the tree. Next in O10.2:
 checkpoint, keystore, arch — one package per firing; then the O4
 gate with the owner.
+
+## O10.2 part 8 — checkpoint converted: the queue's first ALL-CLEAN package (2026-10-28)
+
+checkpoint is a small, pure package — 3 production files, 7 test
+files, 28 tests — and the most hazard-free one so far: zero
+production globals (the var-block-aware sweep found none), zero
+test-file top-level vars, no TestMain, and no standing hazard
+(env/cwd/stream/Args/signal) anywhere in its test files, production
+helpers included. The classifier's mechanical verdict — 28 clean /
+0 serial — agrees with the direct greps; with no root hazard the
+fixpoint had nothing to propagate.
+
+Order-independence proven first: untouched -shuffle=on green at
+3.925 s against the 5.171 s plain baseline (the audit queue's
+9.8 s was an older, colder measurement). 28 inserts across all 7
+test files, every added line exactly one t.Parallel(), set-matched
+1:1 against the clean list; GOOS=linux vet green.
+
+Gates green on the first run: plain exit 0 at 1.491 s
+(5.171 → 1.491 s); -race -shuffle=on -count=2 exit 0 at 3.614 s;
+full make check exit 0 (2026-10-28): 5,283 tests over the floor
+4,662, plan 110, workflow pins 57, zero errors — and the
+contention-immune budget floor read 8.3 ms in-suite (p50s
+3.5/13.8 ms), the fourth pool shape it has held through:
+8.9 → 9.3 → 11.6 → 8.3 ms. No push, published tags untouched;
+verification was the author's own run — no second agent was active
+in the tree. Next in O10.2: keystore, arch — one package per
+firing; then the O4 gate with the owner.

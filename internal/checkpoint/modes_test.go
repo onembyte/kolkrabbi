@@ -13,6 +13,7 @@ import (
 // quietly made a secret world-readable, which is a worse state than the edit
 // it undid.
 func TestRewindPreservesARestrictiveModeInTheCopyStore(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX modes")
 	}
@@ -59,6 +60,7 @@ func TestRewindPreservesARestrictiveModeInTheCopyStore(t *testing.T) {
 // the index mode filtered by umask -- 0644 for anything not executable. The
 // user's 0600 must win over git's idea of a mode.
 func TestRewindPreservesARestrictiveModeInTheShadowStore(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX modes")
 	}

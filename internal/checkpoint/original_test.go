@@ -18,6 +18,7 @@ func storeWith(t *testing.T) (*Store, string) {
 }
 
 func TestOriginalIsTheStateBeforeTheSessionTouchedIt(t *testing.T) {
+	t.Parallel()
 	store, work := storeWith(t)
 	path := filepath.Join(work, "a.go")
 	if err := os.WriteFile(path, []byte("first\n"), 0o600); err != nil {
@@ -54,6 +55,7 @@ func TestOriginalIsTheStateBeforeTheSessionTouchedIt(t *testing.T) {
 }
 
 func TestAFileTheSessionCreatedHasNoOriginal(t *testing.T) {
+	t.Parallel()
 	store, work := storeWith(t)
 	path := filepath.Join(work, "new.go")
 
@@ -75,6 +77,7 @@ func TestAFileTheSessionCreatedHasNoOriginal(t *testing.T) {
 }
 
 func TestAnUntouchedFileIsNotKnown(t *testing.T) {
+	t.Parallel()
 	store, work := storeWith(t)
 
 	if _, _, err := store.Original(filepath.Join(work, "never.go")); err == nil {
@@ -83,6 +86,7 @@ func TestAnUntouchedFileIsNotKnown(t *testing.T) {
 }
 
 func TestChangedPathsAreListedOnceInOrder(t *testing.T) {
+	t.Parallel()
 	store, work := storeWith(t)
 	for _, name := range []string{"b.go", "a.go", "b.go"} {
 		path := filepath.Join(work, name)

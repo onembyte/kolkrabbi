@@ -12,6 +12,7 @@ import (
 // erases both, which is what /undo of the whole turn is for. The rewind keeps
 // such a path, says so, and restores the rest.
 func TestRewindTaskKeepsAPathALaterTaskAlsoChanged(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store, project := storeOnProject(t)
 
@@ -42,6 +43,7 @@ func TestRewindTaskKeepsAPathALaterTaskAlsoChanged(t *testing.T) {
 // A snapshot that has been restored is spent: listing shows it, and restoring
 // it again is refused rather than silently re-applied to whatever is there now.
 func TestARewoundTaskSnapshotIsConsumedAndStaysConsumedOnReopen(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	store, project := storeOnProject(t)
 	task := store.BeginTask(ctx, "the task")

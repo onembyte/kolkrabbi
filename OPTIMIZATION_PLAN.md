@@ -845,6 +845,16 @@ errors, and the budget floor held at in-suite min 11.6 ms under the largest pool
 across three pool sizes is the design's proof. Remaining: checkpoint, keystore, arch — one per
 firing, then the O4 gate.
 
+**O10.2 part 8 done 2026-10-28: checkpoint converted — the queue's first ALL-CLEAN package.** 28 of
+28 tests parallel: zero production globals, zero test-file top-level vars, no TestMain, no
+standing hazard anywhere — the classifier's mechanical verdict agrees with the direct greps, and
+with no root hazard the fixpoint had nothing to propagate. Order-independence proven first
+(untouched -shuffle=on 3.925 s; plain baseline 5.171 s — the audit's 9.8 s was cold). 28 inserts
+across 7 files diff-matched 1:1; GOOS=linux vet green. Converted: plain 5.171 → 1.491 s;
+-race -shuffle=on -count=2 green 3.614 s. Full make check exit 0: 5,283 tests, zero errors,
+in-suite budget min 8.3 ms (p50s 3.5/13.8) — the floor series now 8.9 → 9.3 → 11.6 → 8.3 ms
+across four pool shapes. Remaining: keystore, arch — one per firing, then the O4 gate.
+
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.
 

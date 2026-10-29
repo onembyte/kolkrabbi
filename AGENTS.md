@@ -308,6 +308,21 @@ push, published tags untouched. Next in O10.2: checkpoint, keystore,
 arch — one package per firing; then the O4 gate (delta-watermark
 design, cli isolation decision) with the owner.
 
+**O10.2 part 8, 2026-10-28 (same session): checkpoint converted —
+the queue's first ALL-CLEAN package.** 28 of 28 tests parallel:
+zero production globals, zero test-file top-level vars, no
+TestMain, no standing hazard anywhere in the test files — the
+classifier's mechanical verdict agrees with the direct greps.
+Baselines on the untouched tree: plain 5.171 s, -shuffle=on green
+3.925 s. Converted plain 5.171 → 1.491 s; -race -shuffle=on
+-count=2 green 3.614 s. Full make check exit 0: 5,283 tests, zero
+errors, in-suite budget min 8.3 ms — the floor series now 8.9 →
+9.3 → 11.6 → 8.3 ms across four pool shapes. Records:
+CHECKPOINTS.md, docs/build-log.md, OPTIMIZATION_PLAN.md O10.2
+part 8. One commit, no push, published tags untouched. Next in
+O10.2: keystore, arch — one package per firing; then the O4 gate
+(delta-watermark design, cli isolation decision) with the owner.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:
