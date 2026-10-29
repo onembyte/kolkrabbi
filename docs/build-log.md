@@ -9488,3 +9488,38 @@ untouched; verification was the author's own run — no second
 agent was active in the tree. Next: the O4 gate with the owner —
 the delta-watermark design and the cli isolation decision — then
 the audit's remaining order: O13, O14, O18, O16.
+
+### O4.1 — happy-path prompt bytes measured (2026-10-28)
+
+The audit ordered the benchmark before the delta-watermark design decision.
+New file `internal/provider/agentcli/prompt_bytes_bench_test.go`:
+`scriptedRequest(k)` models the slice the engine hands the backend on turn k
+(agent.go:1729 `requestMessages = a.Sess.GetMessages()`), `wireBytes` is the
+claudeInput line session.go:176-196 writes to the child's stdin, and
+BenchmarkPromptBytesPerTurn reports per session length:
+
+| turns | resend B/turn | session resend | delta alternative |
+|-------|---------------|----------------|-------------------|
+|    10 |        29,952 |        147.5 KiB |          2.5 KiB |
+|    30 |        95,932 |        1,409 KiB |          7.6 KiB |
+|    60 |       194,902 |        5,718 KiB |         15.3 KiB |
+|   120 |       392,842 |       23,033 KiB |         30.6 KiB |
+
+The per-turn resend grows linearly in session length, the session total
+quadratically (12× turns → 156× bytes); the delta alternative is flat
+261 B/turn and linear in total — a ~750× contrast at 120 turns. For a metered
+gateway the resent transcript is O(N²) tokens read, and the vendor holds its
+own copy of the conversation, so each turn re-reads what it already knows. The
+backend additionally serialises the whole transcript a second time per turn at
+backend.go:170 and discards it on the persistent path — CPU only, not wire
+bytes; noted for the design, not fixed in this leaf.
+
+TestPromptBytesGrowQuadratically pins the law (superlinear resend, exactly
+linear delta, strictly cheaper) so the watermark has a record of what it
+changes. Gates: plain 11.196 s, GOOS=linux vet, -race -shuffle=on -count=2
+23.024 s, full make check exit 0. No push, published tags untouched;
+verification was the author's own run — no second agent active. The O4 design
+decision (delta watermark A/B/C under the V43 no-redo contract: unknown
+vendor state must refuse, never fall back to replaying the whole request) and
+the cli isolation decision go to the owner with these numbers; O4.0 and
+O4.2+ wait on his answer.

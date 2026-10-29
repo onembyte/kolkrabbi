@@ -899,6 +899,12 @@ including its owner decision and benchmark; its old abnormal-path success criter
 be used as a release gate. See `docs/v43-resume-snapshot.md` and
 `docs/optimization-resume-audit.md` for the current queue.
 
+**2026-10-28 O4.1 measured.** `prompt_bytes_bench_test.go` pins and measures the happy path:
+per-turn stdin bytes grow linearly with session length (29,952 B at 10 turns → 392,842 B at
+120), session totals quadratically (147.5 KiB → 23,033 KiB over 120 turns, vs 30.6 KiB for the
+flat 261 B/turn delta — a ~750× contrast), while the process is resumed on a conversation the
+vendor already holds. The O4.0 decision goes to the owner with these numbers in hand.
+
 **Problem.** `promptFromMessages` sends the whole conversation every turn (`backend.go:136`) even
 when the process was opened with `--resume` on a handle the vendor already holds (`:238`). Over a
 session that is O(N²) bytes through the child's stdin and into the vendor's context, and for a
@@ -927,7 +933,7 @@ implement the watermark; adversarial tests for kill-mid-turn, handle expiry, kol
 **Success.** Prompt bytes per turn flat in session length on the happy path; every abnormal path
 test still sends the full transcript.
 
-- [ ] O4.0 owner decision · [ ] O4.1 bench · [ ] O4.2 watermark · [ ] O4.3 adversarial · [ ] O4.4 docs
+- [ ] O4.0 owner decision · [x] O4.1 bench · [ ] O4.2 watermark · [ ] O4.3 adversarial · [ ] O4.4 docs
 
 ### O13 — Four functions become tables and small functions  ·  P2
 

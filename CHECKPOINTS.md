@@ -513,6 +513,24 @@ the shared full gate is GREEN.
   No push, published tags untouched; verification was the
   author's own run — no second agent active.
 
+- O4.1 (2026-10-28): happy-path prompt bytes measured — the
+  audit's ordered benchmark before the O4 owner decision. New
+  `internal/provider/agentcli/prompt_bytes_bench_test.go`: the
+  persistent Claude process opens --resume on a conversation the
+  vendor already holds (backend.go:317), yet every turn
+  serialises the whole transcript and writes it over the child's
+  stdin (session.go:176; agent.go:1729 passes the full slice).
+  Measured per length — per-turn resend 29,952 B at 10 turns →
+  392,842 B at 120 (linear); session total 147.5 KiB → 23,033 KiB
+  (quadratic); delta alternative flat 261 B/turn, 30.6 KiB total
+  (~750× contrast at 120 turns). A metered gateway reads O(N²)
+  tokens. TestPromptBytesGrowQuadratically pins the law. Gates:
+  plain 11.196 s, GOOS=linux vet, -race -shuffle=on -count=2
+  23.024 s, full make check exit 0. No push, published tags
+  untouched; verification was the author's own run — no second
+  agent active. O4.0 (the design decision) now waits on the
+  owner, with these numbers in hand.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

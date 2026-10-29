@@ -358,6 +358,27 @@ the delta-watermark design and the cli isolation decision — then
 O13, O14, O18, O16 per the audit's order. The loop stops for the
 owner's answers at O4.**
 
+**O4.1, 2026-10-28 (same session): the happy-path prompt bytes are
+measured, and the loop is stopped for the owner's O4 decisions.**
+The audit ordered the benchmark before the design decision, and the
+numbers live in `internal/provider/agentcli/prompt_bytes_bench_test.go`:
+the persistent Claude process opens `--resume` on a conversation the
+vendor already holds (backend.go:317), yet every turn still
+serialises the whole transcript and writes it over the child's stdin
+(session.go:176; agent.go:1729 hands it the full slice). Measured:
+per-turn stdin bytes grow linearly with session length (29,952 B at
+10 turns → 392,842 B at 120), the session total quadratically
+(147.5 KiB → 23,033 KiB, against 30.6 KiB for the flat 261 B/turn
+delta — a ~750× contrast at 120 turns); a metered gateway reads
+O(N²) tokens. TestPromptBytesGrowQuadratically pins the law. Gates
+green: plain 11.196 s, -race -shuffle=on -count=2 23.024 s, linux
+vet, full make check exit 0. One commit, no push, published tags
+untouched. The delta-watermark design decision (A/B/C under the V43
+no-redo contract: unknown vendor state must refuse, never fall back
+to replaying the whole request) and the cli isolation decision
+(~90 isolateHome call sites holding 37.63 s of cli's ~50 s wall
+serial) are with the owner; O4.0 and O4.2+ wait on his answer.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:
