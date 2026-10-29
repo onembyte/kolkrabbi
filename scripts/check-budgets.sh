@@ -122,13 +122,18 @@ echo "── sandbox overhead ──"
 # both are read from one place, and treats a missing line as a finding rather
 # than silence -- a skipped measurement on the runner that is meant to take it
 # would otherwise vanish without a trace.
-overhead="$(grep -o 'sandbox overhead p50: .*' "$out/tests.log" | head -1 || true)"
+#
+# The enforced number is the test's sampled minimum, which load cannot
+# inflate: on 2026-10-28 the suite's own parallel pools put 112.8 ms on the
+# p50 while the same test alone measured 10.9 ms, so since then the line
+# carries the floor and the medians ride along for diagnosis.
+overhead="$(grep -o 'sandbox overhead min: .*' "$out/tests.log" | head -1 || true)"
 if [ -n "$overhead" ]; then
   echo "$overhead"
   # The test only fails at three times the hard line, because a shared runner's
   # timing is noise; this job runs where the number is trusted, so here the
   # hard line is an error and the soft line a warning, like cold start.
-  ohms="$(echo "$overhead" | sed -E 's/^sandbox overhead p50: ([0-9.]+) ms.*/\1/')"
+  ohms="$(echo "$overhead" | sed -E 's/^sandbox overhead min: ([0-9.]+) ms.*/\1/')"
   if [ "$(awk -v m="$ohms" -v h="$START_HARD_MS" 'BEGIN{print (m>h)?1:0}')" = 1 ]; then
     echo "::error::sandbox overhead ${ohms} ms exceeds the ${START_HARD_MS} ms budget"; status=1
   elif [ "$(awk -v m="$ohms" -v s="$START_SOFT_MS" 'BEGIN{print (m>s)?1:0}')" = 1 ]; then

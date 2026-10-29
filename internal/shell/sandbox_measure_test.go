@@ -23,6 +23,14 @@ import (
 // trusted; and this test fails only at three times the hard line, which no
 // runner noise reaches and any real regression (a forked wrapper, a profile
 // that stopped compiling quickly) does. Over budget is a finding to record.
+//
+// The enforced number is the sampled minimum of each class, not the median:
+// on 2026-10-28 the suite's own parallel pools (O10.2's converted packages
+// running beside this one) put 112.8 ms on the p50 while this test alone
+// measured 10.9 ms -- load the suite itself creates, not product cost -- and
+// the minimum is the one number load cannot inflate. The medians ride along
+// in the same line for diagnosis, so a loaded runner is still visible in the
+// budgets log beside the stable floor.
 func TestSandboxWrapperOverheadStaysUnderTheColdStartBudget(t *testing.T) {
 	t.Parallel()
 	if _, err := mechanism(); err != nil {
@@ -40,21 +48,23 @@ func TestSandboxWrapperOverheadStaysUnderTheColdStartBudget(t *testing.T) {
 		}
 		return time.Since(start)
 	}
-	p50 := func(sb *Sandbox) time.Duration {
-		var runs []time.Duration
-		for i := 0; i < 21; i++ {
-			runs = append(runs, once(sb))
-		}
-		sort.Slice(runs, func(i, j int) bool { return runs[i] < runs[j] })
-		return runs[len(runs)/2]
-	}
-
 	once(policy) // warm the wrapper's first exec out of the sample
-	bare, boxed := p50(nil), p50(policy)
-	overhead := boxed - bare
+	// Interleave the two classes so both samples share the same load windows:
+	// the floor difference then reflects the wrapper, not which phase caught
+	// the suite's quiet moment.
+	var bare, boxed []time.Duration
+	for i := 0; i < 21; i++ {
+		bare = append(bare, once(nil))
+		boxed = append(boxed, once(policy))
+	}
+	overhead := floorOverhead(bare, boxed)
 	// One line, greppable: check-budgets.sh lifts it into the budgets log.
-	t.Logf("sandbox overhead p50: %.1f ms (bare %.1f ms, sandboxed %.1f ms; soft %d ms, hard %d ms)",
-		ms(overhead), ms(bare), ms(boxed), soft.Milliseconds(), hard.Milliseconds())
+	// The enforced number is the sampled minimum -- contention-immune since
+	// 2026-10-28, when the suite's own parallel pools put 112.8 ms on the p50
+	// while this test alone measured 10.9 ms -- and the medians ride along
+	// for diagnosis.
+	t.Logf("sandbox overhead min: %.1f ms (p50 bare %.1f ms, p50 sandboxed %.1f ms; soft %d ms, hard %d ms)",
+		ms(overhead), ms(medianOf(bare)), ms(medianOf(boxed)), soft.Milliseconds(), hard.Milliseconds())
 	if ceiling := 3 * hard; overhead > ceiling {
 		t.Fatalf("sandbox overhead %.1f ms is past %d ms, three times the hard budget: not noise", ms(overhead), ceiling.Milliseconds())
 	}
@@ -64,6 +74,33 @@ func TestSandboxWrapperOverheadStaysUnderTheColdStartBudget(t *testing.T) {
 	case overhead > soft:
 		t.Logf("::warning::sandbox overhead %.1f ms is over the %d ms soft budget", ms(overhead), soft.Milliseconds())
 	}
+}
+
+// floorOverhead estimates the wrapper's additive cost from the sampled
+// minimum of each class: the best window either class got.
+func floorOverhead(bare, boxed []time.Duration) time.Duration {
+	return floorOf(boxed) - floorOf(bare)
+}
+
+// floorOf is the sampled minimum. A loaded runner inflates individual runs
+// but cannot hide the floor, so the estimate holds the quiet-machine cost the
+// user pays, not the suite's own contention.
+func floorOf(runs []time.Duration) time.Duration {
+	best := runs[0]
+	for _, d := range runs[1:] {
+		if d < best {
+			best = d
+		}
+	}
+	return best
+}
+
+// medianOf sorts a copy: the diagnostic half of the log line, kept so a
+// loaded runner is still visible in the budgets log beside the stable floor.
+func medianOf(runs []time.Duration) time.Duration {
+	sorted := append([]time.Duration(nil), runs...)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i] < sorted[j] })
+	return sorted[len(sorted)/2]
 }
 
 func ms(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
