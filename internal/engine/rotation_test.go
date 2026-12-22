@@ -129,3 +129,33 @@ func TestFreeModelRotationUsesEachCandidateOncePerTurn(t *testing.T) {
 		t.Fatalf("final model = %s, want three/free:free", ag.Model)
 	}
 }
+
+// When every free model is rate-limited the run waits. It must not move on to
+// openrouter/auto, which answers and sends a bill.
+func TestAFreeRunNeverRotatesOntoABilledRouter(t *testing.T) {
+	t.Parallel()
+	limited := enginetest.Step{StatusCode: http.StatusTooManyRequests, ErrorBody: `{"error":{"message":"Rate limited"}}`}
+	srv := enginetest.New(limited, limited, limited, limited, limited, limited, limited, limited)
+	defer srv.Close()
+
+	catalog := []provider.ModelInfo{
+		{ID: "one/free:free", ContextLength: 131072, SupportedParameters: []string{"tools"}},
+		{ID: "two/free:free", ContextLength: 131072, SupportedParameters: []string{"tools"}},
+		{ID: "openrouter/auto", ContextLength: 2_000_000, SupportedParameters: []string{"tools"}},
+	}
+	catalog[2].Pricing.Prompt, catalog[2].Pricing.Completion = "-1", "-1"
+	var out bytes.Buffer
+	ag := engine.New(engine.Options{
+		Client: provider.NewCompatibleClient(srv.URL), Model: "one/free:free", Mode: engine.ModeChat, Out: &out,
+		Sess:       session.New(t.TempDir(), "one/free:free"),
+		FreeModels: provider.RankFreeModels(catalog),
+		RetryWait:  func(context.Context, time.Duration) error { return nil },
+	})
+
+	if err := ag.RunTurn(context.Background(), "hello"); err == nil {
+		t.Error("the turn was answered with every free model rate-limited")
+	}
+	if ag.Model != "two/free:free" || strings.Contains(out.String(), "openrouter/auto") {
+		t.Errorf("a free run ended on %q, output %q", ag.Model, out.String())
+	}
+}

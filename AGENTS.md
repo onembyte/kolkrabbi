@@ -588,6 +588,15 @@ check` GREEN (5,453 tests). No push, published tags untouched. **Next: O14.3c**,
 free run can rotate onto it. Then O14.3d (model names OpenRouter no longer lists, and the
 plan a subscription start names), O18, O16.
 
+**O14.3c, 2026-12-22 (same session): `openrouter/auto` is not free, and -1 is not a
+price.** A rate-limited free run could rotate onto the billed router, in every release
+from v1.1.7 to v1.3.7. Read a catalog price only through `provider.KnownPrice`; -1 is
+OpenRouter's "whatever the routed model costs". `provider.ModelIsFree` is the free router,
+a `:free` name, or a listed price of zero. Full `make check` GREEN (5,459 tests). No push,
+published tags untouched. **Next: O14.3d**: the offline seed and the paid fast lane name
+models OpenRouter no longer lists, and a subscription start names the wrong plan. Then
+O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

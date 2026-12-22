@@ -10063,3 +10063,32 @@ are not. The rate-limit rotation is the way in. That is O14.3c. O14.3d holds two
 Gates: shuffled `-race -count=2` of startmodel, provider and arch, two shuffled `-race` runs of cli, no race;
 `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,453 tests; sandbox overhead min 15.9 ms). No
 push, published tags untouched. Next: O14.3c.
+
+### O14.3c — openrouter/auto is not free, and -1 is not a price (2026-12-22)
+
+GitHub had nothing new. `provider.ModelIsFree` named `openrouter/auto` as free since 26 August. OpenRouter lists
+it at -1 and bills each request at the price of the model it picks. Every release from v1.1.7 to v1.3.7
+has it. What a person could meet: a free session is rate-limited, the run says "free model rate-limited
+(429); rotating to openrouter/auto", and the answer is billed, under the policy that promises to stay free.
+The picker labelled the router free. A session on the router named its titles with it.
+
+The -1 did its own harm. `kolk models` printed "$-1000000.00 in", and the slot ranking took it for the
+cheapest model there is. Four places parsed a price, one of them correctly. That one is now
+`provider.KnownPrice` and the four use it.
+
+The tests came first and failed: a real turn with every free model at 429, a session started from a cached
+catalog (its rotation, the picker, the list), the two slots that look for cheap, the fast lane, the
+offline seed. My first version of the turn test expected an error sentence; the run pauses and offers
+/resume, which is right, so the test asks only that it stops without an answer. `TestRankFreeModels` wanted
+two free models and got them because `openrouter/auto` was one: its other free model was 768 tokens under
+the limit. It holds the exact list now.
+
+On OpenRouter's list of the day, old and new differ by one model, `openrouter/auto`: 20 free before, 19 after,
+17 in the rotation before, 16 after, the rest in the same order. Models listed at zero without `:free` still
+count, as before: a person's own Ollama models are priced that way.
+
+Nine deliberate breaks. One did not compile and was written again; all nine are caught.
+
+Gates: shuffled `-race -count=2` of provider, engine and startmodel, two shuffled `-race` runs of cli, no race;
+`GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,459 tests; sandbox overhead min 7.7 ms). No
+push, published tags untouched. Next: O14.3d.

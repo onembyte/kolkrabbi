@@ -1101,7 +1101,7 @@ leaf, with `make arch` updated to name each new package's layer:
 Stop when `agent.go` is under 800 lines and no package has more than 30 non-test files. Do this
 **after** O13.1, which is what makes the `cli` split possible.
 
-- [x] O14.1 saga · [x] O14.2a subagent state · [x] O14.2b status and board in a package · [ ] O14.2c orchestrator (owner to decide) · [x] O14.3a settings (cli/cmd measured and dropped) · [x] O14.3b starting model · [ ] O14.3c `openrouter/auto` is not free · [ ] O14.3d retired model names, and the plan a start names
+- [x] O14.1 saga · [x] O14.2a subagent state · [x] O14.2b status and board in a package · [ ] O14.2c orchestrator (owner to decide) · [x] O14.3a settings (cli/cmd measured and dropped) · [x] O14.3b starting model · [x] O14.3c `openrouter/auto` is not free · [ ] O14.3d retired model names, and the plan a start names
 
 **O14.1 done 2026-12-22.** `internal/engine/saga` holds the saga: 13 non-test files, 1,898 lines, with
 the quality-gate and git ports that only it used. It imports the engine through `RunTurn`,
@@ -1154,6 +1154,10 @@ models return 429 can move on to it under the `free` policy, saying "free model 
 The model picker shows it as free. -1 is also read as a price: `kolk models` prints "$-1000000.00", and
 `promptPrice` in `slotrank.go` ranks a router as the cheapest model there is. Subagents of a session are
 not affected today: the roster holds a gateway session's children to its own model.
+
+**O14.3c done 2026-12-22.** `openrouter/auto` is billed everywhere it is asked about, and `provider.KnownPrice` is
+the one reader of a catalog price. Found on the way: with no catalog the free rotation is now one model,
+the retired llama, so O14.3d also decides what the offline seed should offer.
 
 **O14.3d, two smaller ones.** (1) The offline seed and `defaultPaidFastLaneModel` name models that are not on
 OpenRouter's list any more: `google/gemini-2.5-flash`, `meta-llama/llama-3.3-70b-instruct:free`,

@@ -838,6 +838,21 @@ the shared full gate is GREEN.
   15.9 ms). Found, not fixed: `openrouter/auto` counted as free, and two
   smaller ones, now O14.3c and O14.3d. No push, published tags untouched;
   verification was the author's own run. Next: O14.3c.
+- O14.3c (2026-12-22): a free run no longer rotates onto a billed router.
+  `provider.ModelIsFree` answered yes for `openrouter/auto`, which bills
+  at the price of the model it picks, in every release from v1.1.7 to
+  v1.3.7. RED first, in a real turn: "free model rate-limited (429);
+  rotating to openrouter/auto". The four places that read a catalog price
+  now use one, `provider.KnownPrice`, and OpenRouter's -1 is no price:
+  slots do not rank it cheapest, and `/models` says how it is billed
+  instead of "$-1000000.00". On OpenRouter's list of that day the only
+  model that stopped being free is `openrouter/auto`, and the order of the
+  rest did not move. `TestRankFreeModels` had passed because of the bug;
+  it now holds the exact list. Nine deliberate breaks, all caught. Gates:
+  shuffled -race `-count=2` of provider, engine and startmodel and two
+  runs of cli with no race, linux and windows vet, full make check exit 0
+  (5,459 tests; sandbox overhead min 7.7 ms). No push, published tags
+  untouched; verification was the author's own run. Next: O14.3d.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

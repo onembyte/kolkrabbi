@@ -2,7 +2,6 @@ package engine
 
 import (
 	"sort"
-	"strconv"
 
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
@@ -175,8 +174,8 @@ func rankForSlot(models []provider.ModelInfo, slot string, verdict func(provider
 // promptPrice is what a model charges per prompt token, or a large number when
 // it will not say — an unpriced model is not a cheap model.
 func promptPrice(m provider.ModelInfo) float64 {
-	price, err := strconv.ParseFloat(m.Pricing.Prompt, 64)
-	if err != nil {
+	price, known := provider.KnownPrice(m.Pricing.Prompt)
+	if !known {
 		return 1
 	}
 	return price

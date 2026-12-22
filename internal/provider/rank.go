@@ -1,19 +1,34 @@
 package provider
 
 import (
+	"math"
 	"sort"
 	"strconv"
 	"strings"
 )
 
-// ModelIsFree returns true if the model is explicitly zero-cost on OpenRouter.
+// KnownPrice reads one of the catalog's prices, in USD per token. ok is false
+// when the value is not an amount: empty, or OpenRouter's -1, which it gives its
+// routers because a request is billed at the price of the model it was routed
+// to. Read as a number, -1 would be the cheapest price there is.
+func KnownPrice(value string) (price float64, ok bool) {
+	price, err := strconv.ParseFloat(value, 64)
+	if err != nil || math.IsNaN(price) || math.IsInf(price, 0) || price < 0 {
+		return 0, false
+	}
+	return price, true
+}
+
+// ModelIsFree reports whether a model costs nothing: the free router, an
+// explicit :free variant, or a listed price of zero. openrouter/auto is not
+// free. It bills at the price of whatever it picks.
 func ModelIsFree(model ModelInfo) bool {
-	if model.ID == "openrouter/auto" || model.ID == "openrouter/free" || strings.HasSuffix(model.ID, ":free") {
+	if model.ID == DefaultModel || strings.HasSuffix(model.ID, ":free") {
 		return true
 	}
-	prompt, promptErr := strconv.ParseFloat(model.Pricing.Prompt, 64)
-	completion, completionErr := strconv.ParseFloat(model.Pricing.Completion, 64)
-	return promptErr == nil && completionErr == nil && prompt == 0 && completion == 0
+	prompt, promptKnown := KnownPrice(model.Pricing.Prompt)
+	completion, completionKnown := KnownPrice(model.Pricing.Completion)
+	return promptKnown && completionKnown && prompt == 0 && completion == 0
 }
 
 // CodingSuitability scores how oriented a model is toward software engineering.

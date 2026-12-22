@@ -78,6 +78,27 @@ func TestTheExploreSlotTakesCheapAndHighContextWhenNothingIsFree(t *testing.T) {
 	}
 }
 
+// A router is priced at -1, meaning whatever the model it picks costs. It must
+// not win a slot that looks for the cheapest model, nor pass for a free one.
+func TestARouterWithNoPriceIsNeitherCheapNorFree(t *testing.T) {
+	t.Parallel()
+	router := model("openrouter/auto", 2_000_000, "-1", true, "routes each request")
+	if got := rankForSlot(append(catalogue(), router), SlotExplore, nil); got[0] != "vendor/free-worker:free" {
+		t.Errorf("explore chose %q, want the free model", got[0])
+	}
+	paidOnly := []provider.ModelInfo{router}
+	for _, m := range catalogue() {
+		if !provider.ModelIsFree(m) {
+			paidOnly = append(paidOnly, m)
+		}
+	}
+	for _, slot := range []string{SlotExplore, SlotFast} {
+		if got := rankForSlot(paidOnly, slot, nil); got[0] != "vendor/cheap-reader" {
+			t.Errorf("%s chose %q, want the cheapest model with a price", slot, got[0])
+		}
+	}
+}
+
 // Fast is free, always, when a free model exists — A33.3's decision, applied to
 // the slot that does mechanical work.
 func TestTheFastSlotTakesAFreeModel(t *testing.T) {

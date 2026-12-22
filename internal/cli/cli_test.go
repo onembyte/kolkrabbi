@@ -487,6 +487,7 @@ func TestFormatPricing(t *testing.T) {
 		{"0", "0", "free"},
 		{"0.0000005", "0.0000015", "$0.50 in / $1.50 out per 1M tokens"},
 		{"", "", "in  / out  per token"},
+		{"-1", "-1", "billed at the price of the model it picks"},
 	}
 	for _, c := range cases {
 		if got := formatPricing(c.in, c.out); got != c.want {

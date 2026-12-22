@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -230,14 +229,17 @@ func renderModelCatalog(out io.Writer, models []provider.ModelInfo, filter strin
 	}
 }
 
-// formatPricing converts OpenRouter's per-token USD strings to $/1M tokens.
+// formatPricing converts OpenRouter's per-token USD strings to $/1M tokens. A
+// price of -1 is a router's: what a request costs depends on the model it picks.
 func formatPricing(promptPerTok, completionPerTok string) string {
-	in, err1 := strconv.ParseFloat(promptPerTok, 64)
-	out, err2 := strconv.ParseFloat(completionPerTok, 64)
-	if err1 != nil || err2 != nil {
+	in, inKnown := provider.KnownPrice(promptPerTok)
+	out, outKnown := provider.KnownPrice(completionPerTok)
+	switch {
+	case promptPerTok == "-1" || completionPerTok == "-1":
+		return "billed at the price of the model it picks"
+	case !inKnown || !outKnown:
 		return fmt.Sprintf("in %s / out %s per token", promptPerTok, completionPerTok)
-	}
-	if in == 0 && out == 0 {
+	case in == 0 && out == 0:
 		return "free"
 	}
 	return fmt.Sprintf("$%.2f in / $%.2f out per 1M tokens", in*1e6, out*1e6)

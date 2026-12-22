@@ -9,7 +9,6 @@ package startmodel
 import (
 	"fmt"
 	"math"
-	"strconv"
 	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/config"
@@ -244,8 +243,8 @@ func modelIsFree(model provider.ModelInfo) bool {
 }
 
 func estimatedModelCost(model provider.ModelInfo) (float64, bool) {
-	prompt, promptOK := nonNegativePrice(model.Pricing.Prompt)
-	completion, completionOK := nonNegativePrice(model.Pricing.Completion)
+	prompt, promptOK := provider.KnownPrice(model.Pricing.Prompt)
+	completion, completionOK := provider.KnownPrice(model.Pricing.Completion)
 	if !promptOK || !completionOK {
 		return math.Inf(1), false
 	}
@@ -260,14 +259,9 @@ func estimatedModelCost(model provider.ModelInfo) (float64, bool) {
 	return request + 1_000_000*(prompt+completion+reasoning), true
 }
 
-func nonNegativePrice(value string) (float64, bool) {
-	price, err := strconv.ParseFloat(value, 64)
-	return price, err == nil && price >= 0 && !math.IsInf(price, 0) && !math.IsNaN(price)
-}
-
 func optionalPrice(value string) (float64, bool) {
 	if value == "" {
 		return 0, true
 	}
-	return nonNegativePrice(value)
+	return provider.KnownPrice(value)
 }

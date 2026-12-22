@@ -1,6 +1,7 @@
 package provider_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/provider"
@@ -18,7 +19,7 @@ func TestRankFreeModels(t *testing.T) {
 			ID:                  "generic/chat:free",
 			Name:                "Generic Chat Free",
 			Description:         "A general purpose conversational assistant",
-			ContextLength:       32000,
+			ContextLength:       32768,
 			SupportedParameters: []string{"tools"},
 		},
 		{
@@ -38,20 +39,58 @@ func TestRankFreeModels(t *testing.T) {
 
 	ranked := provider.RankFreeModels(models)
 
-	// Paid model must not appear in ranked free models
-	for _, id := range ranked {
-		if id == "paid/super-coder" {
-			t.Errorf("paid model appeared in RankFreeModels: %s", id)
+	// The coding model comes first. The paid one is absent, and so is
+	// openrouter/auto, which is billed at the price of the model it picks.
+	want := []string{"coding/expert:free", "generic/chat:free"}
+	if !slices.Equal(ranked, want) {
+		t.Fatalf("ranked = %v, want %v", ranked, want)
+	}
+}
+
+// OpenRouter prices its routers at -1: the request is billed at the price of
+// whatever model it was routed to. openrouter/free is the one that never bills.
+func TestARouterThatBillsIsNotFree(t *testing.T) {
+	t.Parallel()
+	priced := func(id, price string) provider.ModelInfo {
+		m := provider.ModelInfo{ID: id, ContextLength: 2_000_000, SupportedParameters: []string{"tools"}}
+		m.Pricing.Prompt, m.Pricing.Completion = price, price
+		return m
+	}
+	for _, tc := range []struct {
+		model provider.ModelInfo
+		free  bool
+	}{
+		{provider.ModelInfo{ID: "openrouter/auto"}, false}, // as the engine asks: a name and no price
+		{priced("openrouter/auto", "-1"), false},
+		{priced("openrouter/auto-code", "-1"), false},
+		{provider.ModelInfo{ID: "openrouter/free"}, true},
+		{provider.ModelInfo{ID: "vendor/model:free"}, true},
+		{priced("ollama/local", "0"), true},
+		{provider.ModelInfo{ID: "vendor/unpriced"}, false},
+	} {
+		if got := provider.ModelIsFree(tc.model); got != tc.free {
+			t.Errorf("ModelIsFree(%s at %q) = %v, want %v", tc.model.ID, tc.model.Pricing.Prompt, got, tc.free)
 		}
 	}
-
-	if len(ranked) < 2 {
-		t.Fatalf("expected at least 2 ranked free models, got %d", len(ranked))
+	for _, id := range provider.RankFreeModels(provider.FallbackCatalogSeed()) {
+		if id == "openrouter/auto" {
+			t.Error("with no catalog, a free run can rotate to openrouter/auto, which bills")
+		}
 	}
+}
 
-	// coding/expert:free must rank ahead of generic/chat:free due to codingSuitability
-	if ranked[0] != "coding/expert:free" {
-		t.Errorf("expected coding/expert:free as #1, got %s", ranked[0])
+// -1 is not an amount. Read as one it is the cheapest price there is.
+func TestOnlyAnAmountIsAKnownPrice(t *testing.T) {
+	t.Parallel()
+	for value, want := range map[string]float64{"0": 0, "0.0000005": 0.0000005, "1e-7": 1e-7, "2": 2} {
+		if got, known := provider.KnownPrice(value); !known || got != want {
+			t.Errorf("KnownPrice(%q) = %v, %v; want %v", value, got, known, want)
+		}
+	}
+	for _, value := range []string{"", "-1", "-0.5", "NaN", "Inf", "-Inf", "free"} {
+		if got, known := provider.KnownPrice(value); known {
+			t.Errorf("KnownPrice(%q) = %v, want no known price", value, got)
+		}
 	}
 }
 

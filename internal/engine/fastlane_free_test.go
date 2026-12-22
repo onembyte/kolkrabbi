@@ -47,6 +47,16 @@ func TestAFreeSessionKeepsItsOwnModel(t *testing.T) {
 	}
 }
 
+// openrouter/auto is billed, so a session on it is a paid session: its title
+// goes to the free model too.
+func TestASessionOnTheAutoRouterIsAPaidOne(t *testing.T) {
+	t.Parallel()
+	a := &Agent{Options: Options{Model: "openrouter/auto", FreeModels: []string{aFreeModel}}}
+	if got := a.FastLaneModel(); got != aFreeModel {
+		t.Errorf("fast lane chose %q for a session on a billed router, want %q", got, aFreeModel)
+	}
+}
+
 // slot.fast is the override, and it beats everything: somebody who disagrees
 // with all of this says so once and is obeyed.
 func TestTheFastSlotOverridesTheFreePreference(t *testing.T) {
