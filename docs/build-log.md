@@ -10714,3 +10714,27 @@ and output held on one of the two pipes only, twice.
 Gates: shuffled `-race -count=2` of shell, agentcli and mcp, two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`;
 `make check` exit 0 (5,904 tests; sandbox overhead min 6.6 ms). No push, published tags untouched. Next: `kolk -m gpt-plus "..."` asks for an
 OpenRouter key.
+
+### A key for a server that takes none (2026-12-22)
+
+GitHub had nothing new. The leaf was to be the one-line run on a subscription, `kolk -m gpt-plus "..."`, which asks for an OpenRouter key. It
+was built and green when the site's own words, "removing that is an open decision", led to B12.13: on 2026-08-28 the owner rejected
+dropping the key requirement. That part was taken out again and is a question for the owner. What makes it one worth asking: since 5be0f6a
+(2026-10-27) an open session on a subscription runs its turns without the key, so the same person can type the question and cannot pass it.
+
+What the decision does not touch stayed:
+
+- `kolk -m desk/qwen "..."`, with `desk` a server added by `/localia add`, was refused in v1.3.4 to v1.3.7 although nothing goes to OpenRouter
+  and no key is ever sent there. It answers now. An open session on such a server no longer asks for a key.
+- A model of a plan nobody signed in to was refused after the session's files were made. It is refused before.
+- A session on a subscription without a key named the free router as what to move to when the plan runs out. Nothing could have answered
+  for it: the vendor's program would have been asked for a model it does not have. There is no such model now.
+
+An old test caught the first way of building it: a run refused for its key may not even create the data folder. So the model is read by
+`startupModel`, which opens nothing, before any key is looked for.
+
+Eighteen deliberate breaks, all caught. They are compiled with the broken file laid over the real one (`go test -overlay`) and run in
+one copy of the tree: 39 seconds instead of three and a half minutes for as many.
+
+Gates: two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,931 tests; sandbox overhead
+min 7.6 ms). No push, published tags untouched. Next: the rest of S10.1d2.

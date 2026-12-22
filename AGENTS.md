@@ -776,6 +776,15 @@ it started, up to `closeGrace`, and not for a process outside its group; what a 
 touched. Ask `child.left`, not `exited`, whether something can still be handed to it. Full `make check` GREEN (5,904 tests). No push,
 published tags untouched. **Next:** a single-shot run on a subscription (`kolk -m gpt-plus "..."`) asks for an OpenRouter key.
 
+**A run on a server of one's own needs no OpenRouter key, 2026-12-22 (same session).** `kolk -m desk/qwen "..."`, with `desk` added by
+`/localia add`, was refused without one, and an open session asked for it. `startupModel` in `internal/cli/local_startup.go` reads which
+model a run is on before any key is looked for; ask `onOwnServer` there. A plan nobody signed in to is refused before the session's files
+exist, and without a client there is no paid model to move to. Full `make check` GREEN (5,931 tests). No push, published tags untouched.
+**Open for the owner:** the note above calls it a defect that a one-line run on a subscription asks for an OpenRouter key. It is B12.13,
+decided on 2026-08-28 (dropping the key requirement was rejected), and the site and its tests say it. Since October an open session on a
+subscription does run without the key, so the two differ; the recommendation is to let the one-line run do the same. Do not change it
+without the owner's yes. **Next:** the rest of S10.1d2, what a Claude process still writes after its answer.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

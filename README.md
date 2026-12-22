@@ -116,12 +116,10 @@ Then, in the session:
 
 Once the session is open, `/key` handles key storage without a config edit.
 
-Known first-run limitation in 1.3.6: without any credentials, the default
-OpenRouter startup exits before the in-session `/key` setup is reachable.
-An existing credential or `OPENROUTER_API_KEY` environment value, or a keyless
-compatible/local endpoint, is currently needed to open that first session.
-The credential-free setup surface is the next correctness checkpoint; see
-[the current release checklist](docs/october-release-checklist.md).
+Known limitation up to 1.3.7: without an OpenRouter key, `kolk` exits before the
+in-session `/key` is reachable. A saved key or an `OPENROUTER_API_KEY` environment
+value, or a keyless compatible/local endpoint, is needed to open that first
+session. The next release opens the session without a key.
 
 Commands live **inside** the session: `kolk` opens one and `/key`, `/model`, `/config`,
 `/stats` and the rest work there. `kolk sessions`, `kolk serve`, `kolk uninstall`,

@@ -10,41 +10,34 @@ import (
 
 	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/engine"
-	"github.com/onembyte/kolkrabbi/internal/local"
 	"github.com/onembyte/kolkrabbi/internal/paths"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/session"
 )
 
-// Read the same model precedence as startup before consulting remote credentials.
-// Selecting or resuming a local model must work without an unrelated API key.
-// This peek is read-only; ordinary first-run credential errors remain read-only.
-func localStartupSelected(o *options, cfg *config.Config, dirs paths.Dirs) (bool, error) {
-	model := o.model
-	if model == "" && (o.session != "" || o.resume) {
-		var saved *session.Session
-		var err error
-		if o.session != "" {
-			saved, err = session.Load(dirs.Sessions(), o.session)
-		} else {
-			cwd, _ := os.Getwd()
-			saved, err = session.LatestForDir(dirs.Sessions(), cwd)
-		}
-		if err != nil {
-			return false, err
-		}
-		if saved != nil {
-			model = saved.Model
-		}
+// startupModel is the model this run names, by pickModel's precedence, or
+// nothing when nobody named one. It is read before any credential: a local model
+// must work without an unrelated API key. This peek is read-only, so a first run
+// that is refused leaves nothing behind.
+func startupModel(o *options, cfg *config.Config, dirs paths.Dirs) (string, error) {
+	if o.model != "" {
+		return o.model, nil
 	}
-	if model == "" {
-		model = cfg.Model
+	var saved *session.Session
+	var err error
+	if o.session != "" {
+		saved, err = session.Load(dirs.Sessions(), o.session)
+	} else if o.resume {
+		cwd, _ := os.Getwd()
+		saved, err = session.LatestForDir(dirs.Sessions(), cwd)
 	}
-	name, ok := strings.CutPrefix(model, local.HostPrefix)
-	if ok {
-		return true, validateLocalModelName(name)
+	if err != nil {
+		return "", err
 	}
-	return false, nil
+	if saved != nil && saved.Model != "" {
+		return saved.Model, nil
+	}
+	return cfg.Model, nil
 }
 
 func validateLocalModelName(name string) error {

@@ -75,6 +75,8 @@ Written by hand, from what was built and tested after 1.3.7.
 - A Claude process or an MCP server that crashed is reported at once, and quitting
   no longer takes six seconds when something Claude started is still running. A
   cancelled MCP server gets the time to end that it was meant to have.
+- A model on a server you added with `/localia add` answers without an OpenRouter
+  key, also in a one-line run. 1.3.4 to 1.3.7 asked for one first.
 - `/doctor` checks the address the session uses, and lists the keys kolk would use,
   those in the keychain and those of Google and xAI included.
 - The advice for a key that cannot be read works, and messages name commands that

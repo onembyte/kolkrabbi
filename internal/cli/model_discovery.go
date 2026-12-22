@@ -395,7 +395,7 @@ func describeVendorDiscovery(result vendorDiscovery) string {
 // unreadable file is an empty store: every caller falls back to the seed and
 // says so through Status, never by refusing to answer.
 func (a *app) vendorCatalogs() provider.VendorCatalogs {
-	dirs, err := a.resolve()
+	dirs, err := a.locate()
 	if err != nil {
 		return provider.VendorCatalogs{}
 	}

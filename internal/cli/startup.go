@@ -2,8 +2,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/buildinfo"
 	"github.com/onembyte/kolkrabbi/internal/bus"
@@ -32,8 +34,9 @@ type startup struct {
 	root string
 	cfg  *config.Config
 
-	// resolveEndpointAndKey. A nil client is a local-only session, or an
-	// interactive one opened before any key exists.
+	// resolveEndpointAndKey. A nil client is a local-only session, one on a
+	// server of the person's own, or an interactive one opened before any key
+	// exists.
 	localOnly bool
 	client    *provider.Client
 
@@ -94,29 +97,57 @@ func (a *app) loadStartupConfig(s *startup) (err error) {
 	return nil
 }
 
-// resolveEndpointAndKey decides who answers over HTTP, and with which key.
-func (a *app) resolveEndpointAndKey(ctx context.Context, s *startup) (err error) {
-	endpoint := config.ResolveBaseURL(a.env, s.o.baseURL, s.cfg)
-	a.sessionEndpoint = endpoint
-	if s.localOnly, err = localStartupSelected(s.o, s.cfg, s.dirs); err != nil {
+// resolveEndpointAndKey decides who answers over HTTP, and with which key. It
+// reads and opens nothing, so a run it refuses leaves nothing behind.
+func (a *app) resolveEndpointAndKey(ctx context.Context, s *startup) error {
+	a.sessionEndpoint = config.ResolveBaseURL(a.env, s.o.baseURL, s.cfg)
+	model, err := startupModel(s.o, s.cfg, s.dirs)
+	if err != nil {
 		return err
 	}
-	if !s.localOnly {
-		s.client, err = a.endpointClient(ctx, endpoint, s.dirs)
-		if err != nil {
-			// The one refusal an interactive session can resolve from inside
-			// itself: a first run with no key yet. The session opens
-			// not-ready — /key works there, turns refuse bounded until one
-			// does — instead of exiting before the /key it tells the person
-			// to run (the gap this closes). Single-shot and piped runs keep
-			// the bounded refusal: they have no session to run /key in.
-			if banner, missing := credentialMissingBanner(err); missing && a.runIsInteractive(s.o) {
-				a.pendingCredential = banner
-				s.client = nil
-			} else {
-				return err
-			}
-		}
+	if name, ok := strings.CutPrefix(model, local.HostPrefix); ok {
+		s.localOnly = true
+		return validateLocalModelName(name)
+	}
+	client, err := a.endpointClient(ctx, a.sessionEndpoint, s.dirs)
+	banner, keyMissing := credentialMissingBanner(err)
+	if err != nil && !keyMissing {
+		return err
+	}
+	switch {
+	case !keyMissing:
+		s.client = client
+	case onOwnServer(s.cfg, model):
+		// Nothing goes to the gateway, so its key is not missed.
+	case a.runIsInteractive(s.o):
+		// The one refusal an interactive session can resolve from inside
+		// itself: a first run with no key yet. The session opens not-ready —
+		// /key works there, turns refuse bounded until one does — instead of
+		// exiting before the /key it tells the person to run. Single-shot and
+		// piped runs keep the refusal: they have no session to run /key in.
+		a.pendingCredential = banner
+	default:
+		return err
+	}
+	return a.planRefusal(s, model)
+}
+
+// onOwnServer reports whether a model is on a server the person configured
+// (plan 37), which is reached by its name.
+func onOwnServer(cfg *config.Config, model string) bool {
+	name, _, named := strings.Cut(model, "/")
+	return named && endpointRoutes(cfg)[name] != nil
+}
+
+// planRefusal is why the subscription's model a run names cannot run, or nil.
+// openBackend would say the same, after the session's files exist.
+func (a *app) planRefusal(s *startup, model string) error {
+	manifest, err := provider.LoadConnectors(s.dirs.ConnectorsFile())
+	if err != nil || model == "" {
+		return err
+	}
+	if _, err := a.resolvePlanModel(model, manifest); !errors.Is(err, provider.ErrNotAPlanModel) {
+		return err
 	}
 	return nil
 }
@@ -223,8 +254,8 @@ func (a *app) pickModel(ctx context.Context, s *startup) error {
 			// Remember what the gateway would have answered with. When the
 			// subscription runs out mid-run, that is the model there is to fall
 			// back to — and it is only a fallback if a subscription was
-			// actually chosen over it (A33.7).
-			if choice.Model != gateway {
+			// actually chosen over it (A33.7), and the gateway can answer.
+			if choice.Model != gateway && s.client != nil {
 				s.meteredFallback = gateway
 			}
 		}

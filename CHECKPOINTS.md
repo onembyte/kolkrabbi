@@ -1169,6 +1169,21 @@ the shared full gate is GREEN.
   vet, full make check exit 0 (5,904 tests; sandbox overhead min 6.6 ms).
   No push, published tags untouched; verification was the author's own run.
   Next: a single-shot run on a subscription asks for an OpenRouter key.
+- A run on a server of one's own needs no OpenRouter key (2026-12-22).
+  `kolk -m desk/qwen "..."` was refused without one, and an open session on
+  such a server asked for it. The model a run is on is read first now, and
+  nothing is opened by reading it. A plan nobody signed in to is refused
+  before the session's files exist; a session without a key has no paid model
+  to move to when its subscription runs out. RED first; the real program
+  tried with a server that answers. Eighteen deliberate breaks, all caught.
+  Gates: two shuffled -race runs of cli with no race, linux and windows vet,
+  full make check exit 0 (5,931 tests; sandbox overhead min 7.6 ms). No push,
+  published tags untouched; verification was the author's own run.
+  Open for the owner: whether a one-line run on a subscription alone may do
+  without the key too. B12.13 rejected dropping the requirement (2026-08-28),
+  so it was built, found to be decided, and taken out again. An open session
+  on a subscription has run without the key since 5be0f6a (2026-10-27).
+  Next: the rest of S10.1d2, what a Claude process writes after its answer.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
