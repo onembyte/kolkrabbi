@@ -678,6 +678,12 @@ address was set, too. `addressSource` and `refusedAddress` in `internal/cli/prov
 Full `make check` GREEN (5,759 tests). No push, published tags untouched. **Next:** `doctorVendorKeys` reads vendor keys from
 `keys.json` in the config directory, and they are saved in `credentials.json` in the data directory; read, not yet run.
 
+**`/doctor` lists the keys kolk would use, 2026-12-22 (same session).** It had a lookup of its own: saved vendor keys were
+never listed, a key in the keychain was called unavailable with advice to move it out, and `KOLK_API_KEY` was named "the
+key store". It asks `keystore.Resolve` over `routedStore`, as the client does; do not read keys any other way. Full `make
+check` GREEN (5,766 tests). No push, published tags untouched. **Next:** messages that name commands kolk no longer has,
+such as `kolk key --backend file` for `/key --backend file`.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

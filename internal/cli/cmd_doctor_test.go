@@ -4,13 +4,17 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/config"
+	"github.com/onembyte/kolkrabbi/internal/keystore"
 	"github.com/onembyte/kolkrabbi/internal/local"
 	"github.com/onembyte/kolkrabbi/internal/provider"
+	"github.com/onembyte/kolkrabbi/internal/redact"
+	"github.com/onembyte/kolkrabbi/internal/secret"
 )
 
 func TestDoctorReportsEverySection(t *testing.T) {
@@ -258,3 +262,97 @@ func TestDoctorSaysWhereARefusedAddressIsSet(t *testing.T) {
 		}
 	}
 }
+
+// What /doctor says of the keys is what kolk would use: the same places, in the
+// same order. It had a lookup of its own, which read vendor keys from a file
+// nothing writes and could not read the keychain.
+func TestDoctorListsTheKeysKolkWouldUse(t *testing.T) {
+	t.Parallel()
+	const (
+		gatewayKey = "sk-or-v1-mmmmmmmmmmmmmmmmmmmmgate"
+		vendorKey  = "AIzaSyDoctorListsTheKeysKolkWouldsave"
+		otherKey   = "AIzaSyDoctorListsTheKeysKolkWouldvars"
+	)
+	for name, tc := range map[string]struct {
+		saved    map[string]string // provider to key
+		keychain bool              // moved there with /key --backend
+		broken   bool              // and the keychain then stops answering
+		env      map[string]string
+		want     []string // one per line about a key, in order
+	}{
+		"nothing": {want: []string{"✗ openrouter no key found"}},
+		"saved": {
+			saved: map[string]string{"openrouter": gatewayKey, "google": vendorKey},
+			want:  []string{"✓ openrouter " + redact.Mask(gatewayKey) + " from store (file)", "✓ google " + redact.Mask(vendorKey) + " from store (file)"},
+		},
+		"in the keychain": {
+			saved: map[string]string{"openrouter": gatewayKey, "google": vendorKey}, keychain: true,
+			want: []string{"✓ openrouter " + redact.Mask(gatewayKey) + " from store (keychain)", "✓ google " + redact.Mask(vendorKey) + " from store (keychain)"},
+		},
+		"in a keychain that does not answer": {
+			saved: map[string]string{"openrouter": gatewayKey, "google": vendorKey}, keychain: true, broken: true,
+			want: []string{"✗ openrouter", "✗ google"},
+		},
+		"the vendor's variable before a saved key": {
+			saved: map[string]string{"google": vendorKey}, env: map[string]string{"GEMINI_API_KEY": otherKey},
+			want: []string{"✗ openrouter no key found", "✓ google " + redact.Mask(otherKey) + " from GEMINI_API_KEY"},
+		},
+		"KOLK_API_KEY before everything": {
+			saved: map[string]string{"google": vendorKey}, env: map[string]string{"GEMINI_API_KEY": otherKey, "KOLK_API_KEY": gatewayKey},
+			want: []string{"✓ openrouter " + redact.Mask(gatewayKey) + " from KOLK_API_KEY", "✓ google " + redact.Mask(gatewayKey) + " from KOLK_API_KEY", "✓ xai " + redact.Mask(gatewayKey) + " from KOLK_API_KEY"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d := isolateHome(t)
+			for key, value := range tc.env {
+				setEnv(t, key, value)
+			}
+			a, out, _ := newTestApp(t, "")
+			play := &playSecurity{}
+			a.keychainSpawner = play
+			for vendor, key := range tc.saved {
+				if err := keystore.NewFileStore(d.CredentialsFile()).Set(context.Background(), keystore.Ref{Provider: vendor}, secret.New(key)); err != nil {
+					t.Fatal(err)
+				}
+				if tc.keychain {
+					if err := a.runKey(context.Background(), nil, []string{"--backend", "keychain", vendor}); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			if tc.broken {
+				a.keychainSpawner = silentKeychain{play}
+			}
+			out.Reset()
+			a.doctorKeys(context.Background())
+			var said []string
+			for _, line := range strings.Split(out.String(), "\n") {
+				if line = strings.Join(strings.Fields(line), " "); strings.HasPrefix(line, "✓") || strings.HasPrefix(line, "✗") {
+					said = append(said, line)
+				}
+			}
+			for i, want := range tc.want {
+				if i >= len(said) || !strings.HasPrefix(said[i], want) {
+					t.Errorf("line %d is not %q:\n%s", i+1, want, out)
+				}
+			}
+			if len(said) > len(tc.want) {
+				t.Errorf("it says more than %q:\n%s", tc.want, out)
+			}
+			if tc.broken && strings.Count(out.String(), "key --backend file") != len(tc.want) {
+				t.Errorf("a keychain that does not answer comes without its remedy:\n%s", out)
+			}
+			for _, key := range []string{gatewayKey, vendorKey, otherKey} {
+				if strings.Contains(out.String(), key) {
+					t.Errorf("a whole key is on the screen:\n%s", out)
+				}
+			}
+		})
+	}
+}
+
+// silentKeychain is a keychain whose program is not there any more.
+type silentKeychain struct{ *playSecurity }
+
+func (silentKeychain) LookPath(string) (string, error) { return "", exec.ErrNotFound }

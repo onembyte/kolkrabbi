@@ -998,6 +998,19 @@ the shared full gate is GREEN.
   sandbox overhead min 8.2 ms). No push, published tags untouched;
   verification was the author's own run. Next: the saved vendor keys
   `/doctor` lists, which it seems to look for in the wrong file.
+- `/doctor` lists the keys kolk would use (2026-12-22). It had a second
+  copy of the lookup, with three mistakes: saved vendor keys were read from
+  a file nothing writes, so never listed; a key moved to the keychain was
+  "unavailable", with advice to move it back; `KOLK_API_KEY` was reported
+  as "the key store" for each vendor. It uses the chain the client uses
+  now, and a vendor key that cannot be read is said, with its remedy. Seen
+  on the real program with a made-up key in a file; the keychain only
+  through the played one, never the owner's. RED first. Ten deliberate
+  breaks, all caught, two after being rewritten because they did not
+  build. Gates: two shuffled -race runs of cli with no race, linux and
+  windows vet, full make check exit 0 (5,766 tests; sandbox overhead min
+  7.3 ms). No push, published tags untouched; verification was the
+  author's own run. Next: messages that name commands kolk no longer has.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

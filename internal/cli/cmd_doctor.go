@@ -270,46 +270,31 @@ func (a *app) doctorEndpoints(ctx context.Context) {
 	}
 }
 
+// doctorKeys lists the keys kolk would use, through the chain it uses them by and
+// not a second copy of it. Only a missing gateway key is worth a line: a vendor's
+// is optional.
 func (a *app) doctorKeys(ctx context.Context) {
 	d, err := a.resolve()
 	if err != nil {
 		fmt.Fprintf(a.stdout, "  ✗ %v\n", err)
 		return
 	}
-	// The chain, not a second copy of it: what /doctor says is what kolk uses.
-	res, err := keystore.Resolve(ctx, keystore.Ref{Provider: "openrouter", Profile: "default"}, a.env, keystore.NewFileStore(d.CredentialsFile()))
-	switch {
-	case err == nil:
-		fmt.Fprintf(a.stdout, "  ✓ openrouter  %s  from %s  (kolk key --why shows the chain)\n", redact.Mask(res.Value.Reveal()), res.Source)
-	case errors.Is(err, keystore.ErrNotFound):
-		fmt.Fprintln(a.stdout, "  ✗ openrouter  no key found — add one with `/key` (it asks for the key, hidden)")
-	default:
-		fmt.Fprintf(a.stdout, "  ✗ openrouter  %v\n", err)
-		if advice := keyStoreAdvice(err); advice != "" {
-			fmt.Fprintf(a.stdout, "    %s\n", advice)
+	store := routedStore(d.CredentialsFile(), a.keychainSpawner)
+	for _, name := range append([]string{"openrouter"}, provider.KeyedVendors()...) {
+		res, err := keystore.Resolve(ctx, keystore.Ref{Provider: name, Profile: "default"}, a.env, store)
+		switch {
+		case err == nil:
+			fmt.Fprintf(a.stdout, "  ✓ %-11s %s  from %s\n", name, redact.Mask(res.Value.Reveal()), res.Source)
+		case !errors.Is(err, keystore.ErrNotFound):
+			fmt.Fprintf(a.stdout, "  ✗ %-11s %v\n", name, err)
+			if advice := keyStoreAdvice(err); advice != "" {
+				fmt.Fprintf(a.stdout, "    %s\n", advice)
+			}
+		case name == "openrouter":
+			fmt.Fprintf(a.stdout, "  ✗ %-11s no key found — add one with `/key` (it asks for the key, hidden)\n", name)
 		}
 	}
-	a.doctorVendorKeys(ctx)
-}
-
-// doctorVendorKeys names the owner-chosen vendor keys kolk can see — env first,
-// then the store — and says nothing about a vendor with none, since a vendor
-// key is optional where the gateway's is not.
-func (a *app) doctorVendorKeys(ctx context.Context) {
-	d, err := a.resolve()
-	if err != nil {
-		return
-	}
-	for _, vendor := range provider.KeyedVendors() {
-		env := provider.VendorKeyEnv(vendor)
-		if value := strings.TrimSpace(a.env(env)); value != "" {
-			fmt.Fprintf(a.stdout, "  ✓ %-11s %s  from %s\n", vendor, redact.Mask(value), env)
-			continue
-		}
-		if cred, err := resolveVendorCredential(ctx, vendor, filepath.Join(d.Config, "keys.json"), a.env); err == nil && cred.Reveal() != "" {
-			fmt.Fprintf(a.stdout, "  ✓ %-11s %s  from the key store\n", vendor, redact.Mask(cred.Reveal()))
-		}
-	}
+	fmt.Fprintln(a.stdout, "  · /key --why shows every place a key is looked for")
 }
 
 func (a *app) doctorTerminal() {

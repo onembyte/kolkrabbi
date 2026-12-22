@@ -10383,3 +10383,25 @@ the variable. The settings in that test hold a refused address too, so the steps
 Gates: two shuffled `-race` runs of cli with different seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check`
 exit 0 (5,759 tests; sandbox overhead min 8.2 ms). No push, published tags untouched. Next: `/doctor` looks for saved vendor
 keys in `keys.json` in the config directory, and kolk saves them in `credentials.json` in the data directory.
+
+### `/doctor` lists the keys kolk would use (2026-12-22)
+
+GitHub had nothing new. The comment above the key check said "the chain, not a second copy of it", and below it was a second
+copy. A test of six states failed in four:
+
+| state | `/doctor` said | kolk does |
+|---|---|---|
+| a Google key saved with `/key google` | nothing | uses it |
+| the OpenRouter key moved with `/key --backend keychain` | the store is unavailable; move the key to the file | uses it |
+| `KOLK_API_KEY` set | a vendor key "from the key store" | uses the variable |
+| a vendor key in a keychain that does not answer | nothing | refuses, with the remedy |
+
+One loop now asks `keystore.Resolve` over the same routed store as the client, for OpenRouter and each vendor that takes a
+key. A vendor without a key is still not a fault. The pointer to `/key --why` is one line under the list.
+
+Ten deliberate breaks, all caught; two did not build at first and were written again. The real program was tried with a made-up
+key in a file. The keychain was only the played one the tests have: a trial would write to the owner's own.
+
+Gates: two shuffled `-race` runs of cli with different seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check`
+exit 0 (5,766 tests; sandbox overhead min 7.3 ms). No push, published tags untouched. Next: messages that name commands kolk
+no longer has.
