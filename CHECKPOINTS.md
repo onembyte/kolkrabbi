@@ -1105,6 +1105,19 @@ the shared full gate is GREEN.
   asked real vendors. No push, published tags untouched; verification was
   the author's own run. Next: subcommands that ignore what follows a
   complete request.
+- A complete request with more words after it does nothing (2026-12-22).
+  `kolk sessions clear <id>` deleted every session, of every folder, in
+  every release from v0.1.0 to v1.3.7; reproduced on the real program with three real sessions.
+  Twenty-two commands carried on without the words they did not know. Each is refused now, names the words and says how it is
+  used, before anything is read or changed; a key among them is not
+  repeated. RED first. Thirty-four deliberate breaks: thirty-three caught,
+  and one after a new test, since nothing had tested that `sessions rm`
+  removes a session. Gates: two shuffled -race runs of cli with no race,
+  linux and windows vet, full make check exit 0 (5,874 tests; sandbox
+  overhead min 8.5 ms); real program tried before and after. No push,
+  published tags untouched; verification was the author's own run. Owner to
+  decide: `sessions clear` reaches every folder and does not ask. Next: a
+  username with a dot in an address.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

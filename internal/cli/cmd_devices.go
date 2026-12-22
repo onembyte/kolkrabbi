@@ -32,6 +32,9 @@ func (a *app) runDevices(ctx context.Context, args []string) error {
 		if len(args) < 2 {
 			return usagef("usage: /devices revoke <id>")
 		}
+		if err := refuseExtra("/devices revoke", "<id>", args[1:], 1); err != nil {
+			return err
+		}
 		return a.revokeDevice(store, d.DevicesFile(), args[1])
 	}
 

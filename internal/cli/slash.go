@@ -10,6 +10,7 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/commands"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/provider"
+	"github.com/onembyte/kolkrabbi/internal/redact"
 	"github.com/onembyte/kolkrabbi/internal/tui"
 )
 
@@ -264,7 +265,7 @@ func (a *app) slash(ctx context.Context, ag *engine.Agent, line string) bool {
 // refuseWords answers a command whose words it does not know. It has not run:
 // `/undo tsk 2` is a slip, and taking back the whole turn is not what it asked.
 func (a *app) refuseWords(name, words string) {
-	fmt.Fprintf(a.stdout, "/%s does not take %q, so nothing was done. %s\n", name, words, sessionUsageLine(name))
+	fmt.Fprintf(a.stdout, "/%s does not take %q, so nothing was done. %s\n", name, redact.Scrub(words), sessionUsageLine(name))
 }
 
 // markdownCommand looks one up by name.

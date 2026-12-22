@@ -42,6 +42,9 @@ func (a *app) runSessions(_ context.Context, args []string) error {
 			if len(args) < 2 {
 				return usagef("usage: kolk sessions rm <id>")
 			}
+			if err := refuseExtra("kolk sessions rm", "<id>", args[1:], 1); err != nil {
+				return err
+			}
 			if err := session.Delete(sdir, args[1]); err != nil {
 				return err
 			}
@@ -61,14 +64,27 @@ func (a *app) runSessions(_ context.Context, args []string) error {
 			if len(args) < 2 {
 				return usagef("usage: kolk sessions fork <id>")
 			}
+			if err := refuseExtra("kolk sessions fork", "<id>", args[1:], 1); err != nil {
+				return err
+			}
 			return a.forkSession(sdir, args[1])
 		case "export":
 			if len(args) < 2 {
 				return usagef("usage: kolk sessions export <id> [--json]")
 			}
 			asJSON := len(args) > 2 && args[2] == "--json"
+			takes := 1
+			if asJSON {
+				takes = 2
+			}
+			if err := refuseExtra("kolk sessions export", "<id> [--json]", args[1:], takes); err != nil {
+				return err
+			}
 			return a.exportSession(sdir, args[1], asJSON)
 		case "clear":
+			if err := refuseExtra("kolk sessions clear", "", args[1:], 0); err != nil {
+				return err
+			}
 			if err := session.Clear(sdir); err != nil {
 				return err
 			}

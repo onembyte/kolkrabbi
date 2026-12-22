@@ -50,13 +50,22 @@ func (a *app) runLocaliaWith(ctx context.Context, ag *engine.Agent, args []strin
 			if len(args) < 3 {
 				return usagef("usage: /localia add <name> <host:port>")
 			}
+			if err := refuseExtra("/localia add", "<name> <host:port>", args[1:], 2); err != nil {
+				return err
+			}
 			return a.addEndpoint(ctx, args[1], args[2])
 		case "rm":
 			if len(args) < 2 {
 				return usagef("usage: /localia rm <name>")
 			}
+			if err := refuseExtra("/localia rm", "<name>", args[1:], 1); err != nil {
+				return err
+			}
 			return a.removeEndpoint(args[1])
 		case "list":
+			if err := refuseExtra("/localia list", "", args[1:], 0); err != nil {
+				return err
+			}
 			return a.listEndpoints()
 		case "direct":
 			rest, approved := stripYesFlag(args[1:])
@@ -72,11 +81,17 @@ func (a *app) runLocaliaWith(ctx context.Context, ag *engine.Agent, args []strin
 			if len(args) < 2 {
 				return usagef("usage: /localia plan <model>")
 			}
+			if err := refuseExtra("/localia plan", "<model>", args[1:], 1); err != nil {
+				return err
+			}
 			return a.printLocalPlan(ctx, args[1])
 		case "pull":
 			rest, approved := stripYesFlag(args[1:])
 			if len(rest) < 1 {
 				return usagef("usage: /localia pull [--yes] <model>")
+			}
+			if err := refuseExtra("/localia pull", "[--yes] <model>", rest, 1); err != nil {
+				return err
 			}
 			return a.pullLocalModel(ctx, rest[0], approved)
 		default:

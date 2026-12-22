@@ -30,6 +30,7 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/mcp"
 	"github.com/onembyte/kolkrabbi/internal/paths"
 	"github.com/onembyte/kolkrabbi/internal/provider"
+	"github.com/onembyte/kolkrabbi/internal/redact"
 	"github.com/onembyte/kolkrabbi/internal/selfupdate"
 	"github.com/onembyte/kolkrabbi/internal/shell"
 	"github.com/onembyte/kolkrabbi/internal/stats"
@@ -478,6 +479,17 @@ func sessionUsageLine(name string) string {
 		}
 	}
 	return "usage: /" + name
+}
+
+// refuseExtra answers a request that was complete before its last words: command
+// takes no more than the first `takes` of args. Kolk cannot tell what the rest
+// meant, so it does nothing. It used to carry on without them, and
+// `kolk sessions clear <id>` deleted every session there was.
+func refuseExtra(command, params string, args []string, takes int) error {
+	if len(args) <= takes {
+		return nil
+	}
+	return usagef("%s does not take %q, so nothing was done. usage: %s", command, redact.Scrub(strings.Join(args[takes:], " ")), strings.TrimSpace(command+" "+params))
 }
 
 // printUsage is the front door.

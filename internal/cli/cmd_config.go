@@ -20,6 +20,14 @@ func (a *app) runConfig(ctx context.Context, args []string) error {
 		return usagef("`/config set-key` was replaced; use `/key` (it asks for the key, hidden)")
 	}
 
+	if len(args) > 0 {
+		if form, fixed := configForms[args[0]]; fixed {
+			if err := refuseExtra("/config "+args[0], form.params, args[1:], form.takes); err != nil {
+				return err
+			}
+		}
+	}
+
 	d, err := a.resolve()
 	if err != nil {
 		return err
@@ -83,6 +91,19 @@ var configCommands = map[string]func(a *app, saved savedSettings, args []string)
 	"set-model":    (*app).configSetModel,
 	"set-base-url": (*app).configSetBaseURL,
 	"set-tier":     (*app).configSetTier,
+}
+
+// configForms are the words of /config that take so many more and no others, and
+// what those are. The rest read everything that follows as one value.
+var configForms = map[string]struct {
+	params string
+	takes  int
+}{
+	"get":          {"<key>", 1},
+	"unset":        {"<key>", 1},
+	"show":         {"", 0},
+	"set-base-url": {"<url>", 1},
+	"set-tier":     {"<" + settings.EffortWords() + "> <model>", 2},
 }
 
 func (a *app) configGet(saved savedSettings, args []string) error {

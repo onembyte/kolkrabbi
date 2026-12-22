@@ -103,6 +103,9 @@ func (a *app) runMCP(ctx context.Context, ag *engine.Agent, arg string) error {
 		}
 		fmt.Fprintf(a.stdout, "removed mcp %s\n", fields[1])
 	case "list":
+		if err := refuseExtra("/mcp list", "", fields[1:], 0); err != nil {
+			return err
+		}
 		if len(cfg.MCP) == 0 {
 			fmt.Fprintln(a.stdout, "no mcp servers; /mcp add <name> <command> [args…]")
 			return nil
@@ -111,6 +114,9 @@ func (a *app) runMCP(ctx context.Context, ag *engine.Agent, arg string) error {
 			fmt.Fprintf(a.stdout, "%-14s %s %s\n", s.Name, s.Command, strings.Join(s.Args, " "))
 		}
 	case "tools":
+		if err := refuseExtra("/mcp tools", "", fields[1:], 0); err != nil {
+			return err
+		}
 		pool, _ := ag.ExtraTools.(*mcp.Pool)
 		if pool == nil {
 			fmt.Fprintln(a.stdout, "no mcp servers in this session; /mcp add, then start a new session")

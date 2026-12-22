@@ -10567,3 +10567,32 @@ could not tell the version for a new version; each has a test now. Not tried on 
 Gates: two shuffled `-race` runs of cli and two of provider, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0
 (5,843 tests; sandbox overhead min 6.9 ms). No push, published tags untouched. Next: subcommands that ignore what follows a complete
 request, such as `/config unset theme b`.
+
+### A complete request with more words after it does nothing (2026-12-22)
+
+GitHub had nothing new. The note said that some subcommands ignore what follows a complete request and do only what was named.
+That was not true of all of them. `kolk sessions clear` takes nothing, and `kolk sessions clear <id>` reads like clearing one
+session. It deleted every session of every folder, said "all sessions deleted." and asked nothing first. Three real sessions in a
+throwaway home, one named, none left. It has been so in every release from v0.1.0 to v1.3.7.
+
+The rest did less than they were asked, or something near it: `/localia rm a b` forgot `a`, `/devices revoke a b` left `b` paired and
+said nothing of it, `kolk sessions export <id> --jsn` wrote text, `kolk serve 4096` served on the usual address.
+
+- `refuseExtra` says how many words a form takes. More than that is refused before anything is read or changed, with the words it did
+  not know and how it is used. Outside a session it exits as a command typed wrong.
+- The words are scrubbed before they are repeated, here and in `refuseWords`: `/key --why openrouter <key>` would have shown the key.
+- The test types 28 of them and compares every saved file before and after.
+
+Left for the owner: `kolk sessions` lists this folder's sessions and `sessions clear` deletes those of every folder, without asking.
+Its help says neither. The recommendation is that it clears this folder's, and every folder's with `--all`, as the listing does.
+
+Thirty-four deliberate breaks, every limit one too high and one too low among them. One got through, `sessions rm` refusing its own id: no test
+removed a session. One does now.
+
+The breaks run in throwaway copies of the source, and Go compiled everything again for each copy. That had put 8.8 GB into the build
+cache and filled the disk halfway through this leaf. Only the outputs that name those copies were deleted, and the copies are built
+with `-trimpath` now, which lets them share what did not change. The breaks that had failed for want of space were run again.
+
+Gates: two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,874 tests; sandbox
+overhead min 8.5 ms). No push, published tags untouched. Next: a username with a dot in it, followed by a password of digits and a
+slash, is not seen in an address.

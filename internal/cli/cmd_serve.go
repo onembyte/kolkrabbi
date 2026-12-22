@@ -31,6 +31,9 @@ func (a *app) runServe(ctx context.Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if err := refuseExtra("kolk serve", lookupCommand("serve").args, fs.Args(), 0); err != nil {
+		return err
+	}
 	// A bearer token on the command line is in `ps` for every user on the
 	// machine and in the shell's history afterwards (V34.1d.4a). The two ways
 	// that do not leak already exist, so the flag form is refused, not merely

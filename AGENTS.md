@@ -732,6 +732,16 @@ turn) or `provider.ReplaceVendorCatalogs` (a lookup): both read, change and writ
 may be asked twice, so it only changes the store. An answer that teaches nothing takes no lock. Full `make check` GREEN (5,843 tests).
 No push, published tags untouched. **Next:** subcommands that ignore what follows a complete request, such as `/config unset theme b`.
 
+**A complete request with more words after it does nothing, 2026-12-22 (same session).** `kolk sessions clear <id>` deleted every
+session on the machine, in every release from v0.1.0 to v1.3.7, and asked nothing first. `/config unset theme base_url`, `/localia rm a b` and other
+forms carried on without the rest too. A subcommand that takes a fixed number of words says so with `refuseExtra` in
+`internal/cli/cli.go`, before it reads or changes anything; one that takes no words at all is refused by the table (`refuseWords`).
+Neither repeats a key. Full `make check` GREEN (5,874 tests). No push, published tags untouched. When trying deliberate breaks in
+throwaway copies, build with `-trimpath`: without it each copy compiles everything again, and that filled this Mac's disk.
+**Open for the owner:** `kolk sessions` lists this folder's sessions and `kolk sessions clear` deletes those of every folder, without
+asking; the recommendation is that it clears this folder's, with `--all` for every folder. **Next:** a username with a dot in it,
+followed by a password of digits and a slash, is not seen in an address.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

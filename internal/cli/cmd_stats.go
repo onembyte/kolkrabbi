@@ -8,6 +8,14 @@ import (
 )
 
 func (a *app) runStats(_ context.Context, args []string) error {
+	asJSON := len(args) > 0 && args[0] == "--json"
+	takes := 0
+	if asJSON {
+		takes = 1
+	}
+	if err := refuseExtra("/stats", "[--json]", args, takes); err != nil {
+		return err
+	}
 	d, err := a.resolve()
 	if err != nil {
 		return err
@@ -17,7 +25,7 @@ func (a *app) runStats(_ context.Context, args []string) error {
 		return err
 	}
 	rows := stats.Aggregate(recs)
-	if len(args) > 0 && args[0] == "--json" {
+	if asJSON {
 		return a.printJSON(rows)
 	}
 	fmt.Fprint(a.stdout, stats.Render(rows))

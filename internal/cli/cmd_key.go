@@ -301,6 +301,9 @@ func (a *app) readSecretLine(prompt string) (value string, hidden bool, err erro
 // provider's own variable, the store — with the first hit and what it
 // shadowed, masks only, never a value.
 func (a *app) runKeyWhy(ctx context.Context, args []string) error {
+	if err := refuseExtra("/key --why", "[<provider>]", args, 1); err != nil {
+		return err
+	}
 	dirs, err := a.resolve()
 	if err != nil {
 		return err
@@ -353,6 +356,9 @@ func (a *app) runKeyBackend(ctx context.Context, backendName string, rest []stri
 	target := keystore.Backend(strings.ToLower(strings.TrimSpace(backendName)))
 	if target != keystore.BackendFile && target != keystore.BackendKeychain {
 		return usagef("usage: /key --backend <keychain|file> [provider]")
+	}
+	if err := refuseExtra("/key --backend", "<keychain|file> [<provider>]", append([]string{backendName}, rest...), 2); err != nil {
+		return err
 	}
 	providerName := "openrouter"
 	if len(rest) > 0 {
