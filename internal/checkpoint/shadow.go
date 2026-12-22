@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/shell"
@@ -127,31 +126,6 @@ func (s *Shadow) Snapshot(ctx context.Context, turn int) (string, error) {
 	return strings.TrimSpace(head.Output), nil
 }
 
-// ChangedSinceSnapshot lists the paths that differ from the last snapshot,
-// including every change made outside kolk.
-func (s *Shadow) ChangedSinceSnapshot(ctx context.Context) ([]string, error) {
-	result, err := s.git(ctx, "git status --porcelain=v1 --untracked-files=all")
-	if err != nil || !result.OK() {
-		return nil, fmt.Errorf("checkpoint: reading the shadow status: %s", failure(result, err))
-	}
-	var paths []string
-	for _, line := range strings.Split(result.Output, "\n") {
-		if len(line) < 4 {
-			continue
-		}
-		// "XY path", and for a rename "XY old -> new"; the new name is ours.
-		path := strings.TrimSpace(line[3:])
-		if arrow := strings.Index(path, " -> "); arrow >= 0 {
-			path = path[arrow+4:]
-		}
-		if path != "" {
-			paths = append(paths, path)
-		}
-	}
-	sort.Strings(paths)
-	return paths, nil
-}
-
 // Dir is where the store lives, so a caller can report or delete it.
 func (s *Shadow) Dir() string { return s.dir }
 
@@ -248,31 +222,14 @@ func reasonOf(err error) string {
 // ChangedSince lists what differs between the work tree and one snapshot.
 // It is read before a restore, so a rewind can say what it put back.
 func (s *Shadow) ChangedSince(ctx context.Context, commit string) ([]string, error) {
-	result, err := s.git(ctx, "git diff --name-only "+shell.Quote(commit))
-	if err != nil || !result.OK() {
-		return nil, fmt.Errorf("checkpoint: comparing against the snapshot: %s", failure(result, err))
+	files, err := s.since(ctx, commit)
+	if err != nil {
+		return nil, err
 	}
-	seen := map[string]bool{}
 	var paths []string
-	for _, line := range strings.Split(result.Output, "\n") {
-		if path := strings.TrimSpace(line); path != "" && !seen[path] {
-			seen[path] = true
-			paths = append(paths, path)
-		}
+	for _, f := range files {
+		paths = append(paths, f.name)
 	}
-	// A file created since the snapshot is untracked in the shadow index, so
-	// `diff` cannot see it, and it is precisely the case /undo must report.
-	untracked, err := s.git(ctx, "git ls-files --others --exclude-standard")
-	if err != nil || !untracked.OK() {
-		return nil, fmt.Errorf("checkpoint: listing new files: %s", failure(untracked, err))
-	}
-	for _, line := range strings.Split(untracked.Output, "\n") {
-		if path := strings.TrimSpace(line); path != "" && !seen[path] {
-			seen[path] = true
-			paths = append(paths, path)
-		}
-	}
-	sort.Strings(paths)
 	return paths, nil
 }
 

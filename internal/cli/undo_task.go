@@ -66,15 +66,17 @@ func (a *app) undoTask(ctx context.Context, ag *engine.Agent, arg string) {
 	if len(result.Kept) > 0 {
 		fmt.Fprintf(a.stdout, "kept %d file(s) a later subagent also changed — taking them back would erase that work too; `/undo` takes back the whole turn:\n", len(result.Kept))
 		for _, path := range result.Kept {
-			fmt.Fprintln(a.stdout, "  "+path)
+			fmt.Fprintln(a.stdout, "  "+shownName(path))
 		}
 	}
 	if len(restored) == 0 {
 		return
 	}
 	fmt.Fprintf(a.stdout, "took back subagent %d (%s), %d file(s) restored:\n", n, title, len(restored))
-	for _, path := range restored {
-		fmt.Fprintln(a.stdout, "  "+path)
+	names := make([]string, len(restored))
+	for i, path := range restored {
+		names[i] = shownName(path)
+		fmt.Fprintln(a.stdout, "  "+names[i])
 	}
 
 	// Without this the model goes on believing edits that are no longer on
@@ -84,7 +86,7 @@ func (a *app) undoTask(ctx context.Context, ag *engine.Agent, arg string) {
 			Role: "user",
 			Content: fmt.Sprintf("I took back subagent %d (%s) with `/undo task %d`. Its changes to %s are gone; "+
 				"the rest of the turn stands. Do not assume those edits are still on disk.",
-				n, title, n, strings.Join(restored, ", ")),
+				n, title, n, strings.Join(names, ", ")),
 		})
 		// Persisted now, not at the next autosave: a transcript on disk that
 		// still believes the edits exist is what a resume would act on (V34.2b).

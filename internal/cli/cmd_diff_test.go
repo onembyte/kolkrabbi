@@ -42,7 +42,7 @@ func TestDiffShowsWhatTheSessionChanged(t *testing.T) {
 	}
 	recordEdit(t, store, path, "const Port = 9090\n")
 
-	a.printSessionDiff(store, "")
+	a.printSessionDiff(context.Background(), store, "")
 
 	got := out.String()
 	if !strings.Contains(got, "-const Port = 8080") || !strings.Contains(got, "+const Port = 9090") {
@@ -62,7 +62,7 @@ func TestDiffIsAgainstTheStartOfTheSessionNotTheLastEdit(t *testing.T) {
 	recordEdit(t, store, path, "two\n")
 	recordEdit(t, store, path, "three\n")
 
-	a.printSessionDiff(store, "")
+	a.printSessionDiff(context.Background(), store, "")
 
 	// "What has this session done to my file" is the question. Against the
 	// previous edit it would answer "what did the last turn do".
@@ -86,7 +86,7 @@ func TestACreatedFileIsShownAsNew(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a.printSessionDiff(store, "")
+	a.printSessionDiff(context.Background(), store, "")
 
 	got := out.String()
 	if !strings.Contains(strings.ToLower(got), "new file") {
@@ -107,7 +107,7 @@ func TestDiffCanBeNarrowedToOneFile(t *testing.T) {
 		recordEdit(t, store, path, "after "+name+"\n")
 	}
 
-	a.printSessionDiff(store, "b.go")
+	a.printSessionDiff(context.Background(), store, "b.go")
 
 	got := out.String()
 	if !strings.Contains(got, "b.go") {
@@ -129,7 +129,7 @@ func TestAFileRevertedByHandShowsNoDiff(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a.printSessionDiff(store, "")
+	a.printSessionDiff(context.Background(), store, "")
 
 	// The session touched it; the file is as it was. Printing an empty diff
 	// under a heading reads as a bug.
@@ -142,7 +142,7 @@ func TestAFileRevertedByHandShowsNoDiff(t *testing.T) {
 func TestDiffWithNothingToShowSaysSo(t *testing.T) {
 	a, store, _, out := diffFixture(t)
 
-	a.printSessionDiff(store, "")
+	a.printSessionDiff(context.Background(), store, "")
 
 	if !strings.Contains(out.String(), "no file changes") {
 		t.Fatalf("output = %q", out.String())
@@ -157,7 +157,7 @@ func TestAskingForAFileTheSessionNeverTouched(t *testing.T) {
 	}
 	recordEdit(t, store, path, "y\n")
 
-	a.printSessionDiff(store, "other.go")
+	a.printSessionDiff(context.Background(), store, "other.go")
 
 	if !strings.Contains(out.String(), "other.go") {
 		t.Fatalf("output = %q, want it to name what was asked for", out.String())
@@ -196,7 +196,7 @@ func TestDiffNeverPrintsASecretFromABackupOrTheWorkingFile(t *testing.T) {
 	}
 
 	a, stdout, _ := newTestApp(t, "")
-	a.printSessionDiff(store, "")
+	a.printSessionDiff(context.Background(), store, "")
 	out := stdout.String()
 	for _, secret := range []string{"hunter2correcthorse", "newpasswordalsolongenough99", "9f8e7d6c5b4a39281706abcdef012345"} {
 		if strings.Contains(out, secret) {

@@ -94,8 +94,8 @@ func TestUndoPutsBackAnIgnoredFileKolkEdited(t *testing.T) {
 			t.Errorf(".env came back as %v, %v", info.Mode(), err)
 		}
 	}
-	if left := backups(t, store); left != 0 || len(store.Changes()) != 0 {
-		t.Errorf("%d copies and %d records are left of a turn that was taken back", left, len(store.Changes()))
+	if left := backups(t, store); left != 0 || len(store.entries) != 0 {
+		t.Errorf("%d copies and %d records are left of a turn that was taken back", left, len(store.entries))
 	}
 }
 
@@ -211,7 +211,7 @@ func TestAnIgnoredFileGoesBackTurnByTurnAcrossARestart(t *testing.T) {
 	if again, err = Open(store.dir); err != nil {
 		t.Fatal(err)
 	}
-	if left := again.Changes(); len(left) != 0 {
+	if left := again.entries; len(left) != 0 {
 		t.Errorf("%d records are left: %+v", len(left), left)
 	}
 }

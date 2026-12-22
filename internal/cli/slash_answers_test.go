@@ -140,6 +140,10 @@ func TestUndoTakesBackFilesAndConversationAndSaysSo(t *testing.T) {
 			t.Errorf("/changes = %q, without %q", stdout, want)
 		}
 	}
+	// The copies are kolk's own edits and nothing else, so nothing is said of others.
+	if strings.Count(stdout, "\n") != 2 {
+		t.Errorf("/changes = %q, want the two files alone", stdout)
+	}
 	stdout, stderr, _ := run("/undo")
 	if !strings.HasPrefix(stdout, "undid the last turn: 2 messages, 2 file(s) restored:\n") ||
 		!strings.Contains(stdout, "  "+edited+"\n") || !strings.Contains(stdout, "  "+created+"\n") || stderr != "" {

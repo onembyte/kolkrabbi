@@ -1227,6 +1227,20 @@ the shared full gate is GREEN.
   exit 0 (5,971 tests; sandbox overhead min 7.3 ms). No push, published tags
   untouched. Next: `/changes` and `/diff`, which show nothing in a git
   repository.
+- `/changes` and `/diff` answer in a git repository (2026-12-22). Both read
+  the copies alone, and with snapshots there are none. `/changes` compares each
+  turn's snapshot with the next, `/diff` the first with the tree; ignored files
+  come from their copies, and the older state wins. Deleted, binary, very large
+  and linked files are said to be that, and both commands say that a snapshot
+  does not know who changed a file. Found on the way and fixed: git quotes a name
+  that is not plain ASCII, so `/undo task` reported `clé.txt` as restored and left
+  it changed, and `/undo` made such a private file readable by everyone; a file a
+  subagent moved did not come back. RED first; 49 deliberate breaks: 48 caught, 5
+  of them after a better test, and one that changes nothing. 45 ms for 150 turns.
+  Gates: two shuffled -race runs of checkpoint, engine, shell and tools and two of
+  cli with no race, linux and windows vet, full make check exit 0 (5,996 tests;
+  sandbox overhead min 19.7 ms). No push, published tags untouched. Next: `/undo`
+  wipes what the person changed themselves after the turn.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -258,7 +258,7 @@ func (a *app) slashSession(_ context.Context, ag *engine.Agent, _ string) {
 	fmt.Fprintf(a.stdout, "export: kolk sessions export %s  (--json for the full record, compactions included)\n", sessID)
 }
 
-func (a *app) slashChanges(_ context.Context, ag *engine.Agent, _ string) {
+func (a *app) slashChanges(ctx context.Context, ag *engine.Agent, _ string) {
 	if ag.Ckpt == nil {
 		fmt.Fprintln(a.stdout, "checkpointing is not enabled.")
 		return
@@ -268,25 +268,14 @@ func (a *app) slashChanges(_ context.Context, ag *engine.Agent, _ string) {
 		fmt.Fprintln(a.stdout, "checkpoint store not available.")
 		return
 	}
-	ch := ck.Changes()
-	if len(ch) == 0 {
-		fmt.Fprintln(a.stdout, "no file changes recorded this session.")
-		return
-	}
-	for _, e := range ch {
-		verb := "edited"
-		if !e.Existed {
-			verb = "created"
-		}
-		fmt.Fprintf(a.stdout, "turn %-3d %-8s %s (%s)\n", e.Turn, verb, e.Path, e.Tool)
-	}
+	a.printChanges(ctx, ck)
 }
 
 func (a *app) slashPlan(_ context.Context, ag *engine.Agent, arg string) {
 	a.planMode(ag, arg)
 }
 
-func (a *app) slashDiff(_ context.Context, ag *engine.Agent, arg string) {
+func (a *app) slashDiff(ctx context.Context, ag *engine.Agent, arg string) {
 	if ag.Ckpt == nil {
 		fmt.Fprintln(a.stdout, "checkpointing is not enabled, so there is nothing to compare against.")
 		return
@@ -296,7 +285,7 @@ func (a *app) slashDiff(_ context.Context, ag *engine.Agent, arg string) {
 		fmt.Fprintln(a.stdout, "checkpoint store not available.")
 		return
 	}
-	a.printSessionDiff(store, strings.TrimSpace(arg))
+	a.printSessionDiff(ctx, store, strings.TrimSpace(arg))
 }
 
 func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
@@ -317,7 +306,7 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 		if len(result.Files) > 0 {
 			fmt.Fprintln(a.stderr, "some files were restored before it stopped; the conversation is unchanged.")
 			for _, p := range result.Files {
-				fmt.Fprintln(a.stderr, "  "+p)
+				fmt.Fprintln(a.stderr, "  "+shownName(p))
 			}
 		}
 		return
@@ -333,7 +322,7 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 	}
 	fmt.Fprintf(a.stdout, ", %d file(s) restored:\n", len(result.Files))
 	for _, p := range result.Files {
-		fmt.Fprintln(a.stdout, "  "+p)
+		fmt.Fprintln(a.stdout, "  "+shownName(p))
 	}
 }
 
@@ -349,7 +338,7 @@ func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, _ string) {
 	}
 	fmt.Fprintln(a.stdout, "restored:")
 	for _, p := range restored {
-		fmt.Fprintln(a.stdout, "  "+p)
+		fmt.Fprintln(a.stdout, "  "+shownName(p))
 	}
 	fmt.Fprintln(a.stdout, "\033[2mnote: files only — the conversation still describes these edits. /undo takes back both.\033[0m")
 }

@@ -69,6 +69,19 @@ v1.3.7 an edit kolk itself made to a `.env` could not be taken back, although §
 - What `bash` does to a file the snapshot does not hold stays done. Snapshotting ignored files would put
   build output in the store, and would write an old copy over a database a running server still uses.
 
+**`/changes` and `/diff` read the snapshots, 2026-12-22.** They read only the copies, and under the shadow
+store there were none, so from v1.2.2 to v1.3.7 both said that nothing had changed.
+
+- `/changes` compares each turn's snapshot with the next one, and the last with the tree as it is. `/diff`
+  compares the first with the tree. A file the snapshots do not hold comes from its copy, and where both
+  know a file the older state wins.
+- A snapshot shows what changed and not who changed it. What a person did between two turns is in the list,
+  as it is in what `/undo` takes back, and both commands say so.
+- All the comparisons of a session are one git process: 45 ms for 150 turns in this repository. Nothing is
+  written by looking: the comparison does not stage, so it cannot get in the way of a running turn.
+- Names are read zero-terminated. Read line by line, git quotes a name that is not plain ASCII, and a quoted
+  name is a file that does not exist: `/undo task` reported such a file as restored and left it alone.
+
 ### 3. What it costs, measured
 
 Measured on this repository — 544 tracked files, a 222 MB `.git`, git 2.55.0, with

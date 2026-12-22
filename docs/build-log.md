@@ -10834,3 +10834,37 @@ fire shows it every time, and not with the locked screen the test has now. All g
 
 Gates: shuffled `-race -count=2` of checkpoint, engine, shell and tools, two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`;
 `make check` exit 0 (5,971 tests; sandbox overhead min 7.3 ms). No push, published tags untouched. Next: `/changes` and `/diff` in a git repository.
+
+### Two commands that said nothing had changed (2026-12-22)
+
+GitHub had nothing new. Since v1.2.2 a turn in a git repository is known from a snapshot of the whole tree, and kolk's own edits are no longer copied
+first. `/changes` and `/diff` went on reading the copies. In the real program, after a turn that edited one file and made another:
+
+| | `/changes` | `/diff` |
+| --- | --- | --- |
+| before | no file changes recorded this session | no file changes recorded this session |
+| after | turn 1 edited clé.txt, turn 1 created made.txt | both files, as diffs |
+
+Plan 32 says that the snapshots stand behind both commands, so there was nothing to decide. Their tests used folders without git; the new ones use a
+repository.
+
+A snapshot knows what changed and not who changed it. A turn lasts until the next one starts, so an edit the person makes while reading the answer is in
+the list. Both commands say so in one line.
+
+The names were the surprise. git writes a name that is not plain ASCII in quotes with its bytes spelled out, and kolk read them line by line:
+
+- `/undo task 1` looked for a file called `"cl\303\251.txt"`, found none, took that for a file the subagent had made, and reported it as restored.
+  `clé.txt` stayed as the subagent had left it. In v1.2.16 to v1.3.7.
+- `/undo` did restore such a file, and then could not give it its permissions back: a private file could be read by everyone.
+- A file that a subagent moved, once another had started, was listed by its new name alone, so the old one did not come back.
+
+Names are read zero-terminated now, with what git says on the side kept apart. They are printed with control characters spelled out, since a name can hold
+an escape sequence.
+
+49 deliberate breaks: 48 caught, five of them after a better test, and one that changes nothing (abbreviated object names).
+
+Gates: shuffled `-race -count=2` of checkpoint, engine, shell and tools, two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`;
+`make check` exit 0 (5,996 tests; sandbox overhead min 19.7 ms). No push, published tags untouched.
+
+Next, and more serious than this one: `/undo` puts the whole tree back to where the turn began. In the trial above `mine.txt` was changed by hand after the
+turn had ended; `/undo` wrote the old text over it, kept no copy, and listed it as restored.

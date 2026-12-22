@@ -1,10 +1,14 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/onembyte/kolkrabbi/internal/checkpoint"
 	"github.com/onembyte/kolkrabbi/internal/diff"
@@ -21,71 +25,155 @@ const diffContext = 3
 // what it hid.
 const diffLinesPerFile = 120
 
+// diffFiles bounds how many files one answer shows, for the same reason: a
+// command can change thousands.
+const diffFiles = 30
+
+// changesPerTurn bounds what `/changes` lists of one turn.
+const changesPerTurn = 40
+
+// printChanges lists what each turn changed.
+func (a *app) printChanges(ctx context.Context, store *checkpoint.Store) {
+	changes, err := store.Changes(ctx)
+	if !a.anyChanges(changes, err) {
+		return
+	}
+	for start := 0; start < len(changes); {
+		turn, end := changes[start].Turn, start
+		for ; end < len(changes) && changes[end].Turn == turn; end++ {
+			c := changes[end]
+			if end-start >= changesPerTurn {
+				continue
+			}
+			by := ""
+			if c.Tool != "" {
+				by = " (" + c.Tool + ")"
+			}
+			fmt.Fprintf(a.stdout, "turn %-3d %-8s %s%s\n", turn, c.Kind, displayPath(c.Path), by)
+		}
+		if left := end - start - changesPerTurn; left > 0 {
+			fmt.Fprintf(a.stdout, "turn %-3d and %d more files\n", turn, left)
+		}
+		start = end
+	}
+	if fromSnapshots(changes) {
+		fmt.Fprintln(a.stdout, "A turn lasts until the next one starts, so this includes what you or another program changed meanwhile.")
+	}
+}
+
 // printSessionDiff shows what this session changed, as diffs.
 //
 // `/changes` lists paths and verbs, which answers "did it touch anything" and
 // not "should I keep this". Deciding that means reading the actual change, and
 // until now that meant leaving Kolkrabbi.
-func (a *app) printSessionDiff(store *checkpoint.Store, only string) {
-	paths := store.ChangedPaths()
-	if len(paths) == 0 {
-		fmt.Fprintln(a.stdout, "no file changes recorded this session.")
+func (a *app) printSessionDiff(ctx context.Context, store *checkpoint.Store, only string) {
+	changes, err := store.SessionChanges(ctx)
+	if !a.anyChanges(changes, err) {
 		return
 	}
 	if only != "" {
-		paths = matchingPaths(paths, only)
-		if len(paths) == 0 {
-			fmt.Fprintf(a.stdout, "%s was not changed by this session.\n", only)
+		if changes = matchingChanges(changes, only); len(changes) == 0 {
+			if err == nil {
+				fmt.Fprintf(a.stdout, "%s was not changed by this session.\n", only)
+			}
 			return
 		}
 	}
-
-	for _, path := range paths {
-		a.printOneDiff(store, path)
+	for _, c := range changes[:min(len(changes), diffFiles)] {
+		a.printOneDiff(ctx, store, c)
+	}
+	if left := len(changes) - diffFiles; left > 0 {
+		fmt.Fprintf(a.stdout, "\n%d more files changed. /diff <file> shows one of them.\n", left)
+	}
+	if fromSnapshots(changes) {
+		fmt.Fprintln(a.stdout, "\nThis includes what you or another program changed since the session began.")
 	}
 }
 
-func (a *app) printOneDiff(store *checkpoint.Store, path string) {
-	label := displayPath(path)
-	original, existed, err := store.Original(path)
+// anyChanges reports whether there is something to list. A list that could not
+// be read in full says so, and is never called empty.
+func (a *app) anyChanges(changes []checkpoint.Change, err error) bool {
+	if err != nil {
+		fmt.Fprintf(a.stderr, "the changes could not all be read: %v\n", err)
+	} else if len(changes) == 0 {
+		fmt.Fprintln(a.stdout, "no file changes recorded this session.")
+	}
+	return len(changes) > 0
+}
+
+// fromSnapshots reports whether any of the changes was seen by comparing
+// snapshots, which see what changed and not who changed it.
+func fromSnapshots(changes []checkpoint.Change) bool {
+	return slices.ContainsFunc(changes, func(c checkpoint.Change) bool { return c.Tool == "" })
+}
+
+func (a *app) printOneDiff(ctx context.Context, store *checkpoint.Store, c checkpoint.Change) {
+	label := displayPath(c.Path)
+	before, after, err := store.Compare(ctx, c)
 	if err != nil {
 		fmt.Fprintf(a.stderr, "%s: %v\n", label, err)
 		return
 	}
-	current, err := os.ReadFile(path)
-	if err != nil {
-		// Deleted since, or never written. Saying so beats an empty diff.
-		fmt.Fprintf(a.stdout, "\n%s — gone: %v\n", label, err)
-		return
-	}
-
-	if !existed {
+	switch {
+	case !before.There && !after.There:
+		fmt.Fprintf(a.stdout, "\n%s — created and deleted again\n", label)
+	case !before.There && after.Not != "":
+		fmt.Fprintf(a.stdout, "\n%s — new file, not shown: %s\n", label, after.Not)
+	case !before.There:
 		fmt.Fprintf(a.stdout, "\n%s — new file\n", label)
-		fmt.Fprint(a.stdout, redact.Scrub(diff.Truncate(addedLines(string(current)), diffLinesPerFile)))
-		return
+		a.printDiffLines(everyLine("+", after.Text))
+	case !after.There && before.Not != "":
+		fmt.Fprintf(a.stdout, "\n%s — deleted, not shown: %s\n", label, before.Not)
+	case !after.There:
+		fmt.Fprintf(a.stdout, "\n%s — deleted\n", label)
+		a.printDiffLines(everyLine("-", before.Text))
+	case before.Text == after.Text && before.Not == after.Not && before.Executable != after.Executable:
+		state := "executable now"
+		if before.Executable {
+			state = "not executable any more"
+		}
+		fmt.Fprintf(a.stdout, "\n%s — %s\n", label, state)
+	case before.Not != "" || after.Not != "":
+		if before.Text != "" && before.Text == after.Text && before.Not == after.Not {
+			fmt.Fprintf(a.stdout, unchangedLine, label)
+			return
+		}
+		why := after.Not
+		if why == "" {
+			why = "it was " + before.Not
+		}
+		fmt.Fprintf(a.stdout, "\n%s — changed, not shown: %s\n", label, why)
+	case before.Text == after.Text:
+		fmt.Fprintf(a.stdout, unchangedLine, label)
+	default:
+		fmt.Fprintf(a.stdout, "\n%s\n", label)
+		a.printDiffLines(diff.Unified(before.Text, after.Text, diffContext))
 	}
-	body := diff.Unified(string(original), string(current), diffContext)
-	if body == "" {
-		// Touched, then put back. An empty diff under a heading reads as a bug.
-		fmt.Fprintf(a.stdout, "\n%s — unchanged: the session edited it and it is back to where it started\n", label)
-		return
-	}
-	fmt.Fprintf(a.stdout, "\n%s\n", label)
-	// The backup exists so /undo can put the bytes back, not so /diff can print
-	// them: the file may be the .env, and its diff is two secrets. Every rendered
-	// line goes through the scrubber the transcript goes through (plan 32 §4).
+}
+
+// unchangedLine is for a file that was touched and then put back. An empty diff
+// under a heading reads as a bug.
+const unchangedLine = "\n%s — unchanged: the session edited it and it is back to where it started\n"
+
+// printDiffLines writes the body of one file's diff.
+//
+// What a file held is kept so /undo can put the bytes back, not so /diff can
+// print them: the file may be the .env, and its diff is two secrets. Every
+// rendered line goes through the scrubber the transcript goes through (plan 32
+// §4).
+func (a *app) printDiffLines(body string) {
 	fmt.Fprint(a.stdout, redact.Scrub(diff.Truncate(body, diffLinesPerFile)))
 }
 
-// matchingPaths narrows to what the user named, matched on the tail of the
+// matchingChanges narrows to what the user named, matched on the tail of the
 // path so `/diff agent.go` works without typing the directory.
-func matchingPaths(paths []string, only string) []string {
+func matchingChanges(changes []checkpoint.Change, only string) []checkpoint.Change {
 	wanted := filepath.ToSlash(strings.TrimSpace(only))
-	matched := make([]string, 0, 1)
-	for _, path := range paths {
-		slashed := filepath.ToSlash(path)
+	var matched []checkpoint.Change
+	for _, c := range changes {
+		slashed := filepath.ToSlash(c.Path)
 		if slashed == wanted || strings.HasSuffix(slashed, "/"+wanted) {
-			matched = append(matched, path)
+			matched = append(matched, c)
 		}
 	}
 	return matched
@@ -95,23 +183,42 @@ func matchingPaths(paths []string, only string) []string {
 func displayPath(path string) string {
 	cwd, err := os.Getwd()
 	if err != nil {
-		return path
+		return shownName(path)
 	}
 	rel, err := filepath.Rel(cwd, path)
 	if err != nil || strings.HasPrefix(rel, "..") {
-		return path
+		return shownName(path)
 	}
-	return filepath.ToSlash(rel)
+	return shownName(filepath.ToSlash(rel))
 }
 
-// addedLines renders a new file as the addition it is.
-func addedLines(content string) string {
+// shownName is a file's name as it is written to a terminal. A name can hold
+// anything but a slash and a zero; what would move the cursor or start a new
+// line is spelled out.
+func shownName(name string) string {
+	if !strings.ContainsFunc(name, unicode.IsControl) {
+		return name
+	}
+	var b strings.Builder
+	for _, r := range name {
+		if !unicode.IsControl(r) {
+			b.WriteRune(r)
+			continue
+		}
+		quoted := strconv.QuoteRune(r)
+		b.WriteString(quoted[1 : len(quoted)-1])
+	}
+	return b.String()
+}
+
+// everyLine renders a file that is all new, or all gone, as the change it is.
+func everyLine(sign, content string) string {
 	if content == "" {
-		return "+\n"
+		return sign + "\n"
 	}
 	var b strings.Builder
 	for _, line := range strings.Split(strings.TrimSuffix(content, "\n"), "\n") {
-		b.WriteString("+" + line + "\n")
+		b.WriteString(sign + line + "\n")
 	}
 	return b.String()
 }

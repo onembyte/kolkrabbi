@@ -43,6 +43,9 @@ type Cmd struct {
 	Env     []string      // extra KEY=VALUE entries, appended to the environment
 	Timeout time.Duration // 0 means DefaultTimeout
 	Stdin   io.Reader     // usually nil: an agent's command must not block on input
+	// Stdout, when set, gets the command's standard output, whole and alone.
+	// Result.Output is then only what the command wrote to standard error.
+	Stdout io.Writer
 	// Sandbox confines the command when set (plan 13 §7.2). nil means the
 	// user has not turned it on, which is the default.
 	Sandbox *Sandbox
@@ -188,6 +191,9 @@ func (s *platformShell) Run(ctx context.Context, c Cmd) (Result, error) {
 	// the order a person would have seen them.
 	out := &capture{limit: maxCapture}
 	cmd.Stdout, cmd.Stderr = out, out
+	if c.Stdout != nil {
+		cmd.Stdout = c.Stdout
+	}
 	runErr := cmd.Run()
 	res := Result{Output: out.String(), ExitCode: exitCodeOf(runErr), Dropped: out.dropped}
 

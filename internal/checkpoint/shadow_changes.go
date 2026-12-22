@@ -1,0 +1,149 @@
+package checkpoint
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/onembyte/kolkrabbi/internal/shell"
+)
+
+// heldFile is one file that differs between a snapshot and a later state, with
+// what the snapshot holds of it. Nothing is held of a file that was not there.
+type heldFile struct {
+	name string // from the project root, with forward slashes
+	kind string
+	mode string // git's: 100755 is executable, 120000 a link, 160000 a repository
+	blob string
+}
+
+// A move is reported as a file that is gone and one that is new, and a
+// repository inside the project like a file, whatever the person's own git
+// settings say about either.
+const compareOptions = " --raw -z --no-abbrev --no-renames --ignore-submodules=none "
+
+// between compares each snapshot with the one after it, in one git process
+// however long the session is. There is one list less than there are commits.
+func (s *Shadow) between(ctx context.Context, commits []string) ([][]heldFile, error) {
+	if len(commits) < 2 {
+		return nil, nil
+	}
+	// One line per comparison: the later commit, and the one to call its parent.
+	var pairs strings.Builder
+	lists := map[string]int{}
+	for i, commit := range commits[1:] {
+		fmt.Fprintf(&pairs, "%s %s\n", commit, commits[i])
+		lists[commit] = i
+	}
+	fields, err := s.fields(ctx, "git diff-tree --stdin -r"+compareOptions, strings.NewReader(pairs.String()))
+	if err != nil {
+		return nil, fmt.Errorf("checkpoint: comparing the snapshots: %w", err)
+	}
+	between := make([][]heldFile, len(commits)-1)
+	at := -1
+	for i := 0; i < len(fields); i++ {
+		if list, heading := lists[fields[i]]; heading {
+			at = list
+			continue
+		}
+		if i++; at < 0 || i == len(fields) {
+			return nil, errors.New("checkpoint: git compared the snapshots in a form kolk does not know")
+		}
+		between[at] = append(between[at], heldAs(fields[i-1], fields[i]))
+	}
+	return between, nil
+}
+
+// since compares one snapshot with the work tree as it is now.
+func (s *Shadow) since(ctx context.Context, commit string) ([]heldFile, error) {
+	fields, err := s.fields(ctx, "git diff"+compareOptions+shell.Quote(commit)+" --", nil)
+	if err != nil {
+		return nil, fmt.Errorf("checkpoint: comparing against the snapshot: %w", err)
+	}
+	var files []heldFile
+	at := map[string]int{}
+	for i := 1; i < len(fields); i += 2 {
+		at[fields[i]] = len(files)
+		files = append(files, heldAs(fields[i-1], fields[i]))
+	}
+	// A file made since is not in the shadow index, so `diff` cannot see it, and
+	// it is precisely the case /undo must report.
+	made, err := s.fields(ctx, "git ls-files -z --others --exclude-standard", nil)
+	if err != nil {
+		return nil, fmt.Errorf("checkpoint: listing new files: %w", err)
+	}
+	for _, name := range made {
+		name = strings.TrimSuffix(name, "/") // a repository of its own
+		if i, known := at[name]; known {
+			// Gone in the index, which a subagent's snapshot moved on, and there
+			// again since.
+			files[i].kind = Edited
+			continue
+		}
+		files = append(files, heldFile{name: name, kind: Created})
+	}
+	slices.SortFunc(files, func(a, b heldFile) int { return strings.Compare(a.name, b.name) })
+	return files, nil
+}
+
+// heldAs reads one of git's raw lines, ":100644 100755 blob blob M", with the
+// name that follows it.
+func heldAs(raw, name string) heldFile {
+	f := heldFile{name: name, kind: Edited}
+	parts := strings.Fields(strings.TrimPrefix(raw, ":"))
+	if len(parts) < 5 {
+		return f
+	}
+	switch parts[4] {
+	case "A":
+		f.kind = Created
+		return f
+	case "D":
+		f.kind = Deleted
+	}
+	f.mode, f.blob = parts[0], parts[2]
+	return f
+}
+
+// fields runs a git command that ends each field with a zero byte, the only one
+// that cannot be in a file's name. What git says on the side is kept out of it.
+func (s *Shadow) fields(ctx context.Context, command string, stdin io.Reader) ([]string, error) {
+	var out bytes.Buffer
+	result, err := s.sh.Run(ctx, shell.Cmd{Command: command, Dir: s.workTree, Env: s.gitEnv(), Stdin: stdin, Stdout: &out})
+	if err != nil || !result.OK() {
+		return nil, errors.New(failure(result, err))
+	}
+	if out.Len() == 0 {
+		return nil, nil
+	}
+	return strings.Split(strings.TrimSuffix(out.String(), "\x00"), "\x00"), nil
+}
+
+// version reads what a snapshot holds of one file, as a checkout would write it.
+func (s *Shadow) version(ctx context.Context, f heldFile) (Version, error) {
+	switch {
+	case f.blob == "":
+		return Version{}, nil
+	case f.mode == "160000":
+		return Version{There: true, Not: repository}, nil
+	}
+	command := "git cat-file --filters --path=" + shell.Quote(f.name) + " " + f.blob
+	if f.mode == "120000" {
+		command = "git cat-file blob " + f.blob
+	}
+	var h head
+	result, err := s.sh.Run(ctx, shell.Cmd{Command: command, Dir: s.workTree, Env: s.gitEnv(), Stdout: &h})
+	if !h.over && (err != nil || !result.OK()) {
+		return Version{}, fmt.Errorf("checkpoint: reading %s from the snapshot: %s", f.name, failure(result, err))
+	}
+	v := versionOf(h.text.String(), h.over)
+	v.Executable = f.mode == "100755"
+	if f.mode == "120000" {
+		v.Not = "a link"
+	}
+	return v, nil
+}

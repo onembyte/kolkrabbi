@@ -42,10 +42,8 @@ func TestOriginalIsTheStateBeforeTheSessionTouchedIt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	content, existed, err := store.Original(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	before, _ := compare(t, store, since(t, store, work)[filepath.Base(path)])
+	content, existed := before.Text, before.There
 	if !existed {
 		t.Fatal("reported the file as new")
 	}
@@ -64,10 +62,8 @@ func TestAFileTheSessionCreatedHasNoOriginal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	content, existed, err := store.Original(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	before, _ := compare(t, store, since(t, store, work)[filepath.Base(path)])
+	content, existed := before.Text, before.There
 	if existed {
 		t.Fatal("a created file reported an original")
 	}
@@ -80,8 +76,9 @@ func TestAnUntouchedFileIsNotKnown(t *testing.T) {
 	t.Parallel()
 	store, work := storeWith(t)
 
-	if _, _, err := store.Original(filepath.Join(work, "never.go")); err == nil {
-		t.Fatal("a file the session never touched reported an original")
+	write(t, work, "never.go", "x\n")
+	if found := since(t, store, work); len(found) != 0 {
+		t.Fatalf("a session that touched nothing changed %v", found)
 	}
 }
 
@@ -99,7 +96,14 @@ func TestChangedPathsAreListedOnceInOrder(t *testing.T) {
 		}
 	}
 
-	got := store.ChangedPaths()
+	changes, err := store.SessionChanges(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range changes {
+		got = append(got, c.Path)
+	}
 
 	// A file edited three times is one changed file, and the order someone
 	// first touched it is the order they will look for it.

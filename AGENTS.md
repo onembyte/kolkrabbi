@@ -810,6 +810,14 @@ published tags untouched. **Next:** `/changes` and `/diff` have said "no file ch
 the copies. A checkpoint test for a command belongs in a git repository as well as outside one. Then: say in `/undo` which ignored
 files a command changed or deleted.
 
+**`/changes` and `/diff` answer in a git repository, 2026-12-22 (same session).** They read only the copies, so v1.2.2 to v1.3.7 said "no file
+changes" there. Ask `Store.Changes` (turn by turn) or `Store.SessionChanges` (against the start), and `Store.Compare` for both sides of one
+file; all in `internal/checkpoint/changes.go`. What git prints about files is read only through `Shadow.fields` in `shadow_changes.go`:
+zero-terminated, with warnings kept apart, by the new `Stdout` of `shell.Cmd`. Read by line, `clé.txt` was a file that does not exist, and
+`/undo task` said it had restored it. Write a file's name to the terminal through `displayPath` or `shownName`. Full `make check` GREEN (5,996
+tests). No push, published tags untouched. **Next, and urgent:** `/undo` puts the whole tree back, so what the person changed themselves
+after the turn is lost without a copy, and is listed as "restored". Seen in the real program; in every release since v1.2.2.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

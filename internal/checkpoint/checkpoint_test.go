@@ -114,8 +114,8 @@ func TestStorePersistsAcrossReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(s2.Changes()) != 1 {
-		t.Fatalf("reopened store has %d entries, want 1", len(s2.Changes()))
+	if len(s2.entries) != 1 {
+		t.Fatalf("reopened store has %d entries, want 1", len(s2.entries))
 	}
 	if _, err := s2.RewindLastTurn(context.Background()); err != nil {
 		t.Fatal(err)

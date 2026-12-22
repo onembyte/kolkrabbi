@@ -64,7 +64,8 @@ func TestShadowSnapshotsTheWholeTreeIncludingWhatBashChanged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenShadow: %v", err)
 	}
-	if _, err := shadow.Snapshot(context.Background(), 1); err != nil {
+	first, err := shadow.Snapshot(context.Background(), 1)
+	if err != nil {
 		t.Fatalf("first snapshot: %v", err)
 	}
 
@@ -77,9 +78,9 @@ func TestShadowSnapshotsTheWholeTreeIncludingWhatBashChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	changed, err := shadow.ChangedSinceSnapshot(context.Background())
+	changed, err := shadow.ChangedSince(context.Background(), first)
 	if err != nil {
-		t.Fatalf("ChangedSinceSnapshot: %v", err)
+		t.Fatalf("ChangedSince: %v", err)
 	}
 	joined := strings.Join(changed, " ")
 	for _, want := range []string{"kept.txt", "made-by-bash.txt"} {
