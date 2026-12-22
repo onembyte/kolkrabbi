@@ -18,7 +18,7 @@ func TestKeyWhyRendersTheChainWithTheFirstHit(t *testing.T) {
 	if err := keystore.NewFileStore(d.CredentialsFile()).Set(context.Background(), keystore.Ref{Provider: "openrouter"}, secret.New("sk-or-v1-"+strings.Repeat("s", 24))); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("OPENROUTER_API_KEY", "sk-or-v1-"+strings.Repeat("e", 24))
+	setEnv(t, "OPENROUTER_API_KEY", "sk-or-v1-"+strings.Repeat("e", 24))
 	a, out, _ := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "key", "--why"); code != ExitOK {
 		t.Fatalf("key --why exit = %d: %s", code, out.String())

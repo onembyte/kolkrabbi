@@ -468,6 +468,18 @@ published tags untouched. **Next: O10.6b** (`isolateHome`, `newTestApp`,
 `t.Setenv`), then **O10.6c** (`t.Parallel` for the tests that then qualify;
 those that set `PATH` stay serial), then O13 per the audit's order.
 
+**O10.6b, 2026-12-22 (same session): every cli test holds its own environment,
+green.** In cli tests set variables with `setEnv(t, ...)`, never `t.Setenv`
+(allowed only for `PATH` and the few names children inherit; a guard fails
+otherwise), and wrap a hand-built `&app{}` in `isolateApp(t, ...)`. `TestMain`
+fails the run if any app writes to the process's own profile.
+`isolateConnectorState` starts over on each call; `isolateHome` does not. Full
+`make check` GREEN (5,308 tests). No push, published tags untouched. **Next:
+O10.6c** — `t.Parallel` for the tests that now qualify; classify by the global
+theme (`tui.SetTheme`/`SetPalette`) as well as env and cwd, and watch the
+sandbox budget, which read 28.3 ms against its 30 ms hard line on a loaded
+machine. Then O13 per the audit's order.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

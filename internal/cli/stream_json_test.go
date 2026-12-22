@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
-	"github.com/onembyte/kolkrabbi/internal/paths"
 	"github.com/onembyte/kolkrabbi/protocol"
 )
 
@@ -17,28 +16,18 @@ func TestSingleShotStreamJSONOutputsNDJSONEnvelopes(t *testing.T) {
 	srv := enginetest.New(enginetest.Step{Text: "Streamed JSON response"})
 	defer srv.Close()
 
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	blockProviderAccess(t)
-	t.Setenv("OPENROUTER_API_KEY", "sk-or-v1-testkey123")
-	t.Setenv(paths.EnvConfigDir, filepath.Join(home, "config"))
-	t.Setenv(paths.EnvDataDir, filepath.Join(home, "data"))
-	t.Setenv(paths.EnvCacheDir, filepath.Join(home, "cache"))
-
-	d, err := paths.Resolve()
-	if err != nil {
-		t.Fatalf("paths.Resolve: %v", err)
-	}
+	setEnv(t, "OPENROUTER_API_KEY", "sk-or-v1-testkey123")
+	d := isolateHome(t)
 	if err := d.EnsureConfig(); err != nil {
 		t.Fatalf("EnsureConfig: %v", err)
 	}
 
 	var stdout, stderr bytes.Buffer
-	app := &app{
+	app := isolateApp(t, &app{
 		stdout: &stdout,
 		stderr: &stderr,
 		in:     nil,
-	}
+	})
 
 	args := []string{
 		"-p", "echo something",
@@ -58,7 +47,7 @@ func TestSingleShotStreamJSONOutputsNDJSONEnvelopes(t *testing.T) {
 	}
 
 	var decoded []protocol.Envelope
-	err = protocol.DecodeStream(strings.NewReader(output), protocol.StreamNDJSON, func(env protocol.Envelope) error {
+	err := protocol.DecodeStream(strings.NewReader(output), protocol.StreamNDJSON, func(env protocol.Envelope) error {
 		decoded = append(decoded, env)
 		return nil
 	})

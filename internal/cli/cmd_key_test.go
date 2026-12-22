@@ -128,7 +128,7 @@ func TestKeyCommandDenialsAndUnknownShapesHaveNoSideEffects(t *testing.T) {
 
 func TestKeyCommandRefusesArgvInCIAndAcceptsStdin(t *testing.T) {
 	d := isolateHome(t)
-	t.Setenv("CI", "1")
+	setEnv(t, "CI", "1")
 	a, _, errOut := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "key", cliKeyCanary); code != ExitUsage {
 		t.Fatalf("positional key in CI exit = %d, want %d", code, ExitUsage)
@@ -159,7 +159,7 @@ func TestKeyCommandRefusesArgvInCIAndAcceptsStdin(t *testing.T) {
 
 func TestKeyCommandCIGuidancePreservesAnExplicitProvider(t *testing.T) {
 	isolateHome(t)
-	t.Setenv("CI", "true")
+	setEnv(t, "CI", "true")
 	a, _, errOut := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "key", "mistral", "0123456789abcdef0123456789abcdef"); code != ExitUsage {
 		t.Fatalf("explicit positional key in CI exit = %d, want %d", code, ExitUsage)

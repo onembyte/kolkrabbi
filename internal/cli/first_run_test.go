@@ -65,7 +65,7 @@ func writeCorruptCredentialManifest(t *testing.T, path string) {
 
 func TestStoredCredentialBuildsComputedDefaultAgent(t *testing.T) {
 	d := storeFirstRunKey(t)
-	t.Setenv("OPENROUTER_BASE_URL", provider.DefaultBaseURL)
+	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	seedFirstRunCatalog(t, d)
 	a, out, errOut := newTestApp(t, "")
 
@@ -131,7 +131,7 @@ func TestModeAgentFlagRunsTheOrchestratedPipeline(t *testing.T) {
 	// Also through the environment, because isolateHome points that at a
 	// closed port so a stray provider call cannot reach the real API, and the
 	// environment beats the saved config by design.
-	t.Setenv("OPENROUTER_BASE_URL", srv.URL)
+	setEnv(t, "OPENROUTER_BASE_URL", srv.URL)
 
 	a, out, errOut := newTestApp(t, "")
 	args := []string{"--mode", "agent", "-p", "inspect and answer"}
@@ -162,11 +162,11 @@ func TestModeAgentFlagRunsTheOrchestratedPipeline(t *testing.T) {
 
 func TestEnvironmentCredentialWinsWithoutReadingCorruptManifest(t *testing.T) {
 	d := isolateHome(t)
-	t.Setenv("OPENROUTER_BASE_URL", provider.DefaultBaseURL)
+	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	seedFirstRunCatalog(t, d)
 	writeCorruptCredentialManifest(t, d.CredentialsFile())
 	const envKey = "sk-or-v1-fedcba9876543210fedcba9876543210"
-	t.Setenv("OPENROUTER_API_KEY", envKey)
+	setEnv(t, "OPENROUTER_API_KEY", envKey)
 	a, _, _ := newTestApp(t, "")
 
 	ag, err := a.newAgent(context.Background(), &options{})
@@ -180,7 +180,7 @@ func TestEnvironmentCredentialWinsWithoutReadingCorruptManifest(t *testing.T) {
 
 func TestCorruptManifestIsNotReportedAsMissingCredential(t *testing.T) {
 	d := isolateHome(t)
-	t.Setenv("OPENROUTER_BASE_URL", provider.DefaultBaseURL)
+	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	writeCorruptCredentialManifest(t, d.CredentialsFile())
 	a, _, errOut := newTestApp(t, "")
 
@@ -198,7 +198,7 @@ func TestCorruptManifestIsNotReportedAsMissingCredential(t *testing.T) {
 
 func TestCanceledCredentialReadStopsTheRun(t *testing.T) {
 	isolateHome(t)
-	t.Setenv("OPENROUTER_BASE_URL", provider.DefaultBaseURL)
+	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	a, _, errOut := newTestApp(t, "")
@@ -250,7 +250,7 @@ func TestStoredCredentialCompletesOfflineDefaultTurn(t *testing.T) {
 	// Also through the environment, because isolateHome points that at a
 	// closed port so a stray provider call cannot reach the real API, and the
 	// environment beats the saved config by design.
-	t.Setenv("OPENROUTER_BASE_URL", srv.URL)
+	setEnv(t, "OPENROUTER_BASE_URL", srv.URL)
 	a, out, errOut := newTestApp(t, "")
 	if code := a.main(context.Background(), []string{"-p", "hello"}); code != ExitOK {
 		t.Fatalf("exit = %d, stderr:\n%s", code, errOut)
@@ -329,7 +329,7 @@ func TestCustomEndpointSkipsCorruptOpenRouterCredentialManifest(t *testing.T) {
 	if err := config.Save(d.ConfigFile(), &config.Config{BaseURL: srv.URL}); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("OPENROUTER_BASE_URL", srv.URL)
+	setEnv(t, "OPENROUTER_BASE_URL", srv.URL)
 	a, out, errOut := newTestApp(t, "")
 	if code := a.main(context.Background(), []string{"-p", "hello"}); code != ExitOK {
 		t.Fatalf("exit = %d, stderr:\n%s", code, errOut)

@@ -705,7 +705,7 @@ push; coverage number in the build log.
 finding for the ledger, not a reason to serialise. Rollback per package by removing `t.Parallel()`.
 
 - [x] O10.1 sleeps · [ ] O10.2 parallel · [x] O10.3 race job · [x] O10.4 coverage · [x] O10.5 cmd tests
-- O10.6 cli isolation (owner's d2, 2026-10-29): [x] O10.6a env seam · [ ] O10.6b fixture · [ ] O10.6c parallel
+- O10.6 cli isolation (owner's d2, 2026-10-29): [x] O10.6a env seam · [x] O10.6b fixture · [ ] O10.6c parallel
 
 **2026-10-07 partial closeout.** Ubuntu CI now runs the full root-module race suite with coverage
 and uploads a 14-day report through a SHA-pinned action. Local race+coverage passed, total 83.6%.
@@ -891,6 +891,18 @@ still located the developer's real `~/.config/kolk`. A source guard now fails on
 read. Still the process's own, on purpose: `PATH` lookups, what the terminal declares to `term`,
 and what child commands inherit. No speed is claimed: the package is as serial as before (50 s).
 O10.6b moves the fixture off `t.Setenv`; O10.6c converts the tests that then qualify.
+
+**O10.6b done 2026-12-22: every cli test holds its own environment.** `testenv_test.go` keeps one
+environment per test, found by test name, so `isolateHome`, `setEnv`, `newTestApp` and
+`replFixture` agree on it and nothing is written to the process. 71 process-wide `Setenv` calls
+became 27, all for what child processes inherit or `internal/shell` looks up, and a source guard
+keeps it so. `TestMain` is the net: the test process points at a throwaway profile and the run
+fails if anything is written there. It found one test that had been opening the developer's real
+profile. O10.6c starts from 464 of 633 tests free of process env and working directory; its known
+hazard is the global theme (`tui.SetTheme`, `tui.SetPalette`). **Watch the sandbox budget there:**
+the in-suite minimum read 28.3 ms on a loaded machine (hard line 30) and 15.5-20.8 ms in three
+uncached runs, against 16.5-18.9 ms before this leaf and 6.2 ms alone. If more parallel tests push
+it over, that is the owner's question, not a number to raise.
 
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.

@@ -9671,3 +9671,39 @@ Commands: `go test -race -shuffle=on -count=2 ./internal/cli ./internal/paths ./
 (87.790 / 1.371 / 1.317 s), `GOOS=linux go vet`, `GOOS=windows go build ./...`, `make check` exit 0
 (5,302 tests; sandbox overhead min 17.3 ms, soft line 20). No speed is claimed: cli runs 50 s, as
 serial as before. No push, published tags untouched. Next: O10.6b, the fixture off `t.Setenv`.
+
+### O10.6b — each cli test holds its own environment (2026-12-22)
+
+Second leaf of the isolation redesign. GitHub had nothing new.
+
+**The net first.** Tests build bare `&app{}` values too, and once the fixture stops writing process
+env those would read the developer's. `TestMain` now points the process at a throwaway profile, a
+closed provider port and no keys, and fails the run if any file is left there. Measured against the
+old fixture it found one write, `data/.gitignore`, from
+`TestTUIReplOwnsAndRestoresOneInteractiveTerminal`: that test had been opening the real profile. (The
+first reading listed whole sessions; that was the old `isolateHome` returning early on the profile
+`TestMain` had set, not leaks.)
+
+**The fixture.** `testenv_test.go` keeps one environment per test, keyed by test name; a subtest
+shares its parent's until it sets something, then has a copy. `setEnv` replaces `t.Setenv` and
+reaches apps already built, which is what `t.Setenv` did. The base environment is a fresh profile
+and home, the process `PATH`, and the closed port: no provider key can arrive from the shell running
+the tests. `TestTestsSetOnlyWhatTheProcessMustCarry` went from 71 findings to none; 27 `t.Setenv`
+calls remain (`PATH` 23, the Landlock pair, the login child's pair).
+
+**What the first green hid.** Making `isolateConnectorState` an alias for `isolateHome` failed one
+test and silently weakened two others: `TestStartupBringsTheOllamaConnectorInLineWithTheServer`
+loops over cases and `TestPickerLabelsCloudRowsByTheConnector` builds three apps, each expecting an
+empty profile. The helper starts over on every call again, and `TestEachTestHoldsItsOwnEnvironment`
+pins it. `TestHelpNeedsNoDirectories` blanked every directory variable and then called a fixture that
+set them again, so it never tested its claim; it now asserts that nothing can be located first.
+
+**Sandbox budget.** `make check` read an in-suite minimum of 28.3 ms (soft 20, hard 30) with the
+machine at load 43. Three uncached pairs against a copy of `f479853`: 18.9 / 16.5 / 17.1 ms before,
+20.8 / 15.5 / 15.8 ms after; alone, 6.1-6.3 ms. Load, not this change, but the margin is thin.
+
+Gates: `go test -race -shuffle=on -count=2 ./internal/cli` 86.582 s; `GOOS=linux` and
+`GOOS=windows go vet ./internal/cli`; `make check` exit 0 (5,308 tests). Wall time in a worktree of
+`f479853` against this tree: 55.1 / 70.6 / 73.8 s before, 35.0 / 44.8 / 34.6 s after. No speedup is
+claimed from that: the old fixture has read both 50 s and 35 s in this checkout. No push, published
+tags untouched. Next: O10.6c, the parallel conversion.

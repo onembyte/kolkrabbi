@@ -61,7 +61,7 @@ func TestLocaliaReportsHardwareAndStorage(t *testing.T) {
 func TestLocaliaNamesTheStoreItPullsInto(t *testing.T) {
 	isolateConnectorState(t)
 	store := filepath.Join(t.TempDir(), "ollama-store")
-	t.Setenv("OLLAMA_MODELS", store)
+	setEnv(t, "OLLAMA_MODELS", store)
 	a, out, _ := newTestApp(t, "")
 	a.probeHardware = func(context.Context, string) local.Hardware { return fakeHardware() }
 

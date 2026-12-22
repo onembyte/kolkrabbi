@@ -40,7 +40,7 @@ func replFixture(t *testing.T, stdin string, steps ...enginetest.Step) (*app, *e
 	// creates real session state, shadow git repositories included, inside
 	// internal/cli in the source tree. That is how 228 files of test litter
 	// reached a commit on 2026-09-02.
-	a := &app{dirs: dirs, stdout: &out, stderr: &out, in: bufio.NewReader(strings.NewReader(stdin))}
+	a := isolateApp(t, &app{dirs: dirs, stdout: &out, stderr: &out, in: bufio.NewReader(strings.NewReader(stdin))})
 	ag := engine.New(engine.Options{
 		Client:     client,
 		Model:      "mock/model",

@@ -46,7 +46,6 @@ func (w *draftPickerFrames) Write(p []byte) (int, error) {
 }
 
 func TestTUICommandMenuInsertsDraftWithoutRunningIt(t *testing.T) {
-	isolateHome(t)
 	input, writer, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -54,9 +53,9 @@ func TestTUICommandMenuInsertsDraftWithoutRunningIt(t *testing.T) {
 	defer input.Close()
 	defer writer.Close()
 	output := &draftPickerFrames{opened: make(chan struct{}), inserted: make(chan struct{})}
-	a := &app{stdout: output, stderr: output, terminalInput: input, terminalOutput: os.Stdout,
+	a := isolateApp(t, &app{stdout: output, stderr: output, terminalInput: input, terminalOutput: os.Stdout,
 		enterRaw:     func(*os.File) (func() error, error) { return func() error { return nil }, nil },
-		terminalSize: func(*os.File) (int, int) { return 100, 24 }}
+		terminalSize: func(*os.File) (int, int) { return 100, 24 }})
 	ag := engine.New(engine.Options{Model: "mock/model", Mode: engine.ModeCode, Effort: "medium", Sess: session.New(t.TempDir(), "mock/model"), Out: output})
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
@@ -206,7 +205,6 @@ func (w *commandPickerFrames) Write(p []byte) (int, error) {
 }
 
 func TestTUIModeCommandUsesSearchablePicker(t *testing.T) {
-	isolateHome(t)
 	input, writer, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -214,9 +212,9 @@ func TestTUIModeCommandUsesSearchablePicker(t *testing.T) {
 	defer input.Close()
 	defer writer.Close()
 	output := &commandPickerFrames{opened: make(chan struct{}), applied: make(chan struct{})}
-	a := &app{stdout: output, stderr: output, terminalInput: input, terminalOutput: os.Stdout,
+	a := isolateApp(t, &app{stdout: output, stderr: output, terminalInput: input, terminalOutput: os.Stdout,
 		enterRaw:     func(*os.File) (func() error, error) { return func() error { return nil }, nil },
-		terminalSize: func(*os.File) (int, int) { return 100, 24 }}
+		terminalSize: func(*os.File) (int, int) { return 100, 24 }})
 	ag := engine.New(engine.Options{Model: "mock/model", Mode: engine.ModeCode, Effort: "medium", Sess: session.New(t.TempDir(), "mock/model"), Out: output})
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()

@@ -95,7 +95,6 @@ func (w *effortFrameWriter) Write(p []byte) (int, error) {
 func TestTUIBareEffortUsesThePickerRatherThanTheLegacyDump(t *testing.T) {
 	for _, cancelPick := range []bool{false, true} {
 		t.Run(fmt.Sprintf("cancel=%v", cancelPick), func(t *testing.T) {
-			isolateHome(t)
 			input, writer, err := os.Pipe()
 			if err != nil {
 				t.Fatal(err)
@@ -103,10 +102,9 @@ func TestTUIBareEffortUsesThePickerRatherThanTheLegacyDump(t *testing.T) {
 			defer input.Close()
 			defer writer.Close()
 			output := &effortFrameWriter{opened: make(chan struct{}), returned: make(chan struct{})}
-			a := &app{stdout: output, stderr: output, terminalInput: input, terminalOutput: os.Stdout,
+			a := isolateApp(t, &app{stdout: output, stderr: output, terminalInput: input, terminalOutput: os.Stdout,
 				enterRaw:     func(*os.File) (func() error, error) { return func() error { return nil }, nil },
-				terminalSize: func(*os.File) (int, int) { return 100, 24 },
-			}
+				terminalSize: func(*os.File) (int, int) { return 100, 24 }})
 			ag := engine.New(engine.Options{Model: "mock/model", Mode: engine.ModeCode, Effort: "medium",
 				Sess: session.New(t.TempDir(), "mock/model"), Out: output})
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

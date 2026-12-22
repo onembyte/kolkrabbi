@@ -35,11 +35,7 @@ func TestSlashPlansListsAndFiltersProviderPlans(t *testing.T) {
 }
 
 func TestPlansShowsEnabledConnectorStatus(t *testing.T) {
-	base := t.TempDir()
-	t.Setenv(paths.EnvDataDir, filepath.Join(base, "data"))
-	t.Setenv(paths.EnvConfigDir, filepath.Join(base, "config"))
-	t.Setenv(paths.EnvCacheDir, filepath.Join(base, "cache"))
-	dirs := paths.Dirs{Data: filepath.Join(base, "data")}
+	dirs := isolateHome(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)
 	}
@@ -59,10 +55,6 @@ func TestPlansShowsEnabledConnectorStatus(t *testing.T) {
 }
 
 func TestPlansLoginUsesHandoverAndPersistsMetadata(t *testing.T) {
-	base := t.TempDir()
-	t.Setenv(paths.EnvDataDir, filepath.Join(base, "data"))
-	t.Setenv(paths.EnvConfigDir, filepath.Join(base, "config"))
-	t.Setenv(paths.EnvCacheDir, filepath.Join(base, "cache"))
 	a, out, errOut := newTestApp(t, "")
 	var gotExecutable string
 	var gotArgs []string
@@ -93,7 +85,7 @@ func TestPlansLoginUsesHandoverAndPersistsMetadata(t *testing.T) {
 	if strings.Join(gotArgs, " ") != "auth login" {
 		t.Fatalf("handover args = %v, want the login subcommand", gotArgs)
 	}
-	dirs, err := paths.Resolve()
+	dirs, err := a.locate()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -243,17 +235,16 @@ func TestSlashPlanLoginEndsTheSessionSoTheHandoverCanHappen(t *testing.T) {
 // isolateConnectorState keeps every plan test off the developer's real
 // connector manifest. Without it a login test writes a fake enabled connector
 // into the machine running the suite.
+//
+// Each call starts over with an empty profile, unlike isolateHome: a test that
+// walks several cases, or compares a used profile with a new one, asks again.
 func isolateConnectorState(t *testing.T) paths.Dirs {
 	t.Helper()
 	base := t.TempDir()
-	t.Setenv(paths.EnvDataDir, filepath.Join(base, "data"))
-	t.Setenv(paths.EnvConfigDir, filepath.Join(base, "config"))
-	t.Setenv(paths.EnvCacheDir, filepath.Join(base, "cache"))
-	dirs, err := paths.Resolve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return dirs
+	setEnv(t, paths.EnvDataDir, filepath.Join(base, "data"))
+	setEnv(t, paths.EnvConfigDir, filepath.Join(base, "config"))
+	setEnv(t, paths.EnvCacheDir, filepath.Join(base, "cache"))
+	return isolateHome(t)
 }
 
 // A provider CLI that exits 0 has not proved anything: the user may have quit
@@ -311,7 +302,7 @@ func TestPlansMarksAnUnverifiedConnectorAsSuch(t *testing.T) {
 // documented path to Gemini is an API key on the OpenAI-compatible endpoint.
 func TestPlansShowsWhetherAKeyedVendorHasItsKey(t *testing.T) {
 	d := isolateHome(t)
-	t.Setenv("XAI_API_KEY", "")
+	setEnv(t, "XAI_API_KEY", "")
 	a, out, _ := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "plans"); code != ExitOK {
 		t.Fatalf("plans exit = %d", code)
@@ -326,7 +317,7 @@ func TestPlansShowsWhetherAKeyedVendorHasItsKey(t *testing.T) {
 		t.Fatalf("google keyed row = %q, want an API-key row saying 'no key'", gemini)
 	}
 
-	t.Setenv("XAI_API_KEY", "xai-"+strings.Repeat("0", 24))
+	setEnv(t, "XAI_API_KEY", "xai-"+strings.Repeat("0", 24))
 	a, out, _ = newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "plans", "xai"); code != ExitOK {
 		t.Fatalf("plans exit = %d", code)

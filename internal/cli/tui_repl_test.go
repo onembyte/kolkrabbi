@@ -29,7 +29,7 @@ func TestTUIReplOwnsAndRestoresOneInteractiveTerminal(t *testing.T) {
 
 	var output bytes.Buffer
 	restored := 0
-	a := &app{
+	a := isolateApp(t, &app{
 		stdout: &output, stderr: &output,
 		terminalInput: input, terminalOutput: os.Stdout,
 		enterRaw: func(got *os.File) (func() error, error) {
@@ -39,7 +39,7 @@ func TestTUIReplOwnsAndRestoresOneInteractiveTerminal(t *testing.T) {
 			return func() error { restored++; return nil }, nil
 		},
 		terminalSize: func(*os.File) (int, int) { return 72, 14 },
-	}
+	})
 	ag := engine.New(engine.Options{
 		Model: "mock/model", Mode: engine.ModeCode, Effort: "standard",
 		Sess: session.New(t.TempDir(), "mock/model"), Out: &output,

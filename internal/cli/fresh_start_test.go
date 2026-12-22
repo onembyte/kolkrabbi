@@ -77,13 +77,13 @@ func (s *ptyScreen) typeLine(line string) error {
 }
 
 // openRouterEndpointShape aims the fixture at the real endpoint shape, where a
-// key is required — the run the fresh-start contract is about. blockProviderAccess
-// keeps an endpoint a test already aimed, so this survives newTestApp's isolate.
+// key is required — the run the fresh-start contract is about. setEnv
+// outlives newTestApp, which keeps the environment a test already has.
 // No turn is ever sent in these tests, and the fixture's cloud listers are nil,
 // so nothing reaches the network.
 func openRouterEndpointShape(t *testing.T) {
 	t.Helper()
-	t.Setenv("OPENROUTER_BASE_URL", provider.DefaultBaseURL)
+	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 }
 
 // freshSessionApp points a production-shaped app at a real pseudo-terminal
@@ -373,7 +373,7 @@ func TestKeyedVendorEndpointHasItsOwnBannerAndRefusal(t *testing.T) {
 	}
 
 	// The environment override reaches the vendor client without a store.
-	t.Setenv("GEMINI_API_KEY", "AIzaEscCancelsTheVendorBanner0123456")
+	setEnv(t, "GEMINI_API_KEY", "AIzaEscCancelsTheVendorBanner0123456")
 	client, err := providerClientForEndpoint(context.Background(), googleBase, dirs.CredentialsFile(), a.env)
 	if err != nil || client == nil {
 		t.Fatalf("the vendor environment override did not open a client: %v", err)

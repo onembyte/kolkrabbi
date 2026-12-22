@@ -19,7 +19,7 @@ import (
 
 func TestLocalStartupAndResumeNeedNoRemoteCredential(t *testing.T) {
 	a, _, _ := newTestApp(t, "")
-	t.Setenv("OPENROUTER_BASE_URL", provider.DefaultBaseURL)
+	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	var installs atomic.Int32
 	a.installLocalRuntime = func(context.Context, string, func(local.RuntimeProgress)) (local.Host, error) {
 		installs.Add(1)
@@ -82,7 +82,7 @@ func TestLocalStartupAndResumeNeedNoRemoteCredential(t *testing.T) {
 
 func TestLocalStartupKeepsExplicitEndpointForRemoteSwitch(t *testing.T) {
 	a, _, _ := newTestApp(t, "")
-	t.Setenv("OPENROUTER_BASE_URL", provider.DefaultBaseURL)
+	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	endpoint := "http://127.0.0.1:45671/v1"
 	ag, err := a.newAgent(context.Background(), &options{model: "ollama/custom:tiny", baseURL: endpoint})
 	if err != nil {
@@ -104,7 +104,7 @@ func TestRemoteCatalogOutageKeepsLocalModelsVisible(t *testing.T) {
 	}))
 	defer server.Close()
 	a, out, _ := newTestApp(t, "")
-	t.Setenv("OPENROUTER_BASE_URL", server.URL)
+	setEnv(t, "OPENROUTER_BASE_URL", server.URL)
 	a.pulledNames = func() map[string]bool { return map[string]bool{"custom:tiny": true} }
 	ag, err := a.newAgent(context.Background(), &options{model: "ollama/custom:tiny", baseURL: server.URL})
 	if err != nil {
@@ -142,7 +142,7 @@ func TestNativeSetupSelectionAndPullShareSessionOwnership(t *testing.T) {
 	}))
 	defer server.Close()
 	a, out, _ := newTestApp(t, "")
-	t.Setenv("OPENROUTER_BASE_URL", provider.DefaultBaseURL)
+	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	a.probeHardware = func(context.Context, string) local.Hardware { return fakeHardware() }
 	var installs, starts atomic.Int32
 	a.installLocalRuntime = func(_ context.Context, dir string, progress func(local.RuntimeProgress)) (local.Host, error) {

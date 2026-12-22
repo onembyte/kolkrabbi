@@ -52,7 +52,7 @@ func TestServeRefusesABearerTokenOnTheCommandLine(t *testing.T) {
 
 // The environment form keeps working: that is the way out the refusal names.
 func TestServeStillTakesTheTokenFromTheEnvironment(t *testing.T) {
-	t.Setenv("KOLK_AUTH_TOKEN", "from-the-environment")
+	setEnv(t, "KOLK_AUTH_TOKEN", "from-the-environment")
 	a, _, _ := newTestApp(t, "")
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()

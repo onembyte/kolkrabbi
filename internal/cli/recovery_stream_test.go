@@ -21,7 +21,7 @@ import (
 
 func TestStreamJSONIsPureFromResumeStartup(t *testing.T) {
 	a, out, errOut := newTestApp(t, "")
-	t.Setenv("OPENROUTER_API_KEY", "sk-or-v1-testkey123")
+	setEnv(t, "OPENROUTER_API_KEY", "sk-or-v1-testkey123")
 	srv := enginetest.New(enginetest.Step{Text: "answer"})
 	defer srv.Close()
 	err := a.runDefault(context.Background(), []string{"-p", "hello", "--resume", "--output-format", "stream-json", "--base-url", srv.URL, "--model", "mock/model", "--permission", "full-auto"})
@@ -138,7 +138,7 @@ func TestStreamTurnRefusesUnavailableJournal(t *testing.T) {
 }
 func TestStreamJSONAgentLaneUsesStderr(t *testing.T) {
 	a, out, errOut := newTestApp(t, "")
-	t.Setenv("OPENROUTER_API_KEY", "sk-or-v1-testkey123")
+	setEnv(t, "OPENROUTER_API_KEY", "sk-or-v1-testkey123")
 	dirs, err := a.resolve()
 	if err != nil {
 		t.Fatal(err)

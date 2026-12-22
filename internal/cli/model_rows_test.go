@@ -240,7 +240,7 @@ func TestModelsRefreshDiscoversBeforeItRenders(t *testing.T) {
 		_, _ = io.WriteString(w, `{"data":[{"id":"vendorless/model","context_length":1000}]}`)
 	}))
 	defer gateway.Close()
-	t.Setenv("OPENROUTER_BASE_URL", gateway.URL)
+	setEnv(t, "OPENROUTER_BASE_URL", gateway.URL)
 
 	a, out, _ := newTestApp(t, "")
 	a.dirs = dirs

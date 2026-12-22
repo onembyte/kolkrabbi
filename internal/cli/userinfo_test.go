@@ -18,7 +18,7 @@ func TestABaseURLCarryingCredentialsIsRefusedBeforeAnyClientExists(t *testing.T)
 		"https://user:password@host.invalid/v1",
 		"https://user:password@openrouter.ai/api/v1",
 	} {
-		client, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile(), os.Getenv)
+		client, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile(), getenvOf(t))
 		if err == nil {
 			t.Fatalf("%s was accepted; client BaseURL=%q", endpoint, client.BaseURL)
 		}
@@ -51,7 +51,7 @@ func TestConfigSetBaseURLRefusesACredentialedURL(t *testing.T) {
 // credential in it, the report must refuse rather than print the URL.
 func TestDoctorRefusesACredentialedBaseURLInsteadOfPrintingIt(t *testing.T) {
 	isolateHome(t)
-	t.Setenv("OPENROUTER_BASE_URL", "https://sk-token-here@host.invalid/v1")
+	setEnv(t, "OPENROUTER_BASE_URL", "https://sk-token-here@host.invalid/v1")
 	a, out, _ := newTestApp(t, "")
 	a.doctorNetwork(context.Background())
 	if strings.Contains(out.String(), "sk-token-here") {

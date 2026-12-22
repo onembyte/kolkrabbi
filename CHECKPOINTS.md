@@ -638,6 +638,24 @@ the shared full gate is GREEN.
   Next: O10.6b, the fixture off `t.Setenv`; then O10.6c, the
   parallel conversion; then O13.
 
+- O10.6b (2026-12-22): the cli fixture holds each test's environment
+  as a value. RED first: the new source guard listed 71 process-wide
+  `Setenv` calls, and the new `TestMain` net showed
+  TestTUIReplOwnsAndRestoresOneInteractiveTerminal opening the
+  developer's real profile (it created `data/.gitignore` and read
+  their settings). Both green now. One regression was caught on the
+  way: `isolateConnectorState` had always handed out a new profile
+  per call, and sharing one let a case loop and a three-app test
+  pass while testing less; the contract is restored and pinned.
+  `TestHelpNeedsNoDirectories` had been vacuous, since the fixture
+  put directories back after the test removed them; it now proves
+  its premise. Gates: -race -shuffle=on -count=2 cli 86.582 s, linux
+  and windows vet, full make check exit 0 (5,308 tests; sandbox
+  overhead min 28.3 ms, over the 20 ms soft line under machine load,
+  15.5-20.8 ms uncached against 16.5-18.9 ms before). No push,
+  published tags untouched; verification was the author's own run.
+  Next: O10.6c, then O13.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

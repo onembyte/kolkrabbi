@@ -28,7 +28,7 @@ func TestDoctorNeverPrintsKeyMaterial(t *testing.T) {
 	const key = "sk-or-v1-0123456789abcdef0123456789abcdef0123"
 	a, stdout, _ := newTestApp(t, "")
 	// After newTestApp, which clears it as part of isolating the environment.
-	t.Setenv("OPENROUTER_API_KEY", key)
+	setEnv(t, "OPENROUTER_API_KEY", key)
 	if err := a.runDoctor(context.Background(), nil); err != nil {
 		t.Fatalf("runDoctor: %v", err)
 	}
@@ -66,7 +66,7 @@ func TestDoctorSaysWhenNoKeyIsConfigured(t *testing.T) {
 // not error out of the command.
 func TestDoctorFinishesWithNoNetwork(t *testing.T) {
 	a, stdout, _ := newTestApp(t, "")
-	t.Setenv("OPENROUTER_BASE_URL", unroutableBaseURL)
+	setEnv(t, "OPENROUTER_BASE_URL", unroutableBaseURL)
 
 	if err := a.runDoctor(context.Background(), nil); err != nil {
 		t.Fatalf("doctor failed the command because the network was down: %v", err)

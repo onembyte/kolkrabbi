@@ -13,7 +13,6 @@ import (
 
 	"github.com/onembyte/kolkrabbi/internal/keystore"
 	"github.com/onembyte/kolkrabbi/internal/local"
-	"github.com/onembyte/kolkrabbi/internal/paths"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/selfupdate"
 )
@@ -30,9 +29,8 @@ import (
 // can forget is isolation that will be forgotten.
 func newTestApp(t *testing.T, stdin string) (*app, *bytes.Buffer, *bytes.Buffer) {
 	t.Helper()
-	isolateHome(t)
 	var out, errOut bytes.Buffer
-	a := newApp()
+	a := isolateApp(t, newApp())
 	a.chooseDefault = func([]provider.ModelInfo) defaultModelChoice {
 		return defaultModelChoice{Model: defaultModel, Free: true}
 	}
@@ -90,74 +88,11 @@ func TestTestAppNeverAsksOllamaCom(t *testing.T) {
 	}
 }
 
-// blockProviderAccess points any provider call that has not been aimed
-// somewhere else at a closed port.
-//
-// Only when nothing has aimed it yet: a test already pointing kolk at its own
-// mock keeps that, and one that has not gets connection-refused in microseconds
-// instead of a real request to openrouter.ai. Blank is not neutral — blank
-// means "use the real API", which is how `make check` came back rate-limited
-// against the owner's account on 2026-08-27.
-func blockProviderAccess(t *testing.T) {
-	t.Helper()
-	if os.Getenv("OPENROUTER_BASE_URL") == "" {
-		t.Setenv("OPENROUTER_BASE_URL", unroutableBaseURL)
-	}
-}
-
 // unroutableBaseURL is a loopback port nothing listens on. Any provider call a
 // test makes without pointing at its own mock lands here and fails at once.
+// Blank is not neutral — blank means "use the real API", which is how `make
+// check` came back rate-limited against the owner's account on 2026-08-27.
 const unroutableBaseURL = "http://127.0.0.1:1"
-
-// isolateHome points kolk at a temp directory so tests never read or write the
-// developer's real state, and clears the env key so a key in the shell running
-// the tests cannot change the outcome.
-//
-// It sets the KOLK_*_DIR overrides rather than $HOME: those are the one thing
-// that means the same on every platform, so the tests do not quietly depend on
-// the unix layout.
-//
-// The overrides are process env, and process env has no per-goroutine form:
-// t.Setenv panics under t.Parallel, and two tests swapping the same variables
-// would read each other's isolation. Every test routed through here — and so
-// every newTestApp, replFixture and storeFirstRunKey test — is serial by
-// construction; cli's parallel pool is only the tests that never touch this
-// helper (105 of 628 tests, 0.37 s of the 38 s package, measured 2026-10-28).
-// Making the rest parallel means isolation that does not travel through
-// process env.
-func isolateHome(t *testing.T) paths.Dirs {
-	t.Helper()
-	// Idempotent: a second call returns the isolation the first one set up,
-	// rather than pointing the process at a fresh temp directory the caller
-	// has never heard of. newTestApp isolates unconditionally, so any test
-	// that also isolates explicitly calls this twice.
-	// The guard is applied first and separately from the directories, because
-	// the two can already be half-done: several tests point kolk at their own
-	// directories without going through this helper, and they used to skip the
-	// guard entirely on the early return below.
-	blockProviderAccess(t)
-
-	if existing := os.Getenv(paths.EnvConfigDir); existing != "" {
-		return paths.Dirs{
-			Config: existing,
-			Data:   os.Getenv(paths.EnvDataDir),
-			Cache:  os.Getenv(paths.EnvCacheDir),
-		}
-	}
-	base := t.TempDir()
-	d := paths.Dirs{
-		Config: filepath.Join(base, "config"),
-		Data:   filepath.Join(base, "data"),
-		Cache:  filepath.Join(base, "cache"),
-	}
-	t.Setenv(paths.EnvConfigDir, d.Config)
-	t.Setenv(paths.EnvDataDir, d.Data)
-	t.Setenv(paths.EnvCacheDir, d.Cache)
-	t.Setenv("OPENROUTER_API_KEY", "")
-	blockProviderAccess(t)
-	t.Setenv("CI", "")
-	return d
-}
 
 func TestHelpDocumentsEveryCommandAndFlag(t *testing.T) {
 	a, out, _ := newTestApp(t, "")
@@ -363,7 +298,7 @@ func TestUnknownWordIsAPromptNotACommand(t *testing.T) {
 // and the run must stay read-only.
 func TestFirstRunWithoutAKeyIsExactAndReadOnly(t *testing.T) {
 	d := isolateHome(t)
-	t.Setenv("OPENROUTER_BASE_URL", provider.DefaultBaseURL)
+	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	a, out, errOut := newTestApp(t, "")
 
 	code := a.main(context.Background(), []string{"-p", "hello"})
@@ -619,20 +554,15 @@ func TestStateAndConfigAreSeparateOnDisk(t *testing.T) {
 // Commands that need nothing from disk must work on a machine where the home
 // directory cannot be resolved at all.
 func TestHelpNeedsNoDirectories(t *testing.T) {
-	t.Setenv("HOME", "")
-	t.Setenv("USERPROFILE", "")
-	t.Setenv("XDG_CONFIG_HOME", "")
-	t.Setenv("XDG_DATA_HOME", "")
-	t.Setenv("XDG_CACHE_HOME", "")
-	t.Setenv(paths.EnvConfigDir, "")
-	t.Setenv(paths.EnvDataDir, "")
-	t.Setenv(paths.EnvCacheDir, "")
-
 	// version stopped being a verb on 2026-09-02; the build it printed is in
 	// `kolk help` now, which is the one command that must work before any
 	// directory does.
 	for _, verb := range []string{"help"} {
 		a, out, _ := newTestApp(t, "")
+		a.environ = []string{}
+		if d, err := a.locate(); err == nil {
+			t.Fatalf("an empty environment still located %+v; this proves nothing about %s", d, verb)
+		}
 		if code := a.main(context.Background(), []string{verb}); code != ExitOK {
 			t.Errorf("kolk %s exit = %d with no resolvable home directory", verb, code)
 		}
@@ -705,16 +635,16 @@ func TestConfigSetGetUnsetDottedEffortModel(t *testing.T) {
 // the property rather than the line: after isolation, nothing points at a real
 // provider, and a call would fail rather than succeed.
 func TestIsolationLeavesNoRouteToARealProvider(t *testing.T) {
-	isolateHome(t)
+	a, _, _ := newTestApp(t, "")
 
-	base := os.Getenv("OPENROUTER_BASE_URL")
+	base := a.env("OPENROUTER_BASE_URL")
 	if base == "" {
 		t.Fatal("base URL is blank after isolation, which means the real API")
 	}
 	if !strings.Contains(base, "127.0.0.1") && !strings.Contains(base, "localhost") {
 		t.Fatalf("base URL = %q after isolation; tests must not be able to reach a real host", base)
 	}
-	if key := os.Getenv("OPENROUTER_API_KEY"); key != "" {
+	if key := a.env("OPENROUTER_API_KEY"); key != "" {
 		t.Fatalf("a key survived isolation: tests would run with the developer's credentials")
 	}
 }
@@ -722,11 +652,11 @@ func TestIsolationLeavesNoRouteToARealProvider(t *testing.T) {
 // TestIsolationDoesNotOverrideATestsOwnMock keeps the guard from being a
 // nuisance, which is how guards get deleted.
 func TestIsolationDoesNotOverrideATestsOwnMock(t *testing.T) {
-	t.Setenv("OPENROUTER_BASE_URL", "http://127.0.0.1:65535/mine")
+	setEnv(t, "OPENROUTER_BASE_URL", "http://127.0.0.1:65535/mine")
 
-	isolateHome(t)
+	a, _, _ := newTestApp(t, "")
 
-	if got := os.Getenv("OPENROUTER_BASE_URL"); got != "http://127.0.0.1:65535/mine" {
+	if got := a.env("OPENROUTER_BASE_URL"); got != "http://127.0.0.1:65535/mine" {
 		t.Fatalf("isolation clobbered the test's own mock: %q", got)
 	}
 }
