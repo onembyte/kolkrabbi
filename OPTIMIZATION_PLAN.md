@@ -1045,7 +1045,7 @@ Order by leverage:
 One function per leaf; each leaf is a pure refactor with `make check` green and no test edited
 except to add one. Measure with the O0.8 arithmetic before and after.
 
-- [x] O13.1 newAgent · [x] O13.2 validateEventData · [ ] O13.3 slash · [ ] O13.4 runConfig
+- [x] O13.1 newAgent · [x] O13.2 validateEventData · [x] O13.3 slash · [ ] O13.4 runConfig
 
 **O13.1 done 2026-12-22: `newAgent` is 46 lines of sequence, from 372.** Its stages are in
 `cli/startup.go`: `loadStartupConfig`, `resolveEndpointAndKey`, `openSession`, `pickModel`,
@@ -1061,6 +1061,14 @@ O0.8 way, the other three are now `runConfig` 541, `validateEventData` 463, `sla
 map literal, not filled in `init`, and a validator is also given the event, so it cannot refuse in
 another event's name. The longest validator is `validateLog`, 34 lines. `event_catalog_test.go`
 now holds that every known event has one. Left: `runConfig` 541, `slash` 461.
+
+**O13.3 done 2026-12-22: `slash` is 9 lines over the command table, from 461.** The TUI's second
+table was already gone: it builds its list from `slashCommandTable`. What was left was the switch, so
+each row now carries the function that runs it. The commands are in `cli/slash_commands.go`, the
+longest 44 lines (`slashMode`). The table is filled in `init`, because `/help` and every usage line
+print it. `slashAliases` holds the one unlisted spelling, `/permission`. One line of
+`scripts/test-v01-surface.sh` matched the `update` row's source text to its closing brace, so it was
+updated to the whole new row. Left: `runConfig` 541.
 
 ### O14 — Package boundaries inside `engine` and `cli`  ·  P3
 

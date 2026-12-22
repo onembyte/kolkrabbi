@@ -9794,3 +9794,40 @@ Gates: shuffled `-race -count=2` of protocol and bus; `GOOS=linux` and `GOOS=win
 check` exit 0 (5,315 tests). Sandbox overhead read 28.9 ms with the load average between 50 and 65;
 alone at that load it reads 18.0 to 20.1 ms, against about 6 ms alone on a quieter machine earlier
 today, and nothing here touches the sandbox. No push, published tags untouched. Next: O13.3 `slash`.
+
+### O13.3 — one row per slash command (2026-12-22)
+
+GitHub had nothing new. The plan asked for one command table shared with the TUI, whose
+`commands.go` was said to hold a second. That one has since gone: the composer, the palette, `/help`
+and `kolk help` all read `slashCommandTable`. The duplicate left was `slash` itself, a 461-line
+switch that had to be kept in step with the table by a test.
+
+Tests came first and passed on the old switch. `/changes`, `/undo` and `/rewind` had no test of what
+they answer or restore when typed, and nothing held that a pending sign-in ends the session.
+`slash_answers_test.go` holds 29 answers exactly, each on its stream; the three file commands against
+real files; and which commands end the session once a sign-in or a restart is armed, and which do
+not. `TestEverySlashCommandCarriesWhatRunsIt` was red until the rows carried a function.
+
+Then each case became a function in `slash_commands.go`, its code unchanged but for `break` becoming
+`return`, and each row gained the function. Three adapters cover the repeated shapes: `stays` (never
+ends the session), `reports` (takes words, prints its error after a label), `thenSignIn` (ends it
+when a login is waiting). `/model` was split in two, so putting the effort back after a failed switch
+has a function of its own. The table is filled in `init`: `/help` and the usage lines print the
+table, so a plain initializer would refer to itself.
+
+Proof of no change: a temporary copy of the old switch and the new code each ran 134 scenes on fresh
+sessions, 122 single lines and 12 sequences, comparing stdout, stderr, the exit answer and the
+session's state. No difference. Probes, each caught: a row with nothing to run, a sign-in that stops
+ending the session, `/undo` and `/rewind` swapped, a wrong error label.
+
+The first full `make check` failed: `scripts/test-v01-surface.sh` looks for the `update` row's source
+text up to its closing brace, which no row with a handler can match. That line now asks for the whole
+new row, handler included. Checked that it still fails with the row removed, and with the row pointed
+at another command.
+
+Noticed and left alone: `/undo tasks` is read as `/undo task s`, because the word is matched as a
+prefix.
+
+Gates: two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make
+check` exit 0 (5,351 tests; sandbox overhead min 22.5 ms at a load of 55, 9.1 ms in the run before it
+at a load of 16). No push, published tags untouched. Next: O13.4 `runConfig`.

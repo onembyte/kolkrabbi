@@ -702,6 +702,23 @@ the shared full gate is GREEN.
   6 ms on a quieter machine earlier today). No push, published tags
   untouched; verification was the author's own run. Next: O13.3
   `slash`.
+- O13.3 (2026-12-22): each row of `slashCommandTable` carries what runs
+  it, no behaviour change: `slash` 461 lines to 9, commands in
+  `internal/cli/slash_commands.go`. Tests first, passed on the old
+  switch: 29 exact answers with their stream, `/changes`, `/undo` and
+  `/rewind` on real files (none of the three had a test of its
+  answer), and that only the command that armed a sign-in or a restart
+  ends the session. RED first: every row has something to run. A
+  temporary copy of the old switch gave the same output, exit and
+  session state in 134 scenes; it is not in the tree. Four probes
+  each fail. `make check` failed once: `test-v01-surface.sh` matched
+  the `update` row's text up to its closing brace. That one line now
+  asks for the whole new row, handler included, and still fails when
+  the row is removed or pointed elsewhere. Gates: two shuffled -race
+  runs of cli with no race, linux and windows vet, full make check
+  exit 0 (5,351 tests; sandbox overhead min 22.5 ms at load 55). No
+  push, published tags untouched; verification was the author's own
+  run. Next: O13.4 `runConfig`.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

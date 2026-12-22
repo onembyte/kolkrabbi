@@ -40,7 +40,7 @@ contains "$CLI/slash.go" '{"permissions", "[ask|auto-approve|full-auto]"' "in-se
 contains "$CLI/slash.go" '"full-auto", "", "stop asking' "in-session help does not list the full-auto tier"
 # The owner restored outside-session update on 2026-10-27. Other retired
 # verbs remain session-only.
-contains "$CLI/slash.go" '{"update", "", "install the latest verified release", nil}' "in-session update command is missing"
+contains "$CLI/slash.go" '{"update", "", "install the latest verified release", nil, (*app).slashUpdate}' "in-session update command is missing"
 contains "$CLI/cli.go" '{"sessions", ' "outside-session sessions command is missing"
 contains "$CLI/cli.go" '{"serve", ' "outside-session serve command is missing"
 contains "$CLI/cli.go" '{"uninstall", ' "outside-session uninstall command is missing"

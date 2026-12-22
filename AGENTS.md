@@ -506,6 +506,15 @@ texts unchanged. Full `make check` GREEN (5,315 tests). The sandbox budget read
 alone. No push, published tags untouched. **Next: O13.3** `slash` (461 lines),
 then O13.4 `runConfig`, O14, O18, O16.
 
+**O13.3, 2026-12-22 (same session): a slash command is one row.** To add one,
+add its row to `slashCommandTable` in `internal/cli/slash.go` with the function
+that runs it; the functions are in `slash_commands.go`, and `stays`, `reports`
+and `thenSignIn` cover the common shapes. There is no switch to keep in step.
+Pure refactor, answers unchanged and now pinned in `slash_answers_test.go`. One
+line of `scripts/test-v01-surface.sh` follows the new row text. Full `make
+check` GREEN (5,351 tests). No push, published tags untouched. **Next: O13.4**
+`runConfig` (541 lines), then O14, O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:
