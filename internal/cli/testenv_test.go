@@ -180,3 +180,15 @@ func TestEachTestHoldsItsOwnEnvironment(t *testing.T) {
 		t.Errorf("setEnv wrote %q to the process", got)
 	}
 }
+
+// pastTheSnapshotNotice is what was said without the one line that depends on
+// where the tests run. The tests' project is the folder kolk's source is in, and
+// when that is not a git checkout, such as an unpacked archive, a session opens by
+// saying that its snapshots cover less.
+func pastTheSnapshotNotice(said string) string {
+	notice, rest, _ := strings.Cut(said, "\n")
+	if strings.HasPrefix(notice, "Snapshots cover kolk's own edits only: ") {
+		return rest
+	}
+	return said
+}

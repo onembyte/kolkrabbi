@@ -10476,3 +10476,18 @@ Eleven deliberate breaks, all caught. The refusal's own steps were followed on t
 Gates: two shuffled `-race` runs of cli and two of provider, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0
 (5,812 tests; sandbox overhead min 6.8 ms). No push, published tags untouched. Next: a test that fails when the source is not a
 git checkout.
+
+### The tests pass outside a git checkout (2026-12-22)
+
+GitHub had nothing new. One test was on record as failing when the source is not a git checkout. The whole suite on an archive made
+with `git archive` had two: `TestNewAgentDiscoversOnlyWhenNoUserOrSessionModelExists` and `TestSessionKeepsAnEffortThePlanOffers`.
+Both start a session and want nothing on stderr. The project of a test session is the folder the source is in, and where that is
+no repository kolk says "Snapshots cover kolk's own edits only", as it should.
+
+`pastTheSnapshotNotice` in `testenv_test.go` sets that one line aside, and both tests want silence about everything else: with
+another line printed at the start they fail, in a checkout and out of one. No production code changed. All 45 packages with
+tests pass in the archive. Nothing in `make check` runs them there, so a new test of this kind can come back.
+
+Gates: two shuffled `-race` runs of cli with different seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check`
+exit 0 (5,812 tests; sandbox overhead min 8.2 ms). No push, published tags untouched. Next: `TestPartialOutputGrowsInLinearTime`,
+which has a 500 ms limit on the clock and can fail on a busy machine.

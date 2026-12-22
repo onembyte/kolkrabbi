@@ -432,8 +432,8 @@ func TestSessionKeepsAnEffortThePlanOffers(t *testing.T) {
 	if claude := wrapped.inner.(*agentcli.ClaudeBackend); claude.Effort != "max" {
 		t.Fatalf("provider effort = %q, want max on a plan that offers it", claude.Effort)
 	}
-	if errOut.Len() != 0 {
-		t.Fatalf("stderr = %q, want silence when nothing changed", errOut.String())
+	if said := pastTheSnapshotNotice(errOut.String()); said != "" {
+		t.Fatalf("stderr = %q, want silence when nothing changed", said)
 	}
 }
 

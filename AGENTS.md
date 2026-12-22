@@ -704,6 +704,12 @@ told to write `%40`. A username with a dot in it, in that same shape, is still n
 push, published tags untouched. **Next:** the "known and not fixed" defects left, first
 `TestNewAgentDiscoversOnlyWhenNoUserOrSessionModelExists`, which fails when the source is not a git checkout.
 
+**The tests pass outside a git checkout, 2026-12-22 (same session).** Two cli tests asked for a silent start, and in an unpacked
+archive a session rightly says that its snapshots cover less. In a cli test that wants silence from `newAgent`, compare
+`pastTheSnapshotNotice(errOut.String())` with "". No production code changed. Full `make check` GREEN (5,812 tests). No push,
+published tags untouched. **Next:** `TestPartialOutputGrowsInLinearTime`, which has a 500 ms limit on the clock and can fail on a
+busy machine.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

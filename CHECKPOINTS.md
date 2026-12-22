@@ -1051,6 +1051,16 @@ the shared full gate is GREEN.
   (5,812 tests; sandbox overhead min 6.8 ms); real program tried before and
   after. No push, published tags untouched; verification was the author's
   own run. Next: a test that fails when the source is not a git checkout.
+- The tests pass outside a git checkout (2026-12-22). The whole suite, run
+  on an unpacked archive of the source, had two failures, not the one on
+  record: both ask for a silent start, and there a session says that its
+  snapshots cover less. The tests now set that one line aside. No
+  production code changed. All 45 packages with tests pass in the archive;
+  with any other line printed at the start both tests fail, in a checkout
+  and out of one. Gates: two shuffled -race runs of cli with no race, linux
+  and windows vet, full make check exit 0 (5,812 tests; sandbox overhead min
+  8.2 ms). No push, published tags untouched; verification was the author's
+  own run. Next: a test with a 500 ms limit on the clock.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
