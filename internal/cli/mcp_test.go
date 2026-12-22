@@ -51,6 +51,7 @@ func (s *pipeServer) serve() {
 // reports what loaded under the budget. Names carry no double underscore,
 // since that is the namespace separator.
 func TestSlashMCPManagesServersAndReportsTools(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")

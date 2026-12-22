@@ -21,6 +21,7 @@ func planFixture(t *testing.T) (*app, *engine.Agent) {
 }
 
 func TestPlanModeRefusesEveryWriteAndCommandEvenInFullAuto(t *testing.T) {
+	t.Parallel()
 	a, ag := planFixture(t)
 
 	a.slash(context.Background(), ag, "/plan")
@@ -37,6 +38,7 @@ func TestPlanModeRefusesEveryWriteAndCommandEvenInFullAuto(t *testing.T) {
 }
 
 func TestPlanModeStillReads(t *testing.T) {
+	t.Parallel()
 	a, ag := planFixture(t)
 
 	a.slash(context.Background(), ag, "/plan")
@@ -51,6 +53,7 @@ func TestPlanModeStillReads(t *testing.T) {
 }
 
 func TestLeavingPlanModeRestoresWhatItTookAway(t *testing.T) {
+	t.Parallel()
 	a, ag := planFixture(t)
 	a.slash(context.Background(), ag, "/permissions allow bash(git *) session")
 	before := len(ag.Rules)
@@ -68,6 +71,7 @@ func TestLeavingPlanModeRestoresWhatItTookAway(t *testing.T) {
 }
 
 func TestPermissionsExplainsWhyPlanModeIsRefusing(t *testing.T) {
+	t.Parallel()
 	a, ag := planFixture(t)
 	a.slash(context.Background(), ag, "/plan")
 
@@ -83,6 +87,7 @@ func TestPermissionsExplainsWhyPlanModeIsRefusing(t *testing.T) {
 }
 
 func TestPlanModeTellsTheModelToPlan(t *testing.T) {
+	t.Parallel()
 	a, ag := planFixture(t)
 
 	a.slash(context.Background(), ag, "/plan")
@@ -100,6 +105,7 @@ func TestPlanModeTellsTheModelToPlan(t *testing.T) {
 }
 
 func TestEnteringPlanModeTwiceIsNotTwoSetsOfRules(t *testing.T) {
+	t.Parallel()
 	a, ag := planFixture(t)
 
 	a.slash(context.Background(), ag, "/plan")
@@ -116,6 +122,7 @@ func TestEnteringPlanModeTwiceIsNotTwoSetsOfRules(t *testing.T) {
 // any session rule and announces no plan mode, and /plan still enters plan
 // mode properly, instruction included.
 func TestARuleThatReadsLikePlanModeIsNotPlanMode(t *testing.T) {
+	t.Parallel()
 	a, ag := planFixture(t)
 	out := &strings.Builder{}
 	a.stdout = out
@@ -149,6 +156,7 @@ func TestARuleThatReadsLikePlanModeIsNotPlanMode(t *testing.T) {
 // Plan mode's refusals are listed under their own scope and go only with plan
 // mode: forgetting one would leave plan mode half on.
 func TestPlanModesRulesGoOnlyWithPlanMode(t *testing.T) {
+	t.Parallel()
 	a, ag := planFixture(t)
 	out := &strings.Builder{}
 	a.stdout = out

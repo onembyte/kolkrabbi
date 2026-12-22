@@ -10,6 +10,7 @@ import (
 )
 
 func TestDoctorReportsEverySection(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	if err := a.runDoctor(context.Background(), nil); err != nil {
 		t.Fatalf("runDoctor: %v", err)
@@ -25,6 +26,7 @@ func TestDoctorReportsEverySection(t *testing.T) {
 // The whole point of a diagnostic is that a person can paste it into an issue.
 // It prints what it found, never what it found with.
 func TestDoctorNeverPrintsKeyMaterial(t *testing.T) {
+	t.Parallel()
 	const key = "sk-or-v1-0123456789abcdef0123456789abcdef0123"
 	a, stdout, _ := newTestApp(t, "")
 	// After newTestApp, which clears it as part of isolating the environment.
@@ -51,6 +53,7 @@ func TestDoctorNeverPrintsKeyMaterial(t *testing.T) {
 }
 
 func TestDoctorSaysWhenNoKeyIsConfigured(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	if err := a.runDoctor(context.Background(), nil); err != nil {
 		t.Fatalf("runDoctor: %v", err)
@@ -65,6 +68,7 @@ func TestDoctorSaysWhenNoKeyIsConfigured(t *testing.T) {
 // something is not working. It must report the failure and finish, not hang and
 // not error out of the command.
 func TestDoctorFinishesWithNoNetwork(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	setEnv(t, "OPENROUTER_BASE_URL", unroutableBaseURL)
 
@@ -83,6 +87,7 @@ func TestDoctorFinishesWithNoNetwork(t *testing.T) {
 // Every line is going into a bug report, so none of them may contain an
 // absolute home path that names the person who ran it.
 func TestDoctorDoesNotLeakTheUsersName(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	if err := a.runDoctor(context.Background(), nil); err != nil {
 		t.Fatalf("runDoctor: %v", err)
@@ -96,6 +101,7 @@ func TestDoctorDoesNotLeakTheUsersName(t *testing.T) {
 // turn forever — so a diagnostic that lists what this machine is spending
 // should say what they cost.
 func TestDoctorReportsWhatSchemasCost(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	if err := a.runDoctor(context.Background(), nil); err != nil {
 		t.Fatalf("runDoctor: %v", err)
@@ -113,6 +119,7 @@ func TestDoctorReportsWhatSchemasCost(t *testing.T) {
 // Each state has to be told apart, and the absent case has to name the
 // install line without running it — "no effort" still hides one effort.
 func TestDoctorTellsTheThreeOllamaStatesApart(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		host local.Host
 		want []string
@@ -144,6 +151,7 @@ func TestDoctorTellsTheThreeOllamaStatesApart(t *testing.T) {
 // network deny could be kept -- machine facts, so a pasted /doctor explains
 // why /sandbox on did or did not take.
 func TestDoctorReportsTheSandboxMechanism(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	if err := a.runDoctor(context.Background(), nil); err != nil {
 		t.Fatal(err)

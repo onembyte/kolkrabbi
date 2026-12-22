@@ -14,6 +14,7 @@ import (
 // (OPTIMIZATION_PLAN.md O6). Proved the only way that cannot be faked: with a
 // transcript no decoder could read. Before O6 this listing decoded every one.
 func TestSessionsListsFromHeadersWithoutDecodingTranscripts(t *testing.T) {
+	t.Parallel()
 	dirs, first := seedSessions(t)
 	for _, id := range []string{first.ID} {
 		if err := os.WriteFile(filepath.Join(dirs.Sessions(), id+".json"), []byte("{ not json"), 0o600); err != nil {
@@ -38,6 +39,7 @@ func TestSessionsListsFromHeadersWithoutDecodingTranscripts(t *testing.T) {
 
 // Searching asks the header first: a title match must not decode anything.
 func TestSessionsSearchMatchesATitleWithoutDecoding(t *testing.T) {
+	t.Parallel()
 	dirs, first := seedSessions(t)
 	if err := os.WriteFile(filepath.Join(dirs.Sessions(), first.ID+".json"), []byte("{ not json"), 0o600); err != nil {
 		t.Fatal(err)
@@ -56,6 +58,7 @@ func TestSessionsSearchMatchesATitleWithoutDecoding(t *testing.T) {
 // Doctor is what puts a header back, and what writes the first one for a
 // session saved by a kolk that had none.
 func TestDoctorRepairsASessionHeader(t *testing.T) {
+	t.Parallel()
 	dirs, first := seedSessions(t)
 	if err := os.Remove(filepath.Join(dirs.Sessions(), first.ID+".meta.json")); err != nil {
 		t.Fatal(err)

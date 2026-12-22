@@ -101,6 +101,7 @@ func TestVendorFooterNamesTheSourceAndTheAge(t *testing.T) {
 // The vendor's own models are their own section, never mixed into the gateway
 // rows: one is a subscription and the other is billed per token.
 func TestModelsShowsEachVendorsOwnSection(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, out, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -150,6 +151,7 @@ func TestModelsShowsEachVendorsOwnSection(t *testing.T) {
 // pmodels carries the vendor's answer: a status column, the vendor's efforts
 // and context, and the provenance footer.
 func TestPlanModelsCarriesStatusContextAndProvenance(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
 	a, out, _ := newTestApp(t, "")
@@ -177,6 +179,7 @@ func TestPlanModelsCarriesStatusContextAndProvenance(t *testing.T) {
 // Compact /model choices mark previews but do not offer retired rows. The full
 // /pmodels matrix above retains retirement diagnostics for configured models.
 func TestBareModelChoicesMarkPreviewsAndDoNotOfferGoneModels(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "anthropic", "Claude Max", "claude")
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
@@ -205,6 +208,7 @@ func TestBareModelChoicesMarkPreviewsAndDoNotOfferGoneModels(t *testing.T) {
 // named, with what happened to it and where to look — never silently swapped
 // for something else.
 func TestAConfiguredModelTheVendorDroppedIsNamedNotSwapped(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "openai", "ChatGPT Pro", "codex")
 	var store provider.VendorCatalogs
@@ -233,6 +237,7 @@ func TestAConfiguredModelTheVendorDroppedIsNamedNotSwapped(t *testing.T) {
 // calls it current. Found by running the real binary (F4.7), so the test
 // drives the real command.
 func TestModelsRefreshDiscoversBeforeItRenders(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
 	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

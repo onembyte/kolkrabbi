@@ -12,6 +12,7 @@ import (
 // same hop with no connector lands on a metered API and bills them, which is
 // the ceiling violated sideways instead of upward.
 func TestACheaperRungNeedsItsVendorSignedInThroughKolk(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -40,6 +41,7 @@ func TestACheaperRungNeedsItsVendorSignedInThroughKolk(t *testing.T) {
 // it. A roster built on the pass-through translation would offer models the
 // adapter cannot spawn, and the failure would land on the first task.
 func TestARungTheAdapterCannotSpawnIsNotOffered(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -60,6 +62,7 @@ func TestARungTheAdapterCannotSpawnIsNotOffered(t *testing.T) {
 
 // A connector recorded but not enabled is not a login.
 func TestADisabledConnectorOffersNothing(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -78,6 +81,7 @@ func TestADisabledConnectorOffersNothing(t *testing.T) {
 // an OpenAI connector "claude", or an Anthropic connector "codex", must not
 // make the corresponding vendor rung appear available.
 func TestACheaperRungRequiresMatchingProviderIdentity(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs

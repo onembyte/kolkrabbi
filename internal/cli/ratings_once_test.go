@@ -11,6 +11,7 @@ import (
 // One process, one fold — proved by moving the log underneath and seeing the
 // answer stay put until something says it changed.
 func TestTheUsageLogIsFoldedOncePerProcess(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	rate(t, dir, "t_1", "vendor/a", 5)
 

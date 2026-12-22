@@ -14,6 +14,7 @@ import (
 // A session that ran at an effort (and on a plan) remembers both: the resume
 // lands where the work left off, not at the configured default.
 func TestResumeRestoresEffortAndConnectorFromTheSession(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)
@@ -51,6 +52,7 @@ func TestResumeRestoresEffortAndConnectorFromTheSession(t *testing.T) {
 // empty one — the context the previous process had does not vanish because
 // Kolkrabbi restarted.
 func TestResumeCarriesTheVendorConversationHandle(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)
@@ -85,6 +87,7 @@ func TestResumeCarriesTheVendorConversationHandle(t *testing.T) {
 // A model switch mid-session resumes the same vendor conversation on the new
 // model, and new provider state lands back in the session file.
 func TestSwitchingPlanModelsCarriesTheVendorConversationHandle(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)
@@ -128,6 +131,7 @@ func TestSwitchingPlanModelsCarriesTheVendorConversationHandle(t *testing.T) {
 // A session dial the -e flag overrides stays overridden: the flag is the
 // session's model choice's equal, not its inferior.
 func TestEffortFlagBeatsTheStoredSessionEffort(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)
@@ -161,6 +165,7 @@ func enablePlanConnector(t *testing.T, dirs interface{ ConnectorsFile() string }
 // Enabling a connector has to actually change which provider answers a turn.
 // Until it does, `kolk plans login` writes metadata nobody reads.
 func TestSessionUsesTheClaudeBackendForAnEnabledPlanModel(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	enablePlanConnector(t, dirs)
 	a, _, _ := newTestApp(t, "")
@@ -179,6 +184,7 @@ func TestSessionUsesTheClaudeBackendForAnEnabledPlanModel(t *testing.T) {
 }
 
 func TestSessionRefusesAPlanModelWhoseConnectorIsNotEnabled(t *testing.T) {
+	t.Parallel()
 	storeFirstRunKey(t)
 	a, _, _ := newTestApp(t, "")
 
@@ -192,6 +198,7 @@ func TestSessionRefusesAPlanModelWhoseConnectorIsNotEnabled(t *testing.T) {
 }
 
 func TestSessionKeepsTheDefaultBackendForAnOrdinaryModel(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	enablePlanConnector(t, dirs)
 	a, _, _ := newTestApp(t, "")
@@ -211,6 +218,7 @@ func TestSessionKeepsTheDefaultBackendForAnOrdinaryModel(t *testing.T) {
 // upstream of any adapter. A signed-in connector that kolk cannot drive must
 // still say so instead of silently answering from OpenRouter.
 func TestSessionRefusesAPlanModelNoAdapterCanServe(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	if err := provider.SaveConnector(context.Background(), dirs.ConnectorsFile(), provider.Connector{
 		Provider: "google", Plan: "Google AI Pro", Name: "gemini",
@@ -232,6 +240,7 @@ func TestSessionRefusesAPlanModelNoAdapterCanServe(t *testing.T) {
 // Switching models inside a session has to switch the provider with them.
 // Otherwise the status bar names one model while another provider answers.
 func TestSlashModelSwitchesOntoAndOffAPlanBackend(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	enablePlanConnector(t, dirs)
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
@@ -275,6 +284,7 @@ func TestSlashModelSwitchesOntoAndOffAPlanBackend(t *testing.T) {
 }
 
 func TestSlashModelSelectsEveryGPT56TierThroughThePlanAlias(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		plan, alias, model string
 	}{
@@ -307,6 +317,7 @@ func TestSlashModelSelectsEveryGPT56TierThroughThePlanAlias(t *testing.T) {
 }
 
 func TestSlashModelSelectsCanonicalSharedIDsOnEveryOpenAIPlan(t *testing.T) {
+	t.Parallel()
 	for _, plan := range []string{"ChatGPT Plus", "ChatGPT Pro"} {
 		for _, model := range []string{"gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"} {
 			t.Run(plan+"/"+model, func(t *testing.T) {
@@ -332,6 +343,7 @@ func TestSlashModelSelectsCanonicalSharedIDsOnEveryOpenAIPlan(t *testing.T) {
 }
 
 func TestSlashModelPickerCommandAppliesPlanEffort(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	enablePlanConnector(t, dirs)
 	a, ag, out := replFixture(t, "")
@@ -359,6 +371,7 @@ func TestSlashModelPickerCommandAppliesPlanEffort(t *testing.T) {
 }
 
 func TestSlashModelRefusesAnUnusablePlanModelWithoutChangingTheSession(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 	before, beforeBackend := ag.Model, ag.Backend
@@ -377,6 +390,7 @@ func TestSlashModelRefusesAnUnusablePlanModelWithoutChangingTheSession(t *testin
 // Effort levels are per plan: Claude Pro stops at high. Passing max straight
 // through would let the provider decide what the user meant.
 func TestSessionStepsEffortDownToWhatThePlanOffers(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	enablePlanConnector(t, dirs)
 	a, _, errOut := newTestApp(t, "")
@@ -403,6 +417,7 @@ func TestSessionStepsEffortDownToWhatThePlanOffers(t *testing.T) {
 }
 
 func TestSessionKeepsAnEffortThePlanOffers(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	enablePlanConnector(t, dirs)
 	a, _, errOut := newTestApp(t, "")
@@ -421,6 +436,7 @@ func TestSessionKeepsAnEffortThePlanOffers(t *testing.T) {
 }
 
 func TestSessionNormalisesALegacyEffortBeforeCheckingThePlan(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	enablePlanConnector(t, dirs)
 	a, _, errOut := newTestApp(t, "")
@@ -444,6 +460,7 @@ func TestSessionNormalisesALegacyEffortBeforeCheckingThePlan(t *testing.T) {
 // user to find a second command again would leave /effort describing a level
 // the provider never runs at.
 func TestSlashEffortRestartsThePlanProvider(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	enablePlanConnector(t, dirs)
 	a, ag, out := replFixture(t, "")
@@ -485,6 +502,7 @@ func TestSlashEffortRestartsThePlanProvider(t *testing.T) {
 // is what the process is, not a prompt instruction. A mode change must
 // therefore restart the provider process, exactly as an effort change does.
 func TestSlashModeRestartsThePlanProviderInChatMode(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	enablePlanConnector(t, dirs)
 	a, ag, out := replFixture(t, "")
@@ -529,6 +547,7 @@ func TestSlashModeRestartsThePlanProviderInChatMode(t *testing.T) {
 // mode schedules kolk's own children, each a process kolk starts and can stop.
 // The refusal was broader than its own argument.
 func TestSlashModeAcceptsAgentOnAPlanProvider(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	enablePlanConnector(t, dirs)
 	a, ag, out := replFixture(t, "")
@@ -555,6 +574,7 @@ func TestSlashModeAcceptsAgentOnAPlanProvider(t *testing.T) {
 // The two paths share claudeModeFlags, so they were refused together and are
 // allowed together.
 func TestASessionCanStartInAgentModeOnAPlanModel(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)
@@ -579,6 +599,7 @@ func TestASessionCanStartInAgentModeOnAPlanModel(t *testing.T) {
 // transition. Otherwise the user gets the limit information only after typing
 // /mode agent, despite both paths creating the same kind of run.
 func TestStartupAgentModeOnAPlanModelReportsTheAgentLane(t *testing.T) {
+	t.Parallel()
 	storeFirstRunKey(t)
 	dirs := isolateHome(t)
 	enablePlanConnector(t, dirs)
@@ -595,6 +616,7 @@ func TestStartupAgentModeOnAPlanModelReportsTheAgentLane(t *testing.T) {
 // A /effort that is a no-op on the plan's ladder must not churn the provider
 // process: restarting the vendor child costs its streamed context.
 func TestSlashEffortLeavesThePlanProviderAloneAtTheSameLevel(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	enablePlanConnector(t, dirs)
 	a, ag, _ := replFixture(t, "")
@@ -617,6 +639,7 @@ func TestSlashEffortLeavesThePlanProviderAloneAtTheSameLevel(t *testing.T) {
 }
 
 func TestSwitchingModelsUpdatesTheContextWindow(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, _ := replFixture(t, "")
 	a.catalog = []provider.ModelInfo{
@@ -647,6 +670,7 @@ func TestSwitchingModelsUpdatesTheContextWindow(t *testing.T) {
 // could run its commits on Haiku, and does not because no connector is signed
 // in, is a saving the user does not know is on the table. Name it, and only it.
 func TestTopRungLaneSaysWhatASignInWouldUnlock(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 	ag.SetSessionModel("claude-fable")
@@ -674,6 +698,7 @@ func TestTopRungLaneSaysWhatASignInWouldUnlock(t *testing.T) {
 // because it is the more recent choice. Before this, every `-r` reopened in
 // code and the F7.2 transcript re-issued /mode agent on all seven wakes.
 func TestResumeRestoresTheSessionsModeAndTheFlagBeatsIt(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)

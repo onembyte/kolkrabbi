@@ -29,6 +29,7 @@ func (b limitBackend) StreamChat(context.Context, string, []provider.Message, []
 // says which that is: a vendor's own model belongs to its CLI connector, and
 // anything else, a gateway id included, is left to the keyed endpoint.
 func TestTheAgentKnowsWhichConnectorAModelRunsThrough(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	for model, want := range map[string]string{
 		"claude-opus":         "claude",
@@ -47,6 +48,7 @@ func TestTheAgentKnowsWhichConnectorAModelRunsThrough(t *testing.T) {
 // For the session's own model the session answers, "" included; any other
 // model, a child's, is named by the vendor catalogues.
 func TestTheSessionNamesItsOwnModelsConnector(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	for _, c := range []struct {
 		model, connector string
@@ -75,6 +77,7 @@ func TestTheSessionNamesItsOwnModelsConnector(t *testing.T) {
 // keyed it to the gateway: the gateway stayed cooling for days while the
 // exhausted plan was offered as the way on.
 func TestAPlanLimitCoolsTheConnectorItCameThrough(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)
@@ -193,6 +196,7 @@ func drain(c chan string) []string {
 // endpoint. It is never a handover: a sign-in check for "openrouter" answers
 // no forever, and the session would wait for /resume at every interval.
 func TestAGatewayPauseIsProbedAtItsEndpoint(t *testing.T) {
+	t.Parallel()
 	for _, status := range []int{http.StatusServiceUnavailable, http.StatusPaymentRequired} {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			dirs := storeFirstRunKey(t)
@@ -242,6 +246,7 @@ func TestAGatewayPauseIsProbedAtItsEndpoint(t *testing.T) {
 // A pause on a vendor CLI is lifted by that connector's sign-in, the check it
 // already has: signed in, the waiting turn comes back; signed out, it waits.
 func TestAHandoverPauseIsProbedThroughItsSignIn(t *testing.T) {
+	t.Parallel()
 	for _, signedIn := range []bool{true, false} {
 		t.Run(fmt.Sprintf("signed in %v", signedIn), func(t *testing.T) {
 			dirs := storeFirstRunKey(t)
@@ -286,6 +291,7 @@ func TestAHandoverPauseIsProbedThroughItsSignIn(t *testing.T) {
 // vendor's catalogue row, and a Claude or GPT model offered through Copilot
 // belongs to Copilot's plan, not to the vendor's own CLI.
 func TestACopilotSessionKeysItsLimitToCopilot(t *testing.T) {
+	t.Parallel()
 	dirs := storeFirstRunKey(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)
@@ -338,6 +344,7 @@ func TestACopilotSessionKeysItsLimitToCopilot(t *testing.T) {
 // session records the same connector, and the connector the agent names is
 // always the current session's: never the one it started with.
 func TestNewKeepsTheSessionsConnectorCurrent(t *testing.T) {
+	t.Parallel()
 	t.Run("a plan session", func(t *testing.T) {
 		dirs := storeFirstRunKey(t)
 		if err := dirs.EnsureData(); err != nil {
@@ -422,6 +429,7 @@ func TestNewKeepsTheSessionsConnectorCurrent(t *testing.T) {
 // prompt. Rules stored for good carry on. A rule that outlives the session
 // someone scoped it to is a rule nobody consented to.
 func TestNewEndsTheRulesKeptForTheSession(t *testing.T) {
+	t.Parallel()
 	a, ag, _ := replFixture(t, "")
 	defer ag.Close()
 	if err := a.updateStoredRules(func(stored *config.Permissions) { stored.Add("allow bash(git status)", "") }); err != nil {
@@ -454,6 +462,7 @@ func TestNewEndsTheRulesKeptForTheSession(t *testing.T) {
 // themselves end. Dropping plan mode's refusals while its instruction stayed
 // left a session that said "read only" and wrote files.
 func TestNewKeepsPlanMode(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	defer ag.Close()
 	ctx := context.Background()
@@ -485,6 +494,7 @@ func TestNewKeepsPlanMode(t *testing.T) {
 // The live marker follows the session the process runs: after /new the new
 // session is live and the old one is not.
 func TestNewMovesTheLiveMarker(t *testing.T) {
+	t.Parallel()
 	a, ag, _ := replFixture(t, "")
 	defer ag.Close()
 	dir := a.dirs.Sessions()

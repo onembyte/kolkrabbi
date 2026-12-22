@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/paths"
-	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
 // Uninstalling has to be as easy as installing, and it has to be honest about
@@ -49,7 +48,7 @@ func (a *app) runUninstall(_ context.Context, args []string) error {
 	}
 
 	planned := uninstallPlan(dirs, keepData)
-	binary, binaryErr := shell.SelfPath()
+	binary, binaryErr := a.executablePath()
 	if binaryErr == nil {
 		planned = append(planned, removal{path: binary, what: "the kolk binary", bytes: pathSize(binary)})
 	}

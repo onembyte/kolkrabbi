@@ -12,6 +12,7 @@ import (
 // Settings affect the running tree even after setup publishes a different
 // installation, or discovery finds the user's own server instead.
 func TestCPUChoiceStillAppliesToAnOlderRunningTree(t *testing.T) {
+	t.Parallel()
 	for _, discovery := range []string{"replacement", "absent", "user server"} {
 		t.Run(discovery, func(t *testing.T) {
 			a, _, _ := newTestApp(t, "")

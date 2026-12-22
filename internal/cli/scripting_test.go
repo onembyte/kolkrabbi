@@ -11,6 +11,7 @@ import (
 )
 
 func TestPipedStdinRunsSingleShot(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "Reviewed piped diff cleanly"})
 	defer srv.Close()
 
@@ -46,6 +47,7 @@ func TestPipedStdinRunsSingleShot(t *testing.T) {
 }
 
 func TestPipedStdinWithoutPromptFlagRunsSingleShot(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "Processed prompt from stdin pipe"})
 	defer srv.Close()
 

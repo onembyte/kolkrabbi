@@ -64,6 +64,7 @@ func writeCorruptCredentialManifest(t *testing.T, path string) {
 }
 
 func TestStoredCredentialBuildsComputedDefaultAgent(t *testing.T) {
+	t.Parallel()
 	d := storeFirstRunKey(t)
 	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	seedFirstRunCatalog(t, d)
@@ -161,6 +162,7 @@ func TestModeAgentFlagRunsTheOrchestratedPipeline(t *testing.T) {
 }
 
 func TestEnvironmentCredentialWinsWithoutReadingCorruptManifest(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	seedFirstRunCatalog(t, d)
@@ -179,6 +181,7 @@ func TestEnvironmentCredentialWinsWithoutReadingCorruptManifest(t *testing.T) {
 }
 
 func TestCorruptManifestIsNotReportedAsMissingCredential(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	writeCorruptCredentialManifest(t, d.CredentialsFile())
@@ -197,6 +200,7 @@ func TestCorruptManifestIsNotReportedAsMissingCredential(t *testing.T) {
 }
 
 func TestCanceledCredentialReadStopsTheRun(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -218,6 +222,7 @@ type observedFirstRunRequest struct {
 }
 
 func TestStoredCredentialCompletesOfflineDefaultTurn(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	store := keystore.NewFileStore(d.CredentialsFile())
 	if err := store.Set(context.Background(), keystore.Ref{Provider: "openrouter"}, secret.New(firstRunStoredKey)); err != nil {
@@ -306,6 +311,7 @@ func TestStoredCredentialCompletesOfflineDefaultTurn(t *testing.T) {
 }
 
 func TestCustomEndpointSkipsCorruptOpenRouterCredentialManifest(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	writeCorruptCredentialManifest(t, d.CredentialsFile())
 

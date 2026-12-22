@@ -24,6 +24,7 @@ func TestSlashDashDoesNotBlockTheSession(t *testing.T) {
 }
 
 func TestSecondSlashDashPointsAtTheFirst(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 
@@ -43,6 +44,7 @@ func TestSecondSlashDashPointsAtTheFirst(t *testing.T) {
 }
 
 func TestSlashDashStillRefusesANonLoopbackAddress(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, _ := replFixture(t, "")
 	var errOut strings.Builder

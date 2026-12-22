@@ -11,6 +11,7 @@ import (
 // Uninstalling has to be as easy as installing, and it has to say what it takes
 // before it takes it. Nothing is removed without an explicit yes.
 func TestUninstallRemovesNothingWithoutAYes(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "n\n")
 	dirs := isolateHome(t)
 	seed(t, dirs.Config, "config.json", `{"model":"x"}`)
@@ -35,6 +36,7 @@ func TestUninstallRemovesNothingWithoutAYes(t *testing.T) {
 
 // End of input is not a yes. A closed stdin must never delete an API key.
 func TestUninstallTreatsAClosedStdinAsNo(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	dirs := isolateHome(t)
 	seed(t, dirs.Data, "credentials.json", `{"key":"secret"}`)
@@ -50,6 +52,7 @@ func TestUninstallTreatsAClosedStdinAsNo(t *testing.T) {
 // It must say what it is about to delete, including the part people are
 // surprised by.
 func TestUninstallListsWhatItWillRemoveBeforeAsking(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "n\n")
 	dirs := isolateHome(t)
 	seed(t, dirs.Config, "config.json", `{}`)
@@ -71,16 +74,22 @@ func TestUninstallListsWhatItWillRemoveBeforeAsking(t *testing.T) {
 }
 
 func TestUninstallWithYesRemovesEverything(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	dirs := isolateHome(t)
 	seed(t, dirs.Config, "config.json", `{}`)
 	seed(t, dirs.Data, "credentials.json", `{}`)
 	seed(t, dirs.Cache, "models.json", `[]`)
+	binary, err := a.executablePath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seed(t, filepath.Dir(binary), filepath.Base(binary), "the installed kolk")
 
 	if err := a.runUninstall(context.Background(), []string{"--yes"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range []string{dirs.Config, dirs.Data, dirs.Cache} {
+	for _, dir := range []string{dirs.Config, dirs.Data, dirs.Cache, binary} {
 		if _, err := os.Stat(dir); err == nil {
 			t.Errorf("%s survived an accepted uninstall", dir)
 		}
@@ -93,6 +102,7 @@ func TestUninstallWithYesRemovesEverything(t *testing.T) {
 // --keep-data is the difference between "I am done with this" and "I am
 // reinstalling": the key and the sessions stay.
 func TestUninstallKeepDataSparesTheKeyAndSessions(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	dirs := isolateHome(t)
 	seed(t, dirs.Config, "config.json", `{}`)
@@ -121,6 +131,7 @@ func TestUninstallKeepDataSparesTheKeyAndSessions(t *testing.T) {
 // A directory that is not there must not be listed: a list of paths that do not
 // exist reads as a threat to delete things that were never kolk's.
 func TestUninstallOnlyListsPathsThatExist(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "n\n")
 	dirs := isolateHome(t)
 	seed(t, dirs.Config, "config.json", `{}`)
@@ -134,6 +145,7 @@ func TestUninstallOnlyListsPathsThatExist(t *testing.T) {
 }
 
 func TestUninstallRejectsUnknownFlags(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	if err := a.runUninstall(context.Background(), []string{"--purge"}); err == nil {
 		t.Error("an unknown flag was accepted")

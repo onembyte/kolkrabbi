@@ -14,6 +14,7 @@ import (
 )
 
 func TestLocalPullRechecksFitAfterNativeSetup(t *testing.T) {
+	t.Parallel()
 	for _, exhausted := range []string{"disk", "memory"} {
 		t.Run(exhausted, func(t *testing.T) {
 			var pulls, installs atomic.Int32

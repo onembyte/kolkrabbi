@@ -9707,3 +9707,33 @@ Gates: `go test -race -shuffle=on -count=2 ./internal/cli` 86.582 s; `GOOS=linux
 `f479853` against this tree: 55.1 / 70.6 / 73.8 s before, 35.0 / 44.8 / 34.6 s after. No speedup is
 claimed from that: the old fixture has read both 50 s and 35 s in this checkout. No push, published
 tags untouched. Next: O10.6c, the parallel conversion.
+
+### O10.6c — cli's tests run in parallel (2026-12-22)
+
+Third and last leaf of the isolation redesign. GitHub had nothing new.
+
+**Hazards, derived.** A parse of cli and every package it reaches listed each write to a package
+variable. Three are reachable: `tui`'s active theme and palette (behind a mutex, but one value per
+process), `redact`'s registered secrets (only grows), and `shell`'s mechanism override (its own tests
+only). Added to those: `t.Setenv` and `t.Chdir`, and tests holding a deadline under about 5 s or a
+fixed wait. A test inherits a hazard from any helper it mentions. The first classifier matched
+helper names as text and called 108 tests env-bound, among them tests that already ran in parallel;
+matching parsed identifiers gave 78, and every test already parallel stayed consistent with it.
+
+**Result.** 445 tests in 90 files gained one line each; 111 were parallel already. Baseline green
+under `-shuffle=on` first (35.071 s). The machine carried other sessions' work, so the comparison is
+the same binary alternating `-test.parallel=1` and `8`: 44.3, 44.7 s against 29.1, 26.9 s. The
+serial phase is 16-19 s of what remains.
+
+**Two tests deleted the binary they ran from.** Running a prebuilt test binary three times failed
+the second time: the file was gone. `runUninstall` called `shell.SelfPath` rather than
+`a.executablePath`, the seam `/update` uses, so `TestUninstallWithYesRemovesEverything` and
+`TestUninstallKeepDataSparesTheKeyAndSessions` removed the real one. `go test` hides it, because its
+binary is temporary. RED: the stand-in binary survived an accepted uninstall and `TestMain` reported
+the missing test binary. GREEN: uninstall uses the seam, whose production value is `shell.SelfPath`,
+and the fixture gives every app a stand-in.
+
+Gates: three shuffled plain runs; two shuffled `-race` runs, no race; `GOOS=linux` and `GOOS=windows
+go vet`; `make check` exit 0 (5,308 tests; sandbox overhead min 16.8 ms, soft 20). Root suite 33 s
+uncached. O10 asked for half of O0.7's 23.9 s, measured on a suite of 2,200 top-level tests; that is
+not met. No push, published tags untouched. Next: O13.1.

@@ -17,6 +17,7 @@ import (
 // a change applies at once, and only an explicit cpu counts: auto, gpu or
 // nothing leave the automatic choice in charge.
 func TestTheInstallerCarriesTheCPUChoice(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	for _, c := range []struct {
 		set  string

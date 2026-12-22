@@ -13,6 +13,7 @@ import (
 )
 
 func TestSingleShotStreamJSONOutputsNDJSONEnvelopes(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "Streamed JSON response"})
 	defer srv.Close()
 

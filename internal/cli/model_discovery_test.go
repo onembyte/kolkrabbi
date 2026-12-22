@@ -125,6 +125,7 @@ func fakeRegistry(calls map[string]*int, catalogs map[string]provider.VendorCata
 // is one that answered inside the freshness window, which is what makes a warm
 // start spawn no vendor process at all (OPTIMIZATION_PLAN.md O8).
 func TestStartupDiscoversEveryEnabledConnectorOnceUntilStale(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "anthropic", "Claude Max", "claude")
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
@@ -193,6 +194,7 @@ func TestStartupDiscoversEveryEnabledConnectorOnceUntilStale(t *testing.T) {
 // A login, and `kolk models --refresh`, ask whatever the window says: they are
 // a person saying "now".
 func TestALoginAsksTheVendorEvenInsideTheFreshnessWindow(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
 	a, _, _ := newTestApp(t, "")
@@ -284,6 +286,7 @@ func TestDiscoveryWaitsWhileATurnIsStreaming(t *testing.T) {
 // A run that ends while a turn is still streaming abandons the discovery
 // rather than holding exit open for it.
 func TestDiscoveryWaitingOnATurnStopsWhenTheRunEnds(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
 	a, _, _ := newTestApp(t, "")
@@ -313,6 +316,7 @@ func TestDiscoveryWaitingOnATurnStopsWhenTheRunEnds(t *testing.T) {
 // found; a vendor that will not answer is reported with the reason and keeps
 // its last catalog.
 func TestLoginDiscoversThatConnectorAndSaysWhatItFound(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
 	signInAs(t, dirs, "anthropic", "Claude Max", "claude")
@@ -353,6 +357,7 @@ func TestLoginDiscoversThatConnectorAndSaysWhatItFound(t *testing.T) {
 
 // A model verified under one vendor version is not proved under the next.
 func TestAVendorVersionChangeForgetsWhatATurnHadVerified(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
 	a, out, _ := newTestApp(t, "")
@@ -393,6 +398,7 @@ func TestAVendorVersionChangeForgetsWhatATurnHadVerified(t *testing.T) {
 // The login path itself: after the connector is recorded, the vendor is
 // mapped before the command returns, and the user sees what it found.
 func TestPlanLoginRunsTheVendorMappingBeforeReturning(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, out, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -426,6 +432,7 @@ func TestPlanLoginRunsTheVendorMappingBeforeReturning(t *testing.T) {
 // gpt-5.5 is spawnable although kolk's seed never heard of it; a vendor not
 // yet asked answers from the seed.
 func TestRungAvailabilityFollowsTheVendorCatalog(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
 	signInAs(t, dirs, "anthropic", "Claude Max", "claude")
@@ -485,6 +492,7 @@ func TestRungAvailabilityFollowsTheVendorCatalog(t *testing.T) {
 // as verified with another model's exact id. The recorder now refuses the
 // row and says so once; a listed rung still verifies.
 func TestAVendorVerifiesOnlyModelsItLists(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, _, errOut := newTestApp(t, "")
 	a.dirs = dirs
@@ -518,6 +526,7 @@ func TestAVendorVerifiesOnlyModelsItLists(t *testing.T) {
 // never recorded as a named model, since the Free plan refuses those by
 // name (observed 2026-09-06).
 func TestCopilotsAutoIsVerifiedWithTheModelTheVendorChose(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, _, errOut := newTestApp(t, "")
 	a.dirs = dirs

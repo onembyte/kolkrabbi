@@ -17,6 +17,7 @@ import (
 // transcript on disk that still believes the edits exist -- and the next resume
 // acts on files that are not there. The reconciliation is persisted at once.
 func TestUndoTaskPersistsTheReconciliationMessage(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is required for the shadow store")
 	}

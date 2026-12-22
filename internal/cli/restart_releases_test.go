@@ -21,6 +21,7 @@ import (
 // stopped before that, or it runs on with no owner; a kept one is left, as
 // at any exit.
 func TestARestartReleasesTheRuntimeThisSessionStarted(t *testing.T) {
+	t.Parallel()
 	for _, persistent := range []bool{false, true} {
 		a, _, _ := newTestApp(t, "")
 		p := &restartProcess{}
@@ -83,6 +84,7 @@ func (r *closingRoute) StreamChat(context.Context, string, []provider.Message, [
 func (r *closingRoute) Close() error { r.closes.Add(1); return nil }
 
 func TestARestartReleasesTheRunFirstAndOnlyOnce(t *testing.T) {
+	t.Parallel()
 	srv := enginetest.New(enginetest.Step{Text: "the answer before the restart"})
 	defer srv.Close()
 	dir := t.TempDir()

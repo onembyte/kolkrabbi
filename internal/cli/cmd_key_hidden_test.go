@@ -17,6 +17,7 @@ import (
 // where kolk can read it hidden -- the pasted form is refused with the reason
 // and the two ways in, and nothing is stored or verified.
 func TestKeyOnTheCommandLineIsRefusedOutsideTheTUI(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	for _, tc := range []struct {
 		args  []string
@@ -57,6 +58,7 @@ func TestKeyOnTheCommandLineIsRefusedOutsideTheTUI(t *testing.T) {
 // `/key` alone reads the key without echo. Under a test, stdin is a pipe, so
 // the read is one line from it and the source is recorded as stdin.
 func TestKeyAloneReadsTheKeyHidden(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	a, out, errOut := newTestApp(t, cliKeyCanary+"\n")
 	a.verifyOpenRouter = func(context.Context, secret.Secret) (provider.KeyStatus, error) { return provider.KeyStatus{}, nil }
@@ -72,6 +74,7 @@ func TestKeyAloneReadsTheKeyHidden(t *testing.T) {
 
 // `/key <provider>` names the provider and still reads the key hidden.
 func TestKeyWithAProviderReadsTheKeyHidden(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	const key = "0123456789abcdef0123456789abcdef"
 	a, out, errOut := newTestApp(t, key+"\n")
@@ -92,6 +95,7 @@ func TestKeyWithAProviderReadsTheKeyHidden(t *testing.T) {
 // With it in place, /key prompts and stores, and a key on the line is refused
 // there too -- the interim that 4b pinned is over.
 func TestInsideTheTUIKeyIsReadThroughTheMaskedOverlayAndNeverFromTheLine(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	a, out, errOut := newTestApp(t, "")
 	a.terminalOwned = func() bool { return true }

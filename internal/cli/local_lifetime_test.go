@@ -56,6 +56,7 @@ type localLifetimeProcess struct{ closed atomic.Bool }
 func (p *localLifetimeProcess) Close() error { p.closed.Store(true); return nil }
 
 func TestLocaliaPullAndChatShareTheSessionRuntime(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/pull":
@@ -188,6 +189,7 @@ func TestLocaliaLoginTargetsTheSamePrivateServerAsVerification(t *testing.T) {
 // `ollama serve`" cannot help its owner. An idle runtime is started for the
 // sign-in and stays the session's; with none yet, setup is the next step.
 func TestOllamaLoginStartsAnIdleSessionRuntime(t *testing.T) {
+	t.Parallel()
 	t.Run("installed", func(t *testing.T) {
 		dirs := isolateConnectorState(t)
 		a, out, _ := newTestApp(t, "")
@@ -248,6 +250,7 @@ func TestOllamaLoginStartsAnIdleSessionRuntime(t *testing.T) {
 }
 
 func TestSessionClosesLocalRuntimeDiscoveredAfterStartup(t *testing.T) {
+	t.Parallel()
 	storeFirstRunKey(t)
 	a, _, _ := newTestApp(t, "/quit\n")
 	var installed atomic.Bool
@@ -283,6 +286,7 @@ func TestSessionClosesLocalRuntimeDiscoveredAfterStartup(t *testing.T) {
 // as it is for the sign-in, and completing it is left to setup or a pull,
 // which say so first.
 func TestOllamaLoginNeverDownloadsARuntime(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, out, _ := newTestApp(t, "")
 	incomplete := local.Host{State: local.HostInstalled, Managed: true, Binary: "/managed/standard/ollama", MissingCompanion: "ROCm bundle for AMD GPU card0"}
@@ -318,6 +322,7 @@ func TestOllamaLoginNeverDownloadsARuntime(t *testing.T) {
 // The picker prints `/plans login ollama "Ollama Pro"`; pasted, the quoted
 // plan name selects the plan. A name that matches nothing lists the plans.
 func TestPlansLoginAcceptsTheQuotedPlanThePickerPrints(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, _, errOut := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "plans", "login", "ollama", `"Ollama`, `Pro"`); code != ExitOK || strings.Contains(errOut.String(), "no exact provider CLI plan") {

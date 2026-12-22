@@ -11,6 +11,7 @@ import (
 // preferred list as given, and shows the old routing knobs as deprecated
 // aliases.
 func TestConfigContinuityKeys(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	a, out, _ := newTestApp(t, "")
 	for _, args := range [][]string{

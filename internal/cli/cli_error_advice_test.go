@@ -17,6 +17,7 @@ import (
 // that it is actually printed, because an advisor nothing calls is worth
 // nothing.
 func TestProviderFailuresPrintTheirNextAction(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		err      error
@@ -45,6 +46,7 @@ func TestProviderFailuresPrintTheirNextAction(t *testing.T) {
 // Advice must never displace guidance a command wrote for itself: the command
 // knows more than a status-code table does.
 func TestGuidedErrorsKeepTheirOwnHints(t *testing.T) {
+	t.Parallel()
 	a, _, stderr := newTestApp(t, "")
 	a.printFailure(&GuidedError{Msg: "the key is unreadable", Hint: []string{"run `/key -`"}}, ExitError)
 	out := stderr.String()
@@ -57,6 +59,7 @@ func TestGuidedErrorsKeepTheirOwnHints(t *testing.T) {
 }
 
 func TestOrdinaryErrorsGainNoAdvice(t *testing.T) {
+	t.Parallel()
 	a, _, stderr := newTestApp(t, "")
 	a.printFailure(errors.New("something else entirely"), ExitError)
 	out := strings.TrimSpace(stderr.String())
@@ -93,6 +96,7 @@ func TestEveryTurnFailureSiteWritesAdvice(t *testing.T) {
 // same reason, must say the same thing. Two vocabularies for one failure is how
 // a user learns that the words do not mean anything in particular.
 func TestADoomLoopStopReadsLikeTheSagasOwn(t *testing.T) {
+	t.Parallel()
 	a, _, stderr := newTestApp(t, "")
 	a.printFailure(&engine.DoomLoopError{Tool: "read_file", Repeats: 3}, ExitError)
 	out := stderr.String()
@@ -121,6 +125,7 @@ func TestBothDoomLoopStopsShareOnePhrase(t *testing.T) {
 // Advice for an ordinary provider failure must still work: the doom-loop case
 // is an addition, not a replacement.
 func TestProviderAdviceSurvivesTheDoomLoopCase(t *testing.T) {
+	t.Parallel()
 	a, _, stderr := newTestApp(t, "")
 	a.printFailure(&provider.HTTPError{StatusCode: 401}, ExitError)
 	if !strings.Contains(stderr.String(), "/key") {

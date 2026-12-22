@@ -15,6 +15,7 @@ import (
 // served: the command's last argument is the model, and the runner that
 // lists it is where the session is pointed.
 func TestLocaliaDirectRunsTheCommandThenUsesTheModel(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	var ran []string
 	a.runRunner = func(_ context.Context, w io.Writer, args []string) error {
@@ -54,6 +55,7 @@ func TestLocaliaDirectRunsTheCommandThenUsesTheModel(t *testing.T) {
 // A command that fails is reported and nothing is switched or saved: the
 // model it was going to serve does not exist.
 func TestLocaliaDirectReportsAFailedCommandAndSavesNothing(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	a.runRunner = func(context.Context, io.Writer, []string) error { return errors.New("exit status 1") }
 	stubIdentify(a, map[string]local.Runtime{})
@@ -68,6 +70,7 @@ func TestLocaliaDirectReportsAFailedCommandAndSavesNothing(t *testing.T) {
 // A command that ran but served nothing kolk can find says so plainly
 // rather than pointing the session at a model that is not there.
 func TestLocaliaDirectSaysWhenNoRunnerServesTheModel(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	a.runRunner = func(context.Context, io.Writer, []string) error { return nil }
 	stubIdentify(a, map[string]local.Runtime{
@@ -82,6 +85,7 @@ func TestLocaliaDirectSaysWhenNoRunnerServesTheModel(t *testing.T) {
 // An Ollama that serves the model keeps the name it has always had, rather
 // than gaining a second record for the same server.
 func TestLocaliaDirectUsesTheOllamaNameWhenOllamaServesIt(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	a.runRunner = func(context.Context, io.Writer, []string) error { return nil }
 	stubIdentify(a, map[string]local.Runtime{
@@ -100,6 +104,7 @@ func TestLocaliaDirectUsesTheOllamaNameWhenOllamaServesIt(t *testing.T) {
 
 // Without --yes and with no way to ask, the command is not run.
 func TestLocaliaDirectAsksBeforeRunning(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	a.terminalOwned = func() bool { return true }
 	a.runRunner = func(context.Context, io.Writer, []string) error {

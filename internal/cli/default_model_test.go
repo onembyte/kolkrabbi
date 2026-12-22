@@ -165,6 +165,7 @@ func TestNewAgentNeverWaitsOnTheNetworkWhenACatalogCacheExists(t *testing.T) {
 }
 
 func TestNewAgentDiscoversOnlyWhenNoUserOrSessionModelExists(t *testing.T) {
+	t.Parallel()
 	t.Run("new session uses discovered free coding model", func(t *testing.T) {
 		storeFirstRunKey(t)
 		a, _, errOut := newTestApp(t, "")

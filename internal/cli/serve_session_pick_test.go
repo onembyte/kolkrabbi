@@ -31,6 +31,7 @@ func savedSessions(t *testing.T, a *app) string {
 // newest first, offers a new session as the last entry, and is answered by
 // number.
 func TestServeAsksWhichSessionToHost(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "1\n")
 	a.isStdinPiped = func() bool { return false }
 	dir := savedSessions(t, a)
@@ -61,6 +62,7 @@ func TestServeAsksWhichSessionToHost(t *testing.T) {
 
 // Choosing the last entry, or answering nothing, serves a new session.
 func TestServeCanStartANewSession(t *testing.T) {
+	t.Parallel()
 	for name, stdin := range map[string]string{"explicit": "3\n", "empty answer": "\n"} {
 		t.Run(name, func(t *testing.T) {
 			a, out, _ := newTestApp(t, stdin)
@@ -83,6 +85,7 @@ func TestServeCanStartANewSession(t *testing.T) {
 // An answer outside the list is refused rather than defaulted: serving the
 // wrong conversation to a client is not a mistake to make for someone.
 func TestServeRefusesAChoiceThatIsNotOnTheList(t *testing.T) {
+	t.Parallel()
 	for _, answer := range []string{"9\n", "0\n", "-1\n", "banana\n"} {
 		a, _, _ := newTestApp(t, answer)
 		a.isStdinPiped = func() bool { return false }
@@ -96,6 +99,7 @@ func TestServeRefusesAChoiceThatIsNotOnTheList(t *testing.T) {
 // Scripts are never asked. --session names one, --new says so, and a piped
 // stdin gets what serving always did, with the flags named.
 func TestServeNeverBlocksAScript(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	a.isStdinPiped = func() bool { return true }
 	dir := savedSessions(t, a)

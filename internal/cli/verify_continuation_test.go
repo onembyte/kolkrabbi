@@ -164,6 +164,7 @@ func (confirmedHandleBackend) ProviderHandleConfirmed() bool { return true }
 // recovering that turn must reach the same conversation. An unconfirmed one
 // stays unnoted (TestAFailedTurnNotesNothing).
 func TestAFailedTurnNotesAConfirmedHandle(t *testing.T) {
+	t.Parallel()
 	a, planModel := unverifiedClaude(t)
 	noted := ""
 	backend := a.verifyingBackend(confirmedHandleBackend{stubHandleBackend{stubBackend: stubBackend{err: errors.New("boom")}, handle: "vendor-conv-1"}},
@@ -264,6 +265,7 @@ func (b retiredHandleBackend) ProviderHandleRetired() bool { return b.retired }
 // adapter that holds no handle yet, and retired none, leaves the session's
 // handle alone.
 func TestARetiredConversationLeavesTheSessionFile(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name    string
 		retired bool
@@ -291,6 +293,7 @@ func (b forgettingBackend) ForgetConversation() { *b.forgot = true }
 
 // /new reaches the adapter through the plan decorator.
 func TestThePlanDecoratorForwardsForgetConversation(t *testing.T) {
+	t.Parallel()
 	a, planModel := unverifiedClaude(t)
 	forgot := false
 	backend := a.verifyingBackend(forgettingBackend{stubHandleBackend{handle: "h"}, &forgot}, planModel, "code", "high", func(string) {})

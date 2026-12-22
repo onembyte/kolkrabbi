@@ -55,6 +55,7 @@ func replFixture(t *testing.T, stdin string, steps ...enginetest.Step) (*app, *e
 // bufio.ReadString returns the line AND io.EOF together, and the loop returned
 // on any error.
 func TestReplRunsAFinalLineWithNoTrailingNewline(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "/session") // deliberately no \n
 	if err := a.repl(context.Background(), ag); err != nil {
 		t.Fatalf("repl returned %v", err)
@@ -65,6 +66,7 @@ func TestReplRunsAFinalLineWithNoTrailingNewline(t *testing.T) {
 }
 
 func TestReplExitsOnEOF(t *testing.T) {
+	t.Parallel()
 	a, ag, _ := replFixture(t, "")
 	if err := a.repl(context.Background(), ag); err != nil {
 		t.Fatalf("empty input should be a clean exit, got %v", err)
@@ -72,6 +74,7 @@ func TestReplExitsOnEOF(t *testing.T) {
 }
 
 func TestReplExitsOnSlashExit(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "/exit\n/session\n")
 	if err := a.repl(context.Background(), ag); err != nil {
 		t.Fatalf("repl returned %v", err)
@@ -82,6 +85,7 @@ func TestReplExitsOnSlashExit(t *testing.T) {
 }
 
 func TestReplPrefixesEveryModePromptWithKolk(t *testing.T) {
+	t.Parallel()
 	for _, mode := range engine.Modes {
 		t.Run(mode, func(t *testing.T) {
 			a, ag, out := replFixture(t, "/exit\n")
@@ -103,6 +107,7 @@ func TestReplPrefixesEveryModePromptWithKolk(t *testing.T) {
 }
 
 func TestReplModeChangeKeepsOneMarkerAndReportsTheMode(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "/mode chat\n/exit\n")
 	ag.Mode = engine.ModeCode
 	if err := a.repl(context.Background(), ag); err != nil {
@@ -119,6 +124,7 @@ func TestReplModeChangeKeepsOneMarkerAndReportsTheMode(t *testing.T) {
 }
 
 func TestReplReportsARealReadError(t *testing.T) {
+	t.Parallel()
 	var out bytes.Buffer
 	a := &app{stdout: &out, stderr: &out, in: bufio.NewReader(errReader{})}
 	_, ag, _ := replFixture(t, "")
@@ -132,6 +138,7 @@ type errReader struct{}
 func (errReader) Read([]byte) (int, error) { return 0, io.ErrUnexpectedEOF }
 
 func TestReplRunsATurnAndSlashCommands(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "hello there\n/mode chat\n/full-auto\n",
 		enginetest.Step{Text: "hi back", Cost: 0.001})
 	if err := a.repl(context.Background(), ag); err != nil {
@@ -150,6 +157,7 @@ func TestReplRunsATurnAndSlashCommands(t *testing.T) {
 }
 
 func TestSlashUnknownCommandDoesNotExit(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	if a.slash(context.Background(), ag, "/nonsense") {
 		t.Error("an unknown slash command must not quit the REPL")
@@ -160,6 +168,7 @@ func TestSlashUnknownCommandDoesNotExit(t *testing.T) {
 }
 
 func TestSlashModeSwitchesToAgent(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	if a.slash(context.Background(), ag, "/mode agent") {
 		t.Fatal("/mode agent must not exit the REPL")
@@ -173,6 +182,7 @@ func TestSlashModeSwitchesToAgent(t *testing.T) {
 }
 
 func TestSlashHelpListsAllReleaseModes(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	a.slash(context.Background(), ag, "/help")
 	if !strings.Contains(out.String(), "/mode [chat|code|agent]") {
@@ -200,6 +210,7 @@ func TestSlashHelpListsAllReleaseModes(t *testing.T) {
 }
 
 func TestSlashAutoApproveControlsTheLiveSession(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	ag.Permission = engine.PermissionAsk
 
@@ -227,6 +238,7 @@ func TestSlashAutoApproveControlsTheLiveSession(t *testing.T) {
 }
 
 func TestSlashPermissionsRejectsAnUnknownTierWithoutChangingState(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	ag.Permission = engine.PermissionAsk
 
@@ -243,6 +255,7 @@ func TestSlashPermissionsRejectsAnUnknownTierWithoutChangingState(t *testing.T) 
 }
 
 func TestSlashUpdateReportsRestartAndKeepsSessionAlive(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	a.currentVersion = func() string { return "1.0.0" }
 	calls := 0
@@ -273,6 +286,7 @@ func TestSlashUpdateReportsRestartAndKeepsSessionAlive(t *testing.T) {
 }
 
 func TestSlashUpdateUnchangedDoesNotRequestRestart(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	a.currentVersion = func() string { return "1.2.3" }
 	a.update = func(context.Context) (selfupdate.Result, error) {
@@ -287,6 +301,7 @@ func TestSlashUpdateUnchangedDoesNotRequestRestart(t *testing.T) {
 }
 
 func TestSlashUpdateFailureAndArgumentsKeepSessionAlive(t *testing.T) {
+	t.Parallel()
 	t.Run("failure", func(t *testing.T) {
 		a, ag, out := replFixture(t, "")
 		a.currentVersion = func() string { return "1.2.3" }
@@ -323,6 +338,7 @@ func TestSlashUpdateFailureAndArgumentsKeepSessionAlive(t *testing.T) {
 }
 
 func TestSlashUpdateUsesActiveContext(t *testing.T) {
+	t.Parallel()
 	a, ag, _ := replFixture(t, "")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -338,6 +354,7 @@ func TestSlashUpdateUsesActiveContext(t *testing.T) {
 }
 
 func TestSlashModelListsTheActiveProviderCatalog(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -382,6 +399,7 @@ func TestSlashModelListsTheActiveProviderCatalog(t *testing.T) {
 }
 
 func TestSlashModelDirectSwitchDoesNotFetchCatalog(t *testing.T) {
+	t.Parallel()
 	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		requests.Add(1)
@@ -406,6 +424,7 @@ func TestSlashModelDirectSwitchDoesNotFetchCatalog(t *testing.T) {
 }
 
 func TestSlashModelCatalogFailureKeepsTheSession(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "catalog unavailable", http.StatusServiceUnavailable)
@@ -433,6 +452,7 @@ func TestSlashModelCatalogFailureKeepsTheSession(t *testing.T) {
 }
 
 func TestSlashEffortSwitchesAndReportsActiveModel(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	ag.Tiers = map[string]string{
 		engine.EffortHigh: "frontier/high-model",
@@ -460,6 +480,7 @@ func TestSlashEffortSwitchesAndReportsActiveModel(t *testing.T) {
 }
 
 func TestSlashModelResolvesAliases(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 
 	if a.slash(context.Background(), ag, "/model sonnet") {
@@ -508,6 +529,7 @@ func TestModelHelpNamesThePickerAndSubscriptionShortcuts(t *testing.T) {
 // people find out about by being surprised. Entering agent mode says what an
 // orchestrated run may reach.
 func TestAgentModeSaysWhichModelsTheRunMayUse(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	ag.Model = "claude-sonnet"
 	if a.slash(context.Background(), ag, "/mode agent") {
@@ -533,6 +555,7 @@ func TestAgentModeSaysWhichModelsTheRunMayUse(t *testing.T) {
 // Nothing is claimed for a model kolk has not ranked, and nothing is said when
 // the user already picked the cheapest rung.
 func TestNoCeilingLineWhenThereIsNothingToSay(t *testing.T) {
+	t.Parallel()
 	// An unranked model, and the strongest rung: nothing is out of reach in
 	// either case, so there is nothing true to say.
 	for _, model := range []string{"mock/model", "claude-fable"} {
@@ -547,6 +570,7 @@ func TestNoCeilingLineWhenThereIsNothingToSay(t *testing.T) {
 
 // Code mode is not orchestrated, so the line would be noise.
 func TestNoCeilingLineOutsideAgentMode(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	ag.Model = "claude-sonnet"
 	a.slash(context.Background(), ag, "/mode code")

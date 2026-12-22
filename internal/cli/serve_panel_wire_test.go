@@ -229,6 +229,7 @@ func TestTuiServePanelCommandTogglesAndStartsOnOpen(t *testing.T) {
 }
 
 func TestLocaliaServePrintsTheServerState(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	starter, _ := panelHostStarter(local.Host{State: local.HostRunning, Addr: "127.0.0.1:11434"})
 	a.localRuntime = starter

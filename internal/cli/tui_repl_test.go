@@ -333,6 +333,7 @@ func TestTUISubscriptionModelGroupsCollapseOnlySelectableSharedModels(t *testing
 }
 
 func TestPreferredTUISubscriptionPlanFollowsTheUsableLogin(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	var terra []provider.PlanModel
 	for _, plan := range provider.PlanModelsFrom(provider.VendorCatalogs{}, "") {
@@ -411,6 +412,7 @@ func TestBareSlashConfigOpensTheSearchableOverlay(t *testing.T) {
 // command runs it, exactly as it does today. If the picker claimed this too,
 // typing a value would fight the overlay for the same keystrokes.
 func TestSlashConfigWithArgumentsIsNotThePickers(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	screen := tui.NewRuntime(tui.RuntimeOptions{})
 	for _, prompt := range []string{"/config get effort", "/config set effort high", "/model"} {

@@ -43,6 +43,7 @@ func TestModelsListsTheHostsModelsAsTheirOwnSection(t *testing.T) {
 // Installed but idle is told apart from running, so a user with Ollama on
 // PATH learns why nothing is listed rather than seeing an empty section.
 func TestModelsSaysWhyAnIdleOllamaListsNothing(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	a.discoverHost = func(context.Context) local.Host { return local.Host{State: local.HostInstalled, Binary: "/opt/ollama"} }
 	a.printHostModels(context.Background(), "", "")
@@ -52,6 +53,7 @@ func TestModelsSaysWhyAnIdleOllamaListsNothing(t *testing.T) {
 }
 
 func TestDoctorCountsTheHostsModels(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	a.discoverHost = func(context.Context) local.Host {
 		return local.Host{State: local.HostRunning, Addr: "127.0.0.1:11434", Version: "0.33.1"}
@@ -68,6 +70,7 @@ func TestDoctorCountsTheHostsModels(t *testing.T) {
 }
 
 func TestModelsListsAnUnpulledCloudCatalogueRowWithItsPullCommand(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	a.discoverHost = func(context.Context) local.Host {
 		return local.Host{State: local.HostRunning, Addr: "127.0.0.1:11434", Version: "0.33.1"}

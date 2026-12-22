@@ -13,6 +13,7 @@ import (
 )
 
 func TestPermissionsShowsAllThreeAndMarksTheCurrentOne(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 	ag.Permission = engine.PermissionAsk
@@ -39,6 +40,7 @@ func TestPermissionsShowsAllThreeAndMarksTheCurrentOne(t *testing.T) {
 }
 
 func TestPermissionsSelectsATier(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 
@@ -54,6 +56,7 @@ func TestPermissionsSelectsATier(t *testing.T) {
 }
 
 func TestEachTierHasItsOwnCommand(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	for command, want := range map[string]engine.Permission{
 		"/ask":          engine.PermissionAsk,
@@ -74,6 +77,7 @@ func TestEachTierHasItsOwnCommand(t *testing.T) {
 }
 
 func TestFullAutoSaysWhatItStillRefuses(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 
@@ -88,6 +92,7 @@ func TestFullAutoSaysWhatItStillRefuses(t *testing.T) {
 }
 
 func TestUnknownTierIsRejectedWithTheChoices(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 	var errOut strings.Builder
@@ -105,6 +110,7 @@ func TestUnknownTierIsRejectedWithTheChoices(t *testing.T) {
 }
 
 func TestYoloIsGone(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 
@@ -128,6 +134,7 @@ func ruleFixture(t *testing.T) (*app, *engine.Agent, *bytes.Buffer) {
 }
 
 func TestAddingARuleTakesEffectImmediately(t *testing.T) {
+	t.Parallel()
 	a, ag, _ := ruleFixture(t)
 
 	a.slash(context.Background(), ag, "/permissions allow bash(git *)")
@@ -140,6 +147,7 @@ func TestAddingARuleTakesEffectImmediately(t *testing.T) {
 }
 
 func TestAProjectRuleIsWrittenWhereItWillBeFoundAgain(t *testing.T) {
+	t.Parallel()
 	a, ag, _ := ruleFixture(t)
 
 	a.slash(context.Background(), ag, "/permissions allow bash(go test *)")
@@ -158,6 +166,7 @@ func TestAProjectRuleIsWrittenWhereItWillBeFoundAgain(t *testing.T) {
 }
 
 func TestScopeAlwaysAppliesEverywhereAndSessionIsNotWritten(t *testing.T) {
+	t.Parallel()
 	a, ag, _ := ruleFixture(t)
 
 	a.slash(context.Background(), ag, "/permissions deny write(*.pem) always")
@@ -178,6 +187,7 @@ func TestScopeAlwaysAppliesEverywhereAndSessionIsNotWritten(t *testing.T) {
 }
 
 func TestTheRulesInEffectAreListedWithTheirScope(t *testing.T) {
+	t.Parallel()
 	a, ag, out := ruleFixture(t)
 	a.slash(context.Background(), ag, "/permissions deny write(*.pem) always")
 	a.slash(context.Background(), ag, "/permissions allow bash(git *)")
@@ -195,6 +205,7 @@ func TestTheRulesInEffectAreListedWithTheirScope(t *testing.T) {
 }
 
 func TestARuleCanBeForgottenByItsNumber(t *testing.T) {
+	t.Parallel()
 	a, ag, out := ruleFixture(t)
 	a.slash(context.Background(), ag, "/permissions allow bash(git *)")
 	a.slash(context.Background(), ag, "/permissions allow bash(rm *)")
@@ -215,6 +226,7 @@ func TestARuleCanBeForgottenByItsNumber(t *testing.T) {
 }
 
 func TestARuleThatDoesNotParseIsRefusedAndNotStored(t *testing.T) {
+	t.Parallel()
 	a, ag, out := ruleFixture(t)
 	var errOut bytes.Buffer
 	a.stderr = &errOut

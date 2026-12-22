@@ -11,6 +11,7 @@ import (
 // Mouse reporting is on by default and can be turned off, because it takes
 // plain drag-select away from the terminal.
 func TestMouseSettingIsOnByDefaultAndCanBeTurnedOff(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	if err := a.runConfig(context.Background(), []string{"get", "mouse"}); err != nil {
 		t.Fatal(err)

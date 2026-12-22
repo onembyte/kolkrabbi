@@ -63,6 +63,7 @@ func TestALoginRunsInsideTheSessionOnItsOwnTerminal(t *testing.T) {
 // there is no emulator binary on PATH for it to open at all, which is how a
 // login failed outright with "no terminal emulator found".
 func TestAnInSessionRunnerIsPreferredOverAWindow(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, out, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -106,6 +107,7 @@ func TestAnInSessionRunnerIsPreferredOverAWindow(t *testing.T) {
 // Without a session there is nothing to run inside, so the old paths must still
 // be reachable.
 func TestWithoutASessionTheWindowPathStillRuns(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs

@@ -656,6 +656,23 @@ the shared full gate is GREEN.
   published tags untouched; verification was the author's own run.
   Next: O10.6c, then O13.
 
+- O10.6c (2026-12-22): cli's tests run in parallel; the isolation
+  redesign is complete. Hazards came from a parse of every package
+  cli reaches, not from remembered names: env and working directory,
+  tui's one theme per process, and short deadlines or fixed waits.
+  445 tests converted, 111 were already parallel, 78 stay serial.
+  Same binary, alternating: 44.3 / 44.7 s off, 29.1 / 26.9 s on. A
+  defect surfaced on the way: `runUninstall` asked the shell package
+  for the running executable instead of the app's own seam, so two
+  uninstall tests had always deleted the test binary, which parallel
+  tests may execute. It goes through `a.executablePath` now (same
+  value in production), RED first, and `TestMain` fails if the binary
+  is gone. Gates: three shuffled plain runs, two shuffled -race runs
+  with no race, linux and windows vet, full make check exit 0 (5,308
+  tests; sandbox overhead min 16.8 ms). O10's halving is not met and
+  is recorded as such. No push, published tags untouched;
+  verification was the author's own run. Next: O13.1 `newAgent`.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

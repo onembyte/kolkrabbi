@@ -12,6 +12,7 @@ import (
 )
 
 func TestRecoveryOnlySessionForkAndExportRetainAllHistory(t *testing.T) {
+	t.Parallel()
 	dirs, source := seedSessions(t)
 	archive, err := source.ArchiveMessages([]provider.Message{{Role: "user", Content: "complete saved evidence"}})
 	if err != nil {

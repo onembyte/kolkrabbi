@@ -17,6 +17,7 @@ import (
 )
 
 func TestSlashModelsRefreshDiscoversBeforeListingWithoutChangingTheSession(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
 	a, out, errOut := newTestApp(t, "")
@@ -90,6 +91,7 @@ func TestModelsRefreshAppearsInHelpAndCompletion(t *testing.T) {
 }
 
 func TestModelsPublicHelpAndRetiredVerbPointToCatalogRefresh(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"models", "/models"} {
 		t.Run(name, func(t *testing.T) {
 			a, out, _ := newTestApp(t, "")

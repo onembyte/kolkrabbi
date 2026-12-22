@@ -12,6 +12,7 @@ import (
 )
 
 func TestPlansListsAndFiltersProviderPlans(t *testing.T) {
+	t.Parallel()
 	a, out, errOut := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "plans", "gemini"); code != ExitOK {
 		t.Fatalf("plans exit = %d, stderr = %q", code, errOut.String())
@@ -24,6 +25,7 @@ func TestPlansListsAndFiltersProviderPlans(t *testing.T) {
 }
 
 func TestSlashPlansListsAndFiltersProviderPlans(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	if a.slash(context.Background(), ag, "/plans pro") {
 		t.Fatal("/plans must not exit the REPL")
@@ -35,6 +37,7 @@ func TestSlashPlansListsAndFiltersProviderPlans(t *testing.T) {
 }
 
 func TestPlansShowsEnabledConnectorStatus(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)
@@ -55,6 +58,7 @@ func TestPlansShowsEnabledConnectorStatus(t *testing.T) {
 }
 
 func TestPlansLoginUsesHandoverAndPersistsMetadata(t *testing.T) {
+	t.Parallel()
 	a, out, errOut := newTestApp(t, "")
 	var gotExecutable string
 	var gotArgs []string
@@ -99,6 +103,7 @@ func TestPlansLoginUsesHandoverAndPersistsMetadata(t *testing.T) {
 // provider CLI gets a keyboard nobody in kolk is reading, the session never
 // steps down, and the window closes itself when the vendor's login returns.
 func TestPlansLoginRunsInItsOwnWindowWhileKolkrabbiOwnsTheTerminal(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, out, errOut := newTestApp(t, "")
 	a.terminalOwned = func() bool { return true }
@@ -141,6 +146,7 @@ func TestPlansLoginRunsInItsOwnWindowWhileKolkrabbiOwnsTheTerminal(t *testing.T)
 // Without a terminal emulator to host a window, the login is deferred to the
 // screen-down flow instead of failing: the session still signs its user in.
 func TestPlansLoginDefersTheHandoverWhileKolkrabbiOwnsTheTerminal(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, out, errOut := newTestApp(t, "")
 	a.terminalOwned = func() bool { return true }
@@ -171,6 +177,7 @@ func TestPlansLoginDefersTheHandoverWhileKolkrabbiOwnsTheTerminal(t *testing.T) 
 // And once the screen is down, finishSession performs it and records the
 // connector — the whole point of deferring rather than refusing.
 func TestFinishSessionRunsTheDeferredLoginAndComesBack(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, _, _ := newTestApp(t, "")
 
@@ -213,6 +220,7 @@ func TestFinishSessionRunsTheDeferredLoginAndComesBack(t *testing.T) {
 }
 
 func TestSlashPlanLoginEndsTheSessionSoTheHandoverCanHappen(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 	a.terminalOwned = func() bool { return true }
@@ -251,6 +259,7 @@ func isolateConnectorState(t *testing.T) paths.Dirs {
 // the login without signing in. Kolkrabbi records what it saw, not what it
 // hopes happened.
 func TestPlansLoginRecordsAnUnverifiedConnector(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, out, errOut := newTestApp(t, "")
 	a.handover = func(context.Context, string, []string, string) error { return nil }
@@ -276,6 +285,7 @@ func TestPlansLoginRecordsAnUnverifiedConnector(t *testing.T) {
 }
 
 func TestPlansMarksAnUnverifiedConnectorAsSuch(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	if err := provider.SaveConnector(context.Background(), dirs.ConnectorsFile(), provider.Connector{
 		Provider: "anthropic", Plan: "Claude Max", Name: "claude",
@@ -301,6 +311,7 @@ func TestPlansMarksAnUnverifiedConnectorAsSuch(t *testing.T) {
 // Google has a keyed row beside its unsupported subscription rows, since the
 // documented path to Gemini is an API key on the OpenAI-compatible endpoint.
 func TestPlansShowsWhetherAKeyedVendorHasItsKey(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	setEnv(t, "XAI_API_KEY", "")
 	a, out, _ := newTestApp(t, "")

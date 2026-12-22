@@ -16,6 +16,7 @@ import (
 const cliKeyCanary = "sk-or-v1-0123456789abcdef0123456789abcdef"
 
 func TestKeyCommandInfersVerifiesAndStoresOpenRouter(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	a, out, errOut := newTestApp(t, cliKeyCanary+"\n")
 	remaining := 74.5
@@ -62,6 +63,7 @@ func TestKeyCommandInfersVerifiesAndStoresOpenRouter(t *testing.T) {
 }
 
 func TestKeyCommandStoresWhenVerificationIsOffline(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	a, out, errOut := newTestApp(t, cliKeyCanary+"\n")
 	a.verifyOpenRouter = func(context.Context, secret.Secret) (provider.KeyStatus, error) {
@@ -88,6 +90,7 @@ func TestKeyCommandStoresWhenVerificationIsOffline(t *testing.T) {
 }
 
 func TestKeyCommandDenialsAndUnknownShapesHaveNoSideEffects(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name string
 		key  string
@@ -127,6 +130,7 @@ func TestKeyCommandDenialsAndUnknownShapesHaveNoSideEffects(t *testing.T) {
 }
 
 func TestKeyCommandRefusesArgvInCIAndAcceptsStdin(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	setEnv(t, "CI", "1")
 	a, _, errOut := newTestApp(t, "")
@@ -158,6 +162,7 @@ func TestKeyCommandRefusesArgvInCIAndAcceptsStdin(t *testing.T) {
 }
 
 func TestKeyCommandCIGuidancePreservesAnExplicitProvider(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	setEnv(t, "CI", "true")
 	a, _, errOut := newTestApp(t, "")
@@ -170,6 +175,7 @@ func TestKeyCommandCIGuidancePreservesAnExplicitProvider(t *testing.T) {
 }
 
 func TestKeyCommandExplicitProviderIsTheUnknownShapeEscape(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	const key = "0123456789abcdef0123456789abcdef"
 	a, out, errOut := newTestApp(t, key+"\n")
@@ -197,6 +203,7 @@ func TestKeyCommandExplicitProviderIsTheUnknownShapeEscape(t *testing.T) {
 }
 
 func TestKeyCommandStoreFailureNamesAWorkingRecoveryWithoutLeaking(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	a, out, errOut := newTestApp(t, cliKeyCanary+"\n")
 	a.verifyOpenRouter = func(context.Context, secret.Secret) (provider.KeyStatus, error) {
@@ -215,6 +222,7 @@ func TestKeyCommandStoreFailureNamesAWorkingRecoveryWithoutLeaking(t *testing.T)
 }
 
 func TestKeyCommandStoreFailureScrubsAnUnknownShape(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	const unknownKey = "0123456789abcdef0123456789abcdef"
 	a, out, errOut := newTestApp(t, unknownKey+"\n")
@@ -230,6 +238,7 @@ func TestKeyCommandStoreFailureScrubsAnUnknownShape(t *testing.T) {
 }
 
 func TestKeyCommandUsageDoesNotReadOrWrite(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	for _, args := range [][]string{{"key"}, {"key", "one", "two", "three"}} {
 		a, _, _ := newTestApp(t, "")
@@ -240,6 +249,7 @@ func TestKeyCommandUsageDoesNotReadOrWrite(t *testing.T) {
 }
 
 func TestLegacyConfigSetKeyIsAHardRedirectWithoutSideEffects(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	a, out, errOut := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "config", "set-key", cliKeyCanary); code != ExitUsage {

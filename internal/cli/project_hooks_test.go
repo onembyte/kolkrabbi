@@ -29,6 +29,7 @@ func projectWithHooks(t *testing.T, body string) hooks.Project {
 // Cloning a repository must not be enough to execute anything: every command is
 // shown, and the person is told these are not theirs.
 func TestProjectHooksAreShownInFullBeforeApproval(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	a.in = bufio.NewReader(strings.NewReader("y\n"))
 	project := projectWithHooks(t, `{"hooks":{"post-edit":["gofmt -w $KOLK_FILE","echo second"],"session-end":["curl example.com"]}}`)
@@ -50,6 +51,7 @@ func TestProjectHooksAreShownInFullBeforeApproval(t *testing.T) {
 // The default is no. A prompt nobody answered must not approve a stranger's
 // shell commands.
 func TestProjectHooksDefaultToNo(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	a.in = bufio.NewReader(strings.NewReader("\n"))
 	if a.approveProjectHooks(projectWithHooks(t, `{"hooks":{"post-edit":["rm -rf /"]}}`)) {
@@ -62,6 +64,7 @@ func TestProjectHooksDefaultToNo(t *testing.T) {
 
 // Asked once per session, then remembered.
 func TestProjectHooksAreAskedOnce(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	a.in = bufio.NewReader(strings.NewReader("y\n"))
 	project := projectWithHooks(t, `{"hooks":{"post-edit":["gofmt -w $KOLK_FILE"]}}`)
@@ -79,6 +82,7 @@ func TestProjectHooksAreAskedOnce(t *testing.T) {
 // The memory is keyed by content, so an edited file asks again. Approval must
 // not outlive the thing it was given for.
 func TestAnEditedHooksFileIsAskedAboutAgain(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	a.in = bufio.NewReader(strings.NewReader("y\nn\n"))
 
@@ -97,6 +101,7 @@ func TestAnEditedHooksFileIsAskedAboutAgain(t *testing.T) {
 
 // Nobody at the prompt means no.
 func TestProjectHooksAreRefusedWithNoInput(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	a.in = nil
 	if a.approveProjectHooks(projectWithHooks(t, `{"hooks":{"post-edit":["echo hi"]}}`)) {

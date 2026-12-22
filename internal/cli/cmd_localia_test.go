@@ -35,6 +35,7 @@ func fakeHardware() local.Hardware {
 }
 
 func TestLocaliaReportsHardwareAndStorage(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, out, errOut := newTestApp(t, "")
 	a.probeHardware = func(context.Context, string) local.Hardware { return fakeHardware() }
@@ -59,6 +60,7 @@ func TestLocaliaReportsHardwareAndStorage(t *testing.T) {
 // report names it — read from the environment, so a test never names the
 // developer's real home.
 func TestLocaliaNamesTheStoreItPullsInto(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	store := filepath.Join(t.TempDir(), "ollama-store")
 	setEnv(t, "OLLAMA_MODELS", store)
@@ -74,6 +76,7 @@ func TestLocaliaNamesTheStoreItPullsInto(t *testing.T) {
 }
 
 func TestLocaliaSaysNothingIsPulledYet(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, out, _ := newTestApp(t, "")
 	a.probeHardware = func(context.Context, string) local.Hardware { return fakeHardware() }
@@ -87,6 +90,7 @@ func TestLocaliaSaysNothingIsPulledYet(t *testing.T) {
 }
 
 func TestSlashLocaliaMirrorsTheCommand(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 	a.probeHardware = func(context.Context, string) local.Hardware { return fakeHardware() }
@@ -100,6 +104,7 @@ func TestSlashLocaliaMirrorsTheCommand(t *testing.T) {
 }
 
 func TestLocaliaNeedsNoGpuOrOllama(t *testing.T) {
+	t.Parallel()
 	// The default probe must run on a machine with neither, and still print a
 	// usable report rather than failing.
 	isolateConnectorState(t)
@@ -114,6 +119,7 @@ func TestLocaliaNeedsNoGpuOrOllama(t *testing.T) {
 }
 
 func TestLocaliaModelsListsTheCatalogWithSizes(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, out, errOut := newTestApp(t, "")
 
@@ -129,6 +135,7 @@ func TestLocaliaModelsListsTheCatalogWithSizes(t *testing.T) {
 }
 
 func TestLocaliaPlanShowsEveryNumberTheDecisionRestedOn(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, out, errOut := newTestApp(t, "")
 	a.probeHardware = func(context.Context, string) local.Hardware { return fakeHardware() }
@@ -149,6 +156,7 @@ func TestLocaliaPlanShowsEveryNumberTheDecisionRestedOn(t *testing.T) {
 }
 
 func TestLocaliaPlanRefusesWithItsReason(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, _, errOut := newTestApp(t, "")
 	a.probeHardware = func(context.Context, string) local.Hardware {
@@ -167,6 +175,7 @@ func TestLocaliaPlanRefusesWithItsReason(t *testing.T) {
 }
 
 func TestLocaliaPlanUsesTheConfiguredHeadroom(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	cfg, err := config.Load(dirs.ConfigFile())
 	if err != nil {
@@ -191,6 +200,7 @@ func TestLocaliaPlanUsesTheConfiguredHeadroom(t *testing.T) {
 }
 
 func TestLocaliaPlanReservesHeadroomByDefault(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, out, errOut := newTestApp(t, "")
 	a.probeHardware = func(context.Context, string) local.Hardware { return fakeHardware() }
@@ -206,6 +216,7 @@ func TestLocaliaPlanReservesHeadroomByDefault(t *testing.T) {
 }
 
 func TestLocaliaPlanHonoursADeliberateZeroReserve(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	cfg, err := config.Load(dirs.ConfigFile())
 	if err != nil {
@@ -240,6 +251,7 @@ func pullFixture(t *testing.T, stdin string) (*app, *bytes.Buffer, *bytes.Buffer
 }
 
 func TestLocaliaPullAsksBeforeDownloadingAnything(t *testing.T) {
+	t.Parallel()
 	a, out, _ := pullFixture(t, "n\n")
 
 	if code := runRetiredVerb(t, a, "localia", "pull", "qwen2.5-coder:7b"); code != ExitOK {
@@ -258,6 +270,7 @@ func TestLocaliaPullAsksBeforeDownloadingAnything(t *testing.T) {
 }
 
 func TestLocaliaPullTreatsSilenceAsNo(t *testing.T) {
+	t.Parallel()
 	// A closed stdin must never be read as approval for a multi-gigabyte
 	// download.
 	a, out, _ := pullFixture(t, "")
@@ -271,6 +284,7 @@ func TestLocaliaPullTreatsSilenceAsNo(t *testing.T) {
 }
 
 func TestLocaliaPullRefusesBeforeAskingWhenTheModelCannotFit(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, out, errOut := newTestApp(t, "y\n")
 	a.probeHardware = func(context.Context, string) local.Hardware {
@@ -291,6 +305,7 @@ func TestLocaliaPullRefusesBeforeAskingWhenTheModelCannotFit(t *testing.T) {
 }
 
 func TestLocaliaPullReportsNativeSetupFailure(t *testing.T) {
+	t.Parallel()
 	a, _, errOut := pullFixture(t, "y\n")
 
 	code := runRetiredVerb(t, a, "localia", "pull", "qwen2.5-coder:7b")
@@ -304,6 +319,7 @@ func TestLocaliaPullReportsNativeSetupFailure(t *testing.T) {
 
 // E10. An approved pull goes through the host's own API and is watched.
 func TestLocaliaPullStreamsThroughTheHost(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/pull" {
 			http.NotFound(w, r)
@@ -358,6 +374,7 @@ func ollamaPullServer(t *testing.T, cloud ...string) (*httptest.Server, *[]strin
 }
 
 func TestLocaliaPullsACloudManifestWithoutAFitPlan(t *testing.T) {
+	t.Parallel()
 	for _, answer := range []string{"y\n", "n\n"} {
 		t.Run(strings.TrimSpace(answer), func(t *testing.T) {
 			server, recorded := ollamaPullServer(t, "gpt-oss:120b-cloud")
@@ -397,6 +414,7 @@ func TestLocaliaPullsACloudManifestWithoutAFitPlan(t *testing.T) {
 // remote host is the proof, as for the picker's Cloud rows. A picker id pasted
 // with its ollama/ prefix names the same model.
 func TestLocaliaPullNeedsTheServersCloudProof(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ arg, wire string }{
 		{"big:70b-cloud", ""},
 		{"ollama/gpt-oss:120b-cloud", `"gpt-oss:120b-cloud"`},
@@ -433,6 +451,7 @@ func TestLocaliaPullNeedsTheServersCloudProof(t *testing.T) {
 // A check that could not be made is not a verdict. A signed-out server, a
 // failing one and a pressed Esc each say what happened, and nothing is pulled.
 func TestLocaliaCloudPullSaysWhyTheCheckFailed(t *testing.T) {
+	t.Parallel()
 	var pulls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -488,6 +507,7 @@ func TestLocaliaCloudPullSaysWhyTheCheckFailed(t *testing.T) {
 // Kolk can install one, a yes also sets it up. Where it cannot, or where a
 // server already runs, the question promises nothing extra.
 func TestLocaliaPullNamesRuntimeSetupBeforeTheQuestion(t *testing.T) {
+	t.Parallel()
 	states := []struct {
 		name      string
 		host      local.Host
@@ -540,6 +560,7 @@ func TestLocaliaPullNamesRuntimeSetupBeforeTheQuestion(t *testing.T) {
 // could only fail, so the pull refuses before asking and names the install,
 // as the picker row does ("needs Ollama installed first").
 func TestLocaliaPullWithNoOllamaAndNoSetupRefusesBeforeAsking(t *testing.T) {
+	t.Parallel()
 	for _, model := range []string{"qwen2.5-coder:7b", "gpt-oss:120b-cloud"} {
 		t.Run(model, func(t *testing.T) {
 			a, out, errOut := pullFixture(t, "y\n")
@@ -569,6 +590,7 @@ func TestLocaliaPullWithNoOllamaAndNoSetupRefusesBeforeAsking(t *testing.T) {
 // line promises no bundle, and the listing promises no pick. An ephemeral
 // session starts its own beside it, so there the same promises hold.
 func TestAStalledPersistentRuntimePromisesNothing(t *testing.T) {
+	t.Parallel()
 	const stalled = "Kolk's runtime for this project (process 910001) is running but not answering at 127.0.0.1:43210"
 	host := local.Host{State: local.HostInstalled, Managed: true, Binary: "/managed/ollama",
 		MissingCompanion: "ROCm bundle for AMD GPU card0", StalledRuntime: stalled}
@@ -612,6 +634,7 @@ func TestAStalledPersistentRuntimePromisesNothing(t *testing.T) {
 // An installed, idle Ollama is started for the pull and stopped after it —
 // the one command that earns a server, and only for as long as it takes.
 func TestLocaliaPullStartsAnIdleOllamaAndStopsItAfter(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("{\"status\":\"success\"}\n"))
 	}))
@@ -632,6 +655,7 @@ func TestLocaliaPullStartsAnIdleOllamaAndStopsItAfter(t *testing.T) {
 }
 
 func TestLocaliaPullYesSkipsTheQuestion(t *testing.T) {
+	t.Parallel()
 	a, out, _ := pullFixture(t, "")
 
 	_ = runRetiredVerb(t, a, "localia", "pull", "--yes", "qwen2.5-coder:7b")
@@ -641,6 +665,7 @@ func TestLocaliaPullYesSkipsTheQuestion(t *testing.T) {
 }
 
 func TestLocaliaPullWritesNothingWhenDeclined(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, _, _ := newTestApp(t, "n\n")
 	a.probeHardware = func(context.Context, string) local.Hardware { return fakeHardware() }
@@ -652,6 +677,7 @@ func TestLocaliaPullWritesNothingWhenDeclined(t *testing.T) {
 }
 
 func TestLocaliaPullDoesNotPromptWhileKolkrabbiOwnsTheTerminal(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, out, errOut := newTestApp(t, "")
 	a.probeHardware = func(context.Context, string) local.Hardware { return fakeHardware() }
@@ -673,6 +699,7 @@ func TestLocaliaPullDoesNotPromptWhileKolkrabbiOwnsTheTerminal(t *testing.T) {
 }
 
 func TestLocaliaPullWithYesStillWorksInSession(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, _, errOut := newTestApp(t, "")
 	a.probeHardware = func(context.Context, string) local.Hardware { return fakeHardware() }
@@ -687,6 +714,7 @@ func TestLocaliaPullWithYesStillWorksInSession(t *testing.T) {
 }
 
 func TestHardwareProbeIsBounded(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, _, _ := newTestApp(t, "")
 	var deadline time.Time

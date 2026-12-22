@@ -13,6 +13,7 @@ import (
 // runtime's tuning keys were listed only once someone had set them. Both
 // views now list every setting there is, set or not.
 func TestEveryConfigViewListsEverySetting(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	ctx := context.Background()
 	if err := a.runConfig(ctx, []string{"set-tier", "quick", "google/gemini-2.5-flash"}); err != nil {
@@ -42,6 +43,7 @@ func TestEveryConfigViewListsEverySetting(t *testing.T) {
 // With no tier set, show says how to add one in the grammar the table uses,
 // and following it works.
 func TestConfigShowSaysHowToAddAnEffortTier(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	ctx := context.Background()
 	if err := a.runConfig(ctx, []string{"show"}); err != nil {

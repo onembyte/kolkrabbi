@@ -480,6 +480,16 @@ theme (`tui.SetTheme`/`SetPalette`) as well as env and cwd, and watch the
 sandbox budget, which read 28.3 ms against its 30 ms hard line on a loaded
 machine. Then O13 per the audit's order.
 
+**O10.6c, 2026-12-22 (same session): cli's tests run in parallel; the
+isolation redesign is complete.** New cli tests open with `t.Parallel()`
+unless they set `PATH`, change directory, run the TUI or touch the theme, or
+hold a short deadline; the rule is at `testEnv` in `testenv_test.go`. 44.5 s to
+28 s for the package, same binary. `runUninstall` now deletes
+`a.executablePath`, which the fixture points at a stand-in: two tests had been
+deleting the real test binary. Full `make check` GREEN (5,308 tests, sandbox
+overhead min 16.8 ms). No push, published tags untouched. **Next: O13.1**, a
+pure refactor of `newAgent` (372 lines), then O13.2-.4, O14, O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

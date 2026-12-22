@@ -11,6 +11,7 @@ import (
 )
 
 func TestTUIStatusCarriesLiveLocalPlacementWarning(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a, ag, _ := replFixture(t, "")
 	ag.SetSessionModel("ollama/qwen2.5-coder:7b")
@@ -29,6 +30,7 @@ func TestTUIStatusCarriesLiveLocalPlacementWarning(t *testing.T) {
 }
 
 func TestLocalPlacementWarningFollowsTheChoiceAndActualMachine(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	a, _, _ := newTestApp(t, "")
 	a.probeHardware = func(context.Context, string) local.Hardware { return fakeHardware() }
@@ -79,6 +81,7 @@ func TestLocalPlacementWarningFollowsTheChoiceAndActualMachine(t *testing.T) {
 }
 
 func TestCanceledTurnDoesNotInventCPUPlacement(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	a.probeHardware = func(ctx context.Context, _ string) local.Hardware {
 		if ctx.Err() != nil {
@@ -94,6 +97,7 @@ func TestCanceledTurnDoesNotInventCPUPlacement(t *testing.T) {
 }
 
 func TestWarningJudgesAutomaticPlacementEvenWithAnExplicitGPUIndex(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	a.probeHardware = func(context.Context, string) local.Hardware {
 		return local.Hardware{
@@ -117,6 +121,7 @@ func TestWarningJudgesAutomaticPlacementEvenWithAnExplicitGPUIndex(t *testing.T)
 }
 
 func TestAutomaticCPUWarningCoversNoGPUAndTooSmallGPU(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, cards := range [][]local.Accelerator{
 		nil,
@@ -140,6 +145,7 @@ func TestAutomaticCPUWarningCoversNoGPUAndTooSmallGPU(t *testing.T) {
 }
 
 func TestNarrowTUIShowsCPUInActualPlacementWarnings(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		model string

@@ -99,6 +99,7 @@ func (r *linesAfter) Read(p []byte) (int, error) {
 // waits on the turn lock the delivery holds: the session swap joins every
 // delivery, so one still waiting for that lock would never be joined.
 func TestReplNewInterruptsAnAutomaticallyDeliveredTurn(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	defer ag.Close()
 	before := ag.Sess.SessionID()

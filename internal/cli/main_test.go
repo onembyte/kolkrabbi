@@ -52,6 +52,16 @@ func runWithThrowawayProfile(m *testing.M) int {
 
 	code := m.Run()
 
+	// Uninstall is a command here, and `go test` hides what it takes: the
+	// binary it runs is temporary, so nobody misses it.
+	if self, err := os.Executable(); err != nil {
+		fmt.Fprintln(os.Stderr, "locating the test binary:", err)
+		return 1
+	} else if _, err := os.Stat(self); err != nil {
+		fmt.Fprintln(os.Stderr, "FAIL: a test deleted the binary it runs from, which other tests execute:", err)
+		return 1
+	}
+
 	leaked, err := filesUnder(base)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "reading the throwaway profile:", err)

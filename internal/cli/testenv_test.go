@@ -14,6 +14,12 @@ import (
 // testEnv is the environment of one test: its own profile, no credentials and
 // a provider address nothing listens on. It is a value held by the test, not
 // process env, so two tests can hold two of them at once.
+//
+// That is what lets cli's tests open with t.Parallel. Three kinds stay serial:
+// those that set PATH or change directory (t.Setenv and t.Chdir refuse to run
+// in parallel); those that run the full TUI or read or set the theme, which
+// package tui keeps once per process; and those that hold a short deadline or a
+// fixed wait, which a loaded pool would turn into a flake.
 type testEnv struct {
 	mu     sync.Mutex
 	values map[string]string

@@ -9,6 +9,7 @@ import (
 )
 
 func TestDashRefusesANonLoopbackAddress(t *testing.T) {
+	t.Parallel()
 	// `kolk dash` retired on 2026-09-02; /dash is the surface. The guard lives
 	// in dashListener, which both entry points used, so removing the verb did
 	// not remove the rule — this drives the path the session actually takes.
@@ -37,6 +38,7 @@ func TestDashAcceptsLoopbackSpellings(t *testing.T) {
 }
 
 func TestDashServesThePageFromTheUsageLog(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)
@@ -70,6 +72,7 @@ func TestDashServesThePageFromTheUsageLog(t *testing.T) {
 }
 
 func TestDashUnknownPathIsNotFound(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, _, _ := newTestApp(t, "")
 	server := httptest.NewServer(a.dashHandler(dirs.Data))
@@ -86,6 +89,7 @@ func TestDashUnknownPathIsNotFound(t *testing.T) {
 }
 
 func TestDashOnAnEmptyMachineStillServes(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, _, _ := newTestApp(t, "")
 	server := httptest.NewServer(a.dashHandler(dirs.Data))

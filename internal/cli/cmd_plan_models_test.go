@@ -7,6 +7,7 @@ import (
 )
 
 func TestPlanModelsListsAndFilters(t *testing.T) {
+	t.Parallel()
 	a, out, errOut := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "pmodels", "gemini"); code != ExitOK {
 		t.Fatalf("pmodels exit = %d, stderr = %q", code, errOut.String())
@@ -19,6 +20,7 @@ func TestPlanModelsListsAndFilters(t *testing.T) {
 }
 
 func TestSlashPlanModelsListsAndFilters(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	if a.slash(context.Background(), ag, "/pmodels claude") {
 		t.Fatal("/pmodels must not exit the REPL")
@@ -29,6 +31,7 @@ func TestSlashPlanModelsListsAndFilters(t *testing.T) {
 }
 
 func TestBareModelChoicesGiveSharedGPT56ModelsPlanQualifiedShortcuts(t *testing.T) {
+	t.Parallel()
 	a, _, out := replFixture(t, "")
 	if err := a.printPlanModelChoices(); err != nil {
 		t.Fatal(err)

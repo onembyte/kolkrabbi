@@ -39,6 +39,7 @@ func seedSessions(t *testing.T) (paths.Dirs, *session.Session) {
 }
 
 func TestSessionsSearchMatchesTitleAndContent(t *testing.T) {
+	t.Parallel()
 	seedSessions(t)
 	a, out, errOut := newTestApp(t, "")
 
@@ -55,6 +56,7 @@ func TestSessionsSearchMatchesTitleAndContent(t *testing.T) {
 }
 
 func TestSessionsSearchIsCaseInsensitiveAndSaysWhenNothingMatches(t *testing.T) {
+	t.Parallel()
 	seedSessions(t)
 	a, out, _ := newTestApp(t, "")
 	if code := a.main(context.Background(), []string{"sessions", "search", "FLAKY"}); code != ExitOK {
@@ -74,6 +76,7 @@ func TestSessionsSearchIsCaseInsensitiveAndSaysWhenNothingMatches(t *testing.T) 
 }
 
 func TestSessionsRenameReplacesTheTitle(t *testing.T) {
+	t.Parallel()
 	dirs, first := seedSessions(t)
 	a, out, errOut := newTestApp(t, "")
 
@@ -93,6 +96,7 @@ func TestSessionsRenameReplacesTheTitle(t *testing.T) {
 }
 
 func TestSessionsForkLeavesTheOriginalUntouched(t *testing.T) {
+	t.Parallel()
 	dirs, first := seedSessions(t)
 	a, out, errOut := newTestApp(t, "")
 
@@ -130,6 +134,7 @@ func TestSessionsForkLeavesTheOriginalUntouched(t *testing.T) {
 }
 
 func TestSessionsExportRendersAReadableTranscript(t *testing.T) {
+	t.Parallel()
 	_, first := seedSessions(t)
 	a, out, errOut := newTestApp(t, "")
 
@@ -145,6 +150,7 @@ func TestSessionsExportRendersAReadableTranscript(t *testing.T) {
 }
 
 func TestSessionsExportJSONIsTheStoredRecord(t *testing.T) {
+	t.Parallel()
 	_, first := seedSessions(t)
 	a, out, _ := newTestApp(t, "")
 
@@ -160,6 +166,7 @@ func TestSessionsExportJSONIsTheStoredRecord(t *testing.T) {
 }
 
 func TestSessionsJSONExportIncludesArchivedAgentHistory(t *testing.T) {
+	t.Parallel()
 	_, first := seedSessions(t)
 	first.SetRunState(&continuity.Run{ID: "earlier", Phase: "done", Tasks: []continuity.Task{{Result: "saved child result"}}})
 	first.SetRunState(&continuity.Run{ID: "latest", Phase: "done"})
@@ -182,6 +189,7 @@ func TestSessionsJSONExportIncludesArchivedAgentHistory(t *testing.T) {
 }
 
 func TestSessionsForkAndExportRetainMainAndChildCompactions(t *testing.T) {
+	t.Parallel()
 	dirs, source := seedSessions(t)
 	mainPath, err := source.ArchiveMessages([]provider.Message{{Role: "user", Content: "original main goal"}})
 	if err != nil {
@@ -228,6 +236,7 @@ func TestSessionsForkAndExportRetainMainAndChildCompactions(t *testing.T) {
 }
 
 func TestSessionsSubcommandsRejectAnUnknownID(t *testing.T) {
+	t.Parallel()
 	seedSessions(t)
 	for _, args := range [][]string{
 		{"sessions", "rename", "no-such-session", "title"},
@@ -299,6 +308,7 @@ func TestResumeSaysWhenItReachesIntoAnotherProject(t *testing.T) {
 }
 
 func TestStatsSaysWhenItsTotalsAreIncomplete(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)
@@ -323,6 +333,7 @@ func TestStatsSaysWhenItsTotalsAreIncomplete(t *testing.T) {
 }
 
 func TestStatsIsSilentWhenNothingWasSkipped(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	if err := dirs.EnsureData(); err != nil {
 		t.Fatal(err)

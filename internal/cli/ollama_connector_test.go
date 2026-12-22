@@ -39,6 +39,7 @@ func ollamaConnectorState(t *testing.T, dirs interface{ ConnectorsFile() string 
 // `ollama signin` returns as soon as the browser opens, so the login command
 // waits for the sign-in to complete and records what the server says.
 func TestOllamaLoginVerifiesThroughTheServerNotATurn(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, out, errOut := newTestApp(t, "")
 	a.handover = func(context.Context, string, []string, string) error { return nil }
@@ -71,6 +72,7 @@ func TestOllamaLoginVerifiesThroughTheServerNotATurn(t *testing.T) {
 }
 
 func TestOllamaLoginThatStaysSignedOutPrintsTheURLAndStaysUnverified(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	a, out, _ := newTestApp(t, "")
 	a.handover = func(context.Context, string, []string, string) error { return nil }
@@ -94,6 +96,7 @@ func TestOllamaLoginThatStaysSignedOutPrintsTheURLAndStaysUnverified(t *testing.
 // V43.4c.1 supersedes "start `ollama serve` yourself": a Kolk-managed runtime
 // is neither on PATH nor on the default port.
 func TestOllamaLoginStartsAnInstalledServerFirst(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, out, errOut := newTestApp(t, "")
 	ran := ""
@@ -130,6 +133,7 @@ func TestOllamaLoginStartsAnInstalledServerFirst(t *testing.T) {
 // brought in line with what /api/me says — in both directions, and saved only
 // on a change.
 func TestStartupBringsTheOllamaConnectorInLineWithTheServer(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ before, server, after bool }{{false, true, true}, {true, false, false}, {true, true, true}} {
 		dirs := isolateConnectorState(t)
 		storeFirstRunKey(t)
@@ -153,6 +157,7 @@ func TestStartupBringsTheOllamaConnectorInLineWithTheServer(t *testing.T) {
 // not tell the two apart would make Ollama Cloud the session default for
 // someone who never signed in.
 func TestALocalTurnNeverVerifiesTheOllamaConnector(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/chat/completions":

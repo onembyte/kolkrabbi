@@ -13,6 +13,7 @@ import (
 // `kolk config set`, so the only way to set either was to edit the JSON by
 // hand. Everything Stigi adds leans on them.
 func TestARunCostCeilingCanBeSetAndReadBack(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	if err := a.runConfig(context.Background(), []string{"set", "max_run_cost_usd", "2.50"}); err != nil {
 		t.Fatalf("set: %v", err)
@@ -29,6 +30,7 @@ func TestARunCostCeilingCanBeSetAndReadBack(t *testing.T) {
 // Zero means "no ceiling" and is how the config expresses it. A negative one is
 // a run that is over budget before it starts.
 func TestANegativeRunCostCeilingIsRefused(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	if err := a.runConfig(context.Background(), []string{"set", "max_run_cost_usd", "-1"}); err == nil {
 		t.Error("a negative ceiling was accepted")
@@ -44,6 +46,7 @@ func TestANegativeRunCostCeilingIsRefused(t *testing.T) {
 // One is sequential, which is a choice someone might make. Zero is a run that
 // never starts a task, which is not.
 func TestAConcurrencyLimitBelowOneIsRefused(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	if err := a.runConfig(context.Background(), []string{"set", "max_concurrent_tasks", "0"}); err == nil {
 		t.Error("a limit of zero was accepted; it would run nothing")
@@ -57,6 +60,7 @@ func TestAConcurrencyLimitBelowOneIsRefused(t *testing.T) {
 // a warning at the next session start, which on a setting nobody looks at twice
 // means paying for the wrong model until they happen to notice.
 func TestSettingAnUnknownSlotNamesTheFourThatExist(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	err := a.runConfig(context.Background(), []string{"set", "slot.explorer", "claude-haiku"})
 	if err == nil {
@@ -70,6 +74,7 @@ func TestSettingAnUnknownSlotNamesTheFourThatExist(t *testing.T) {
 }
 
 func TestASlotCanBeSetAndReadBack(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	if err := a.runConfig(context.Background(), []string{"set", "slot.fast", "claude-haiku"}); err != nil {
 		t.Fatalf("set: %v", err)
@@ -86,6 +91,7 @@ func TestASlotCanBeSetAndReadBack(t *testing.T) {
 // An emptied map must leave the file entirely: a `"slots": {}` left behind
 // reads as a decision someone made.
 func TestUnsettingTheLastSlotLeavesNoSlotsKey(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	if err := a.runConfig(context.Background(), []string{"set", "slot.fast", "claude-haiku"}); err != nil {
@@ -105,6 +111,7 @@ func TestUnsettingTheLastSlotLeavesNoSlotsKey(t *testing.T) {
 
 // Unsetting says what the value falls back to, so nobody has to guess.
 func TestUnsettingTheBrakesSaysWhatTheyFallBackTo(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	for _, key := range []string{"max_run_cost_usd", "max_concurrent_tasks"} {
 		if err := a.runConfig(context.Background(), []string{"unset", key}); err != nil {
@@ -123,6 +130,7 @@ func TestUnsettingTheBrakesSaysWhatTheyFallBackTo(t *testing.T) {
 // The child network policy is validated where it is typed and round-trips
 // through get and unset like the other orchestration switches.
 func TestSubagentNetworkPolicyRoundTripsAndRejectsUnknown(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	if err := a.runConfig(context.Background(), []string{"set", "subagent_network", "sometimes"}); err == nil {
 		t.Fatal("an unknown network policy was accepted")
@@ -154,6 +162,7 @@ func TestSubagentNetworkPolicyRoundTripsAndRejectsUnknown(t *testing.T) {
 // The isolation setting (plan 36) has two values and a default that is named
 // when asked, so nobody has to guess whether writers share a tree.
 func TestIsolationSettingAcceptsWorktreeOrSharedAndNamesTheDefault(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	if err := a.runConfig(context.Background(), []string{"get", "isolation"}); err != nil {
 		t.Fatal(err)

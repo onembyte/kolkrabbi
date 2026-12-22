@@ -19,6 +19,7 @@ import (
 // the conversation as it stands, and after a compaction that is the shortened
 // one. It says so, and where the rest is, instead of looking complete.
 func TestAMarkdownExportSaysWhatCompactionShortened(t *testing.T) {
+	t.Parallel()
 	_, first := seedSessions(t)
 	a, out, _ := newTestApp(t, "")
 	if code := a.main(context.Background(), []string{"sessions", "export", first.ID}); code != ExitOK {
@@ -57,6 +58,7 @@ func TestAMarkdownExportSaysWhatCompactionShortened(t *testing.T) {
 // Adopted from the V43.5 §7 item 5 review (EX1): inside a session nothing
 // named export. /session, where a person looks for "this session", says how.
 func TestSlashSessionSaysHowToExportIt(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	sess := session.New(t.TempDir(), "mock/model")
 	ag := engine.New(engine.Options{Model: "mock/model", Mode: engine.ModeCode, Sess: sess})
@@ -70,6 +72,7 @@ func TestSlashSessionSaysHowToExportIt(t *testing.T) {
 // the full export fail, the very export the note pointed to. The export now
 // carries every archive it can read and names the ones it cannot.
 func TestAFullExportKeepsWhatItCanReadAndNamesTheRest(t *testing.T) {
+	t.Parallel()
 	_, first := seedSessions(t)
 	if _, err := first.ArchiveMessages([]provider.Message{{Role: "user", Content: "READABLE-EVIDENCE"}}); err != nil {
 		t.Fatal(err)
@@ -107,6 +110,7 @@ func TestAFullExportKeepsWhatItCanReadAndNamesTheRest(t *testing.T) {
 // does not shorten the conversation the Markdown export prints, so it is not
 // described as if it had.
 func TestAnAgentsCompactionIsNotCalledTheConversations(t *testing.T) {
+	t.Parallel()
 	_, first := seedSessions(t)
 	child, err := first.ArchiveMessages([]provider.Message{{Role: "tool", Content: "an agent's full evidence"}})
 	if err != nil {
@@ -131,6 +135,7 @@ func TestAnAgentsCompactionIsNotCalledTheConversations(t *testing.T) {
 // conversation's. Both exports now keep what they can read and say what they
 // could not.
 func TestADamagedJournalWithholdsNothingElse(t *testing.T) {
+	t.Parallel()
 	dirs, first := seedSessions(t)
 	agent, err := first.ArchiveMessages([]provider.Message{{Role: "tool", Content: "an agent's full evidence"}})
 	if err != nil {
@@ -172,6 +177,7 @@ func TestADamagedJournalWithholdsNothingElse(t *testing.T) {
 // recommended. A store that cannot be listed is named like a damaged file,
 // and everything else is still exported.
 func TestAnUnlistableStoreWithholdsNothingElse(t *testing.T) {
+	t.Parallel()
 	for _, store := range []string{".executions", ".compactions"} {
 		dirs, first := seedSessions(t)
 		first.SetRunState(&continuity.Run{ID: "earlier", Phase: "done"})
@@ -202,6 +208,7 @@ func TestAnUnlistableStoreWithholdsNothingElse(t *testing.T) {
 
 // A store that is a directory but cannot be listed is named too.
 func TestAnUnreadableStoreDirectoryWithholdsNothingElse(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root lists any directory")
 	}

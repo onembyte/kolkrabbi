@@ -18,6 +18,7 @@ import (
 // proved is dispatch and response, which is the half that rots when a command
 // is added to the table and not to the switch.
 func TestEverySessionCommandIsReachable(t *testing.T) {
+	t.Parallel()
 	// Argument shapes that keep a command from acting on the world.
 	benign := map[string]string{
 		"update": "xyz",              // refuses with usage; never reaches the network
@@ -48,6 +49,7 @@ func TestEverySessionCommandIsReachable(t *testing.T) {
 // The other direction: nothing the dispatcher handles is missing from the
 // registry, or it exists and cannot be discovered through /help or completion.
 func TestEveryHandledCommandIsAdvertised(t *testing.T) {
+	t.Parallel()
 	advertised := map[string]bool{}
 	for _, command := range slashCommandTable {
 		advertised[command.name] = true
@@ -71,6 +73,7 @@ func TestEveryHandledCommandIsAdvertised(t *testing.T) {
 // licence, both surfaces in full, and what it can do — because it is the one
 // command someone runs before they know anything.
 func TestHelpIsTheFrontDoor(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	if code := a.main(context.Background(), []string{"help"}); code != ExitOK {
 		t.Fatalf("kolk help exit = %d", code)
@@ -122,6 +125,7 @@ func TestHelpIsTheFrontDoor(t *testing.T) {
 // `kolk version` twenty times) sent seventy-four turns to a real subscription.
 // Every retired name is refused for free, with the spelling that works.
 func TestARetiredVerbIsRefusedNotSentToAModel(t *testing.T) {
+	t.Parallel()
 	for name, slash := range retiredVerbs {
 		t.Run(name, func(t *testing.T) {
 			a, out, errOut := newTestApp(t, "")
@@ -157,6 +161,7 @@ func TestARetiredVerbIsRefusedNotSentToAModel(t *testing.T) {
 // both surfaces a summary starts within reach, and a usage too long for its
 // column gets a row of its own.
 func TestEverySlashSummaryStartsWithinReach(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	if code := a.main(context.Background(), []string{"help"}); code != ExitOK {
 		t.Fatalf("kolk help exit = %d", code)
@@ -193,6 +198,7 @@ func TestEverySlashSummaryStartsWithinReach(t *testing.T) {
 // session command, with or without its slash or by its old verb, gives its
 // usage and says where it runs; help for a sessions verb names kolk sessions.
 func TestHelpFindsSessionCommandsAndSessionsVerbs(t *testing.T) {
+	t.Parallel()
 	for name, want := range map[string]string{
 		"config":  "usage: /config",
 		"/config": "usage: /config",
@@ -220,6 +226,7 @@ func TestHelpFindsSessionCommandsAndSessionsVerbs(t *testing.T) {
 // Adopted from the same verification (nits): an unknown config key names
 // where the keys are, and /help mentions export where /session is listed.
 func TestUnknownConfigKeysAndExportPointSomewhere(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	for _, key := range []string{"nosuch", "local.nosuch"} {
 		err := a.runConfig(context.Background(), []string{"set", key, "1"})
@@ -238,6 +245,7 @@ func TestUnknownConfigKeysAndExportPointSomewhere(t *testing.T) {
 // verb and a session command, or both a session command and a sessions verb,
 // help says which is which rather than answering for only one.
 func TestHelpSaysWhichOfTwoSameNamedCommandsItMeans(t *testing.T) {
+	t.Parallel()
 	for name, wants := range map[string][]string{
 		"/help": {"usage: /help"},
 		"clear": {"/clear", "kolk sessions"},

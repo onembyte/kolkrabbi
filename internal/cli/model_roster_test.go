@@ -11,6 +11,7 @@ import (
 )
 
 func TestAgentRosterFollowsFreshCatalogRanksAndExactLogins(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -68,6 +69,7 @@ func TestAgentRosterFollowsFreshCatalogRanksAndExactLogins(t *testing.T) {
 }
 
 func TestDelegatedModelKeepsItsDiscoveredProviderBinding(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -103,6 +105,7 @@ func TestDelegatedModelKeepsItsDiscoveredProviderBinding(t *testing.T) {
 }
 
 func TestDiscoveredAgentLaneShowsModelsPolicyAndLoginGuidance(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, out, _ := newTestApp(t, "")
 	a.dirs = dirs

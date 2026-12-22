@@ -32,6 +32,7 @@ func TestLandlockChildEntryRefusesOffLinux(t *testing.T) {
 
 // With the variable unset, Main is exactly what it was: `help` is a command.
 func TestMainDispatchesNormallyWithoutTheChildVariable(t *testing.T) {
+	t.Parallel()
 	a, _, stderr := newTestApp(t, "")
 	if code := a.main(context.Background(), []string{"help"}); code != 0 {
 		t.Fatalf("kolk help exited %d: %s", code, stderr.String())

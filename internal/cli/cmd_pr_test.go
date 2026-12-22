@@ -36,6 +36,7 @@ func TestALongBranchLogIsTruncatedVisibly(t *testing.T) {
 // Nothing to propose is not a failure: the branch simply has no commits the
 // base does not.
 func TestNothingToProposeExplainsItself(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	a.reportNothingToPropose("main")
 	out := stdout.String()
@@ -50,6 +51,7 @@ func TestNothingToProposeExplainsItself(t *testing.T) {
 // Pull requests are GitHub-only through gh, on purpose. A machine without it
 // should be told what to install, not what broke.
 func TestAMissingGhSaysWhatToInstall(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	a.reportMissingGh()
 	out := stdout.String()
@@ -64,6 +66,7 @@ func TestAMissingGhSaysWhatToInstall(t *testing.T) {
 // A branch nobody has pushed cannot have a pull request, and the fix is one
 // command that the message should name.
 func TestAnUnpushedBranchIsToldHowToPush(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	a.reportNoUpstream("feature/x")
 	out := stdout.String()
@@ -75,6 +78,7 @@ func TestAnUnpushedBranchIsToldHowToPush(t *testing.T) {
 // Drafting is where the model helps; running it is a confirmation like any
 // other. The draft arrives with the command that would use it, and nothing runs.
 func TestThePullRequestDraftHandsOverRatherThanRunning(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	a.showPullRequestDraft("main", "fix: stop the doom loop", "It counted empty turns.\n")
 	out := stdout.String()
@@ -90,6 +94,7 @@ func TestThePullRequestDraftHandsOverRatherThanRunning(t *testing.T) {
 
 // A title with a quote in it must not break the command that is handed over.
 func TestTheHandoverQuotesTheTitle(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	a.showPullRequestDraft("main", `fix: don't split a rune`, "body")
 	if !strings.Contains(stdout.String(), `'fix: don'\''t split a rune'`) {

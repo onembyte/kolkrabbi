@@ -15,6 +15,7 @@ import (
 // A per-turn snapshot layer is the first thing to suspect when a data directory
 // grows, and the last thing anyone would guess. `kolk sessions` says so.
 func TestSessionsReportsTheSnapshotStoreSize(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	d, err := a.resolve()
 	if err != nil {
@@ -47,6 +48,7 @@ func TestSessionsReportsTheSnapshotStoreSize(t *testing.T) {
 // A session with no snapshot store is the common case, and a column of zeroes
 // teaches people to stop reading the line.
 func TestSessionsSaysNothingAboutAStoreThatIsNotThere(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	d, err := a.resolve()
 	if err != nil {
@@ -68,6 +70,7 @@ func TestSessionsSaysNothingAboutAStoreThatIsNotThere(t *testing.T) {
 // the whole checkpoint directory, and this is the test that keeps it true when
 // someone later replaces RemoveAll with a list of known filenames.
 func TestDeletingASessionDeletesItsSnapshotStore(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	d, err := a.resolve()
 	if err != nil {
@@ -143,6 +146,7 @@ func TestSessionsWarnsAboutASharedCheckout(t *testing.T) {
 // A session that has stopped at a prompt is the one thing worth seeing when
 // scanning a list, so the listing says it before anything else.
 func TestSessionsReportsABlockedSession(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	d, err := a.resolve()
 	if err != nil {
@@ -182,6 +186,7 @@ func TestSessionsReportsABlockedSession(t *testing.T) {
 // Cost is a number people act on: a session that has quietly spent four dollars
 // is one somebody stops or looks into.
 func TestSessionsShowsWhatASessionHasSpent(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	d, err := a.resolve()
 	if err != nil {
@@ -208,6 +213,7 @@ func TestSessionsShowsWhatASessionHasSpent(t *testing.T) {
 // "Nothing recorded" and "ran free" are different facts, and only the second is
 // worth a column. A session with no calls must not read as costing nothing.
 func TestSessionsSaysNothingAboutASessionWithNoCalls(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	d, err := a.resolve()
 	if err != nil {

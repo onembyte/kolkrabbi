@@ -12,6 +12,7 @@ import (
 )
 
 func TestSubagentFactoryRestoresOnlyTheChildHandle(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -41,6 +42,7 @@ func TestSubagentFactoryRestoresOnlyTheChildHandle(t *testing.T) {
 // this model", and for every rung on the ladder the second answer is a
 // backend or an error, never nil-and-nil.
 func TestOpeningACheaperRungDoesNotGoThroughThePlanCatalogue(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -61,6 +63,7 @@ func TestOpeningACheaperRungDoesNotGoThroughThePlanCatalogue(t *testing.T) {
 }
 
 func TestHardCodexSubagentTranslatesCanonicalMaxToXHigh(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -80,6 +83,7 @@ func TestHardCodexSubagentTranslatesCanonicalMaxToXHigh(t *testing.T) {
 }
 
 func TestCapabilityAwareSubagentFactoryRequiresAWorkspaceAndBuildsWithinIt(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -108,6 +112,7 @@ func TestCapabilityAwareSubagentFactoryRequiresAWorkspaceAndBuildsWithinIt(t *te
 // rule the roster enforces — stated twice on purpose, because the roster
 // decides the menu and this decides the spawn.
 func TestASubagentProviderNeedsItsVendorSignedIn(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -121,6 +126,7 @@ func TestASubagentProviderNeedsItsVendorSignedIn(t *testing.T) {
 // roster. A same-name connector from the wrong provider is not authorization
 // for the vendor CLI whose rung is being opened.
 func TestASubagentProviderRequiresMatchingProviderIdentity(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -143,6 +149,7 @@ func TestASubagentProviderRequiresMatchingProviderIdentity(t *testing.T) {
 // nothing lets the engine share the session's own provider, which is what a
 // gateway session has always done.
 func TestAGatewayModelIsLeftToTheSessionProvider(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs
@@ -161,6 +168,7 @@ func TestAGatewayModelIsLeftToTheSessionProvider(t *testing.T) {
 // ladder without editing the aliases: every rung the roster can emit must be a
 // model this port can actually open.
 func TestEverySpawnableRungIsAModelItsAdapterAccepts(t *testing.T) {
+	t.Parallel()
 	dirs := isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	a.dirs = dirs

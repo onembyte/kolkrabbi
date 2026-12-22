@@ -51,6 +51,7 @@ func TestASmallDiffIsPassedThroughWhole(t *testing.T) {
 // Nothing staged is the common mistake, not an error: the answer names the
 // command that fixes it rather than a failure.
 func TestNothingStagedExplainsItself(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	a.reportNothingStaged()
 	out := stdout.String()
@@ -64,6 +65,7 @@ func TestNothingStagedExplainsItself(t *testing.T) {
 
 // The whole point of the item: it drafts and stops.
 func TestTheDraftIsShownWithTheCommandThatWouldUseIt(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	a.showCommitDraft("fix: stop the doom loop counting empty turns")
 	out := stdout.String()

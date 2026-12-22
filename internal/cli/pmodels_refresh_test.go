@@ -25,6 +25,7 @@ func (r *recordingCloudRoute) StreamChat(_ context.Context, model string, _ []pr
 func (*recordingCloudRoute) Warm(context.Context, string) {}
 
 func TestPlanModelsRefreshListsNewOllamaCloudCatalog(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "ollama", "Ollama Pro", "ollama")
 	a, out, errOut := newTestApp(t, "")
@@ -60,6 +61,7 @@ func TestPlanModelsRefreshListsNewOllamaCloudCatalog(t *testing.T) {
 }
 
 func TestPlanModelsRefreshFailureKeepsCachedCatalog(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "ollama", "Ollama Pro", "ollama")
 	a, out, errOut := newTestApp(t, "")
@@ -96,6 +98,7 @@ func TestPlanModelsRefreshIsDiscoverable(t *testing.T) {
 }
 
 func TestOllamaCatalogModelsCanBeSelectedInPicker(t *testing.T) {
+	t.Parallel()
 	verified := true
 	a, ag := hostPickerApp(t, &verified, 0)
 	dirs, err := a.resolve()
@@ -146,6 +149,7 @@ func TestOllamaCatalogModelsCanBeSelectedInPicker(t *testing.T) {
 }
 
 func TestOllamaUnverifiedLoginStillShowsCloudChoices(t *testing.T) {
+	t.Parallel()
 	verified := false
 	a, ag := hostPickerApp(t, &verified, 0)
 	dirs, err := a.resolve()
@@ -170,6 +174,7 @@ func TestOllamaUnverifiedLoginStillShowsCloudChoices(t *testing.T) {
 // turn reports honestly — execution under an unverified login stays unknown,
 // never blocked.
 func TestOllamaUnverifiedCloudSelectionStillRoutesAndNeverWarms(t *testing.T) {
+	t.Parallel()
 	verified := false
 	a, ag := hostPickerApp(t, &verified, 0)
 	dirs, err := a.resolve()
@@ -212,6 +217,7 @@ func TestOllamaUnverifiedCloudSelectionStillRoutesAndNeverWarms(t *testing.T) {
 // connector recorded but disabled must not unlock Ollama's catalog, even
 // verified — its rows would promise ollama.com through a login that is off.
 func TestOllamaDisabledConnectorHidesCloudCatalogRows(t *testing.T) {
+	t.Parallel()
 	a, _ := hostPickerApp(t, nil, 0)
 	dirs, err := a.resolve()
 	if err != nil {

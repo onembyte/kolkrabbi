@@ -215,6 +215,7 @@ func mustCredentialsFile(t *testing.T, a *app) string {
 // refusal whose recovery path is a command a person can actually execute:
 // start kolk, then /key there.
 func TestSingleShotWithoutAKeyStaysBoundedWithARealRecoveryPath(t *testing.T) {
+	t.Parallel()
 	for name, args := range map[string][]string{
 		"prompt":      {"-p", "hello"},
 		"stream-json": {"-p", "hello", "--output-format", "stream-json"},
@@ -241,6 +242,7 @@ func TestSingleShotWithoutAKeyStaysBoundedWithARealRecoveryPath(t *testing.T) {
 // The focused same-session contract: the not-ready agent exists, /key attaches
 // a provider to it in place, and the banner state clears.
 func TestKeyMakesTheOpenSessionReady(t *testing.T) {
+	t.Parallel()
 	openRouterEndpointShape(t)
 	a, out, _ := newTestApp(t, "")
 	// The real verifier would carry the canary to openrouter.ai; the stub keeps
@@ -346,6 +348,7 @@ func TestEscOnTheHiddenPromptKeepsTheSessionInSetup(t *testing.T) {
 // its /key spelling and its own environment variable — and its environment
 // override still wins without touching the store.
 func TestKeyedVendorEndpointHasItsOwnBannerAndRefusal(t *testing.T) {
+	t.Parallel()
 	openRouterEndpointShape(t)
 	isolateHome(t)
 	a, _, _ := newTestApp(t, "")

@@ -85,6 +85,7 @@ func TestEveryPolicyStillPrefersAFreeModel(t *testing.T) {
 // newAgent rather than the choice function, because that is where an earlier
 // version of this quietly undid itself.
 func TestTheStartingOrderHoldsEndToEnd(t *testing.T) {
+	t.Parallel()
 	t.Run("no subscription leaves the session free", func(t *testing.T) {
 		storeFirstRunKey(t)
 		a, _, _ := newTestApp(t, "")

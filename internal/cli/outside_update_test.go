@@ -10,6 +10,7 @@ import (
 )
 
 func TestOutsideUpdateUsesUpdaterWithoutSessionOrCredentials(t *testing.T) {
+	t.Parallel()
 	a, out, errOut := newTestApp(t, "")
 	calls := 0
 	a.currentVersion = func() string { return "1.3.7" }

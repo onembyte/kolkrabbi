@@ -18,6 +18,7 @@ import (
 )
 
 func TestLocalStartupAndResumeNeedNoRemoteCredential(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	var installs atomic.Int32
@@ -81,6 +82,7 @@ func TestLocalStartupAndResumeNeedNoRemoteCredential(t *testing.T) {
 }
 
 func TestLocalStartupKeepsExplicitEndpointForRemoteSwitch(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	endpoint := "http://127.0.0.1:45671/v1"
@@ -99,6 +101,7 @@ func TestLocalStartupKeepsExplicitEndpointForRemoteSwitch(t *testing.T) {
 }
 
 func TestRemoteCatalogOutageKeepsLocalModelsVisible(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 	}))
@@ -129,6 +132,7 @@ func TestRemoteCatalogOutageKeepsLocalModelsVisible(t *testing.T) {
 }
 
 func TestNativeSetupSelectionAndPullShareSessionOwnership(t *testing.T) {
+	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/pull":
@@ -209,6 +213,7 @@ func TestNativeSetupSelectionAndPullShareSessionOwnership(t *testing.T) {
 }
 
 func TestFailedNativeSetupKeepsPreviousSelection(t *testing.T) {
+	t.Parallel()
 	storeFirstRunKey(t)
 	a, _, _ := newTestApp(t, "")
 	ag, err := a.newAgent(context.Background(), &options{})
@@ -229,6 +234,7 @@ func TestFailedNativeSetupKeepsPreviousSelection(t *testing.T) {
 }
 
 func TestIncompleteLocalSelectionDoesNotProvision(t *testing.T) {
+	t.Parallel()
 	storeFirstRunKey(t)
 	a, _, _ := newTestApp(t, "")
 	var installs atomic.Int32
@@ -255,6 +261,7 @@ func TestIncompleteLocalSelectionDoesNotProvision(t *testing.T) {
 }
 
 func TestCachedCustomModelsRemainVisibleBeforeRuntimeSetup(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	rows := a.hostModelRows(context.Background(), provider.ConnectorManifest{}, map[string]bool{"my-namespace/custom:tiny": true, "qwen2.5-coder:7b": true})
 	row, ok := rowByID(rows, "ollama/my-namespace/custom:tiny")
@@ -279,6 +286,7 @@ func TestCachedCustomModelsRemainVisibleBeforeRuntimeSetup(t *testing.T) {
 // second "Runtime" run the throttle hides behind the first one's 100%. A note
 // (a companion that could not be added) is shown, not dropped.
 func TestNativeSetupProgressNamesTheCompanionAndShowsNotes(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	dirs, err := a.resolve()
 	if err != nil {
@@ -313,6 +321,7 @@ func TestNativeSetupProgressNamesTheCompanionAndShowsNotes(t *testing.T) {
 // accelerator, and names hardware no official bundle serves, instead of
 // leaving a user to wonder why their GPU sits idle.
 func TestLocaliaStatusNamesMissingCompanionsAndUnsupportedAccelerators(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name string
 		host local.Host
@@ -361,6 +370,7 @@ func TestLocaliaStatusNamesMissingCompanionsAndUnsupportedAccelerators(t *testin
 // An explicit /localia setup is the retry a remembered failure withholds: it
 // forgets remembered failures before anything else, even with a runtime up.
 func TestLocaliaSetupForgetsRememberedFailures(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	dirs, err := a.resolve()
 	if err != nil {
@@ -389,6 +399,7 @@ func TestLocaliaSetupForgetsRememberedFailures(t *testing.T) {
 // server "kolk never stops", and a missing accelerator bundle or an unused GPU
 // is exactly what a health check should name.
 func TestDoctorDescribesKolksRuntimeAndItsAccelerator(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name      string
 		host      local.Host
@@ -424,6 +435,7 @@ func TestDoctorDescribesKolksRuntimeAndItsAccelerator(t *testing.T) {
 // managed runtime missing its accelerator bundle is downloaded again with it,
 // and a first setup names the bundle it adds.
 func TestPickerRowsSayWhatAPickDownloads(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name string
 		host local.Host
@@ -458,6 +470,7 @@ func TestPickerRowsSayWhatAPickDownloads(t *testing.T) {
 // The local catalog tells a reader that Cloud tags are pulled too, without a
 // fit plan, since the list above them holds only models that run here.
 func TestLocalCatalogMentionsCloudTags(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	if err := a.printLocalCatalog(""); err != nil {
 		t.Fatal(err)
@@ -471,6 +484,7 @@ func TestLocalCatalogMentionsCloudTags(t *testing.T) {
 // included; a platform without managed setup is told to install Ollama; and
 // a remembered failure still names the download a new release would bring.
 func TestEveryPickerRowSaysWhatThePickSetsUp(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name      string
 		host      local.Host
@@ -509,6 +523,7 @@ func TestEveryPickerRowSaysWhatThePickSetsUp(t *testing.T) {
 // A runtime an earlier persistent setting left running is described as such,
 // not as "stops when this session closes" or "not running".
 func TestStatusAndDoctorNameAKeptRuntime(t *testing.T) {
+	t.Parallel()
 	kept := local.Host{State: local.HostRunning, Managed: true, KeptRunning: true, Addr: "127.0.0.1:43210", Version: "0.34.4"}
 	a, out, _ := newTestApp(t, "")
 	a.localRuntime = &local.HostStarter{Discover: func(context.Context) local.Host { return kept }}
@@ -525,6 +540,7 @@ func TestStatusAndDoctorNameAKeptRuntime(t *testing.T) {
 // /localia setup with a runtime running forgets the remembered failure, so
 // the next start retries; it says so, and status stops blaming the failure.
 func TestLocaliaSetupWithARunningRuntimeSaysWhatItLacks(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	incomplete := local.Host{State: local.HostInstalled, Managed: true, Binary: "/managed/standard/ollama",
 		MissingCompanion: "ROCm bundle for AMD GPU card0", CompanionFailure: "native runtime SHA-256 verification failed"}
@@ -556,6 +572,7 @@ func TestLocaliaSetupWithARunningRuntimeSaysWhatItLacks(t *testing.T) {
 // The plain /model listing says what a pick does in the same words as the
 // picker: for a tree missing its bundle, a pick downloads the runtime again.
 func TestModelListingSaysWhatAPickDoesLikeThePicker(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	a.localRuntime = &local.HostStarter{Discover: func(context.Context) local.Host {
 		return local.Host{State: local.HostInstalled, Managed: true, Binary: "/managed/ollama", MissingCompanion: "ROCm bundle for AMD GPU card0"}
@@ -571,6 +588,7 @@ func TestModelListingSaysWhatAPickDoesLikeThePicker(t *testing.T) {
 // card with no ROCm bundle for it is left out, as the status note says, both
 // for an installed runtime and before the first one is set up.
 func TestFitPlanLeavesOutAnUnservedGPU(t *testing.T) {
+	t.Parallel()
 	const note = "AMD GPU card0: Ollama publishes no ROCm bundle for linux/arm64, so it runs on the CPU"
 	for _, c := range []struct {
 		name string
@@ -596,6 +614,7 @@ func TestFitPlanLeavesOutAnUnservedGPU(t *testing.T) {
 // A recorded runtime that runs but does not answer is named on every
 // surface, with what this session does about it, never as "not running".
 func TestStatusDoctorAndPickerNameAStalledRuntime(t *testing.T) {
+	t.Parallel()
 	const stalled = "Kolk's runtime for this project (process 910001) is running but not answering at 127.0.0.1:43210"
 	for _, c := range []struct {
 		name         string

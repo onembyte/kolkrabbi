@@ -9,6 +9,7 @@ import (
 )
 
 func TestSandboxIsOffByDefaultAndSaysSo(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 
@@ -27,6 +28,7 @@ func TestSandboxIsOffByDefaultAndSaysSo(t *testing.T) {
 // Turning it on where nothing can enforce it is refused at the command, with
 // the reason, and toggles nothing. Fail closed, but at the moment of the ask.
 func TestSandboxOnIsRefusedWhenNoMechanismExists(t *testing.T) {
+	t.Parallel()
 	if name, err := shell.Mechanism(); err == nil {
 		t.Skipf("%s exists here; the refusal is exercised where no mechanism does, and the success test below", name)
 	}
@@ -44,6 +46,7 @@ func TestSandboxOnIsRefusedWhenNoMechanismExists(t *testing.T) {
 }
 
 func TestSandboxOffIsExplicitAndIdempotent(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 
@@ -57,6 +60,7 @@ func TestSandboxOffIsExplicitAndIdempotent(t *testing.T) {
 }
 
 func TestSandboxRejectsAnythingButOnOrOff(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 
@@ -71,6 +75,7 @@ func TestSandboxRejectsAnythingButOnOrOff(t *testing.T) {
 // mitigation is a single nudge when full-auto is chosen -- once, never twice,
 // and never a silent switch.
 func TestFullAutoSuggestsTheSandboxExactlyOnce(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 
@@ -85,6 +90,7 @@ func TestFullAutoSuggestsTheSandboxExactlyOnce(t *testing.T) {
 }
 
 func TestConfigSetSandboxAcceptsOnlyOnOrOff(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 
@@ -107,6 +113,7 @@ func TestConfigSetSandboxAcceptsOnlyOnOrOff(t *testing.T) {
 // Where an enforcer exists -- Seatbelt on macOS, Landlock on linux -- /sandbox
 // on takes effect and names it.
 func TestSandboxOnSucceedsWhereAMechanismExists(t *testing.T) {
+	t.Parallel()
 	name, err := shell.Mechanism()
 	if err != nil {
 		t.Skipf("no mechanism here (%v); the refusal test above covers this platform", err)

@@ -30,6 +30,7 @@ func pairedDevices(t *testing.T, labels ...string) []devices.Device {
 }
 
 func TestDevicesListsWhatIsPaired(t *testing.T) {
+	t.Parallel()
 	paired := pairedDevices(t, "phone", "old laptop")
 
 	a, out, _ := newTestApp(t, "")
@@ -53,6 +54,7 @@ func TestDevicesListsWhatIsPaired(t *testing.T) {
 // A blank screen cannot be told from a command that failed, so nothing paired
 // has to be a sentence.
 func TestDevicesSaysSoWhenNothingIsPaired(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	a, out, _ := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "devices"); code != ExitOK {
@@ -80,6 +82,7 @@ func TestDevicesIsASessionCommand(t *testing.T) {
 }
 
 func TestDevicesRevokeRemovesOneAndSaysSo(t *testing.T) {
+	t.Parallel()
 	paired := pairedDevices(t, "phone", "old laptop")
 
 	a, out, _ := newTestApp(t, "")
@@ -107,6 +110,7 @@ func TestDevicesRevokeRemovesOneAndSaysSo(t *testing.T) {
 // A typo'd revoke that reports success is worse than an error: it tells someone
 // a device they still worry about is gone.
 func TestDevicesRevokeRefusesAnIDThatIsNotThere(t *testing.T) {
+	t.Parallel()
 	paired := pairedDevices(t, "phone")
 
 	a, _, errOut := newTestApp(t, "")
@@ -119,6 +123,7 @@ func TestDevicesRevokeRefusesAnIDThatIsNotThere(t *testing.T) {
 }
 
 func TestDevicesRevokeNeedsAnID(t *testing.T) {
+	t.Parallel()
 	pairedDevices(t, "phone")
 	a, _, errOut := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "devices", "revoke"); code == ExitOK {

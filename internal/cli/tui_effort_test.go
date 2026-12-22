@@ -16,6 +16,7 @@ import (
 )
 
 func TestBareEffortPickerSelectsCurrentAndDispatchesExistingCommand(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	ag := engine.New(engine.Options{Model: "mock/model", Mode: engine.ModeCode, Effort: "medium",
 		Sess: session.New(t.TempDir(), "mock/model")})
@@ -59,6 +60,7 @@ func TestEffortPickerCancelAndExplicitArgumentsDoNotChangeTheSession(t *testing.
 }
 
 func TestPlainEffortCommandRetainsItsStatusOutput(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	ag := engine.New(engine.Options{Model: "mock/model", Effort: "medium"})
 	a.slash(context.Background(), ag, "/effort")

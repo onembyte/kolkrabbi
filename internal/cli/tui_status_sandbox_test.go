@@ -10,6 +10,7 @@ import (
 // absence -- because the one rule that survived the switch to opt-in is that
 // the state is always visible where the user is already looking.
 func TestStatusLineAlwaysStatesTheSandbox(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	_, ag, _ := replFixture(t, "")
 

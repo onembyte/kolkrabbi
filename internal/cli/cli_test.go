@@ -38,6 +38,9 @@ func newTestApp(t *testing.T, stdin string) (*app, *bytes.Buffer, *bytes.Buffer)
 	a.stderr = &errOut
 	a.in = bufio.NewReader(strings.NewReader(stdin))
 	a.canAnimate = func() bool { return false }
+	// Never the test binary: uninstalling deletes this path.
+	installed := filepath.Join(t.TempDir(), "kolk")
+	a.executablePath = func() (string, error) { return installed, nil }
 	// Never the real loopback port: the owner's machine has an Ollama on it,
 	// and a test that found it would pass here and fail everywhere else.
 	a.discoverHost = func(context.Context) local.Host { return local.Host{State: local.HostAbsent} }
@@ -74,6 +77,7 @@ func newTestApp(t *testing.T, stdin string) (*app, *bytes.Buffer, *bytes.Buffer)
 // public ollama.com catalog. The fixture keeps that offline, as it keeps the
 // loopback Ollama and the installer, so login tests never reach the internet.
 func TestTestAppNeverAsksOllamaCom(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	lister := a.lister("ollama", nil)
 	if lister == nil {
@@ -95,6 +99,7 @@ func TestTestAppNeverAsksOllamaCom(t *testing.T) {
 const unroutableBaseURL = "http://127.0.0.1:1"
 
 func TestHelpDocumentsEveryCommandAndFlag(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	if code := a.main(context.Background(), []string{"help"}); code != ExitOK {
 		t.Fatalf("kolk help exit = %d, want %d", code, ExitOK)
@@ -120,6 +125,7 @@ func TestHelpDocumentsEveryCommandAndFlag(t *testing.T) {
 }
 
 func TestHelpFlagsAreEquivalent(t *testing.T) {
+	t.Parallel()
 	var first string
 	for _, args := range [][]string{{"help"}, {"-h"}, {"--help"}} {
 		a, out, _ := newTestApp(t, "")
@@ -137,6 +143,7 @@ func TestHelpFlagsAreEquivalent(t *testing.T) {
 }
 
 func TestTopLevelUpdateNeedsNoKeyOrState(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	a, out, errOut := newTestApp(t, "")
 	a.currentVersion = func() string { return "1.0.0" }
@@ -176,6 +183,7 @@ func TestTopLevelUpdateNeedsNoKeyOrState(t *testing.T) {
 }
 
 func TestUpdateRejectsArgumentsBeforeCallingUpdater(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	a, ag, out := replFixture(t, "")
 	a.update = func(context.Context) (selfupdate.Result, error) {
@@ -195,6 +203,7 @@ func TestUpdateRejectsArgumentsBeforeCallingUpdater(t *testing.T) {
 }
 
 func TestTopLevelUpdateReportsUnchangedFailureAndWarning(t *testing.T) {
+	t.Parallel()
 	t.Run("unchanged", func(t *testing.T) {
 		a, out, _ := newTestApp(t, "")
 		a.currentVersion = func() string { return "1.2.3" }
@@ -297,6 +306,7 @@ func TestUnknownWordIsAPromptNotACommand(t *testing.T) {
 // execute — start kolk, which now opens without a key, then /key there —
 // and the run must stay read-only.
 func TestFirstRunWithoutAKeyIsExactAndReadOnly(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	setEnv(t, "OPENROUTER_BASE_URL", provider.DefaultBaseURL)
 	a, out, errOut := newTestApp(t, "")
@@ -327,6 +337,7 @@ func TestFirstRunWithoutAKeyIsExactAndReadOnly(t *testing.T) {
 }
 
 func TestBadFlagIsAUsageError(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	for _, args := range [][]string{
 		{"--mdoel", "gpt-4"},
@@ -346,6 +357,7 @@ func TestBadFlagIsAUsageError(t *testing.T) {
 }
 
 func TestSessionsAndStatsRunOnAnEmptyMachine(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 
 	a, out, _ := newTestApp(t, "")
@@ -366,6 +378,7 @@ func TestSessionsAndStatsRunOnAnEmptyMachine(t *testing.T) {
 }
 
 func TestConfigSettingsRoundTripWithoutACredentialField(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 
 	a, _, _ := newTestApp(t, "")
@@ -387,6 +400,7 @@ func TestConfigSettingsRoundTripWithoutACredentialField(t *testing.T) {
 }
 
 func TestConfigWriteEvacuatesALegacyKeyBeforeSaving(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	if err := os.MkdirAll(d.Config, 0o700); err != nil {
 		t.Fatal(err)
@@ -431,6 +445,7 @@ func TestConfigWriteEvacuatesALegacyKeyBeforeSaving(t *testing.T) {
 }
 
 func TestInvalidConfigWriteDoesNotTriggerLegacyMigration(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	if err := os.MkdirAll(d.Config, 0o700); err != nil {
 		t.Fatal(err)
@@ -457,6 +472,7 @@ func TestInvalidConfigWriteDoesNotTriggerLegacyMigration(t *testing.T) {
 }
 
 func TestConfigRejectsAnUnknownEffortTier(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "config", "set-tier", "bogus", "some/model"); code != ExitUsage {
@@ -479,6 +495,7 @@ func TestFormatPricing(t *testing.T) {
 }
 
 func TestHelpForACommandShowsItsGrammar(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	if code := a.main(context.Background(), []string{"help", "sessions"}); code != ExitOK {
 		t.Fatalf("kolk help sessions exit = %d", code)
@@ -493,6 +510,7 @@ func TestHelpForACommandShowsItsGrammar(t *testing.T) {
 }
 
 func TestHelpForAnUnknownCommandIsAUsageError(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	if code := a.main(context.Background(), []string{"help", "nope"}); code != ExitUsage {
 		t.Errorf("kolk help nope exit = %d, want %d", code, ExitUsage)
@@ -515,6 +533,7 @@ func TestUsageLineIsGeneratedForEveryCommand(t *testing.T) {
 }
 
 func TestBadSubcommandPrintsTheGeneratedUsage(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	a, _, errOut := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "config", "set-everything"); code != ExitUsage {
@@ -528,6 +547,7 @@ func TestBadSubcommandPrintsTheGeneratedUsage(t *testing.T) {
 // The directories are a decision with consequences: settings may be symlinked
 // into dotfiles, while a credential must remain in private state.
 func TestStateAndConfigAreSeparateOnDisk(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 
 	a, _, _ := newTestApp(t, "")
@@ -554,6 +574,7 @@ func TestStateAndConfigAreSeparateOnDisk(t *testing.T) {
 // Commands that need nothing from disk must work on a machine where the home
 // directory cannot be resolved at all.
 func TestHelpNeedsNoDirectories(t *testing.T) {
+	t.Parallel()
 	// version stopped being a verb on 2026-09-02; the build it printed is in
 	// `kolk help` now, which is the one command that must work before any
 	// directory does.
@@ -573,6 +594,7 @@ func TestHelpNeedsNoDirectories(t *testing.T) {
 }
 
 func TestConfigSetGetUnsetDottedEffortModel(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 
 	// 1. Initial get is unset
@@ -635,6 +657,7 @@ func TestConfigSetGetUnsetDottedEffortModel(t *testing.T) {
 // the property rather than the line: after isolation, nothing points at a real
 // provider, and a call would fail rather than succeed.
 func TestIsolationLeavesNoRouteToARealProvider(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 
 	base := a.env("OPENROUTER_BASE_URL")
@@ -652,6 +675,7 @@ func TestIsolationLeavesNoRouteToARealProvider(t *testing.T) {
 // TestIsolationDoesNotOverrideATestsOwnMock keeps the guard from being a
 // nuisance, which is how guards get deleted.
 func TestIsolationDoesNotOverrideATestsOwnMock(t *testing.T) {
+	t.Parallel()
 	setEnv(t, "OPENROUTER_BASE_URL", "http://127.0.0.1:65535/mine")
 
 	a, _, _ := newTestApp(t, "")
@@ -665,6 +689,7 @@ func TestIsolationDoesNotOverrideATestsOwnMock(t *testing.T) {
 // for after a plan runs out mid-run (A33.7). The default has to be visible
 // without setting anything: a policy nobody can see is one nobody chose.
 func TestConfigSetsTheSubscriptionLimitPolicy(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 
 	a, out, _ := newTestApp(t, "")
@@ -711,6 +736,7 @@ func TestConfigSetsTheSubscriptionLimitPolicy(t *testing.T) {
 // A33.8: a per-subagent rewind nobody can find is one nobody uses, and a
 // refusal that does not say what there is instead is a dead end.
 func TestUndoTaskIsDiscoverableAndRefusesWhatItCannotDo(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 
 	found := false

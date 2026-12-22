@@ -68,6 +68,7 @@ func rowByID(rows []tui.ModelSpec, id string) (tui.ModelSpec, bool) {
 // pulled, under bare ids that went to the gateway and 404'd — a row that
 // cannot be picked is a trap, not a row.
 func TestPickerListsTheHostsModelsAndNotTheOldCatalogue(t *testing.T) {
+	t.Parallel()
 	a, agent := hostPickerApp(t, nil, 0)
 	rows := tuiModels(context.Background(), a, agent)
 
@@ -88,6 +89,7 @@ func TestPickerListsTheHostsModelsAndNotTheOldCatalogue(t *testing.T) {
 }
 
 func TestPickerSaysGPUWhenThereIsOne(t *testing.T) {
+	t.Parallel()
 	a, agent := hostPickerApp(t, nil, 1)
 	row, _ := rowByID(tuiModels(context.Background(), a, agent), "ollama/qwen2.5-coder:7b")
 	if strings.Contains(row.Name, "CPU only") {
@@ -98,6 +100,7 @@ func TestPickerSaysGPUWhenThereIsOne(t *testing.T) {
 // A cloud model bills against the Ollama plan, so its row is the plan's:
 // subscription when the connector is verified, sign-in-first when not.
 func TestPickerLabelsCloudRowsByTheConnector(t *testing.T) {
+	t.Parallel()
 	verified, unverified := true, false
 	a, agent := hostPickerApp(t, &verified, 0)
 	row, _ := rowByID(tuiModels(context.Background(), a, agent), "ollama/gpt-oss:120b-cloud")
@@ -117,6 +120,7 @@ func TestPickerLabelsCloudRowsByTheConnector(t *testing.T) {
 }
 
 func TestPickerMergesPulledAndUnpulledCloudRows(t *testing.T) {
+	t.Parallel()
 	verified := true
 	a, agent := hostPickerApp(t, &verified, 0)
 	a.listCloudCatalog = func(context.Context) ([]local.CloudCatalogModel, error) {
@@ -147,6 +151,7 @@ func TestPickerMergesPulledAndUnpulledCloudRows(t *testing.T) {
 }
 
 func TestPickerKeepsUnpulledCloudRowsActionableWhenSignedOut(t *testing.T) {
+	t.Parallel()
 	unverified := false
 	a, agent := hostPickerApp(t, &unverified, 0)
 	a.listCloudCatalog = func(context.Context) ([]local.CloudCatalogModel, error) {
@@ -163,6 +168,7 @@ func TestPickerKeepsUnpulledCloudRowsActionableWhenSignedOut(t *testing.T) {
 }
 
 func TestPickerPreservesHostRowsWhenCloudDiscoveryFails(t *testing.T) {
+	t.Parallel()
 	a, agent := hostPickerApp(t, nil, 0)
 	a.listCloudCatalog = func(context.Context) ([]local.CloudCatalogModel, error) {
 		return nil, context.DeadlineExceeded
@@ -178,6 +184,7 @@ func TestPickerPreservesHostRowsWhenCloudDiscoveryFails(t *testing.T) {
 }
 
 func TestPickerDeduplicatesPartialHostAndManifestRows(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	storeFirstRunKey(t)
 	a, _, _ := newTestApp(t, "")
@@ -203,6 +210,7 @@ func TestPickerDeduplicatesPartialHostAndManifestRows(t *testing.T) {
 // the middle of a turn. Refusing at selection, with plan 06's sentence, is
 // the difference between a choice and a surprise.
 func TestAChatOnlyHostModelIsRefusedOutsideChatMode(t *testing.T) {
+	t.Parallel()
 	a, agent := hostPickerApp(t, nil, 0)
 	agent.Mode = engine.ModeCode
 	_, err := a.switchModel(context.Background(), agent, "ollama/gemma2:9b")
@@ -225,6 +233,7 @@ func TestAChatOnlyHostModelIsRefusedOutsideChatMode(t *testing.T) {
 // Never the default. The free-first chooser cannot tell a 1.5B local model
 // from a 480B free gateway one; local is an explicit choice.
 func TestAHostModelIsNeverTheDefault(t *testing.T) {
+	t.Parallel()
 	_, agent := hostPickerApp(t, nil, 0)
 	if strings.HasPrefix(agent.Model, "ollama/") {
 		t.Fatalf("the session started on %q with nothing configured", agent.Model)
@@ -235,6 +244,7 @@ func TestAHostModelIsNeverTheDefault(t *testing.T) {
 // and catalogued models not pulled carry the pull command — all under the
 // ids the router understands, never a bare name that goes to the gateway.
 func TestPickerDrawsAnIdleOllamaFromItsManifestTree(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	storeFirstRunKey(t)
 	a, _, _ := newTestApp(t, "")

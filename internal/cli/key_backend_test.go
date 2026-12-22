@@ -69,6 +69,7 @@ func (p *playSecurity) Run(_ context.Context, argv []string, stdin string) ([]by
 // keychain buys and nothing more, and the chain then resolves the key from
 // the keychain; `--backend file` brings it back and the keychain item goes.
 func TestKeyBackendMovesACredentialBothWays(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	key := "sk-or-v1-" + strings.Repeat("m", 24)
 	if err := keystore.NewFileStore(d.CredentialsFile()).Set(context.Background(), keystore.Ref{Provider: "openrouter"}, secret.New(key)); err != nil {

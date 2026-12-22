@@ -169,6 +169,7 @@ func TestAskingForAFileTheSessionNeverTouched(t *testing.T) {
 // the diff of an .env is two secrets, the old one and the new one. Every line
 // /diff renders goes through the same scrubber the transcript does.
 func TestDiffNeverPrintsASecretFromABackupOrTheWorkingFile(t *testing.T) {
+	t.Parallel()
 	work := t.TempDir()
 	store, err := checkpoint.Open(t.TempDir())
 	if err != nil {

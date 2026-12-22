@@ -12,6 +12,7 @@ import (
 // (E3b). V43.4b also registers a lazy installer for an absent runtime; no
 // network or process is started until a local model is explicitly used.
 func TestLocalRuntimeRouteExistsBeforeNativeInstallation(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		host   local.Host
 		routed bool

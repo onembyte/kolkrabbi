@@ -34,6 +34,7 @@ func TestKeyFromStdinIsRefusedWhileKolkrabbiOwnsTheTerminal(t *testing.T) {
 }
 
 func TestKeyFromStdinStillWorksOutsideASession(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, out, errOut := newTestApp(t, "sk-or-v1-"+strings.Repeat("a", 64)+"\n")
 

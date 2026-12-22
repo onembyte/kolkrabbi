@@ -22,6 +22,7 @@ func (r *warmingRoute) Warm(_ context.Context, model string) { r.warmed = append
 // prefix stripped — the server has never heard of "ollama/". A gateway model
 // warms nothing: there is nothing on this machine to load.
 func TestSelectingAHostModelWarmsItByItsWireName(t *testing.T) {
+	t.Parallel()
 	storeFirstRunKey(t)
 	a, _, _ := newTestApp(t, "")
 	a.discoverHost = func(context.Context) local.Host { return local.Host{State: local.HostRunning, Addr: "127.0.0.1:11434"} }

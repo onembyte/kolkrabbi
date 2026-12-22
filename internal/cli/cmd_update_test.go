@@ -16,6 +16,7 @@ import (
 // are worth pinning: only in a session, only after a real update, and only when
 // the user asked for it.
 func TestUpdateArmsARestartOnlyWhenConfigured(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name      string
 		setting   *bool
@@ -53,6 +54,7 @@ func TestUpdateArmsARestartOnlyWhenConfigured(t *testing.T) {
 
 // The restart has to land the user back where they were, or it is just an exit.
 func TestRestartCarriesTheSessionModeEffortAndTier(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	a.restartInto = "1.1.0"
 	a.executablePath = func() (string, error) { return "/usr/local/bin/kolk", nil }
@@ -82,6 +84,7 @@ func TestRestartCarriesTheSessionModeEffortAndTier(t *testing.T) {
 // A restart that cannot happen must say so: silently continuing on the old
 // version while having announced the new one is the one unacceptable outcome.
 func TestRestartFailureIsReported(t *testing.T) {
+	t.Parallel()
 	a, _, errOut := newTestApp(t, "")
 	a.restartInto = "1.1.0"
 	a.executablePath = func() (string, error) { return "/usr/local/bin/kolk", nil }
@@ -101,6 +104,7 @@ func boolPtr(v bool) *bool { return &v }
 // exist, which is exactly what the owner saw on 2026-09-06. The restart must
 // start fresh instead, keeping the model the user had chosen.
 func TestRestartDoesNotResumeASessionThatWasNeverSaved(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	a.restartInto = "1.1.0"
 	a.executablePath = func() (string, error) { return "/usr/local/bin/kolk", nil }

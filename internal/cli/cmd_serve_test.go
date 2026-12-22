@@ -9,6 +9,7 @@ import (
 )
 
 func TestServeHelpAndUsage(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	if err := a.runHelp(context.Background(), []string{"serve"}); err != nil {
 		t.Fatalf("runHelp serve: %v", err)

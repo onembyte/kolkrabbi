@@ -25,6 +25,7 @@ func bulkySession() []provider.Message {
 }
 
 func TestSlashCompactShrinksOnDemandAndCanBeUndone(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	ag.Sess.SetMessages(bulkySession())
 	ag.ContextWindow = 20_000
@@ -52,6 +53,7 @@ func TestSlashCompactShrinksOnDemandAndCanBeUndone(t *testing.T) {
 }
 
 func TestSlashCompactUndoWithNothingToUndoSaysSo(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 
 	if a.slash(context.Background(), ag, "/compact undo") {
@@ -63,6 +65,7 @@ func TestSlashCompactUndoWithNothingToUndoSaysSo(t *testing.T) {
 }
 
 func TestSlashCompactOnAShortSessionChangesNothing(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	ag.ContextWindow = 200_000
 

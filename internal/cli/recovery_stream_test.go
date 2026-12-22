@@ -20,6 +20,7 @@ import (
 )
 
 func TestStreamJSONIsPureFromResumeStartup(t *testing.T) {
+	t.Parallel()
 	a, out, errOut := newTestApp(t, "")
 	setEnv(t, "OPENROUTER_API_KEY", "sk-or-v1-testkey123")
 	srv := enginetest.New(enginetest.Step{Text: "answer"})
@@ -137,6 +138,7 @@ func TestStreamTurnRefusesUnavailableJournal(t *testing.T) {
 	}
 }
 func TestStreamJSONAgentLaneUsesStderr(t *testing.T) {
+	t.Parallel()
 	a, out, errOut := newTestApp(t, "")
 	setEnv(t, "OPENROUTER_API_KEY", "sk-or-v1-testkey123")
 	dirs, err := a.resolve()

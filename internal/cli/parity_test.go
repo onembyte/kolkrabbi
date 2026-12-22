@@ -121,6 +121,7 @@ func TestRetiredVerbsAreGoneFromTheCLIAndPresentInTheSession(t *testing.T) {
 // intent: `kolk model` and `kolk effort` are gone, and the behaviour they
 // covered now belongs to /model and /effort.
 func TestModelAndEffortWorkInSession(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	seedModelCatalog(t, a.dirs)
 

@@ -37,6 +37,7 @@ func endpointsOf(t *testing.T, a *app) []config.Endpoint {
 // already taken, a name kolk reserves, and an address that answers nothing
 // are all refused with nothing written.
 func TestLocaliaAddProbesAndSaves(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	stubIdentify(a, map[string]local.Runtime{
 		"192.168.1.50:11434": {Kind: local.KindOllama, Base: "http://192.168.1.50:11434/v1", Version: "0.5.7", Models: []string{"qwen3", "llama3"}},
@@ -72,6 +73,7 @@ func TestLocaliaAddProbesAndSaves(t *testing.T) {
 // An address that is not this machine gets one plain sentence about what
 // will leave it, before it is saved. Loopback gets none: nothing leaves.
 func TestLocaliaSaysWhatLeavesTheMachine(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, addr string
 		warned     bool
@@ -95,6 +97,7 @@ func TestLocaliaSaysWhatLeavesTheMachine(t *testing.T) {
 
 // The endpoints are listed with what is at each, and one can be forgotten.
 func TestLocaliaListsAndForgetsEndpoints(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	stubIdentify(a, map[string]local.Runtime{
 		"192.168.1.50:11434": {Kind: local.KindOllama, Base: "http://192.168.1.50:11434/v1", Models: []string{"qwen3"}},
@@ -129,6 +132,7 @@ func TestLocaliaListsAndForgetsEndpoints(t *testing.T) {
 // Using an endpoint points this session at it. With no model named, the
 // models it serves are listed instead of a guess being made.
 func TestLocaliaUsePointsTheSessionAtTheEndpoint(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	stubIdentify(a, map[string]local.Runtime{
 		"192.168.1.50:11434": {Kind: local.KindOllama, Base: "http://192.168.1.50:11434/v1", Models: []string{"qwen3", "llama3"}},
@@ -167,6 +171,7 @@ func TestEndpointRoutesAreKeyedByName(t *testing.T) {
 // With a session running, `use <name> <model>` switches it in place: the
 // point of the command is not having to run a second one.
 func TestLocaliaUseSwitchesTheRunningSession(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	stubIdentify(a, map[string]local.Runtime{
 		"192.168.1.50:11434": {Kind: local.KindOllama, Base: "http://192.168.1.50:11434/v1", Models: []string{"qwen3"}},
@@ -189,6 +194,7 @@ func TestLocaliaUseSwitchesTheRunningSession(t *testing.T) {
 // `/agents` reads the screen's record of the run; outside a session it says
 // where the record lives rather than printing nothing.
 func TestAgentsCommandReadsTheScreensRecord(t *testing.T) {
+	t.Parallel()
 	a, ag, out := replFixture(t, "")
 	a.agentReport = func() string { return "6 agents\n\n1 the first task\n  claude-fable · medium · done\n" }
 	if exit := a.slash(context.Background(), ag, "/agents"); exit {

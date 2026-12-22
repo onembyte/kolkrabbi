@@ -12,6 +12,7 @@ import (
 // userinfo as Basic auth -- on the wire to whatever host the URL names. kolk
 // refuses it wherever a base URL can arrive, and says why and what to do.
 func TestABaseURLCarryingCredentialsIsRefusedBeforeAnyClientExists(t *testing.T) {
+	t.Parallel()
 	d := storeFirstRunKey(t)
 	for _, endpoint := range []string{
 		"http://sk-token-here@host.invalid/v1",
@@ -34,6 +35,7 @@ func TestABaseURLCarryingCredentialsIsRefusedBeforeAnyClientExists(t *testing.T)
 // The saved setting is the durable one: refused at the moment of saving, so a
 // credential never lands in config.toml at all.
 func TestConfigSetBaseURLRefusesACredentialedURL(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	a, _, errOut := newTestApp(t, "")
 	if code := runRetiredVerb(t, a, "config", "set-base-url", "https://sk-token-here@host.invalid/v1"); code == ExitOK {
@@ -50,6 +52,7 @@ func TestConfigSetBaseURLRefusesACredentialedURL(t *testing.T) {
 // /doctor reads OPENROUTER_BASE_URL straight from the environment; with a
 // credential in it, the report must refuse rather than print the URL.
 func TestDoctorRefusesACredentialedBaseURLInsteadOfPrintingIt(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	setEnv(t, "OPENROUTER_BASE_URL", "https://sk-token-here@host.invalid/v1")
 	a, out, _ := newTestApp(t, "")

@@ -18,6 +18,7 @@ import (
 // what a killed setup left there goes on the next start, whether or not a
 // setup follows.
 func TestTheRuntimeStarterTidiesTheInstallations(t *testing.T) {
+	t.Parallel()
 	a, _, _ := newTestApp(t, "")
 	dirs, err := a.locate()
 	if err != nil {
@@ -61,6 +62,7 @@ func stuckLeftover(t *testing.T, dir string) string {
 // The housekeeping's note reaches the writer it is given (the starter's
 // output), not the process's stdout.
 func TestTheStartNoteReachesTheSurface(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	dirs, err := a.locate()
 	if err != nil {
@@ -82,6 +84,7 @@ func TestTheStartNoteReachesTheSurface(t *testing.T) {
 // stream-json's stdout is the NDJSON stream and nothing else: the local
 // runtime's words (setup progress, housekeeping notes) go to stderr.
 func TestStreamJSONKeepsTheLocalRuntimesWordsOffStdout(t *testing.T) {
+	t.Parallel()
 	t.Run("a start's note", func(t *testing.T) {
 		a, out, errOut := newTestApp(t, "")
 		dirs, err := a.locate()

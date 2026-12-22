@@ -35,6 +35,7 @@ func TestANamedPlanModelWithoutItsConnectorSaysHowToSignIn(t *testing.T) {
 // stays as defence in depth, and is recorded as unreachable rather than left to
 // look like a live failure path nobody covered.
 func TestAConnectorWithAnUnsupportedLoginIsNeverPersisted(t *testing.T) {
+	t.Parallel()
 	isolateHome(t)
 	a, _, _ := newTestApp(t, "")
 	d, err := a.resolve()

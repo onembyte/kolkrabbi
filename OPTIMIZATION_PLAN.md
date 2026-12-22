@@ -704,8 +704,8 @@ push; coverage number in the build log.
 **Risk / rollback.** Parallel tests expose real races — that is the point; each one found is a
 finding for the ledger, not a reason to serialise. Rollback per package by removing `t.Parallel()`.
 
-- [x] O10.1 sleeps · [ ] O10.2 parallel · [x] O10.3 race job · [x] O10.4 coverage · [x] O10.5 cmd tests
-- O10.6 cli isolation (owner's d2, 2026-10-29): [x] O10.6a env seam · [x] O10.6b fixture · [ ] O10.6c parallel
+- [x] O10.1 sleeps · [x] O10.2 parallel · [x] O10.3 race job · [x] O10.4 coverage · [x] O10.5 cmd tests
+- O10.6 cli isolation (owner's d2, 2026-10-29): [x] O10.6a env seam · [x] O10.6b fixture · [x] O10.6c parallel
 
 **2026-10-07 partial closeout.** Ubuntu CI now runs the full root-module race suite with coverage
 and uploads a 14-day report through a SHA-pinned action. Local race+coverage passed, total 83.6%.
@@ -903,6 +903,15 @@ hazard is the global theme (`tui.SetTheme`, `tui.SetPalette`). **Watch the sandb
 the in-suite minimum read 28.3 ms on a loaded machine (hard line 30) and 15.5-20.8 ms in three
 uncached runs, against 16.5-18.9 ms before this leaf and 6.2 ms alone. If more parallel tests push
 it over, that is the owner's question, not a number to raise.
+
+**O10.6c done 2026-12-22: cli's tests run in parallel, and O10 is complete except for its number.**
+445 more tests open with `t.Parallel()` (556 of 634); 78 stay serial for a named reason. The same
+binary, alternating on a loaded machine: 44.3 / 44.7 s with parallelism off, 29.1 / 26.9 s with it
+on. The sandbox budget held (16.8 ms in `make check`). **The success line, half of O0.7's wall, is
+not met:** that baseline was 23.9 s for a much smaller suite, and the root suite now takes 33 s, all
+of it cli. What is left there is the serial tests, 16-19 s, mostly restart scenarios that put a fake
+vendor CLI on `PATH`; `internal/shell` would have to look programs up in a given environment before
+those could move. Next: O13.
 
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.

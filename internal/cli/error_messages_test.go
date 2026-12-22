@@ -17,6 +17,7 @@ import (
 // /continue said "the pause stands and kolk resumes at the reset", a pause
 // that did not exist. It says what /resume says: nothing is paused.
 func TestContinueWithNothingPausedSaysSo(t *testing.T) {
+	t.Parallel()
 	for _, line := range []string{"/continue", "/continue 2"} {
 		a, out, _ := newTestApp(t, "")
 		ag := engine.New(engine.Options{Model: "mock/model", Mode: engine.ModeCode, Sess: session.New(t.TempDir(), "mock/model")})
@@ -41,6 +42,7 @@ func TestContinueWithoutASessionSaysNothingIsPaused(t *testing.T) {
 // policy nothing comes back at the reset on its own, so /continue with no
 // equivalent must not promise that it will; it names /resume instead.
 func TestContinueUnderManualResumeNamesResume(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 	ag.ResumePolicy = engine.ResumeManual
@@ -60,6 +62,7 @@ func TestContinueUnderManualResumeNamesResume(t *testing.T) {
 
 // Under the automatic policy the old words are the true ones.
 func TestContinueUnderAutomaticResumeSaysItResumes(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 	ag.Switch = func(context.Context, continuity.Candidate) (string, error) { return "", errors.New("unused") }

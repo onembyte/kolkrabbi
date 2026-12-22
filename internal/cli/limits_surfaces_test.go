@@ -16,6 +16,7 @@ import (
 // /doctor names the limits kolk remembers for this user, with when each lifts;
 // with nothing cooling it says so, so an empty section is never a question.
 func TestDoctorListsRememberedLimits(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	a, stdout, _ := newTestApp(t, "")
 	if err := a.runDoctor(context.Background(), nil); err != nil {
@@ -44,6 +45,7 @@ func TestDoctorListsRememberedLimits(t *testing.T) {
 // The status line says when the session's own model or connector is cooling,
 // and says nothing when it is not.
 func TestStatusLineSaysWhenTheSessionIsCooling(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	_, ag, _ := replFixture(t, "")
 	dir := t.TempDir()
@@ -61,6 +63,7 @@ func TestStatusLineSaysWhenTheSessionIsCooling(t *testing.T) {
 // The status line says when the session itself is paused on a limit, what
 // paused it and when it resumes; nothing paused, nothing said.
 func TestStatusLineSaysWhenTheSessionIsPaused(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	_, ag, _ := replFixture(t, "")
 	if got := tuiStatus(ag, "ready", "~").Paused; got != "" {
@@ -79,6 +82,7 @@ func TestStatusLineSaysWhenTheSessionIsPaused(t *testing.T) {
 // /doctor names every session paused on a limit, with the reason, when it
 // resumes and the way to resume it now.
 func TestDoctorNamesPausedSessions(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	sess := session.New(d.Sessions(), "vendor/pinned")
 	sess.SetPaused(&continuity.Pause{
@@ -101,6 +105,7 @@ func TestDoctorNamesPausedSessions(t *testing.T) {
 }
 
 func TestDoctorKeepsExpiredPausesVisible(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	sess := session.New(d.Sessions(), "vendor/pinned")
 	sess.SetPaused(&continuity.Pause{Kind: string(provider.LimitAccountQuota), Model: "vendor/pinned",
@@ -125,6 +130,7 @@ func TestDoctorKeepsExpiredPausesVisible(t *testing.T) {
 // keeps the pause and says why; a bad number is a usage line. The walk
 // itself is the engine's, tested there.
 func TestSlashContinueSaysWhatItCannotDo(t *testing.T) {
+	t.Parallel()
 	isolateConnectorState(t)
 	a, ag, out := replFixture(t, "")
 	if a.slash(context.Background(), ag, "/continue") {

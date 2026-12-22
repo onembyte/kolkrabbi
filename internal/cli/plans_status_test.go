@@ -12,6 +12,7 @@ import (
 // binary said available. Two answers to one question is how a user learns to
 // trust neither.
 func TestPlansDoNotCallAnUnconfiguredProviderAvailable(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	if err := a.runPlans(context.Background(), nil); err != nil {
 		t.Fatalf("runPlans: %v", err)
@@ -39,6 +40,7 @@ func TestPlansDoNotCallAnUnconfiguredProviderAvailable(t *testing.T) {
 }
 
 func TestPlanModelsUseTheSameWord(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	if err := a.runPlanModels(context.Background(), nil); err != nil {
 		t.Fatalf("runPlanModels: %v", err)
@@ -53,6 +55,7 @@ func TestPlanModelsUseTheSameWord(t *testing.T) {
 // subscription row of a provider whose only path is a key. "listed" is what
 // a row says when kolk has nothing to say, and these rows have something.
 func TestPlansRowsSayTheirDispositionWord(t *testing.T) {
+	t.Parallel()
 	a, stdout, _ := newTestApp(t, "")
 	if err := a.runPlans(context.Background(), nil); err != nil {
 		t.Fatal(err)

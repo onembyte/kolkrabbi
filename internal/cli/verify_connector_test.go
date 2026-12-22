@@ -40,6 +40,7 @@ func unverifiedClaude(t *testing.T) (*app, provider.PlanModel) {
 // The only honest proof that a provider CLI is signed in is a turn it actually
 // answered. That is a turn the user wanted anyway, so it costs nothing extra.
 func TestAnsweredTurnVerifiesTheConnector(t *testing.T) {
+	t.Parallel()
 	a, planModel := unverifiedClaude(t)
 	backend := a.verifyingBackend(stubBackend{}, planModel, "code", "high", nil)
 
@@ -61,6 +62,7 @@ func TestAnsweredTurnVerifiesTheConnector(t *testing.T) {
 }
 
 func TestAFailedTurnOnAnUnverifiedConnectorExplainsTheLikelyCause(t *testing.T) {
+	t.Parallel()
 	a, planModel := unverifiedClaude(t)
 	var errOut strings.Builder
 	a.stderr = &errOut
@@ -84,6 +86,7 @@ func TestAFailedTurnOnAnUnverifiedConnectorExplainsTheLikelyCause(t *testing.T) 
 }
 
 func TestAVerifiedConnectorIsNotReWrittenOnEveryTurn(t *testing.T) {
+	t.Parallel()
 	a, planModel := unverifiedClaude(t)
 	backend := a.verifyingBackend(stubBackend{}, planModel, "code", "high", nil)
 
@@ -100,6 +103,7 @@ func TestAVerifiedConnectorIsNotReWrittenOnEveryTurn(t *testing.T) {
 }
 
 func TestAFailedTurnExplainsOnlyOnce(t *testing.T) {
+	t.Parallel()
 	a, planModel := unverifiedClaude(t)
 	var errOut strings.Builder
 	a.stderr = &errOut
@@ -126,6 +130,7 @@ func (b stubHandleBackend) ProviderHandle() string { return b.handle }
 // from the moment kolk mints it, before the vendor ever confirms it — so a
 // /model switch or a later Kolkrabbi run lands on the same conversation.
 func TestAnAnsweredTurnNotesTheVendorHandle(t *testing.T) {
+	t.Parallel()
 	a, planModel := unverifiedClaude(t)
 	noted := ""
 	var mu sync.Mutex
@@ -155,6 +160,7 @@ func TestAnAnsweredTurnNotesTheVendorHandle(t *testing.T) {
 // A failed turn must not note anything: a handle learned from a turn that died
 // half-way is exactly the kind of state a resume should not trust.
 func TestAFailedTurnNotesNothing(t *testing.T) {
+	t.Parallel()
 	a, planModel := unverifiedClaude(t)
 	noted := ""
 	backend := a.verifyingBackend(stubHandleBackend{stubBackend: stubBackend{err: errors.New("boom")}, handle: "vendor-conv-1"}, planModel, "code", "high", func(state string) {
@@ -171,6 +177,7 @@ func TestAFailedTurnNotesNothing(t *testing.T) {
 
 // A plain backend with no vendor state stays silent through the same path.
 func TestABackendWithoutAHandleNotesNothing(t *testing.T) {
+	t.Parallel()
 	a, planModel := unverifiedClaude(t)
 	noted := ""
 	backend := a.verifyingBackend(stubBackend{}, planModel, "code", "high", func(state string) {
@@ -202,6 +209,7 @@ func (b modelReportingBackend) StreamChat(context.Context, string, []provider.Me
 // resolved it to; a refusal by name retires it; any other failure teaches
 // nothing about the catalog.
 func TestTheFirstPromptVerifiesTheModelInTheVendorCatalog(t *testing.T) {
+	t.Parallel()
 	a, planModel := unverifiedClaude(t)
 	dirs, err := a.resolve()
 	if err != nil {

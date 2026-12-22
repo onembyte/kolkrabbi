@@ -14,6 +14,7 @@ import (
 // that is empty by design, KOLK_API_KEY, the provider's own variable, the
 // store — with the first hit and what it shadowed, and never a value.
 func TestKeyWhyRendersTheChainWithTheFirstHit(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	if err := keystore.NewFileStore(d.CredentialsFile()).Set(context.Background(), keystore.Ref{Provider: "openrouter"}, secret.New("sk-or-v1-"+strings.Repeat("s", 24))); err != nil {
 		t.Fatal(err)

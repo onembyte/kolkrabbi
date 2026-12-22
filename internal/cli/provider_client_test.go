@@ -16,6 +16,7 @@ import (
 )
 
 func TestProviderClientConstructionFollowsEndpointPrecedence(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name    string
 		flag    string
@@ -87,6 +88,7 @@ func TestProviderClientConstructionFollowsEndpointPrecedence(t *testing.T) {
 // decision never opens the credential manifest at all. The keyless rows use a
 // corrupt manifest so that any read would fail the construction.
 func TestProviderClientEndpointMatrixDecidesKeyedOrKeyless(t *testing.T) {
+	t.Parallel()
 	keyed := []string{
 		provider.DefaultBaseURL,
 		provider.DefaultBaseURL + "/",
@@ -172,6 +174,7 @@ func TestProviderClientEndpointMatrixDecidesKeyedOrKeyless(t *testing.T) {
 }
 
 func TestProviderClientCanonicalEndpointWithoutAKeyIsGuidedNotKeyless(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	client, err := providerClientForEndpoint(context.Background(), provider.DefaultBaseURL, d.CredentialsFile(), getenvOf(t))
 	if client != nil {
@@ -183,6 +186,7 @@ func TestProviderClientCanonicalEndpointWithoutAKeyIsGuidedNotKeyless(t *testing
 }
 
 func TestModelsUsesCustomEndpointWithoutReadingOpenRouterCredential(t *testing.T) {
+	t.Parallel()
 	d := isolateHome(t)
 	writeCorruptCredentialManifest(t, d.CredentialsFile())
 
@@ -220,6 +224,7 @@ func TestModelsUsesCustomEndpointWithoutReadingOpenRouterCredential(t *testing.T
 // first, then the key store under the vendor's name — and, with neither, an
 // answer that names the vendor's key rather than OpenRouter's.
 func TestAVendorOriginGetsAKeyedVendorClient(t *testing.T) {
+	t.Parallel()
 	d := storeFirstRunKey(t)
 	setEnv(t, "XAI_API_KEY", "xai-from-env-"+strings.Repeat("0", 20))
 	client, err := providerClientForEndpoint(context.Background(), "https://api.x.ai/v1", d.CredentialsFile(), getenvOf(t))
@@ -260,6 +265,7 @@ func TestAVendorOriginGetsAKeyedVendorClient(t *testing.T) {
 // which it refused. Startup now settles on the plan's own model, as /model
 // already did.
 func TestStartupOnAPlanQualifiedModelSettlesOnThePlansBareModel(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "github", "Copilot Free", "copilot")
 	a, _, _ := newTestApp(t, "")

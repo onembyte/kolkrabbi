@@ -15,6 +15,7 @@ import (
 // a routing word resolved to and the person's own rating — and never a
 // connector that is enabled but has not answered yet.
 func TestCandidatesComeFromVerifiedConnectorsWithRatingsAndExactIds(t *testing.T) {
+	t.Parallel()
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
 	signInAs(t, dirs, "github", "Copilot Free", "copilot")
