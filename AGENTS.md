@@ -650,6 +650,15 @@ its opening in `buildOpenings` and its text in the test's `scrubFragments`. Full
 push, published tags untouched. **Next: O16.2**, `Bus.Publish` encodes every event twice, once only to check it.
 That is the last leaf of the optimization queue.
 
+**O16.2, 2026-12-22 (same session): an event is checked once and encoded once; the optimization queue is
+complete.** `Bus.Publish` asks `Envelope.Validate` (exported for this) with a made-up place in the stream, then
+numbers, dates and encodes the event under the lock. Keep that order: a bad event is refused as itself, before the
+clock, the sequence and the disk. Every frame is compared with the protocol's own in `internal/bus/publish_test.go`.
+Full `make check` GREEN (5,728 tests). No push, published tags untouched. O14.2c is still the owner's to decide.
+The navigation groups the October notes above call open (`/rate`, `/localia`, `/mcp`, the command menu, `/compact`,
+`/plan`) are built: see `tuiCommandMenu`. **Next:** defects written down along the way, one per leaf, first a
+password already saved in `base_url`, which `/config` still prints.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

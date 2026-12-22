@@ -1,0 +1,20 @@
+# kolkrabbi O16.2 after — 2026-12-22T19:17:29Z
+# commit: e8ff7f7c31ea-dirty
+# go: go version go1.26.4 darwin/arm64
+# cmd: go test ./internal/bus/ -run '^$' -bench '^BenchmarkPublish$|PublishToken' -benchmem -benchtime=500ms -count=3
+
+goos: darwin
+goarch: arm64
+pkg: github.com/onembyte/kolkrabbi/internal/bus
+cpu: Apple M3
+BenchmarkPublish/memory-8 	   42105	     13653 ns/op	         0 spill-bytes/op	    6546 B/op	      13 allocs/op
+BenchmarkPublish/memory-8 	   43962	     13646 ns/op	         0 spill-bytes/op	    6547 B/op	      13 allocs/op
+BenchmarkPublish/memory-8 	   43692	     13693 ns/op	         0 spill-bytes/op	    6551 B/op	      13 allocs/op
+BenchmarkPublish/spill-8  	   37256	     16107 ns/op	      1194 spill-bytes/op	    6597 B/op	      14 allocs/op
+BenchmarkPublish/spill-8  	   37458	     16114 ns/op	      1194 spill-bytes/op	    6621 B/op	      14 allocs/op
+BenchmarkPublish/spill-8  	   37417	     15954 ns/op	      1194 spill-bytes/op	    6621 B/op	      14 allocs/op
+BenchmarkPublishToken-8   	  435177	      1382 ns/op	    1193 B/op	      13 allocs/op
+BenchmarkPublishToken-8   	  437358	      1377 ns/op	    1193 B/op	      13 allocs/op
+BenchmarkPublishToken-8   	  437922	      1357 ns/op	    1193 B/op	      13 allocs/op
+PASS
+ok  	github.com/onembyte/kolkrabbi/internal/bus	6.806s

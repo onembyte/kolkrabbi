@@ -10289,3 +10289,35 @@ now, and forty shuffled runs pass.
 Gates: shuffled `-race` of redact, bus, secret, keystore and hooks, two shuffled `-race` runs of cli with different
 seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,721 tests; sandbox overhead min 7.7 ms).
 No push, published tags untouched. Next: O16.2.
+
+### O16.2 — check once, encode once (2026-12-22)
+
+GitHub had nothing new. `Bus.Publish` encoded each event twice. The first time was with a made-up number and date, to see
+whether it was valid before reading the clock; the result was thrown away. It checks now, takes the number and the
+date under the lock, and encodes. The scrubbed payload is already a copy of its own, so the journal keeps that one, and the
+subscribers and the caller still get their own.
+
+| | before O16 | after O16.1 | now |
+|---|---|---|---|
+| one token | 2.7 µs, 28 allocations | 2.4 µs, 24 | 1.4 µs, 13 |
+| 1 KiB, no spill file | 45.4 µs | 23.5 µs | 13.7 µs |
+| 1 KiB, spill file | 52.5 µs | 27.9 µs | 16.0 µs |
+
+Medians of three on one machine, minutes apart; the last column is in `bench/o16-publish-after.txt`. O1 asked for 5,000
+deltas in under 10 ms. At the size of a real token that is 7 ms.
+
+The bus writes its own frame, so a test holds it to the protocol's: every event in `spec/testdata`, an unknown one, a
+payload spread over lines, one with characters the encoder escapes and one with a key in it, byte for byte in the
+file, for the caller and for a subscriber. Another refuses bad events while the disk has failed, while no numbers are left and
+with a clock that must not be read. Both pass on the old code. The third counts allocations, and failed on it with 24.
+
+Eighteen deliberate breaks. Three passed: a failed disk, no numbers left, and a frame over 1 MiB. Those refusals are older
+than this change and had no test; they have one. The allocation limit first failed under the race detector, which drops some
+of the buffers `encoding/json` reuses: 17 there for 13. The limit is 18, and a second encode adds nine.
+
+That was the last leaf of the optimization queue, except O14.2c, which waits for the owner. The October notes in
+`AGENTS.md` still called the navigation menus open; they are built.
+
+Gates: shuffled `-race` of bus, protocol, redact and tui, two shuffled `-race` runs of cli with different seeds, no
+race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,728 tests; sandbox overhead min 9.0 ms). No push,
+published tags untouched. Next: a password already saved in `base_url` is still printed by `/config`.

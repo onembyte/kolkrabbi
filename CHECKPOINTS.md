@@ -943,6 +943,20 @@ the shared full gate is GREEN.
   windows vet, full make check exit 0 (5,721 tests; sandbox overhead min
   7.7 ms). No push, published tags untouched; verification was the
   author's own run. Next: O16.2.
+- O16.2 (2026-12-22): an event is checked once and encoded once. It was
+  encoded twice, first with a made-up number and date only to see whether
+  it was valid. One token costs 1.4 us to publish, from 2.4 before this
+  leaf and 2.7 before O16; a 1 KiB event 13.7 us, from 23.5 and 45.4. The
+  order of refusals is kept and now tested whatever else is wrong. Every
+  frame equals what the protocol encodes, for every event there is.
+  RED first. Eighteen deliberate breaks: fifteen caught at once, three not
+  (a failed disk, no numbers left, a frame over 1 MiB), all older refusals
+  that had no test, and pinned now. Gates: shuffled -race of bus, protocol,
+  redact and tui and two runs of cli with no race, linux and windows vet,
+  full make check exit 0 (5,728 tests; sandbox overhead min 9.0 ms). No
+  push, published tags untouched; verification was the author's own run.
+  The optimization queue is complete but for O14.2c, the owner's. Next:
+  a password already saved in `base_url` is still printed by `/config`.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -20,7 +20,10 @@ type Envelope struct {
 	Data      json.RawMessage `json:"data"`
 }
 
-func (e Envelope) validate() error {
+// Validate reports why an envelope may not go on the wire, or nil. Encode and
+// Decode ask it for every frame. It is for a caller that has to refuse an event
+// before it can number and date it.
+func (e Envelope) Validate() error {
 	if e.Seq == 0 {
 		return fmt.Errorf("protocol: seq must be positive")
 	}

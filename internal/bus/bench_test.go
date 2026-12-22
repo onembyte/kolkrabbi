@@ -83,6 +83,22 @@ func BenchmarkPublish(b *testing.B) {
 	})
 }
 
+// BenchmarkPublishToken is the event a streamed answer really makes, thousands of
+// times a turn: a few letters. BenchmarkPublish keeps the 1 KiB it began with.
+func BenchmarkPublishToken(b *testing.B) {
+	bus, err := New(testSession, Options{})
+	if err != nil {
+		b.Fatalf("New: %v", err)
+	}
+	event := Event{Turn: testTurn, Type: protocol.EventMessageDelta, Data: json.RawMessage(`{"text":" because"}`)}
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		if _, err := bus.Publish(event); err != nil {
+			b.Fatalf("Publish: %v", err)
+		}
+	}
+}
+
 // fillSpillToJustUnderItsCap publishes ~1 KiB deltas until the spill file sits
 // just under its cap without triggering the retained-window rewrite, so the
 // file a resume actually faces is the largest one the existing cap admits.

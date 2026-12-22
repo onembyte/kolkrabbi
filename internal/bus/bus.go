@@ -290,13 +290,25 @@ func New(session string, options Options) (*Bus, error) {
 // once one frame is missing, the file no longer satisfies the replay contract,
 // and appending over the hole would be worse than failing loudly.
 func (b *Bus) Publish(event Event) (protocol.Envelope, error) {
+	// The scrubbed payload is a copy of its own. The journal keeps it, and
+	// everyone else is handed a clone.
 	scrubbed, err := redact.ScrubJSON(event.Data)
 	if err != nil {
 		return protocol.Envelope{}, fmt.Errorf("bus: scrub payload: %w", err)
 	}
-	event.Data = scrubbed
-	if err := b.validateEvent(event); err != nil {
-		return protocol.Envelope{}, err
+	envelope := protocol.Envelope{
+		// Any valid place in the stream will do for the check. The real one is
+		// taken under the lock, so an event that is wrong in itself is refused
+		// before the clock is read or a sequence is taken.
+		Seq:       1,
+		Timestamp: time.Unix(0, 0).UTC(),
+		Session:   b.session,
+		Turn:      event.Turn,
+		Type:      event.Type,
+		Data:      scrubbed,
+	}
+	if err := envelope.Validate(); err != nil {
+		return protocol.Envelope{}, fmt.Errorf("bus: invalid event: %w", err)
 	}
 
 	b.mu.Lock()
@@ -314,28 +326,21 @@ func (b *Bus) Publish(event Event) (protocol.Envelope, error) {
 	if now.IsZero() || (!b.lastTime.IsZero() && now.Before(b.lastTime)) {
 		return protocol.Envelope{}, ErrInvalidClock
 	}
-	envelope := protocol.Envelope{
-		Seq:       b.latest + 1,
-		Timestamp: now,
-		Session:   b.session,
-		Turn:      event.Turn,
-		Type:      event.Type,
-		Data:      bytes.Clone(event.Data),
-	}
-	frame, err := protocol.EncodeNDJSON(envelope)
+	envelope.Seq = b.latest + 1
+	envelope.Timestamp = now
+	// What protocol.EncodeNDJSON does after its check, which was made above.
+	frame, err := json.Marshal(envelope)
 	if err != nil {
-		return protocol.Envelope{}, fmt.Errorf("bus: validate envelope: %w", err)
+		return protocol.Envelope{}, fmt.Errorf("bus: encode envelope: %w", err)
 	}
+	frame = append(frame, '\n')
 	if len(frame)-1 > protocol.MaxStreamFrameBytes || len(frame) > b.maxBytes {
 		return protocol.Envelope{}, fmt.Errorf("%w: %d bytes", ErrEventTooLarge, len(frame))
 	}
 
 	b.latest = envelope.Seq
 	b.lastTime = now
-	b.retained = append(b.retained, retainedEvent{
-		envelope: cloneEnvelope(envelope),
-		bytes:    len(frame),
-	})
+	b.retained = append(b.retained, retainedEvent{envelope: envelope, bytes: len(frame)})
 	b.retainedSize += len(frame)
 	b.trim()
 
@@ -365,8 +370,8 @@ func (b *Bus) Publish(event Event) (protocol.Envelope, error) {
 // the cap is set, and stops a tiny cap from rewriting on every publish.
 //
 // The window handed over shares its payload bytes with the retained events. No
-// code path mutates a payload after Publish clones it, and trim only zeroes the
-// bus's own slice element, not this copy of it.
+// code path mutates a payload after Publish has its scrubbed copy, and trim only
+// zeroes the bus's own slice element, not this copy of it.
 func (b *Bus) enqueueSpill(frame []byte, seq uint64, eventType protocol.EventType) {
 	op := spillOp{frame: frame, seq: seq, sync: b.syncsOn(eventType)}
 	if b.spillBytes+int64(len(frame)) > b.maxSpillBytes && int64(b.retainedSize) < b.spillBytes+int64(len(frame)) {
@@ -707,23 +712,6 @@ func (w *spillWriter) failure() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.err
-}
-
-func (b *Bus) validateEvent(event Event) error {
-	// Use fixed valid sequencing fields so invalid caller-controlled identity,
-	// type, or payload fails before consulting the clock or taking a sequence.
-	_, err := protocol.Encode(protocol.Envelope{
-		Seq:       1,
-		Timestamp: time.Unix(0, 0).UTC(),
-		Session:   b.session,
-		Turn:      event.Turn,
-		Type:      event.Type,
-		Data:      event.Data,
-	})
-	if err != nil {
-		return fmt.Errorf("bus: invalid event: %w", err)
-	}
-	return nil
 }
 
 func (b *Bus) trim() {

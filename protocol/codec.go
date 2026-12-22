@@ -31,7 +31,7 @@ var ErrStreamFrameTooLarge = errors.New("protocol: stream frame exceeds 1 MiB")
 // a newline or SSE prefix: future transports wrap these exact bytes so NDJSON
 // lines and SSE data payloads cannot drift.
 func Encode(e Envelope) ([]byte, error) {
-	if err := e.validate(); err != nil {
+	if err := e.Validate(); err != nil {
 		return nil, err
 	}
 	return json.Marshal(e)
@@ -44,7 +44,7 @@ func Decode(frame []byte) (Envelope, error) {
 	if err := json.Unmarshal(frame, &e); err != nil {
 		return Envelope{}, err
 	}
-	if err := e.validate(); err != nil {
+	if err := e.Validate(); err != nil {
 		return Envelope{}, err
 	}
 	return e, nil

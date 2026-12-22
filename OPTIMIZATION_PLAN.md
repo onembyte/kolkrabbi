@@ -98,7 +98,7 @@ against 49 µs in memory; tool-argument `+=` at 200 KB is ~265 ms and 2.43 GB; `
 | O13 | P2 | `cli/run.go:164`, `cli/cmd_config.go:16`, `cli/slash.go:183`, `protocol/events.go:444` | Four functions of 300–530 lines; `newAgent` wires the whole engine inline | 3 |
 | O14 | P3 | `internal/engine` (55 files), `internal/cli` (~90 files) | Flat packages mixing several concerns; `agent.go` 1,654 lines | 3 |
 | O15 | P3 | `session/session.go:198-218` | `path()`, `CooldownsFile()`, `CkptDir()` panic on an invalid ID instead of returning an error | 1 |
-| O16 | P3 | `bus/bus.go:197` | Scrub of every payload on the publish path, including per-token deltas — **25.7 µs of a 45.9 µs publish, measured 2026-09-09**. O1.5 refused the "skip deltas" shortcut (deltas reach subscribers and disk first, and one chunk can hold a whole key); the work belongs inside `redact` | 1 (with O1) → open |
+| O16 | P3 | `bus/bus.go:197` | Scrub of every payload on the publish path, including per-token deltas — **25.7 µs of a 45.9 µs publish, measured 2026-09-09**. O1.5 refused the "skip deltas" shortcut (deltas reach subscribers and disk first, and one chunk can hold a whole key); the work belongs inside `redact` | 1 (with O1) → done 2026-12-22 |
 | O17 | P3 | `cmd/kolkd`, `cmd/kolk-mock` | No tests on two of three entry points | 2 |
 | O18 | P3 | `tui/runtime.go` | Repeated cancel-and-dismiss blocks (reported ×5) | 3 |
 
@@ -1197,7 +1197,7 @@ the number keys and what Enter does.
 
 O1.5 decided that every delta keeps its scrub and that the work belongs inside `redact`.
 
-- [x] O16.1 a gate inside `redact` · [ ] O16.2 encode an event once
+- [x] O16.1 a gate inside `redact` · [x] O16.2 encode an event once
 
 **O16.1 done 2026-12-22.** The 25.7 µs this was opened on came from 1 KiB of the letter `x`, which begins two key
 prefixes: the worst case. One real token cost 0.46 µs. A first-byte gate would have done little, because the first
@@ -1205,9 +1205,9 @@ letters of the shapes and the keywords are most of the alphabet; two bytes skip 
 What is left on a long output is `encoding/json` checking and decoding it. A decoder of our own for escapes would
 save about 35 µs of 126 on 12 KiB, and is not worth having in the scrubber.
 
-**O16.2.** `validateEvent` encodes the whole envelope with a made-up sequence only to see whether it is valid, and then
-`Publish` encodes it again. Keep the order of refusals: a bad event is refused before the clock is read, before a
-sequence number is taken and before a failed spill file is reported.
+**O16.2 done 2026-12-22.** `Publish` checks the envelope, then numbers and encodes it. O1's other line, 5,000 deltas in
+under 10 ms, is met for real tokens: 1.4 µs each is 7 ms. It is not for 1 KiB deltas (68 ms), which no model streams.
+Checking an event's payload is now the largest part; `encoding/json` reads it three times. Left alone.
 
 ---
 
