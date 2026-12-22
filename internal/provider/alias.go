@@ -27,23 +27,26 @@ var subscriptionModelAliasOrder = []string{
 
 // StandardModelAliases maps friendly user shorthands to canonical provider
 // model IDs or, for subscription aliases, a plan-qualified model reference.
+//
+// A shortcut for a family uses the name OpenRouter keeps for it, the one that
+// starts with a tilde and always means the family's newest model. A dated name
+// stops working when the vendor retires it, and nothing here would know.
+// `make model-names` asks whether each one is still listed.
 var StandardModelAliases = map[string]string{
-	"sonnet":      "anthropic/claude-3-7-sonnet",
-	"claude":      "anthropic/claude-3-7-sonnet",
-	"haiku":       "anthropic/claude-3-5-haiku",
-	"opus":        "anthropic/claude-3-opus",
+	"sonnet":      "~anthropic/claude-sonnet-latest",
+	"claude":      "~anthropic/claude-sonnet-latest",
+	"haiku":       "~anthropic/claude-haiku-latest",
+	"opus":        "~anthropic/claude-opus-latest",
 	"gpt":         "openai/gpt-4o",
 	"gpt-4o":      "openai/gpt-4o",
 	"mini":        "openai/gpt-4o-mini",
 	"gpt-4o-mini": "openai/gpt-4o-mini",
-	"o3":          "openai/o3-mini",
-	"o3-mini":     "openai/o3-mini",
-	"flash":       "google/gemini-2.5-flash",
-	"gemini":      "google/gemini-2.5-flash",
-	"pro":         "google/gemini-2.5-pro",
-	"deepseek":    "deepseek/deepseek-r1",
-	"r1":          "deepseek/deepseek-r1",
-	"coder":       "qwen/qwen-2.5-coder-32b-instruct",
+	"flash":       "~google/gemini-flash-latest",
+	"gemini":      "~google/gemini-flash-latest",
+	"pro":         "~google/gemini-pro-latest",
+	"deepseek":    "~deepseek/deepseek-pro-latest",
+	"r1":          "deepseek/deepseek-r1-0528",
+	"coder":       "qwen/qwen3-coder",
 	"free":        "openrouter/free",
 	"auto":        "openrouter/auto",
 	"claude-pro":  "claude-sonnet",

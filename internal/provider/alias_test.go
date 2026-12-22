@@ -12,22 +12,20 @@ func TestResolveModelAlias(t *testing.T) {
 		input string
 		want  string
 	}{
-		{"sonnet", "anthropic/claude-3-7-sonnet"},
-		{"claude", "anthropic/claude-3-7-sonnet"},
-		{"haiku", "anthropic/claude-3-5-haiku"},
-		{"opus", "anthropic/claude-3-opus"},
+		{"sonnet", "~anthropic/claude-sonnet-latest"},
+		{"claude", "~anthropic/claude-sonnet-latest"},
+		{"haiku", "~anthropic/claude-haiku-latest"},
+		{"opus", "~anthropic/claude-opus-latest"},
 		{"gpt", "openai/gpt-4o"},
 		{"gpt-4o", "openai/gpt-4o"},
 		{"mini", "openai/gpt-4o-mini"},
 		{"gpt-4o-mini", "openai/gpt-4o-mini"},
-		{"o3", "openai/o3-mini"},
-		{"o3-mini", "openai/o3-mini"},
-		{"flash", "google/gemini-2.5-flash"},
-		{"gemini", "google/gemini-2.5-flash"},
-		{"pro", "google/gemini-2.5-pro"},
-		{"deepseek", "deepseek/deepseek-r1"},
-		{"r1", "deepseek/deepseek-r1"},
-		{"coder", "qwen/qwen-2.5-coder-32b-instruct"},
+		{"flash", "~google/gemini-flash-latest"},
+		{"gemini", "~google/gemini-flash-latest"},
+		{"pro", "~google/gemini-pro-latest"},
+		{"deepseek", "~deepseek/deepseek-pro-latest"},
+		{"r1", "deepseek/deepseek-r1-0528"},
+		{"coder", "qwen/qwen3-coder"},
 		{"free", "openrouter/free"},
 		{"auto", "openrouter/auto"},
 		{"claude-pro", "claude-sonnet"},
@@ -37,6 +35,10 @@ func TestResolveModelAlias(t *testing.T) {
 		// Passthrough for full vendor IDs or unrecognized names
 		{"meta-llama/llama-3.3-70b-instruct", "meta-llama/llama-3.3-70b-instruct"},
 		{"custom/model-id", "custom/model-id"},
+		// OpenAI's o3 is gone from the gateway. A shortcut that quietly meant
+		// another model would be a swap nobody asked for.
+		{"o3", "o3"},
+		{"o3-mini", "o3-mini"},
 	}
 
 	for _, tt := range tests {

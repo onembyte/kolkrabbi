@@ -66,9 +66,9 @@ being truncated by effort. `ultra` is the fifth rung above `max`; it is also how
 `1..5` are still accepted.
 
 ```
-/config set-tier low    google/gemini-2.5-flash   # pennies
-/config set-tier medium anthropic/claude-sonnet-4.6
-/config set-tier high   anthropic/claude-opus-4.6  # frontier
+/config set-tier low    ~anthropic/claude-haiku-latest   # pennies
+/config set-tier medium ~anthropic/claude-sonnet-latest
+/config set-tier high   ~anthropic/claude-opus-latest    # frontier
 ```
 
 Zero-config still works: unset tiers fall back to the session model, so

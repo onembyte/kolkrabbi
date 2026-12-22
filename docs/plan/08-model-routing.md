@@ -82,20 +82,23 @@ When resolving a free default model, candidate models from the catalog are evalu
 - REPL: `/model <id|alias>` or bare `/model`
 
 #### 2.2 Standard aliases
-To avoid typing full vendor paths like `anthropic/claude-3-7-sonnet`, Kolkrabbi ships a curated alias map:
+To avoid typing full vendor paths like `anthropic/claude-sonnet-5.6`, Kolkrabbi ships a curated alias map.
+A shortcut for a family uses the name OpenRouter keeps for it, which starts with a tilde and always means
+the family's newest model (amended 2026-12-22: eleven of these named models that had been retired).
+`make model-names` asks OpenRouter whether each one is still listed:
 
 | Alias | Target Model ID | Notes |
 |---|---|---|
-| `sonnet`, `claude` | `anthropic/claude-3-7-sonnet` | Current Anthropic frontier coding model |
-| `haiku` | `anthropic/claude-3-5-haiku` | Fast Anthropic model |
-| `opus` | `anthropic/claude-3-opus` | Deep Anthropic model |
+| `sonnet`, `claude` | `~anthropic/claude-sonnet-latest` | Current Anthropic frontier coding model |
+| `haiku` | `~anthropic/claude-haiku-latest` | Fast Anthropic model |
+| `opus` | `~anthropic/claude-opus-latest` | Deep Anthropic model |
 | `gpt`, `gpt-4o` | `openai/gpt-4o` | Standard OpenAI multi-modal model |
 | `gpt-4o-mini`, `mini` | `openai/gpt-4o-mini` | Fast cheap OpenAI model |
-| `o3`, `o3-mini` | `openai/o3-mini` | OpenAI reasoning model |
-| `flash`, `gemini` | `google/gemini-2.5-flash` | Fast Google model |
-| `pro` | `google/gemini-2.5-pro` | Frontier Google model |
-| `deepseek`, `r1` | `deepseek/deepseek-r1` | Frontier open-weights reasoning model |
-| `coder` | `qwen/qwen-2.5-coder-32b-instruct` | Specialized coding model |
+| `flash`, `gemini` | `~google/gemini-flash-latest` | Fast Google model |
+| `pro` | `~google/gemini-pro-latest` | Frontier Google model |
+| `deepseek` | `~deepseek/deepseek-pro-latest` | Frontier open-weights reasoning model |
+| `r1` | `deepseek/deepseek-r1-0528` | DeepSeek R1, by its own name |
+| `coder` | `qwen/qwen3-coder` | Specialized coding model |
 | `free` | `openrouter/free` | OpenRouter dynamic free router |
 | `auto` | `openrouter/auto` | OpenRouter auto router |
 

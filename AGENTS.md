@@ -597,6 +597,16 @@ published tags untouched. **Next: O14.3d**: the offline seed and the paid fast l
 models OpenRouter no longer lists, and a subscription start names the wrong plan. Then
 O18, O16.
 
+**O14.3d, 2026-12-22 (same session): model shortcuts name families, not dated models.**
+Eleven of them (`sonnet`, `claude`, `haiku`, `opus`, `flash`, `gemini`, `pro`, `deepseek`,
+`r1`, `o3`, `o3-mini`) meant models OpenRouter had retired. A family shortcut now uses the
+name OpenRouter maintains, such as `~anthropic/claude-sonnet-latest`; `o3` is no longer a
+shortcut. Do not write a dated id into `StandardModelAliases` when a maintained one exists,
+and run `make model-names` (online, no key, not part of `make check`) before a release.
+Full `make check` GREEN (5,462 tests). No push, published tags untouched. **Next: O14.3e**,
+the offline seed, the weekly smoke model and the fast lane's paid default, which name
+retired models too; then O14.3f, the plan name a subscription start prints. Then O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

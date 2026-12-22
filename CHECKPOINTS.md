@@ -853,6 +853,21 @@ the shared full gate is GREEN.
   runs of cli with no race, linux and windows vet, full make check exit 0
   (5,459 tests; sandbox overhead min 7.7 ms). No push, published tags
   untouched; verification was the author's own run. Next: O14.3d.
+- O14.3d (2026-12-22): model shortcuts work again. Eleven named models
+  that OpenRouter answers 404 for, `coder` one that cannot call tools.
+  Families now use the names OpenRouter maintains
+  (`~anthropic/claude-sonnet-latest`), `r1` and `coder` a listed model,
+  and `o3` is gone, because pointing it elsewhere would swap the model
+  without saying so. RED first, including a new test that asks OpenRouter's
+  public list: `make model-names`, no key, never part of make check. The
+  subagent ceiling already ranks a tilde name on its family's rung; that is
+  pinned. Seven deliberate breaks: six caught at once; the seventh, `-m`
+  passing a shortcut through as typed, was not, and is pinned now. Gates:
+  shuffled -race `-count=2` of provider and engine and two runs of cli
+  with no race, linux and windows vet, full make check exit 0 (5,462
+  tests; sandbox overhead min 7.9 ms). The rest of what was O14.3d is now
+  O14.3e and O14.3f. No push, published tags untouched; verification was
+  the author's own run. Next: O14.3e.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

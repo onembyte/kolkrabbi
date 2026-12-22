@@ -89,6 +89,10 @@ workflow-pin-check: ## every GitHub Actions uses entry is pinned to a commit SHA
 release-verifier-check: ## signed public assets, exact manifest, archives and host identity
 	./scripts/test-release-verifier.sh
 
+.PHONY: model-names
+model-names: ## ask OpenRouter whether every model shortcut is still listed (online, no key, not in check)
+	KOLK_LIVE_MODEL_NAMES=1 $(GO) test -count=1 -run '^TestEveryShortcutIsStillListed$$' ./internal/provider
+
 # The version CI pins in .github/workflows/ci.yml. Keep the two in step:
 # scripts/test-workflow-pins.sh fails if the workflow stops naming an exact
 # version, and the install hint below should not send anyone to a different one.

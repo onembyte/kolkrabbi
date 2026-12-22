@@ -486,13 +486,13 @@ func TestSlashModelResolvesAliases(t *testing.T) {
 	if a.slash(context.Background(), ag, "/model sonnet") {
 		t.Fatal("/model sonnet must not exit REPL")
 	}
-	if ag.Model != "anthropic/claude-3-7-sonnet" {
-		t.Errorf("ag.Model = %q, want anthropic/claude-3-7-sonnet", ag.Model)
+	if ag.Model != "~anthropic/claude-sonnet-latest" {
+		t.Errorf("ag.Model = %q, want ~anthropic/claude-sonnet-latest", ag.Model)
 	}
 	if !ag.PinnedModel {
 		t.Error("explicit /model did not set ag.PinnedModel")
 	}
-	if !strings.Contains(out.String(), "model set to anthropic/claude-3-7-sonnet") {
+	if !strings.Contains(out.String(), "model set to ~anthropic/claude-sonnet-latest") {
 		t.Errorf("output = %q", out.String())
 	}
 
@@ -500,10 +500,10 @@ func TestSlashModelResolvesAliases(t *testing.T) {
 	if a.slash(context.Background(), ag, "/model flash") {
 		t.Fatal("/model flash must not exit REPL")
 	}
-	if ag.Model != "google/gemini-2.5-flash" {
-		t.Errorf("ag.Model = %q, want google/gemini-2.5-flash", ag.Model)
+	if ag.Model != "~google/gemini-flash-latest" {
+		t.Errorf("ag.Model = %q, want ~google/gemini-flash-latest", ag.Model)
 	}
-	if !strings.Contains(out.String(), "model set to google/gemini-2.5-flash") {
+	if !strings.Contains(out.String(), "model set to ~google/gemini-flash-latest") {
 		t.Errorf("output = %q", out.String())
 	}
 }

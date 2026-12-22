@@ -10092,3 +10092,32 @@ Nine deliberate breaks. One did not compile and was written again; all nine are 
 Gates: shuffled `-race -count=2` of provider, engine and startmodel, two shuffled `-race` runs of cli, no race;
 `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,459 tests; sandbox overhead min 7.7 ms). No
 push, published tags untouched. Next: O14.3d.
+
+### O14.3d — model shortcuts name families, not dated models (2026-12-22)
+
+GitHub had nothing new. The leaf was to replace retired names in the offline seed and the fast lane. A list
+of every model id in the source against OpenRouter's current one showed something worse first: the
+shortcuts people type. `sonnet`, `claude`, `haiku`, `opus`, `flash`, `gemini`, `pro`, `deepseek`, `r1`, `o3`
+and `o3-mini` all meant models OpenRouter's own endpoint answers 404 for. `coder` meant one that is
+still there and cannot call tools, which is most of what kolk does.
+
+OpenRouter now keeps a name per family, written with a tilde, that always means the newest model in it. Its
+documentation sends one to chat completions like any other id. The family shortcuts use those, so the
+vendor moves them and nothing here has to. `r1` is a listed R1 and `coder` is `qwen/qwen3-coder`. There is no
+maintained o3 and nothing else is o3, so the shortcut is gone: `/model o3` searches the list instead.
+`gpt` and `mini` still work and did not change.
+
+They can still go stale, so there is a test that asks. `make model-names` reads OpenRouter's public list,
+with no key, and fails for a shortcut that is not on it or cannot call tools. It is not in `make check`,
+which stays offline. On the old table it named all twelve.
+
+A name starting with a tilde had to work everywhere a name is read. The ceiling that keeps a subagent from
+running above the chosen model matches the part after the slash, so it already ranks them; a test holds it.
+The README's effort-tier example used one of the dead names and uses the maintained ones now.
+
+Seven deliberate breaks. One was not caught: `kolk -m sonnet` could have passed "sonnet" through as typed. The
+flag test holds it now. The gates were stopped and started again on the final code.
+
+Gates: shuffled `-race -count=2` of provider and engine, two shuffled `-race` runs of cli, no race; `GOOS=linux`
+and `GOOS=windows go vet`; `make check` exit 0 (5,462 tests; sandbox overhead min 7.9 ms). No push,
+published tags untouched. Next: O14.3e.

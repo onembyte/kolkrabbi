@@ -251,3 +251,19 @@ func TestEverySpellingOfAModelFindsItsRung(t *testing.T) {
 		}
 	}
 }
+
+// OpenRouter's maintained names start with a tilde. They have to land on the
+// same rung as the model they mean, or a ceiling of Sonnet would let Opus by.
+func TestAMaintainedNameSitsOnItsLadder(t *testing.T) {
+	t.Parallel()
+	const sonnet, opus, haiku = "~anthropic/claude-sonnet-latest", "~anthropic/claude-opus-latest", "~anthropic/claude-haiku-latest"
+	if got := ClampToCeiling(opus, sonnet); got != sonnet {
+		t.Errorf("under a ceiling of Sonnet, Opus was allowed as %q", got)
+	}
+	if got := ClampToCeiling(haiku, sonnet); got != haiku {
+		t.Errorf("under a ceiling of Sonnet, Haiku became %q", got)
+	}
+	if got := ClampToCeiling("claude-opus", sonnet); got != sonnet {
+		t.Errorf("a plan's Opus was allowed as %q under a ceiling of Sonnet", got)
+	}
+}

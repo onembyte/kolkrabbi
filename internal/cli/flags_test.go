@@ -21,6 +21,7 @@ func TestParseFlags(t *testing.T) {
 		{"long print", []string{"--print", "hello"}, options{prompt: "hello"}},
 		{"short model", []string{"-m", "x/y"}, options{model: "x/y"}},
 		{"long model", []string{"--model", "x/y"}, options{model: "x/y"}},
+		{"a model shortcut", []string{"-m", "sonnet"}, options{model: "~anthropic/claude-sonnet-latest"}},
 		{"equals form", []string{"--model=x/y"}, options{model: "x/y"}},
 		{"booleans", []string{"-r"}, options{resume: true}},
 		{"long booleans", []string{"--resume"}, options{resume: true}},

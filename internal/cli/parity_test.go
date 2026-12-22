@@ -134,7 +134,7 @@ func TestModelAndEffortWorkInSession(t *testing.T) {
 	// 2. /model <alias> switches this session.
 	out.Reset()
 	a.slash(context.Background(), ag, "/model sonnet")
-	if got := out.String(); !strings.Contains(got, "anthropic/claude-3-7-sonnet") {
+	if got := out.String(); !strings.Contains(got, "~anthropic/claude-sonnet-latest") {
 		t.Errorf("/model sonnet = %q", got)
 	}
 
