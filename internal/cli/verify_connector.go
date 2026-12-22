@@ -40,7 +40,7 @@ type verifyingBackend struct {
 	// observe teaches the vendor catalog what this turn proved: the model
 	// asked for answered on the vendor's resolved id, or was refused by name.
 	// Every turn, not once — a session may switch models.
-	observe   func(asked string, meta provider.Meta, err error)
+	observe   func(ctx context.Context, asked string, meta provider.Meta, err error)
 	confirmed sync.Once
 	explained sync.Once
 }
@@ -79,8 +79,8 @@ func (a *app) verifyingBackend(inner engine.ChatBackend, plan provider.PlanModel
 			fmt.Fprintf(a.stderr, "%s has not answered successfully yet: %v\n", plan.Connector, err)
 			fmt.Fprintf(a.stderr, "If it is not signed in, run this in another terminal:\n  /plans login %s %q\n", plan.Provider, plan.Plan)
 		},
-		observe: func(asked string, meta provider.Meta, err error) {
-			a.recordVendorModelOutcome(plan.Connector, asked, meta, err)
+		observe: func(ctx context.Context, asked string, meta provider.Meta, err error) {
+			a.recordVendorModelOutcome(ctx, plan.Connector, asked, meta, err)
 		},
 	}
 }
@@ -107,7 +107,7 @@ func (b *verifyingBackend) StreamChatObserved(ctx context.Context, model string,
 // failure explained once, the first success confirmed, the handle noted.
 func (b *verifyingBackend) settle(ctx context.Context, model string, message provider.Message, meta provider.Meta, err error) (provider.Message, provider.Meta, error) {
 	if b.observe != nil {
-		b.observe(model, meta, err)
+		b.observe(ctx, model, meta, err)
 	}
 	// The handle exists before the first turn (kolk mints it), so a turn that
 	// succeeded notes it whether or not the vendor has confirmed it yet: a

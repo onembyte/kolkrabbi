@@ -102,17 +102,23 @@ func (o ollamaCloudLister) Discover(ctx context.Context) (provider.VendorCatalog
 // vendor reported; a refusal by name retires the row. Best effort, like the
 // connector confirmation beside it — a session that works must never fail
 // because a note about it could not be written.
-func (a *app) recordVendorModelOutcome(vendor, asked string, meta provider.Meta, turnErr error) {
+func (a *app) recordVendorModelOutcome(ctx context.Context, vendor, asked string, meta provider.Meta, turnErr error) {
 	dirs, err := a.resolve()
 	if err != nil {
 		return
 	}
-	store, err := provider.LoadVendorCatalogs(dirs.VendorCatalogFile())
-	if err != nil {
+	refused := agentcli.IsModelRefusal(turnErr)
+	if turnErr != nil && !refused {
 		return
 	}
-	switch {
-	case turnErr == nil:
+	// The turn is over, however it ended; what it proved is still written.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), vendorCatalogWait)
+	defer cancel()
+	unlisted := false
+	err = provider.UpdateVendorCatalogs(ctx, dirs.VendorCatalogFile(), func(store *provider.VendorCatalogs) bool {
+		if refused {
+			return store.Gone(vendor, asked)
+		}
 		// A vendor can only verify a model it lists. The persistent child
 		// answers whatever it is asked with the model it was spawned on, so an
 		// id from elsewhere — a gateway model routed to the session backend —
@@ -121,20 +127,20 @@ func (a *app) recordVendorModelOutcome(vendor, asked string, meta provider.Meta,
 		// "verified" under claude with exact id claude-fable-5-1. Not
 		// recorded, and said once, because a request that reached the wrong
 		// vendor is a routing fault worth a line, not a catalog row.
-		if !a.vendorKnowsModel(store, vendor, asked) {
-			a.noteUnknownAskedOnce(vendor, asked, meta.Model)
-			return
+		if unlisted = !a.vendorKnowsModel(*store, vendor, asked); unlisted {
+			return false
 		}
 		store.Verify(vendor, asked, meta.Model, time.Now())
-	case agentcli.IsModelRefusal(turnErr):
-		if !store.Gone(vendor, asked) {
-			return
-		}
-	default:
-		return
+		return true
+	})
+	if err == nil && unlisted {
+		a.noteUnknownAskedOnce(vendor, asked, meta.Model)
 	}
-	_ = provider.SaveVendorCatalogs(dirs.VendorCatalogFile(), store)
 }
+
+// vendorCatalogWait bounds the wait for another kolk that is writing the vendor
+// catalog, which takes it a moment. Nothing learned is worth holding a turn for.
+const vendorCatalogWait = 2 * time.Second
 
 // vendorDiscoveryTimeout bounds one vendor's answer. `codex debug models`
 // answers in tens of milliseconds and a gateway preview in none; the bound is
@@ -212,9 +218,8 @@ func (a *app) discoverVendorModels(ctx context.Context, gateway []provider.Model
 	}
 	store, err := provider.LoadVendorCatalogs(dirs.VendorCatalogFile())
 	if err != nil {
-		// A corrupt store is reported, and then replaced: discovery is the
-		// only thing that can repair it, and refusing to run it would leave
-		// the file corrupt forever.
+		// A corrupt store is replaced below: discovery is the only thing that
+		// can repair it, and refusing to run would leave it corrupt forever.
 		store = provider.VendorCatalogs{}
 	}
 
@@ -236,7 +241,7 @@ func (a *app) discoverVendorModels(ctx context.Context, gateway []provider.Model
 	}
 
 	results := make([]vendorDiscovery, 0, len(connectors))
-	changed := false
+	var learned []provider.VendorCatalog
 	for _, name := range connectors {
 		// A vendor that answered recently is not asked again, and asking is
 		// the expensive part: it is a process. Nothing is reported for it
@@ -265,27 +270,30 @@ func (a *app) discoverVendorModels(ctx context.Context, gateway []provider.Model
 			results = append(results, result)
 			continue
 		}
-		if previous, ok := store.Vendors[name]; ok && previous.VendorVersion != "" && catalog.VendorVersion != "" && previous.VendorVersion != catalog.VendorVersion {
-			store.Forget(name)
-			result.VersionChanged = true
-		}
 		// A lister that did not say when it fetched is stamped now, so the TTL
 		// above has something to measure from. Never overwritten: a lister
 		// reporting a cached answer's age knows better than this clock does.
 		if catalog.FetchedAt.IsZero() {
 			catalog.FetchedAt = now()
 		}
-		store.Replace(catalog)
 		result.Catalog = catalog
 		results = append(results, result)
-		changed = true
+		learned = append(learned, catalog)
 	}
-	// SaveVendorCatalogs is a no-op when the document is unchanged, so a round
-	// that only re-learned what the file already said leaves its mtime alone.
-	if changed {
-		if err := provider.SaveVendorCatalogs(dirs.VendorCatalogFile(), store); err != nil {
-			results = append(results, vendorDiscovery{Connector: "vendor catalog", Err: err})
-		}
+	if len(learned) == 0 {
+		return results
+	}
+	// Written into the file as it stands now, not over it: this round may have
+	// waited out a whole turn, and what that turn proved is in there. A run that
+	// has just ended still writes down what its vendors said.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), vendorCatalogWait)
+	defer cancel()
+	renewed, err := provider.ReplaceVendorCatalogs(ctx, dirs.VendorCatalogFile(), learned)
+	for i := range results {
+		results[i].VersionChanged = renewed[results[i].Catalog.Vendor]
+	}
+	if err != nil {
+		results = append(results, vendorDiscovery{Connector: "vendor catalog", Err: err})
 	}
 	return results
 }

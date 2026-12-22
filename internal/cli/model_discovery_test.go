@@ -112,6 +112,10 @@ func (f fakeVendorLister) Discover(context.Context) (provider.VendorCatalog, err
 	return f.catalog, f.err
 }
 
+type listerFunc func(context.Context) (provider.VendorCatalog, error)
+
+func (f listerFunc) Discover(ctx context.Context) (provider.VendorCatalog, error) { return f(ctx) }
+
 func fakeRegistry(calls map[string]*int, catalogs map[string]provider.VendorCatalog, errs map[string]error) func(string, []provider.ModelInfo) provider.ModelLister {
 	return func(connector string, _ []provider.ModelInfo) provider.ModelLister {
 		if calls[connector] == nil {
@@ -503,9 +507,9 @@ func TestAVendorVerifiesOnlyModelsItLists(t *testing.T) {
 	if err := provider.SaveVendorCatalogs(dirs.VendorCatalogFile(), store); err != nil {
 		t.Fatal(err)
 	}
-	a.recordVendorModelOutcome("claude", "cohere/north-mini-code:free", provider.Meta{Model: "claude-fable-5-1"}, nil)
-	a.recordVendorModelOutcome("claude", "cohere/north-mini-code:free", provider.Meta{Model: "claude-fable-5-1"}, nil)
-	a.recordVendorModelOutcome("claude", "claude-fable", provider.Meta{Model: "claude-fable-5-1"}, nil)
+	a.recordVendorModelOutcome(context.Background(), "claude", "cohere/north-mini-code:free", provider.Meta{Model: "claude-fable-5-1"}, nil)
+	a.recordVendorModelOutcome(context.Background(), "claude", "cohere/north-mini-code:free", provider.Meta{Model: "claude-fable-5-1"}, nil)
+	a.recordVendorModelOutcome(context.Background(), "claude", "claude-fable", provider.Meta{Model: "claude-fable-5-1"}, nil)
 	after, err := provider.LoadVendorCatalogs(dirs.VendorCatalogFile())
 	if err != nil {
 		t.Fatal(err)
@@ -531,7 +535,7 @@ func TestCopilotsAutoIsVerifiedWithTheModelTheVendorChose(t *testing.T) {
 	dirs := isolateConnectorState(t)
 	a, _, errOut := newTestApp(t, "")
 	a.dirs = dirs
-	a.recordVendorModelOutcome("copilot", "auto", provider.Meta{Model: "gpt-5.6-luna"}, nil)
+	a.recordVendorModelOutcome(context.Background(), "copilot", "auto", provider.Meta{Model: "gpt-5.6-luna"}, nil)
 	after, err := provider.LoadVendorCatalogs(dirs.VendorCatalogFile())
 	if err != nil {
 		t.Fatal(err)
@@ -581,7 +585,7 @@ func TestOneAnswerDoesNotRetireTheVendorsOtherModels(t *testing.T) {
 	offered, roster := picker(), a.agentRoster("claude-haiku", "claude")
 
 	for _, when := range []string{"after the answer", "after a lookup that failed"} {
-		a.recordVendorModelOutcome("claude", "claude-haiku", provider.Meta{Model: "claude-haiku-5-5"}, nil)
+		a.recordVendorModelOutcome(context.Background(), "claude", "claude-haiku", provider.Meta{Model: "claude-haiku-5-5"}, nil)
 		if got := picker(); got != offered {
 			t.Errorf("%s the picker offers %s, and before it %s", when, got, offered)
 		}
@@ -620,5 +624,75 @@ func TestOneAnswerDoesNotRetireTheVendorsOtherModels(t *testing.T) {
 	a.discoverVendorModels(context.Background(), nil, discoveryRequest{force: true})
 	if row, kept := a.vendorCatalogs().Vendors["claude"].Find("claude-haiku"); !kept || row.Status != provider.StatusGone || a.rungAvailable()("claude", "claude-haiku") {
 		t.Errorf("a dropped model is on file as %+v (%t) and still offered: %t", row, kept, a.rungAvailable()("claude", "claude-haiku"))
+	}
+}
+
+// A lookup waits for a streaming turn and for the vendor, and whatever was
+// learned in the meantime is in the file by the time it writes: what a turn
+// proved or was refused, and what another kolk was told. It used to write back
+// the copy it had read before waiting, and all of that was gone.
+func TestALookupKeepsWhatWasLearnedWhileItRan(t *testing.T) {
+	t.Parallel()
+	dirs := isolateConnectorState(t)
+	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
+	a, _, _ := newTestApp(t, "")
+	a.dirs = dirs
+	rows := func(ids ...string) (models []provider.DiscoveredModel) {
+		for _, id := range ids {
+			models = append(models, provider.DiscoveredModel{ID: id, Status: provider.StatusListed})
+		}
+		return models
+	}
+	var before provider.VendorCatalogs
+	before.Replace(provider.VendorCatalog{Vendor: "codex", Source: "codex debug models", VendorVersion: "0.149.1", Models: rows("gpt-5.6-sol", "gpt-5.6-luna")})
+	before.Replace(provider.VendorCatalog{Vendor: "claude", Source: "previewed", Models: rows("claude-haiku", "claude-opus")})
+	if err := provider.SaveVendorCatalogs(dirs.VendorCatalogFile(), before); err != nil {
+		t.Fatal(err)
+	}
+	ctx, endRun := context.WithCancel(context.Background())
+	defer endRun()
+	a.modelLister = func(string, []provider.ModelInfo) provider.ModelLister {
+		return listerFunc(func(ctx context.Context) (provider.VendorCatalog, error) {
+			// The run ends here: what it learned is still written down.
+			endRun()
+			a.recordVendorModelOutcome(ctx, "codex", "gpt-5.6-sol", provider.Meta{Model: "gpt-5.6-sol-20261201"}, nil)
+			a.recordVendorModelOutcome(ctx, "claude", "claude-haiku", provider.Meta{Model: "claude-haiku-5-5"}, nil)
+			a.recordVendorModelOutcome(ctx, "claude", "claude-opus", provider.Meta{}, errors.New("claude exited unsuccessfully: [claude-code:unrecognized_model]"))
+			other, err := provider.LoadVendorCatalogs(dirs.VendorCatalogFile())
+			if err != nil {
+				return provider.VendorCatalog{}, err
+			}
+			other.Replace(provider.VendorCatalog{Vendor: "gemini", Source: "another session", Models: rows("gemini-pro")})
+			if err := provider.SaveVendorCatalogs(dirs.VendorCatalogFile(), other); err != nil {
+				return provider.VendorCatalog{}, err
+			}
+			return provider.VendorCatalog{Vendor: "codex", Source: "codex debug models", VendorVersion: "0.149.1", Models: rows("gpt-5.6-sol", "gpt-5.7")}, nil
+		})
+	}
+	for _, result := range a.discoverVendorModels(ctx, nil, discoveryRequest{force: true}) {
+		if result.Err != nil || result.VersionChanged {
+			t.Fatalf("the lookup: %+v", result)
+		}
+	}
+	after, err := provider.LoadVendorCatalogs(dirs.VendorCatalogFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []struct {
+		vendor, model string
+		status        provider.ModelStatus
+		exact         string
+	}{
+		{"codex", "gpt-5.6-sol", provider.StatusVerified, "gpt-5.6-sol-20261201"},
+		{"codex", "gpt-5.7", provider.StatusListed, ""},
+		{"codex", "gpt-5.6-luna", provider.StatusGone, ""},
+		{"claude", "claude-haiku", provider.StatusVerified, "claude-haiku-5-5"},
+		{"claude", "claude-opus", provider.StatusGone, ""},
+		{"gemini", "gemini-pro", provider.StatusListed, ""},
+	} {
+		row, _ := after.Vendors[want.vendor].Find(want.model)
+		if row.Status != want.status || strings.Join(row.ExactIDs, " ") != want.exact {
+			t.Errorf("%s %s is %q %v, want %q %q", want.vendor, want.model, row.Status, row.ExactIDs, want.status, want.exact)
+		}
 	}
 }

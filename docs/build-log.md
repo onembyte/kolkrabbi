@@ -10540,3 +10540,30 @@ old one was not, since it would have sent them.
 Gates: two shuffled `-race` runs of cli and two of keystore, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0
 (5,834 tests; sandbox overhead min 11.7 ms). No push, published tags untouched. Next: a lookup of a vendor's models can lose what a
 streaming turn proved.
+
+### A lookup of a vendor's models keeps what was learned while it ran (2026-12-22)
+
+GitHub had nothing new. This was seen in O14.3g and left: the file that holds each vendor's models is written by lookups and by
+turns, and a lookup read it once, at the start. Then it waited until no turn was streaming, asked each vendor, up to 15 seconds
+each, and wrote its copy back whole. Anything written in between was gone: the model a turn had proved, one a vendor had refused by
+name, and what another kolk had just been told. The test that shows it lost all of these. The first two came back with the next
+answer; a second session's list came back with its next lookup.
+
+- `provider.ReplaceVendorCatalogs` takes what a round of lookups learned and puts it into the file as it stands, and
+  `provider.UpdateVendorCatalogs` does the same for a turn. Both hold a lock while they read, change and write, as the connector
+  record does. Nobody holds it while waiting for a vendor.
+- Whether a vendor's version changed is decided there too, against the file as it stands.
+- Taking the lock costs a write and an fsync, which O8 had removed from the ordinary turn. So a turn first looks without the lock,
+  and stops there when the file already says what it proved.
+- A turn waits at most two seconds for another kolk to finish writing, and then leaves its note unwritten, as with any other
+  failure to write it.
+
+Left: when a vendor's program was updated since the last lookup, what a turn proved just before the lookup is forgotten with the
+rest. The file does not say which version answered. The next answer records it again.
+
+Sixteen deliberate breaks: thirteen were caught at once. The other three wrote when there was nothing to write, or took a lookup that
+could not tell the version for a new version; each has a test now. Not tried on the real program: it would have asked real vendors.
+
+Gates: two shuffled `-race` runs of cli and two of provider, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0
+(5,843 tests; sandbox overhead min 6.9 ms). No push, published tags untouched. Next: subcommands that ignore what follows a complete
+request, such as `/config unset theme b`.

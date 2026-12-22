@@ -1091,6 +1091,20 @@ the shared full gate is GREEN.
   built and not promised to anyone: `KOLK_MODEL`, `KOLK_BASE_URL`,
   `KOLK_EFFORT`, `KOLK_MODE` (plan 18); owner to decide. Next: a lookup of
   a vendor's models can lose what a streaming turn proved.
+- A lookup of a vendor's models keeps what was learned while it ran
+  (2026-12-22). It read the file, waited for a streaming turn and for the
+  vendor, and wrote its old copy back, so what a turn proved, what a vendor
+  refused and what another session had listed were lost. Turns and lookups
+  now change the file as it stands, under the lock the connector record
+  already used; an answer that teaches nothing takes no lock. A lookup whose
+  run has ended still writes down what it learned, as before. RED first.
+  Sixteen deliberate breaks: thirteen caught at once, three after new
+  tests. Gates: shuffled -race runs of provider and two of cli with no race,
+  linux and windows vet, full make check exit 0 (5,843 tests; sandbox
+  overhead min 6.9 ms). Not tried on the real program, which would have
+  asked real vendors. No push, published tags untouched; verification was
+  the author's own run. Next: subcommands that ignore what follows a
+  complete request.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

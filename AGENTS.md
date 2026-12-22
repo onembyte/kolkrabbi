@@ -726,6 +726,12 @@ session was on, in v1.3.1 to v1.3.7: an OpenRouter key went to Google or xAI, an
 flags and `/config` do the same. **Next:** the "known and not fixed" defects left, first a lookup of a vendor's models, which can
 lose what a streaming turn proved.
 
+**A lookup of a vendor's models keeps what was learned while it ran, 2026-12-22 (same session).** It read the catalog file, waited for
+a streaming turn and for the vendor, and wrote its old copy back. Change that file only through `provider.UpdateVendorCatalogs` (a
+turn) or `provider.ReplaceVendorCatalogs` (a lookup): both read, change and write it under one lock. The function given to the first
+may be asked twice, so it only changes the store. An answer that teaches nothing takes no lock. Full `make check` GREEN (5,843 tests).
+No push, published tags untouched. **Next:** subcommands that ignore what follows a complete request, such as `/config unset theme b`.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

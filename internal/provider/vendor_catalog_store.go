@@ -2,6 +2,7 @@ package provider
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/atomicfile"
+	"github.com/onembyte/kolkrabbi/internal/lock"
 )
 
 // The vendor catalog file: what every vendor offered when it was last asked,
@@ -61,17 +63,12 @@ func LoadVendorCatalogs(path string) (VendorCatalogs, error) {
 // file, and the map keys encoding/json sorts make the comparison exact rather
 // than a guess about iteration order.
 func SaveVendorCatalogs(path string, store VendorCatalogs) error {
-	store.Version = vendorCatalogVersion
-	if store.Vendors == nil {
-		store.Vendors = map[string]VendorCatalog{}
-	}
-	data, err := json.MarshalIndent(store, "", "  ")
-	if err != nil {
-		return fmt.Errorf("vendor catalog: encode: %w", err)
-	}
-	data = append(data, '\n')
-	if stored, err := os.ReadFile(path); err == nil && bytes.Equal(stored, data) {
+	if vendorCatalogsSaved(path, store) {
 		return nil
+	}
+	data, err := encodeVendorCatalogs(store)
+	if err != nil {
+		return err
 	}
 	// The cache directory is created here rather than assumed: the first
 	// thing that writes this file may be a turn on a fresh machine, before
@@ -80,6 +77,90 @@ func SaveVendorCatalogs(path string, store VendorCatalogs) error {
 		return fmt.Errorf("vendor catalog: create cache directory: %w", err)
 	}
 	return atomicfile.Write(path, data, 0o600)
+}
+
+func encodeVendorCatalogs(store VendorCatalogs) ([]byte, error) {
+	store.Version = vendorCatalogVersion
+	if store.Vendors == nil {
+		store.Vendors = map[string]VendorCatalog{}
+	}
+	data, err := json.MarshalIndent(store, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("vendor catalog: encode: %w", err)
+	}
+	return append(data, '\n'), nil
+}
+
+// vendorCatalogsSaved reports that the file already says exactly this.
+func vendorCatalogsSaved(path string, store VendorCatalogs) bool {
+	data, err := encodeVendorCatalogs(store)
+	if err != nil {
+		return false
+	}
+	stored, err := os.ReadFile(path)
+	return err == nil && bytes.Equal(stored, data)
+}
+
+// UpdateVendorCatalogs changes the file as it stands: read, changed and written
+// under one lock, so what another turn, lookup or session wrote a moment ago is
+// in what is written. change reports whether there is anything to write, and may
+// be asked twice, so it does nothing but change the store it is given.
+//
+// It is asked first without the lock. Almost every answered turn proves what the
+// file already says, and a lock costs a write and an fsync.
+func UpdateVendorCatalogs(ctx context.Context, path string, change func(*VendorCatalogs) bool) error {
+	store, err := LoadVendorCatalogs(path)
+	if err != nil {
+		return err
+	}
+	if !change(&store) || vendorCatalogsSaved(path, store) {
+		return nil
+	}
+	held, err := lockVendorCatalogs(ctx, path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = held.Close() }()
+	if store, err = LoadVendorCatalogs(path); err != nil {
+		return err
+	}
+	if !change(&store) {
+		return nil
+	}
+	return SaveVendorCatalogs(path, store)
+}
+
+// ReplaceVendorCatalogs writes what a round of discovery learned into the file
+// as it stands, and names the vendors whose version changed since they were last
+// asked: what a turn had verified under the old one is forgotten first. A file
+// nobody can read is replaced, because discovery is the only thing that repairs it.
+func ReplaceVendorCatalogs(ctx context.Context, path string, fresh []VendorCatalog) (renewed map[string]bool, err error) {
+	held, err := lockVendorCatalogs(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = held.Close() }()
+	store, err := LoadVendorCatalogs(path)
+	if err != nil {
+		store = VendorCatalogs{}
+	}
+	renewed = map[string]bool{}
+	for _, catalog := range fresh {
+		was, now := store.Vendors[catalog.Vendor].VendorVersion, catalog.VendorVersion
+		if was != "" && now != "" && was != now {
+			store.Forget(catalog.Vendor)
+			renewed[catalog.Vendor] = true
+		}
+		store.Replace(catalog)
+	}
+	return renewed, SaveVendorCatalogs(path, store)
+}
+
+func lockVendorCatalogs(ctx context.Context, path string) (*lock.File, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, fmt.Errorf("vendor catalog: create cache directory: %w", err)
+	}
+	return lock.Acquire(ctx, path+".lock")
 }
 
 // Replace installs a fresh discovery for one vendor, carrying forward what
