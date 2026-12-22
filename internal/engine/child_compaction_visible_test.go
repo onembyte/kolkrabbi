@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/session"
@@ -75,7 +76,7 @@ func TestAChildsCompactionIsSeenOnALiveSurface(t *testing.T) {
 					Root: root, Model: "mock/model", Mode: engine.ModeAgent, Permission: engine.PermissionFullAuto, Out: out,
 					MaxConcurrentTasks: concurrency, ArchiveCompaction: c.archive,
 					// A live surface: each agent's status is shown, its buffer is not.
-					Subagents: func(engine.SubagentStatus) {}})
+					Subagents: func(subagent.Status) {}})
 				defer a.Close()
 				_ = a.RunTurn(context.Background(), "inspect then verify the evidence")
 				for _, want := range c.want {
@@ -136,7 +137,7 @@ func TestAChildsProactiveCompactionIsSeenWhereItsReportIs(t *testing.T) {
 				return &smallWindowChild{readArgs: string(args)}, nil
 			}}
 		if live {
-			opts.Subagents = func(engine.SubagentStatus) {}
+			opts.Subagents = func(subagent.Status) {}
 		}
 		a := engine.New(opts)
 		_ = a.RunTurn(context.Background(), "inspect the evidence twice")
@@ -169,7 +170,7 @@ func TestAChildsBriefingCompactionIsSeenOnALiveSurface(t *testing.T) {
 	out := &lockedBuffer{}
 	a := engine.New(engine.Options{Client: provider.NewCompatibleClient(srv.URL), Sess: session.New(t.TempDir(), "mock/model"),
 		Root: resolvedTempDir(t), Model: "mock/model", Mode: engine.ModeAgent, Permission: engine.PermissionFullAuto, Out: out,
-		MaxConcurrentTasks: 2, Subagents: func(engine.SubagentStatus) {}})
+		MaxConcurrentTasks: 2, Subagents: func(subagent.Status) {}})
 	defer a.Close()
 	_ = a.RunTurn(context.Background(), "gather then summarize")
 	for _, want := range []string{"compacted agent 2 context", "agent 2: request was too long; retrying once with the smaller context"} {

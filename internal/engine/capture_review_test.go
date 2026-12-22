@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/continuity"
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/protocol"
@@ -591,6 +592,17 @@ func TestOneBoundaryIsOneRecoveryWriteAtTheScheduler(t *testing.T) {
 	}
 }
 
+// childStatuses is what the board says about each task of a small plan.
+func childStatuses(a *Agent) map[int]subagent.Status {
+	statuses := map[int]subagent.Status{}
+	for index := range 8 {
+		if status, found := a.children.At(index); found {
+			statuses[index] = status
+		}
+	}
+	return statuses
+}
+
 // 9. A child is announced paused only once the pause is durable. When the
 // write fails, no child claims to be waiting for an allowance.
 func TestAChildIsAnnouncedPausedOnlyAfterTheDurablePause(t *testing.T) {
@@ -754,7 +766,7 @@ func TestAChildSaysItWaitsOnlyOnceThePauseIsWritten(t *testing.T) {
 	}
 	waiting := 0
 	for _, status := range childStatuses(agent) {
-		if status.State == SubagentWaiting && status.Step == "paused: waiting for allowance" {
+		if status.State == subagent.Waiting && status.Step == "paused: waiting for allowance" {
 			waiting++
 		}
 	}
@@ -827,7 +839,7 @@ func TestUnlaunchedWorkSaysWhatThePauseWriteDid(t *testing.T) {
 				},
 			})
 			_ = agent.RunTurn(context.Background(), "two things")
-			second, ok := agent.children.at(1)
+			second, ok := agent.children.At(1)
 			if !ok || second.Step != c.want {
 				t.Fatalf("the unlaunched task says %+v (present %v); want %q", second, ok, c.want)
 			}
@@ -892,7 +904,7 @@ func TestACancelAfterAChildsLimitLeavesNoWaitingChild(t *testing.T) {
 		if strings.Contains(status.Step, "waiting for allowance") || strings.Contains(status.Step, "saving the pause") {
 			t.Fatalf("after a cancel a child still says %q", status.Step)
 		}
-		if status.State == SubagentFailed && status.Step == "stopped at the limit; no pause was saved" {
+		if status.State == subagent.Failed && status.Step == "stopped at the limit; no pause was saved" {
 			held++
 		}
 	}

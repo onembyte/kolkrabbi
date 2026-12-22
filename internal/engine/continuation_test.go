@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
@@ -58,8 +59,8 @@ func TestConcurrentPauseFinishesInFlightToolAndRetainsRestOfBatch(t *testing.T) 
 	batch := &pausedBatchTools{started: make(chan struct{}), paused: make(chan struct{})}
 	a.ExtraTools = batch
 	var once sync.Once
-	a.Subagents = func(s SubagentStatus) {
-		if s.Index == 2 && s.State == SubagentWaiting {
+	a.Subagents = func(s subagent.Status) {
+		if s.Index == 2 && s.State == subagent.Waiting {
 			once.Do(func() { close(batch.paused) })
 		}
 	}

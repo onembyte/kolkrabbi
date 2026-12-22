@@ -787,6 +787,23 @@ the shared full gate is GREEN.
   with no race, linux and windows vet, full make check exit 0 (5,446
   tests; sandbox overhead min 17.0 ms). No push, published tags
   untouched; verification was the author's own run. Next: O14.2b.
+- O14.2b (2026-12-22): `subagent_status.go` and the board are the package
+  `internal/engine/subagent`, imported by the engine and knowing nothing
+  of it; no behaviour change. RED first: the layer table named a package
+  that did not exist. Names lost their prefix (`subagent.Status`). Proof
+  it is a move: with comments left out and the renames undone, all 54
+  non-test files are the same token for token; 607 test names before and
+  the same 607 after. Of 60 test functions in the files that changed
+  most, two differ: a helper that read private fields and now asks the
+  board, and one that names an effort by its text. Six tests that need an
+  `Agent` stayed in the engine, in `subagent_events_test.go`. Eleven
+  deliberate breaks, each caught, two of them imports that cross the
+  line. Gates: shuffled -race `-count=2` of the engine packages and arch
+  and two runs of cli with no race, linux and windows vet, full make
+  check exit 0 (5,446 tests; sandbox overhead min 9.9 ms). One comment
+  was corrected after that run. No push, published tags untouched;
+  verification was the author's own run. Next: O14.3, measured first;
+  O14.2c is a question for the owner.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

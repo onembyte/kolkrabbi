@@ -1101,7 +1101,7 @@ leaf, with `make arch` updated to name each new package's layer:
 Stop when `agent.go` is under 800 lines and no package has more than 30 non-test files. Do this
 **after** O13.1, which is what makes the `cli` split possible.
 
-- [x] O14.1 saga · [x] O14.2a subagent state · [ ] O14.2b status and board in a package · [ ] O14.2c orchestrator · [ ] O14.3 cli/cmd
+- [x] O14.1 saga · [x] O14.2a subagent state · [x] O14.2b status and board in a package · [ ] O14.2c orchestrator (owner to decide) · [ ] O14.3 cli/cmd
 
 **O14.1 done 2026-12-22.** `internal/engine/saga` holds the saga: 13 non-test files, 1,898 lines, with
 the quality-gate and git ports that only it used. It imports the engine through `RunTurn`,
@@ -1120,6 +1120,15 @@ the two of them. O14.2c is the rest: `orchestrator.go`, `subagent_events.go`, `r
 `level_routing.go` and `subagent_backend.go` still use 78 methods and 44 fields of the engine (50
 before), 20 of the methods in `execution.go`, the saved run. Whether the orchestrator is worth a
 package at that price is a question to settle before starting it.
+
+**O14.2b done 2026-12-22.** `internal/engine/subagent` holds the states, the phases, the moves allowed
+between them and the board: two files, 407 lines. `internal/engine` has 51 non-test files.
+
+**O14.2c, recommendation: leave the orchestrator in the engine.** Moving it takes five files out and would
+need an interface of about 78 methods with one implementation, which hides nothing. It is the turn loop
+run once per task. What makes `internal/engine` hard to read is `agent.go`, 1,955 lines, and that is
+better reduced as O14.2a did it: take one piece of state at a time out of `Agent`. The saved run
+(`execution.go`, `execution_pause.go`, four fields under `executionMu`) is the largest left.
 
 ### O18 — TUI duplicate blocks  ·  P3
 

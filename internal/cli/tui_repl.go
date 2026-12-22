@@ -15,6 +15,7 @@ import (
 
 	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/local"
 	"github.com/onembyte/kolkrabbi/internal/paths"
 	"github.com/onembyte/kolkrabbi/internal/projectfiles"
@@ -268,7 +269,7 @@ func (a *app) tuiRepl(ctx context.Context, ag *engine.Agent) error {
 	// Per-task lifecycle goes through Runtime rather than reaching into its
 	// controller: subagents publish concurrently, while Runtime owns the lock
 	// protecting rendering and snapshots.
-	ag.Subagents = func(status engine.SubagentStatus) {
+	ag.Subagents = func(status subagent.Status) {
 		screen.SetAgentStatus(tui.AgentStatus{
 			ID: status.ID, Index: status.Index, Total: status.Total,
 			Model: status.Model, Effort: status.Effort, Summary: status.Summary,

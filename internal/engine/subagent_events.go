@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/onembyte/kolkrabbi/internal/bus"
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/protocol"
 )
 
@@ -14,13 +15,13 @@ import (
 //
 // These are the publisher. They are deliberately the only thing this file does —
 // a subagent's *work* is the orchestrator's business, what is remembered about it
-// is the board's (subagent_board.go), and its *visibility* is this one.
+// is the board's (package subagent), and its *visibility* is this one.
 
 // RunningSubagents is how many subagents are working right now.
 //
 // The count remains available to compact or non-interactive surfaces; richer
 // interactive surfaces consume the typed Subagents lifecycle instead.
-func (a *Agent) RunningSubagents() int { return a.children.count(0) }
+func (a *Agent) RunningSubagents() int { return a.children.Count(0) }
 
 // noteSubagents adjusts the count and tells whoever is watching.
 //
@@ -28,7 +29,7 @@ func (a *Agent) RunningSubagents() int { return a.children.count(0) }
 // once; the observer is called outside the lock, because a slow renderer must
 // not be able to stall the run it is describing.
 func (a *Agent) noteSubagents(delta int) {
-	running := a.children.count(delta)
+	running := a.children.Count(delta)
 	if a.Agents != nil {
 		a.Agents(running)
 	}
@@ -36,15 +37,15 @@ func (a *Agent) noteSubagents(delta int) {
 
 // subagentTaskID is the canonical id for one task in the current turn.
 func (a *Agent) subagentTaskID(index int) string {
-	return a.children.taskID(a.lastTurnID, index, a.executionTask(index).ID)
+	return a.children.TaskID(a.lastTurnID, index, a.executionTask(index).ID)
 }
 
-func (a *Agent) newSubagentStatus(tasks []Task, index int, childTurn, model, effort string) SubagentStatus {
+func (a *Agent) newSubagentStatus(tasks []Task, index int, childTurn, model, effort string) subagent.Status {
 	summary := tasks[index].Title
 	if summary == "" {
 		summary = "task " + itoa(index+1)
 	}
-	return SubagentStatus{
+	return subagent.Status{
 		ID:        a.subagentTaskID(index),
 		ChildTurn: childTurn,
 		Index:     index + 1,
@@ -56,48 +57,48 @@ func (a *Agent) newSubagentStatus(tasks []Task, index int, childTurn, model, eff
 	}
 }
 
-func (a *Agent) queueSubagentStatus(tasks []Task, index int, childTurn, model, effort string) SubagentStatus {
+func (a *Agent) queueSubagentStatus(tasks []Task, index int, childTurn, model, effort string) subagent.Status {
 	saved := a.executionTask(index)
-	status, err := advanceSubagentStatus(
+	status, err := subagent.Advance(
 		a.newSubagentStatus(tasks, index, childTurn, model, effort),
-		SubagentQueued, SubagentPhaseSchedule, "queued",
+		subagent.Queued, subagent.PhaseSchedule, "queued",
 	)
 	if err != nil {
-		return SubagentStatus{}
+		return subagent.Status{}
 	}
 	if prior, settled := executionOutcome(saved); settled {
-		status.State, status.Phase, status.Step = SubagentDone, SubagentPhaseComplete, "saved: "+prior.Status.String()
+		status.State, status.Phase, status.Step = subagent.Done, subagent.PhaseComplete, "saved: "+prior.Status.String()
 		switch prior.Status {
 		case statusFailed, statusIncomplete:
-			status.State = SubagentFailed
+			status.State = subagent.Failed
 		case statusBlocked, statusOverBudget:
-			status.State = SubagentBlocked
+			status.State = subagent.Blocked
 		}
 	} else if saved.Sequence > 0 {
-		status.State, status.Step = SubagentWaiting, "continuing saved task"
+		status.State, status.Step = subagent.Waiting, "continuing saved task"
 	}
-	a.children.put(index, status)
+	a.children.Put(index, status)
 	return status
 }
 
-func (a *Agent) startSubagentStatus(tasks []Task, index int, childTurn, model, effort string) SubagentStatus {
-	status, found := a.children.at(index)
+func (a *Agent) startSubagentStatus(tasks []Task, index int, childTurn, model, effort string) subagent.Status {
+	status, found := a.children.At(index)
 	if !found {
 		status = a.newSubagentStatus(tasks, index, childTurn, model, effort)
 	}
 	status.ChildTurn = childTurn
 	status.Model = model
 	status.Effort = effort
-	status, err := advanceSubagentStatus(status, SubagentWorking, SubagentPhaseSchedule, "started")
+	status, err := subagent.Advance(status, subagent.Working, subagent.PhaseSchedule, "started")
 	if err != nil {
-		return SubagentStatus{}
+		return subagent.Status{}
 	}
-	a.children.put(index, status)
+	a.children.Put(index, status)
 	return status
 }
 
-func (a *Agent) updateSubagentStatus(index int, state SubagentState, phase SubagentPhase, step string) bool {
-	status, changed := a.children.advance(index, state, phase, step)
+func (a *Agent) updateSubagentStatus(index int, state subagent.State, phase subagent.Phase, step string) bool {
+	status, changed := a.children.Advance(index, state, phase, step)
 	if changed {
 		a.notifySubagent(status)
 	}
@@ -105,16 +106,16 @@ func (a *Agent) updateSubagentStatus(index int, state SubagentState, phase Subag
 }
 
 func (a *Agent) updateSubagentStatusRoute(index int, model, effort string) {
-	if status, found := a.children.reroute(index, model, effort); found {
+	if status, found := a.children.Reroute(index, model, effort); found {
 		a.notifySubagent(status)
 	}
 }
 
 func (a *Agent) blockSubagentStatus(index int, reason string) {
-	a.updateSubagentStatus(index, SubagentBlocked, SubagentPhaseComplete, reason)
+	a.updateSubagentStatus(index, subagent.Blocked, subagent.PhaseComplete, reason)
 }
 
-func (a *Agent) notifySubagent(status SubagentStatus) {
+func (a *Agent) notifySubagent(status subagent.Status) {
 	a.executionMu.Lock()
 	if a.execution != nil && status.Index > 0 && status.Index <= len(a.execution.Tasks) {
 		task := &a.execution.Tasks[status.Index-1]
@@ -127,7 +128,7 @@ func (a *Agent) notifySubagent(status SubagentStatus) {
 	a.publishSubagentWork(status)
 }
 
-func (a *Agent) publishSubagentWork(status SubagentStatus) {
+func (a *Agent) publishSubagentWork(status subagent.Status) {
 	if a.Bus == nil || status.ID == "" || status.ChildTurn == "" || status.Sequence == 0 {
 		return
 	}
@@ -198,7 +199,7 @@ func (a *Agent) publishSubagentStarted(tasks []Task, index int, childTurn, model
 // which is worse than no counter at all.
 func (a *Agent) publishSubagentFinished(childTurn string, index int, ok bool, model, effort string) {
 	a.noteSubagents(-1)
-	status, changed := a.children.finish(index, a.subagentTaskID(index), ok, model, effort)
+	status, changed := a.children.Finish(index, a.subagentTaskID(index), ok, model, effort)
 	if changed {
 		a.notifySubagent(status)
 	}
@@ -229,39 +230,39 @@ func (a *Agent) publishSubagentFinished(childTurn string, index int, ok bool, mo
 // saved. "Paused, waiting for allowance" is kept until the pause is.
 func (a *Agent) holdSubagentPaused(childTurn string, index int, model string) {
 	a.noteSubagents(-1)
-	a.updateSubagentStatus(index, SubagentWaiting, SubagentPhaseSchedule, "stopped at the limit; saving the pause")
-	a.children.holdChild(pausedChild{childTurn: childTurn, index: index, model: model})
+	a.updateSubagentStatus(index, subagent.Waiting, subagent.PhaseSchedule, "stopped at the limit; saving the pause")
+	a.children.HoldChild(subagent.PausedChild{ChildTurn: childTurn, Index: index, Model: model})
 }
 
 // holdPausedTask keeps an unresolved task's "waiting for allowance" until the
 // pause is saved.
-func (a *Agent) holdPausedTask(index int) { a.children.holdTask(index) }
+func (a *Agent) holdPausedTask(index int) { a.children.HoldTask(index) }
 
 // announcePausedChildren settles what the tasks held at a pause say: paused
 // and waiting for the allowance once the pause is durable; stopped at the
 // limit with no pause saved otherwise, whether its write failed or the user
 // cancelled first. Nothing claims a wait that no saved pause backs.
 func (a *Agent) announcePausedChildren(durable bool) {
-	children, tasks := a.children.takeHeld()
+	children, tasks := a.children.TakeHeld()
 	// A held child is usually a held task too; each says it once, in order.
 	held := append([]int(nil), tasks...)
 	for _, child := range children {
-		if !slices.Contains(held, child.index) {
-			held = append(held, child.index)
+		if !slices.Contains(held, child.Index) {
+			held = append(held, child.Index)
 		}
 	}
 	for _, index := range held {
 		if durable {
-			a.updateSubagentStatus(index, SubagentWaiting, SubagentPhaseSchedule, "paused: waiting for allowance")
+			a.updateSubagentStatus(index, subagent.Waiting, subagent.PhaseSchedule, "paused: waiting for allowance")
 		} else {
-			a.updateSubagentStatus(index, SubagentFailed, SubagentPhaseComplete, "stopped at the limit; no pause was saved")
+			a.updateSubagentStatus(index, subagent.Failed, subagent.PhaseComplete, "stopped at the limit; no pause was saved")
 		}
 	}
 	for _, child := range children {
 		if a.Bus == nil {
 			continue
 		}
-		data := protocol.SubagentFinishedData{ID: a.subagentTaskID(child.index), ChildTurn: child.childTurn, Mode: a.Mode, Model: child.model}
+		data := protocol.SubagentFinishedData{ID: a.subagentTaskID(child.Index), ChildTurn: child.ChildTurn, Mode: a.Mode, Model: child.Model}
 		if durable {
 			data.Reason = "paused"
 		}

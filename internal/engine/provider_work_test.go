@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/bus"
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/protocol"
@@ -209,12 +210,12 @@ func TestObservedProviderBoundariesAdvanceOnlyTheirOwningSubagent(t *testing.T) 
 
 	firstSteps := seen.task(1)
 	secondSteps := seen.task(2)
-	assertStatusStep(t, firstSteps, SubagentWorking, "model is responding")
-	assertStatusStep(t, firstSteps, SubagentWorking, "provider tool Read first started")
-	assertStatusStep(t, firstSteps, SubagentWorking, "provider tool Read first finished")
-	assertStatusStep(t, secondSteps, SubagentWorking, "model is responding")
-	assertStatusStep(t, secondSteps, SubagentWorking, "provider tool Read second started")
-	assertStatusStep(t, secondSteps, SubagentWorking, "provider tool Read second finished")
+	assertStatusStep(t, firstSteps, subagent.Working, "model is responding")
+	assertStatusStep(t, firstSteps, subagent.Working, "provider tool Read first started")
+	assertStatusStep(t, firstSteps, subagent.Working, "provider tool Read first finished")
+	assertStatusStep(t, secondSteps, subagent.Working, "model is responding")
+	assertStatusStep(t, secondSteps, subagent.Working, "provider tool Read second started")
+	assertStatusStep(t, secondSteps, subagent.Working, "provider tool Read second finished")
 	for _, status := range firstSteps {
 		if strings.Contains(status.Step, "second") {
 			t.Fatalf("first task received the second task's provider step: %+v", firstSteps)
@@ -325,9 +326,9 @@ func TestFailedSubagentEmitsOneTerminalWorkAndFinishedEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	statuses := seen.task(1)
-	var terminal []SubagentStatus
+	var terminal []subagent.Status
 	for _, status := range statuses {
-		if status.State == SubagentFailed && status.Phase == SubagentPhaseComplete {
+		if status.State == subagent.Failed && status.Phase == subagent.PhaseComplete {
 			terminal = append(terminal, status)
 		}
 	}
@@ -434,8 +435,8 @@ func TestProviderProgressStepScrubsControlsAndBoundsHostileDetail(t *testing.T) 
 	if strings.Contains(step, key) || strings.Contains(step, "\x1b") {
 		t.Fatalf("hostile provider detail reached a work step: %q", step)
 	}
-	if len([]rune(step)) > maxSubagentStepRunes {
-		t.Fatalf("provider work step is %d runes, over %d: %q", len([]rune(step)), maxSubagentStepRunes, step)
+	if len([]rune(step)) > subagent.MaxStepRunes {
+		t.Fatalf("provider work step is %d runes, over %d: %q", len([]rune(step)), subagent.MaxStepRunes, step)
 	}
 	if !strings.Contains(step, "redacted") || !strings.Contains(step, "provider tool") {
 		t.Fatalf("provider work step lost its safe diagnostic: %q", step)
@@ -492,11 +493,11 @@ func TestSubagentToolWorkScrubsSecretArgumentsOutputAndStatus(t *testing.T) {
 		}
 	}
 	for _, status := range seen.task(1) {
-		if status.Phase != SubagentPhaseTool {
+		if status.Phase != subagent.PhaseTool {
 			continue
 		}
 		if strings.Contains(status.Step, key) || strings.Contains(status.Step, "\x1b") ||
-			len([]rune(status.Step)) > maxSubagentStepRunes {
+			len([]rune(status.Step)) > subagent.MaxStepRunes {
 			t.Fatalf("unsafe tool work status: %+v", status)
 		}
 	}
@@ -562,7 +563,7 @@ func TestSubagentToolOutputKeepsItsExistingBoundOutsideTheStatusRow(t *testing.T
 		t.Fatalf("tool output was not scrubbed: %.200q", output.Output)
 	}
 	for _, status := range seen.task(1) {
-		if status.Phase == SubagentPhaseTool && (strings.Contains(status.Step, strings.Repeat("x", 40)) ||
+		if status.Phase == subagent.PhaseTool && (strings.Contains(status.Step, strings.Repeat("x", 40)) ||
 			strings.Contains(status.Step, "sk-or-v1-0123456789")) {
 			t.Fatalf("tool output leaked into live status: %+v", status)
 		}
@@ -641,8 +642,8 @@ func TestSubagentLocalToolLifecycleIsCorrelatedOrderedAndVisible(t *testing.T) {
 	}
 	child := statuses[0].ChildTurn
 	taskID := statuses[0].ID
-	assertStatusStep(t, statuses, SubagentWorking, "Listing directory")
-	assertStatusStep(t, statuses, SubagentWorking, "finished list_dir")
+	assertStatusStep(t, statuses, subagent.Working, "Listing directory")
+	assertStatusStep(t, statuses, subagent.Working, "finished list_dir")
 
 	sub, err := b.Subscribe(0)
 	if err != nil {
@@ -763,7 +764,7 @@ func TestSubagentDoomLoopSkipDoesNotPretendTheToolRan(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	assertStatusStep(t, seen.task(1), SubagentWorking, "skipped list_dir: repeated call")
+	assertStatusStep(t, seen.task(1), subagent.Working, "skipped list_dir: repeated call")
 
 	sub, err := b.Subscribe(0)
 	if err != nil {
@@ -815,7 +816,7 @@ func TestSubagentToolErrorFinishesFalseAndNamesTheFailure(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	assertStatusStep(t, seen.task(1), SubagentWorking, "failed read_file")
+	assertStatusStep(t, seen.task(1), subagent.Working, "failed read_file")
 
 	sub, err := b.Subscribe(0)
 	if err != nil {
@@ -917,9 +918,9 @@ func TestConcurrentSubagentToolLifecyclesKeepTheirExactOwner(t *testing.T) {
 		t.Fatalf("local tool lifecycles = %+v, want both children", byOwner)
 	}
 	for index := 1; index <= 2; index++ {
-		var toolSteps []SubagentStatus
+		var toolSteps []subagent.Status
 		for _, status := range seen.task(index) {
-			if status.Phase == SubagentPhaseTool {
+			if status.Phase == subagent.PhaseTool {
 				toolSteps = append(toolSteps, status)
 			}
 		}

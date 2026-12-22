@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
@@ -86,9 +87,9 @@ func TestDiscoveredFallbackUsesTheCeilingsOfferedEffort(t *testing.T) {
 		}
 		return backend, nil
 	}
-	var final SubagentStatus
-	a.Subagents = func(status SubagentStatus) {
-		if status.State == SubagentDone {
+	var final subagent.Status
+	a.Subagents = func(status subagent.Status) {
+		if status.State == subagent.Done {
 			final = status
 		}
 	}

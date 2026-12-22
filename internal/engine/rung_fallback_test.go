@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
 	"github.com/onembyte/kolkrabbi/protocol"
 )
@@ -87,9 +88,9 @@ func TestParallelFallbackNoticeStaysInTheChildReport(t *testing.T) {
 			a.SetSessionModel("claude-sonnet")
 			a.MaxConcurrentTasks = 2
 			a.Root = t.TempDir()
-			var routes []SubagentStatus
+			var routes []subagent.Status
 			if live {
-				a.Subagents = func(status SubagentStatus) { routes = append(routes, status) }
+				a.Subagents = func(status subagent.Status) { routes = append(routes, status) }
 			}
 			a.SubagentBackend = func(_ context.Context, model, _, _ string, _ SubagentCapabilities) (ChatBackend, error) {
 				if model == "claude-haiku" {
@@ -145,8 +146,8 @@ func TestFallbackUpdatesTheLiveSubagentRouteWhileItIsWorking(t *testing.T) {
 		}
 		return &openedBackend{model: model, inner: agent.sessionBackend()}, nil
 	}
-	var seen []SubagentStatus
-	agent.Subagents = func(status SubagentStatus) { seen = append(seen, status) }
+	var seen []subagent.Status
+	agent.Subagents = func(status subagent.Status) { seen = append(seen, status) }
 
 	_, _ = agent.runTasks(context.Background(), "one thing",
 		[]Task{{Title: "inspect", Kind: KindResearch, Model: "claude-haiku"}})
@@ -154,24 +155,24 @@ func TestFallbackUpdatesTheLiveSubagentRouteWhileItIsWorking(t *testing.T) {
 	if len(seen) != 6 {
 		t.Fatalf("lifecycle updates = %+v, want queued, started, both provider opens, fallback, and finish", seen)
 	}
-	if seen[0].Model != "claude-haiku" || seen[0].State != SubagentQueued {
+	if seen[0].Model != "claude-haiku" || seen[0].State != subagent.Queued {
 		t.Fatalf("initial status = %+v, want the queued cheap route", seen[0])
 	}
-	if seen[1].Model != "claude-haiku" || seen[1].State != SubagentWorking {
+	if seen[1].Model != "claude-haiku" || seen[1].State != subagent.Working {
 		t.Fatalf("started status = %+v, want the attempted cheap route", seen[1])
 	}
 	// The step carries the envelope summary now: one port, always declared.
 	if seen[2].Model != "claude-haiku" || !strings.HasPrefix(seen[2].Step, "opening claude-haiku") {
 		t.Fatalf("first provider status = %+v", seen[2])
 	}
-	if seen[3].Model != "claude-sonnet" || seen[3].State != SubagentWorking ||
+	if seen[3].Model != "claude-sonnet" || seen[3].State != subagent.Working ||
 		seen[3].Step != "falling back to claude-sonnet" {
 		t.Fatalf("fallback status = %+v, want the live row moved to the session model", seen[3])
 	}
 	if seen[4].Model != "claude-sonnet" || !strings.HasPrefix(seen[4].Step, "opening claude-sonnet") {
 		t.Fatalf("fallback provider status = %+v", seen[4])
 	}
-	if seen[5].Model != "claude-sonnet" || seen[5].State != SubagentDone {
+	if seen[5].Model != "claude-sonnet" || seen[5].State != subagent.Done {
 		t.Fatalf("finished status = %+v, want the route that actually completed", seen[5])
 	}
 }

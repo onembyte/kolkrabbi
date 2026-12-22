@@ -6,11 +6,14 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/bus"
+	"github.com/onembyte/kolkrabbi/internal/continuity"
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/protocol"
@@ -458,5 +461,164 @@ func TestAFailedSubagentStillPublishesItsFinish(t *testing.T) {
 	}
 	if failed == 0 {
 		t.Error("no subagent reported failure, so this fixture is not exercising the failure path")
+	}
+}
+
+func TestSubagentObserverReceivesTheWholeLifecycle(t *testing.T) {
+	t.Parallel()
+	var seen []subagent.Status
+	a := &Agent{Options: Options{
+		Mode:   ModeAgent,
+		Effort: EffortHigh,
+		Subagents: func(status subagent.Status) {
+			seen = append(seen, status)
+		},
+	}}
+	a.lastTurnID = "t_01ARYZ6S41TSV4RRFFQ69G5FAW"
+	tasks := []Task{{
+		Title: "Review the runtime\nand report the important defects",
+		Kind:  KindResearch,
+		Level: LevelHard,
+		Model: "gpt-5.6-luna",
+	}}
+	child := "t_01ARYZ6S41TSV4RRFFQ69G5FAX"
+
+	a.publishSubagentStarted(tasks, 0, child, "gpt-5.6-luna", EffortMax)
+	a.publishSubagentFinished(child, 0, false, "gpt-5.6-luna", EffortMax)
+
+	if len(seen) != 2 {
+		t.Fatalf("observer received %d updates, want start and finish", len(seen))
+	}
+	started, finished := seen[0], seen[1]
+	if started.ID == "" || started.ID != finished.ID {
+		t.Fatalf("lifecycle ids = %q then %q, want one stable id", started.ID, finished.ID)
+	}
+	if started.Index != 1 || started.Total != 1 || started.Model != "gpt-5.6-luna" ||
+		started.Effort != EffortMax || started.Summary != tasks[0].Title || started.State != subagent.Working ||
+		started.Phase != subagent.PhaseSchedule || started.Step != "started" || started.Sequence != 1 {
+		t.Fatalf("started status = %+v", started)
+	}
+	if finished.Index != 1 || finished.Total != 1 || finished.Model != "gpt-5.6-luna" ||
+		finished.Effort != EffortMax || finished.Summary != tasks[0].Title || finished.State != subagent.Failed ||
+		finished.Phase != subagent.PhaseComplete || finished.Step != "failed" || finished.Sequence != 2 {
+		t.Fatalf("finished status = %+v", finished)
+	}
+}
+
+func TestARealTaskReportsItsComputedEffortAndModel(t *testing.T) {
+	t.Parallel()
+	srv := enginetest.New(enginetest.Step{Text: "done"})
+	defer srv.Close()
+	agent, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
+	agent.Effort = EffortHigh
+	agent.MaxConcurrentTasks = 1
+
+	var mu sync.Mutex
+	var seen []subagent.Status
+	agent.Subagents = func(status subagent.Status) {
+		mu.Lock()
+		defer mu.Unlock()
+		seen = append(seen, status)
+	}
+	tasks := []Task{{
+		Title: "mechanical check", Kind: KindResearch,
+		Level: LevelTrivial, Model: "gpt-5.6-luna",
+	}}
+	if _, err := agent.runTasks(context.Background(), "check it", tasks); err != nil {
+		t.Fatalf("runTasks: %v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(seen) != 4 {
+		t.Fatalf("observer received %d updates, want queued, started, provider and done: %+v", len(seen), seen)
+	}
+	for _, status := range seen {
+		if status.Model != "gpt-5.6-luna" || status.Effort != EffortLow {
+			t.Fatalf("runtime status = %+v, want task model and computed low effort", status)
+		}
+	}
+	if seen[0].State != subagent.Queued || seen[1].State != subagent.Working ||
+		seen[2].Phase != subagent.PhaseProvider || seen[3].State != subagent.Done {
+		t.Fatalf("statuses = %+v; want queued, started, provider, done", seen)
+	}
+}
+
+// A continued run shows its finished tasks as they ended, and only the
+// unfinished ones as still to do.
+func TestASavedTaskIsQueuedAsItWasLeft(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		saved continuity.Task
+		state subagent.State
+		phase subagent.Phase
+		step  string
+	}{
+		{continuity.Task{}, subagent.Queued, subagent.PhaseSchedule, "queued"},
+		{continuity.Task{Sequence: 4}, subagent.Waiting, subagent.PhaseSchedule, "continuing saved task"},
+		{continuity.Task{Status: statusDone.String()}, subagent.Done, subagent.PhaseComplete, "saved: " + statusDone.String()},
+		{continuity.Task{Status: statusFailed.String()}, subagent.Failed, subagent.PhaseComplete, "saved: " + statusFailed.String()},
+		{continuity.Task{Status: statusIncomplete.String()}, subagent.Failed, subagent.PhaseComplete, "saved: " + statusIncomplete.String()},
+		{continuity.Task{Status: statusBlocked.String()}, subagent.Blocked, subagent.PhaseComplete, "saved: " + statusBlocked.String()},
+		{continuity.Task{Status: statusOverBudget.String()}, subagent.Blocked, subagent.PhaseComplete, "saved: " + statusOverBudget.String()},
+	} {
+		t.Run(tc.step, func(t *testing.T) {
+			t.Parallel()
+			tc.saved.ID = "k_saved"
+			a := &Agent{execution: &continuity.Run{Tasks: []continuity.Task{tc.saved}}, lastTurnID: "t_1"}
+			got := a.queueSubagentStatus([]Task{{}}, 0, "t_child", "m", EffortLow)
+			want := subagent.Status{ID: "k_saved", ChildTurn: "t_child", Index: 1, Total: 1, Model: "m", Effort: EffortLow, Summary: "task 1",
+				State: tc.state, Phase: tc.phase, Step: tc.step, Sequence: tc.saved.Sequence + 1}
+			if got != want {
+				t.Errorf("queued as\n %+v, want\n %+v", got, want)
+			}
+		})
+	}
+}
+
+// Every path out of a task publishes a finish, so one can arrive for a task
+// that never said it started.
+func TestAFinishWithoutAStartStillSaysHowItEnded(t *testing.T) {
+	t.Parallel()
+	for ok, want := range map[bool]subagent.State{true: subagent.Done, false: subagent.Failed} {
+		var seen []subagent.Status
+		a := &Agent{lastTurnID: "t_1", Options: Options{Subagents: func(s subagent.Status) { seen = append(seen, s) }}}
+		a.publishSubagentFinished("t_child", 2, ok, "m", EffortHigh)
+		if len(seen) != 1 || seen[0].State != want || seen[0].Index != 3 || seen[0].Model != "m" || seen[0].ID == "" {
+			t.Errorf("finish(%v) said %+v, want one %s for task 3", ok, seen, want)
+		}
+		if a.RunningSubagents() != 0 {
+			t.Errorf("%d running after a finish without a start", a.RunningSubagents())
+		}
+	}
+}
+
+// A provider repeats itself; a reader is told only what changed.
+func TestARepeatedStepIsSaidOnce(t *testing.T) {
+	t.Parallel()
+	var seen []string
+	a := &Agent{lastTurnID: "t_1", Options: Options{Subagents: func(s subagent.Status) { seen = append(seen, s.Step) }}}
+	a.publishSubagentStarted([]Task{{Title: "one"}}, 0, "t_child", "m", EffortLow)
+	for _, step := range []string{"reading", "reading", "  reading\n", "writing", "reading"} {
+		a.updateSubagentStatus(0, subagent.Working, subagent.PhaseTool, step)
+	}
+	if want := []string{"started", "reading", "writing", "reading"}; !slices.Equal(seen, want) {
+		t.Errorf("observers were told %q, want %q", seen, want)
+	}
+}
+
+func TestATaskThatEndedDoesNotChange(t *testing.T) {
+	t.Parallel()
+	var seen []subagent.Status
+	a := &Agent{lastTurnID: "t_1", Options: Options{Subagents: func(s subagent.Status) { seen = append(seen, s) }}}
+	a.publishSubagentStarted([]Task{{Title: "one"}}, 0, "t_child", "m", EffortLow)
+	a.blockSubagentStatus(0, "not from working")
+	a.publishSubagentFinished("t_child", 0, true, "m", EffortLow)
+	a.publishSubagentFinished("t_child", 0, false, "m", EffortLow)
+	if a.updateSubagentStatus(0, subagent.Working, subagent.PhaseTool, "one more") || a.updateSubagentStatus(7, subagent.Working, subagent.PhaseTool, "nobody") {
+		t.Error("an ended task, or one that does not exist, took an update")
+	}
+	if len(seen) != 2 || seen[1].State != subagent.Done || seen[1].Sequence != 2 {
+		t.Errorf("observers saw %+v, want the start and one finish", seen)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
 )
 
@@ -123,7 +124,7 @@ func TestIsolatedWritersRunTogetherAndEachTreeLands(t *testing.T) {
 	if len(ckpt.Tasks) != 2 || len(ckpt.Ended) != 2 {
 		t.Fatalf("snapshots begun %d ended %d, want 2 and 2 around the landings", len(ckpt.Tasks), len(ckpt.Ended))
 	}
-	assertStatusStep(t, seen.task(1), SubagentWorking, "landing")
+	assertStatusStep(t, seen.task(1), subagent.Working, "landing")
 }
 
 // When a tree cannot be isolated the task still runs, in the shared tree, one
@@ -152,7 +153,7 @@ func TestAnIsolationFailureFallsBackToTheSharedTreeOneAtATime(t *testing.T) {
 	if got := srv.MaxInFlight(); got != 1 {
 		t.Fatalf("max in flight = %d; two writers shared one tree", got)
 	}
-	assertStatusStep(t, seen.task(1), SubagentWorking, "shared tree: git worktree: not a repository")
+	assertStatusStep(t, seen.task(1), subagent.Working, "shared tree: git worktree: not a repository")
 	if _, landed, released := iso.counts(); landed != 0 || released != 0 {
 		t.Fatalf("nothing was isolated, yet landed %d released %d", landed, released)
 	}

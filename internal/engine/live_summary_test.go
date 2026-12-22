@@ -5,6 +5,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 )
 
 // With a screen attached — the TUI receives every subagent's status and
@@ -25,7 +27,7 @@ func TestALiveSurfaceGetsASummaryNotATranscript(t *testing.T) {
 		}}
 		a.lastTurnID = "t_01ARYZ6S41TSV4RRFFQ69G5FAW"
 		if live {
-			a.Subagents = func(SubagentStatus) {}
+			a.Subagents = func(subagent.Status) {}
 		}
 		if _, err := a.runTasks(context.Background(), "do both", []Task{
 			{Title: "scan the repo", Kind: KindResearch, Model: "provider/fast"},

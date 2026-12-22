@@ -556,6 +556,16 @@ untouched. **Next: O14.2b**: the board and `subagent_status.go` now use nothing 
 the engine, so those two can move to `internal/engine/subagent`. The orchestrator
 cannot yet. Then O14.3, O18, O16.
 
+**O14.2b, 2026-12-22 (same session): the subagent states, phases, transition rules
+and board are their own package, `internal/engine/subagent`.** The engine imports
+it; it knows nothing of the engine. Names lost their prefix: `subagent.Status`,
+`subagent.Working`, `subagent.PhaseTool`, `subagent.Board`. What tells the observer
+and the bus stays in `internal/engine/subagent_events.go`. A pure move. Full `make
+check` GREEN (5,446 tests). No push, published tags untouched. **Open for the
+owner: O14.2c**, whether the orchestrator should move too; the recommendation in
+`OPTIMIZATION_PLAN.md` is to leave it in the engine. **Next: O14.3**, measured
+first, then O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

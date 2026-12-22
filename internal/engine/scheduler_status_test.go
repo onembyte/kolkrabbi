@@ -8,24 +8,25 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
 )
 
 type statusRecorder struct {
 	mu       sync.Mutex
-	statuses []SubagentStatus
+	statuses []subagent.Status
 }
 
-func (r *statusRecorder) record(status SubagentStatus) {
+func (r *statusRecorder) record(status subagent.Status) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.statuses = append(r.statuses, status)
 }
 
-func (r *statusRecorder) task(index int) []SubagentStatus {
+func (r *statusRecorder) task(index int) []subagent.Status {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var found []SubagentStatus
+	var found []subagent.Status
 	for _, status := range r.statuses {
 		if status.Index == index {
 			found = append(found, status)
@@ -53,7 +54,7 @@ func TestSchedulerQueuesEveryTaskBeforeAnyTaskStarts(t *testing.T) {
 	seen.mu.Lock()
 	defer seen.mu.Unlock()
 	if len(seen.statuses) < 2 || seen.statuses[0].Index != 1 || seen.statuses[1].Index != 2 ||
-		seen.statuses[0].State != SubagentQueued || seen.statuses[1].State != SubagentQueued {
+		seen.statuses[0].State != subagent.Queued || seen.statuses[1].State != subagent.Queued {
 		t.Fatalf("first scheduler updates = %+v, want every task queued in plan order", seen.statuses)
 	}
 }
@@ -74,7 +75,7 @@ func TestSchedulerExplainsDependencyAndWriterWaiting(t *testing.T) {
 		if _, err := a.runTasks(context.Background(), "find then use", tasks); err != nil {
 			t.Fatal(err)
 		}
-		assertStatusStep(t, seen.task(2), SubagentWaiting, "waiting for task 1")
+		assertStatusStep(t, seen.task(2), subagent.Waiting, "waiting for task 1")
 	})
 
 	t.Run("shared tree writer", func(t *testing.T) {
@@ -91,7 +92,7 @@ func TestSchedulerExplainsDependencyAndWriterWaiting(t *testing.T) {
 		if _, err := a.runTasks(context.Background(), "two edits", tasks); err != nil {
 			t.Fatal(err)
 		}
-		assertStatusStep(t, seen.task(2), SubagentWaiting, "waiting for the shared-tree writer")
+		assertStatusStep(t, seen.task(2), subagent.Waiting, "waiting for the shared-tree writer")
 	})
 }
 
@@ -112,7 +113,7 @@ func TestSchedulerMarksNeverStartedTasksBlockedWithoutCountingThem(t *testing.T)
 	if outcomes[0].Status != statusOverBudget {
 		t.Fatalf("outcome = %s, want over budget", outcomes[0].Status)
 	}
-	assertStatusStep(t, seen.task(1), SubagentBlocked, "budget")
+	assertStatusStep(t, seen.task(1), subagent.Blocked, "budget")
 	if got := a.RunningSubagents(); got != 0 {
 		t.Fatalf("never-started task raised running count to %d", got)
 	}
@@ -134,9 +135,9 @@ func TestActiveTaskReportsCheckpointProviderAndTerminalBoundaries(t *testing.T) 
 		t.Fatal(err)
 	}
 	statuses := seen.task(1)
-	assertStatusStep(t, statuses, SubagentWorking, "creating rollback checkpoint")
-	assertStatusStep(t, statuses, SubagentWorking, "opening gpt-5.6-luna")
-	if statuses[len(statuses)-1].State != SubagentDone || statuses[len(statuses)-1].Step != "completed" {
+	assertStatusStep(t, statuses, subagent.Working, "creating rollback checkpoint")
+	assertStatusStep(t, statuses, subagent.Working, "opening gpt-5.6-luna")
+	if statuses[len(statuses)-1].State != subagent.Done || statuses[len(statuses)-1].Step != "completed" {
 		t.Fatalf("terminal status = %+v, want completed", statuses[len(statuses)-1])
 	}
 	for index, status := range statuses {
@@ -169,21 +170,21 @@ func TestActiveTaskFailureKeepsTheProviderReason(t *testing.T) {
 		t.Fatalf("outcome = %s, want failed", outcomes[0].Status)
 	}
 	statuses := seen.task(1)
-	assertStatusStep(t, statuses, SubagentWorking, "opening gpt-5.6-luna")
-	assertStatusStep(t, statuses, SubagentFailed, "provider would not start")
+	assertStatusStep(t, statuses, subagent.Working, "opening gpt-5.6-luna")
+	assertStatusStep(t, statuses, subagent.Failed, "provider would not start")
 	terminal := 0
 	for _, status := range statuses {
-		if status.State == SubagentDone || status.State == SubagentFailed || status.State == SubagentBlocked {
+		if status.State == subagent.Done || status.State == subagent.Failed || status.State == subagent.Blocked {
 			terminal++
 		}
 	}
-	if terminal != 1 || statuses[len(statuses)-1].State != SubagentFailed ||
+	if terminal != 1 || statuses[len(statuses)-1].State != subagent.Failed ||
 		!strings.Contains(statuses[len(statuses)-1].Step, "provider would not start") {
 		t.Fatalf("terminal statuses = %+v, want one reason-preserving failure", statuses)
 	}
 }
 
-func assertStatusStep(t *testing.T, statuses []SubagentStatus, state SubagentState, contains string) {
+func assertStatusStep(t *testing.T, statuses []subagent.Status, state subagent.State, contains string) {
 	t.Helper()
 	for _, status := range statuses {
 		if status.State == state && strings.Contains(status.Step, contains) {

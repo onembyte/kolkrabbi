@@ -2,6 +2,7 @@ package engine
 
 import (
 	"github.com/onembyte/kolkrabbi/internal/continuity"
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/secret"
 	"github.com/onembyte/kolkrabbi/protocol"
@@ -16,7 +17,7 @@ func (a *Agent) subagentProviderProgress(index int) func(provider.ProgressEvent)
 		log(event)
 		a.journalVendorTool(index, event)
 		if step := providerProgressStep(event); step != "" {
-			a.updateSubagentStatus(index, SubagentWorking, SubagentPhaseProvider, step)
+			a.updateSubagentStatus(index, subagent.Working, subagent.PhaseProvider, step)
 		}
 	}
 }
@@ -36,9 +37,9 @@ func (a *Agent) mainProviderProgress(model, effort string) func(provider.Progres
 }
 
 func providerProgressStep(event provider.ProgressEvent) string {
-	detail := compactSubagentStep(secret.Scrub(event.Detail))
-	name := compactSubagentStep(secret.Scrub(event.Name))
-	safe := func(step string) string { return compactSubagentStep(step) }
+	detail := subagent.CompactStep(secret.Scrub(event.Detail))
+	name := subagent.CompactStep(secret.Scrub(event.Name))
+	safe := func(step string) string { return subagent.CompactStep(step) }
 	switch event.Kind {
 	case provider.ProgressMessage:
 		return safe("model is responding")

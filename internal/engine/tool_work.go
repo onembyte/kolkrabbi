@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/onembyte/kolkrabbi/internal/bus"
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/secret"
 	"github.com/onembyte/kolkrabbi/protocol"
@@ -27,7 +28,7 @@ func (a *Agent) mainToolWork(model, effort string) toolWorkOwner {
 
 func (a *Agent) subagentToolWork(index int) toolWorkOwner {
 	owner := toolWorkOwner{subagent: true, index: index}
-	if status, found := a.children.at(index); found {
+	if status, found := a.children.At(index); found {
 		owner.taskID = status.ID
 		owner.childTurn = status.ChildTurn
 		owner.model = status.Model
@@ -78,7 +79,7 @@ func (a *Agent) publishKolkToolFinished(call provider.ToolCall, err error, owner
 	})
 	step := "finished " + compactToolText(secret.Scrub(call.Function.Name))
 	if err != nil {
-		step = "failed " + compactToolText(secret.Scrub(call.Function.Name)) + ": " + compactSubagentStep(secret.Scrub(err.Error()))
+		step = "failed " + compactToolText(secret.Scrub(call.Function.Name)) + ": " + subagent.CompactStep(secret.Scrub(err.Error()))
 	}
 	a.updateKolkToolWork(owner, step)
 }
@@ -96,7 +97,7 @@ func (a *Agent) publishKolkToolEvent(event protocol.EventType, data any) {
 
 func (a *Agent) updateKolkToolWork(owner toolWorkOwner, step string) {
 	if owner.subagent {
-		a.updateSubagentStatus(owner.index, SubagentWorking, SubagentPhaseTool, step)
+		a.updateSubagentStatus(owner.index, subagent.Working, subagent.PhaseTool, step)
 		return
 	}
 	if a.Mode == ModeAgent {

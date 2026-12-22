@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/onembyte/kolkrabbi/internal/continuity"
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/xid"
 	"github.com/onembyte/kolkrabbi/protocol"
@@ -247,7 +248,7 @@ func (a *Agent) runTasks(ctx context.Context, userInput string, tasks []Task) ([
 		status := a.queueSubagentStatus(tasks, index, childTurns[index], model, effort)
 		a.notifySubagent(status)
 		if step := dependencyWaitStep(tasks[index]); step != "" {
-			a.updateSubagentStatus(index, SubagentWaiting, SubagentPhaseSchedule, step)
+			a.updateSubagentStatus(index, subagent.Waiting, subagent.PhaseSchedule, step)
 		}
 	}
 	if saved := a.executionSnapshot(); saved != nil && len(saved.Tasks) == len(tasks) {
@@ -511,10 +512,10 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 		isolated = saved.Workspace
 		tasks[index].Workspace = isolated
 	} else if a.Isolator != nil && writesFiles(tasks[index].Kind) {
-		a.updateSubagentStatus(index, SubagentWorking, SubagentPhaseCheckpoint, "preparing a tree of its own")
+		a.updateSubagentStatus(index, subagent.Working, subagent.PhaseCheckpoint, "preparing a tree of its own")
 		dir, err := a.Isolator.Isolate(ctx, a.Root, childTurn)
 		if err != nil {
-			a.updateSubagentStatus(index, SubagentWorking, SubagentPhaseCheckpoint, "shared tree: "+err.Error())
+			a.updateSubagentStatus(index, subagent.Working, subagent.PhaseCheckpoint, "shared tree: "+err.Error())
 		} else {
 			isolated = dir
 			tasks[index].Workspace = dir
@@ -552,7 +553,7 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 		if saved.Checkpoint != nil {
 			snapshot = *saved.Checkpoint
 		} else {
-			a.updateSubagentStatus(index, SubagentWorking, SubagentPhaseCheckpoint, "creating rollback checkpoint")
+			a.updateSubagentStatus(index, subagent.Working, subagent.PhaseCheckpoint, "creating rollback checkpoint")
 			snapshot = a.Ckpt.BeginTask(ctx, tasks[index].Title)
 			a.saveChildCheckpoint(index, snapshot)
 		}
@@ -562,7 +563,7 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 	// the task's lifetime — its child turn, its snapshot, its result. Released
 	// on every path out, including the failure below: a provider owns a child
 	// process and nothing else will release it.
-	a.updateSubagentStatus(index, SubagentWorking, SubagentPhaseProvider, a.subagentOpeningStep(model, capabilities))
+	a.updateSubagentStatus(index, subagent.Working, subagent.PhaseProvider, a.subagentOpeningStep(model, capabilities))
 	own, release, openErr := a.openSubagentBackend(ctx, model, effort, tasks[index].Kind, isolated, tasks[index].Vendor)
 	defer release()
 
@@ -589,7 +590,7 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 			// plan's discovered provider binding.
 			capabilities = a.subagentCapabilities(tasks[index].Kind, model, isolated, tasks[index].Vendor)
 			a.updateSubagentStatusRoute(index, model, effort)
-			a.updateSubagentStatus(index, SubagentWorking, SubagentPhaseProvider, a.subagentOpeningStep(model, capabilities))
+			a.updateSubagentStatus(index, subagent.Working, subagent.PhaseProvider, a.subagentOpeningStep(model, capabilities))
 			own, release, openErr = a.openSubagentBackend(ctx, model, effort, tasks[index].Kind, isolated, tasks[index].Vendor)
 			defer release()
 		}
@@ -635,7 +636,7 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 	// Closed on every path out. A task that died half-way is exactly the one
 	// that leaves a tree nobody asked for, and it is the one worth rewinding.
 	if snapshot >= 0 && !held {
-		a.updateSubagentStatus(index, SubagentWorking, SubagentPhaseCheckpoint, "recording task changes")
+		a.updateSubagentStatus(index, subagent.Working, subagent.PhaseCheckpoint, "recording task changes")
 		a.Ckpt.EndTask(ctx, snapshot)
 	}
 	// What the task did in its own tree lands in the user's, under the run's
@@ -644,7 +645,7 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 	// what it did, as a shared-tree task would have left it, so nothing is
 	// lost; a patch that does not fit fails the task and says so.
 	if isolated != "" && ctx.Err() == nil && !held {
-		a.updateSubagentStatus(index, SubagentWorking, SubagentPhaseCheckpoint, "landing its changes")
+		a.updateSubagentStatus(index, subagent.Working, subagent.PhaseCheckpoint, "landing its changes")
 		if landErr := a.landTask(ctx, tree, tasks[index].Title, isolated); landErr != nil {
 			pauseGate(ctx).requestRecovery()
 			if err == nil {
@@ -655,7 +656,7 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 		}
 	}
 	if err != nil && !paused {
-		a.updateSubagentStatus(index, SubagentFailed, SubagentPhaseComplete, "failed: "+err.Error())
+		a.updateSubagentStatus(index, subagent.Failed, subagent.PhaseComplete, "failed: "+err.Error())
 	}
 	// On every path out, including failure. An event that only fires on success
 	// leaves a count stuck at a number that never comes down, which is worse
@@ -710,7 +711,7 @@ func (a *Agent) nextRunnable(tasks []Task, outcomes []outcome, resolved, started
 		if writing && writesFiles(tasks[i].Kind) {
 			// One working tree. Two agents editing it at once is how a run
 			// produces a state neither of them intended.
-			a.updateSubagentStatus(i, SubagentWaiting, SubagentPhaseSchedule, "waiting for the shared-tree writer")
+			a.updateSubagentStatus(i, subagent.Waiting, subagent.PhaseSchedule, "waiting for the shared-tree writer")
 			continue
 		}
 		if !a.liveSurface() {

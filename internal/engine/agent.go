@@ -24,6 +24,7 @@ import (
 
 	"github.com/onembyte/kolkrabbi/internal/bus"
 	"github.com/onembyte/kolkrabbi/internal/continuity"
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/mcp"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/secret"
@@ -377,7 +378,7 @@ type Options struct {
 	// Subagents receives the typed lifecycle of each orchestrated task. Unlike
 	// Agents, it can render which task is working, on which model and effort.
 	// Callers must be concurrency-safe: several task goroutines publish here.
-	Subagents func(SubagentStatus)
+	Subagents func(subagent.Status)
 
 	// PostWrite is called after a file-modifying tool succeeded, so the host
 	// can run hooks. It cannot veto: the work is already done, which is what
@@ -449,7 +450,7 @@ type Agent struct {
 	mainWorkTurn     string
 	mainWorkSequence uint64
 	// children is what is remembered about the run's subagents.
-	children subagentBoard
+	children subagent.Board
 	// slotChoice remembers the model picked for each slot, so a plan ranks the
 	// catalogue once per slot rather than once per task.
 	slotMu     sync.Mutex

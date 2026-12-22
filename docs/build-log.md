@@ -9970,3 +9970,31 @@ Gates: shuffled `-race -count=2` of engine and saga, two shuffled `-race` runs o
 
 Next: O14.2b. The board and `subagent_status.go` use nothing of the engine now, so those two can move to
 a package. The orchestrator still uses 78 of its methods and 44 of its fields.
+
+### O14.2b — subagent status and board in their own package (2026-12-22)
+
+GitHub had nothing new. After O14.2a neither file used anything of the engine, so this was a move:
+`internal/engine/subagent` with `status.go` and `board.go`. The engine imports it, the opposite way
+round from saga.
+
+Names lost their prefix, unlike saga's. Every use outside the package had to gain a qualifier anyway, and
+nothing collides: `subagent.Status`, `subagent.Working`, `subagent.PhaseTool`, `subagent.Board`. The one
+use outside the engine is `internal/cli/tui_repl.go`, with the test that reads its source.
+
+The proof is a small program over `go/scanner`: it prints each file's tokens without comments, package
+clause or imports, with the renames undone. All 54 non-test files come out the same before and after.
+The 607 test names are the same. Tests of the rules and of the board moved with them; the six that
+need an `Agent` are in `subagent_events_test.go`, next to what they test. The helper that read the board's
+private map now asks it for each task.
+
+Eleven deliberate breaks in copies of the tree, each caught: the nine of O14.2a in their new place, the
+package importing an adapter (two arch tests) and importing the engine (an import cycle).
+
+Gates: shuffled `-race -count=2` of the three engine packages and arch, two shuffled `-race` runs of cli,
+no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,446 tests; sandbox overhead min
+9.9 ms). After it one comment in `subagent_events.go` still named the old file; it was corrected and the
+engine and arch tests were run again. No push, published tags untouched.
+
+Moving the rest of the subagent files is a question for the owner, with the numbers and a recommendation
+in `OPTIMIZATION_PLAN.md`: five files, 78 methods and 44 fields of the engine. O14.3 does not wait for it.
+It says to move 26 `cmd_*.go` files out of `internal/cli`, and is measured first, as O14.2 was.

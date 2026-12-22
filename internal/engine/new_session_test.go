@@ -217,7 +217,7 @@ func TestANewSessionRenewsEveryRenewedField(t *testing.T) {
 	defer a.Close()
 	a.lastTurnID, a.hopsThisRun, a.askedThisRun, a.resumeClaim = "t", 1, true, "c"
 	a.mainWorkTurn, a.mainWorkSequence = "t", 1
-	a.children.taskID("t", 1, "x") // TestAResetBoardHoldsNothing covers the rest of the board
+	a.children.TaskID("t", 1, "x") // TestAResetBoardHoldsNothing covers the rest of the board
 	a.slotChoice = map[string]string{"slot": "model"}
 	a.limitDecided, a.limitModel = true, "m"
 	a.lastPromptTokens.Store(5)

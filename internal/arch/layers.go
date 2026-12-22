@@ -109,6 +109,9 @@ var packageLayer = map[string]Layer{
 	// A saga drives the engine one chapter at a time, so it imports the engine
 	// and the engine cannot import it back.
 	"internal/engine/saga": L4Engine,
+	// What the engine remembers and says about a run's subagents. The engine
+	// imports it, and it knows nothing of the engine.
+	"internal/engine/subagent": L4Engine,
 
 	// L5 — adapters: they implement the engine's ports.
 	"internal/provider/agentcli": L5Adapter,

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/onembyte/kolkrabbi/internal/bus"
+	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/protocol"
 )
 
@@ -19,7 +20,7 @@ func (a *Agent) resetMainWork() {
 // to replace, but its planning/delegation/synthesis decisions must survive in
 // the same durable journal as child work.
 func (a *Agent) publishMainWork(state protocol.WorkState, phase protocol.WorkPhase, step, model, effort string) {
-	step = compactSubagentStep(step)
+	step = subagent.CompactStep(step)
 	if step == "" {
 		return
 	}

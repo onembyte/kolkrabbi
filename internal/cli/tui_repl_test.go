@@ -431,7 +431,7 @@ func TestAgentLifecycleIsWiredThroughTheRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(source), "ag.Subagents = func(status engine.SubagentStatus)") ||
+	if !strings.Contains(string(source), "ag.Subagents = func(status subagent.Status)") ||
 		!strings.Contains(string(source), "screen.SetAgentStatus(tui.AgentStatus{") ||
 		!strings.Contains(string(source), "Step: status.Step") ||
 		!strings.Contains(string(source), "Sequence: status.Sequence") {

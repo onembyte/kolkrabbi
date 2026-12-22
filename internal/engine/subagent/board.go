@@ -1,4 +1,4 @@
-package engine
+package subagent
 
 import (
 	"fmt"
@@ -7,14 +7,14 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/xid"
 )
 
-// subagentBoard is what the engine remembers about a run's children: the id and
-// the last status of each task, how many are working, and which are held at a
-// pause. The per-task goroutines all write to it.
+// Board is what the engine remembers about a run's children: the id and the last
+// status of each task, how many are working, and which are held at a pause. The
+// per-task goroutines all write to it. The zero value is an empty board.
 //
 // It applies the status rules and announces nothing. A method returns what
-// changed, and the Agent tells the observer and the bus after the lock is
+// changed, and the engine tells the observer and the bus after the lock is
 // released: a slow renderer must not be able to stall the run it is describing.
-type subagentBoard struct {
+type Board struct {
 	mu sync.Mutex
 	boardState
 }
@@ -26,38 +26,39 @@ type boardState struct {
 	// and turn is the turn they belong to.
 	turn   string
 	ids    map[int]string
-	status map[int]SubagentStatus
+	status map[int]Status
 	// running is how many subagents are working right now.
 	running int
 	// heldChildren and heldTasks wait for a pause to be durable before anything
-	// says they are paused (announcePausedChildren).
-	heldChildren []pausedChild
+	// says they are paused.
+	heldChildren []PausedChild
 	heldTasks    []int
 }
 
-// pausedChild is a child that stopped at the run's limit. It is announced as
+// PausedChild is a child that stopped at the run's limit. It is announced as
 // paused only once the pause it belongs to is durable.
-type pausedChild struct {
-	childTurn string
-	index     int
-	model     string
+type PausedChild struct {
+	ChildTurn string
+	Index     int
+	Model     string
 }
 
-func (b *subagentBoard) reset() {
+// Reset empties the board for a new session.
+func (b *Board) Reset() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.boardState = boardState{}
 }
 
-// count adjusts how many are working and returns the result.
-func (b *subagentBoard) count(delta int) int {
+// Count adjusts how many are working and returns the result.
+func (b *Board) Count(delta int) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.running = max(b.running+delta, 0)
 	return b.running
 }
 
-// taskID is the canonical id for one task of a turn: the saved one when the task
+// TaskID is the canonical id for one task of a turn: the saved one when the task
 // is being continued, or a new one.
 //
 // Minted once per index and remembered, so the start and the finish of one task
@@ -73,7 +74,7 @@ func (b *subagentBoard) count(delta int) int {
 // count does. Without it two tasks starting together read and write the memo at
 // once, which the race detector catches and which a real run can turn into a
 // concurrent map write -- a panic mid-turn, not a wrong number.
-func (b *subagentBoard) taskID(turn string, index int, saved string) string {
+func (b *Board) TaskID(turn string, index int, saved string) string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.turn != turn {
@@ -95,40 +96,42 @@ func (b *subagentBoard) taskID(turn string, index int, saved string) string {
 	return id
 }
 
-func (b *subagentBoard) at(index int) (SubagentStatus, bool) {
+// At is what a task last said, and whether it has said anything this turn.
+func (b *Board) At(index int) (Status, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	status, found := b.status[index]
 	return status, found
 }
 
-func (b *subagentBoard) put(index int, status SubagentStatus) {
+// Put sets what a task says, whatever it said before.
+func (b *Board) Put(index int, status Status) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.putLocked(index, status)
 }
 
-func (b *subagentBoard) putLocked(index int, status SubagentStatus) {
+func (b *Board) putLocked(index int, status Status) {
 	if b.status == nil {
-		b.status = map[int]SubagentStatus{}
+		b.status = map[int]Status{}
 	}
 	b.status[index] = status
 }
 
-// advance moves a task to its next step. It reports false when there is nothing
+// Advance moves a task to its next step. It reports false when there is nothing
 // to say: no such task, the step it is already on, or a move the rules refuse.
-func (b *subagentBoard) advance(index int, state SubagentState, phase SubagentPhase, step string) (SubagentStatus, bool) {
+func (b *Board) Advance(index int, state State, phase Phase, step string) (Status, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	status, found := b.status[index]
 	if !found {
-		return SubagentStatus{}, false
+		return Status{}, false
 	}
-	step = compactSubagentStep(step)
+	step = CompactStep(step)
 	if status.State == state && status.Phase == phase && status.Step == step {
 		return status, false
 	}
-	next, err := advanceSubagentStatus(status, state, phase, step)
+	next, err := Advance(status, state, phase, step)
 	if err != nil {
 		return status, false
 	}
@@ -136,63 +139,65 @@ func (b *subagentBoard) advance(index int, state SubagentState, phase SubagentPh
 	return next, true
 }
 
-// finish ends a task, under the id given when it never said it started. It
+// Finish ends a task, under the id given when it never said it started. It
 // reports false for one that had already ended, which keeps how it ended and
 // takes only the model that ran it.
-func (b *subagentBoard) finish(index int, id string, ok bool, model, effort string) (SubagentStatus, bool) {
+func (b *Board) Finish(index int, id string, ok bool, model, effort string) (Status, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	status, found := b.status[index]
 	if !found {
-		status, _ = advanceSubagentStatus(
-			SubagentStatus{ID: id, Index: index + 1, Total: index + 1},
-			SubagentWorking, SubagentPhaseProvider, "starting provider",
+		status, _ = Advance(
+			Status{ID: id, Index: index + 1, Total: index + 1},
+			Working, PhaseProvider, "starting provider",
 		)
 	}
 	status.Model = model
 	status.Effort = effort
-	ended := status.State == SubagentDone || status.State == SubagentFailed || status.State == SubagentBlocked
+	ended := status.State == Done || status.State == Failed || status.State == Blocked
 	if !ended {
-		state, step := SubagentFailed, "failed"
+		state, step := Failed, "failed"
 		if ok {
-			state, step = SubagentDone, "completed"
+			state, step = Done, "completed"
 		}
-		status, _ = advanceSubagentStatus(status, state, SubagentPhaseComplete, step)
+		status, _ = Advance(status, state, PhaseComplete, step)
 	}
 	b.putLocked(index, status)
 	return status, !ended
 }
 
-// reroute records that a task fell back to another model.
-func (b *subagentBoard) reroute(index int, model, effort string) (SubagentStatus, bool) {
+// Reroute records that a task fell back to another model.
+func (b *Board) Reroute(index int, model, effort string) (Status, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	status, found := b.status[index]
 	if !found {
-		return SubagentStatus{}, false
+		return Status{}, false
 	}
 	status.Model = model
 	status.Effort = effort
-	status, _ = advanceSubagentStatus(status, SubagentWorking, SubagentPhaseProvider,
+	status, _ = Advance(status, Working, PhaseProvider,
 		fmt.Sprintf("falling back to %s", model))
 	b.status[index] = status
 	return status, true
 }
 
-func (b *subagentBoard) holdChild(child pausedChild) {
+// HoldChild keeps a child that stopped at the limit until its pause is saved.
+func (b *Board) HoldChild(child PausedChild) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.heldChildren = append(b.heldChildren, child)
 }
 
-func (b *subagentBoard) holdTask(index int) {
+// HoldTask keeps a task that never finished until the pause is saved.
+func (b *Board) HoldTask(index int) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.heldTasks = append(b.heldTasks, index)
 }
 
-// takeHeld hands over what is held at a pause, and holds it no longer.
-func (b *subagentBoard) takeHeld() ([]pausedChild, []int) {
+// TakeHeld hands over what is held at a pause, and holds it no longer.
+func (b *Board) TakeHeld() ([]PausedChild, []int) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	children, tasks := b.heldChildren, b.heldTasks
