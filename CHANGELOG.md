@@ -72,6 +72,9 @@ Written by hand, from what was built and tested after 1.3.7.
   running, such as a server, 1.2.21 to 1.3.7 waited for that, and cancelling did
   not end it. A cancelled turn also stops what the program started in the
   background.
+- A Claude process or an MCP server that crashed is reported at once, and quitting
+  no longer takes six seconds when something Claude started is still running. A
+  cancelled MCP server gets the time to end that it was meant to have.
 - `/doctor` checks the address the session uses, and lists the keys kolk would use,
   those in the keychain and those of Google and xAI included.
 - The advice for a key that cannot be read works, and messages name commands that

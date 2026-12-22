@@ -28,4 +28,3 @@ func (c *capture) Write(p []byte) (int, error) {
 }
 
 func (c *capture) String() string { return c.buf.String() }
-func (c *capture) Len() int       { return c.buf.Len() }

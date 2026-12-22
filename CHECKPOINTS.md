@@ -1157,6 +1157,18 @@ the shared full gate is GREEN.
   overhead min 6.5 ms). No push, published tags untouched; verification was
   the author's own run. Next: `LinesProcess`, where Go cuts the interrupt
   ladder short after half a second.
+- The vendor process that stays is over when it leaves, and gets the time it
+  was promised (2026-12-22). `LinesProcess` runs on `linesChild`; the
+  `WaitDelay` of V34.2a is gone, which killed a cancelled child after half a
+  second where the ladder gives it seven. In the real program with a
+  stand-in `claude` that leaves a process of its own session behind, kolk
+  closed in 1.2 s instead of 6.7 s. RED first, five ways; three guards for
+  what a close does to what the process started. Seventeen deliberate
+  breaks, all caught, five after better tests. Gates: shuffled -race runs
+  of shell, agentcli and mcp and two of cli with no race, linux and windows
+  vet, full make check exit 0 (5,904 tests; sandbox overhead min 6.6 ms).
+  No push, published tags untouched; verification was the author's own run.
+  Next: a single-shot run on a subscription asks for an OpenRouter key.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

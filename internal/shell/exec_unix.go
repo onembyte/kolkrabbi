@@ -147,6 +147,12 @@ func signalGroup(cmd *exec.Cmd, sig syscall.Signal) error {
 	return nil
 }
 
+// groupAlive reports whether anything of the child's group is still there. While
+// something is, the group's id is taken, so no signal to it can reach a stranger.
+func groupAlive(cmd *exec.Cmd) bool {
+	return cmd.Process != nil && syscall.Kill(-cmd.Process.Pid, 0) == nil
+}
+
 // killChild terminates a child and everything it started.
 func killChild(cmd *exec.Cmd) error { return killGroup(cmd) }
 

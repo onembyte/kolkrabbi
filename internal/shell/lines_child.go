@@ -2,6 +2,7 @@ package shell
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -21,6 +22,7 @@ type linesChild struct {
 	cmd            *exec.Cmd
 	stdout, stderr *os.File
 	patience       time.Duration // how long output is still waited for after it left
+	held           bool          // something else still had its output open when that was over
 
 	left    chan struct{} // closed when the child has left
 	waitErr error         // final once left is closed
@@ -29,13 +31,23 @@ type linesChild struct {
 	readErr  error         // final once lines is closed
 	released chan struct{} // closed when nobody takes lines any more
 
-	said     *capture      // what it wrote to stderr; final once saidDone is closed
+	said     childSaid     // what it wrote to stderr; final once saidDone is closed
 	saidDone chan struct{} // closed when stderr has been read
 }
 
-// startLinesChild starts cmd with its output going to kolk, and stdin going to
-// it when there is one. An error means that nothing ran.
-func startLinesChild(cmd *exec.Cmd, stdin io.Reader) (*linesChild, error) {
+// childSaid keeps what a child writes to stderr, or the part of it that matters.
+type childSaid interface {
+	io.Writer
+	fmt.Stringer
+}
+
+// startLinesChild starts cmd with its output going to kolk, its stderr to said,
+// and stdin going to it when there is one. An error means that nothing ran.
+//
+// cmd.WaitDelay must stay unset. It would bound the pipes too, but it runs from
+// a cancel as well, and Go kills the child when it is over: in the middle of the
+// time the interrupt ladder gives it to end its turn.
+func startLinesChild(cmd *exec.Cmd, stdin io.Reader, said childSaid) (*linesChild, error) {
 	stdout, stdoutEnd, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -57,9 +69,7 @@ func startLinesChild(cmd *exec.Cmd, stdin io.Reader) (*linesChild, error) {
 	c := &linesChild{
 		cmd: cmd, stdout: stdout, stderr: stderr, patience: outputDrainTimeout,
 		left: make(chan struct{}), lines: make(chan []byte), released: make(chan struct{}),
-		// Bounded like Run's capture: a provider CLI that floods stderr must
-		// not cost that much memory to report a failure from.
-		said: &capture{limit: maxCapture}, saidDone: make(chan struct{}),
+		said: said, saidDone: make(chan struct{}),
 	}
 	cmd.Stdout, cmd.Stderr = stdoutEnd, stderrEnd
 	groupChild(cmd, c.left)
@@ -129,7 +139,7 @@ func (c *linesChild) deliver(onLine func([]byte) error) error {
 		case <-left:
 			left = nil
 		case <-enough:
-			c.patience = 0
+			c.patience, c.held = 0, true
 			return nil
 		}
 	}
@@ -143,6 +153,7 @@ func (c *linesChild) finish(ctx context.Context) (string, error) {
 	select {
 	case <-c.saidDone:
 	case <-time.After(c.patience):
+		c.held = true
 	}
 	if ctx.Err() != nil {
 		_ = killChild(c.cmd)

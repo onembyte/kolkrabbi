@@ -292,12 +292,15 @@ func TestARunLetsGoOfAnOutputThatIsHeldOpen(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	cmd := exec.CommandContext(ctx, "sh", "-c", holder(t, "time.sleep(20)")+"echo answer")
-	child, err := startLinesChild(cmd, nil)
+	child, err := startLinesChild(cmd, nil, &capture{limit: maxCapture})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := child.deliver(func([]byte) error { return nil }); err != nil {
 		t.Fatal(err)
+	}
+	if !child.held {
+		t.Fatal("the output was given up and not noted as held open")
 	}
 	if _, err := child.finish(ctx); err != nil {
 		t.Fatal(err)

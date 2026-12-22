@@ -79,6 +79,10 @@ func groupChild(*exec.Cmd, <-chan struct{}) {}
 // hard exit of ours to report.
 func exitedHard(error) bool { return false }
 
+// groupAlive is always false here: a child has no group before A13's job objects,
+// so nothing it started can be told from anything else.
+func groupAlive(*exec.Cmd) bool { return false }
+
 // killChild terminates the child alone. Everything it started survives, per the
 // note above.
 func killChild(cmd *exec.Cmd) error {

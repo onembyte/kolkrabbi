@@ -100,7 +100,9 @@ func RunLinesWithOptions(ctx context.Context, executable string, args []string, 
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Dir = options.Dir
 	cmd.Env = inheritedEnv(nil)
-	child, err := startLinesChild(cmd, stdin)
+	// Bounded like Run's capture: a provider CLI that floods stderr must not
+	// cost that much memory to report a failure from.
+	child, err := startLinesChild(cmd, stdin, &capture{limit: maxCapture})
 	if err != nil {
 		return &NotStartedError{msg: fmt.Sprintf("starting %s: %v", executable, err), err: err}
 	}

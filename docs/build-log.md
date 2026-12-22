@@ -10690,3 +10690,27 @@ Also found: `kolk -m gpt-plus "..."` asks for an OpenRouter key when none is sav
 
 Gates: shuffled `-race -count=2` of shell, agentcli and local, two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go
 vet`; `make check` exit 0 (5,890 tests; sandbox overhead min 6.5 ms). No push, published tags untouched. Next: `LinesProcess`.
+
+### The vendor process that stays (2026-12-22)
+
+GitHub had nothing new. `LinesProcess` keeps one child for many turns: the Claude session, an MCP server, a `/localia` runner. V34.2a gave it
+a `WaitDelay` of half a second, so that a process outside its group could not hold it for ever. Go starts that delay at a cancel too,
+and kills the child when it is over. The interrupt ladder, five seconds and then two, never got past its first half second. A child killed
+that way counts as a hard exit, and a vendor's conversation is given up after one.
+
+It runs on `linesChild` now, like the programs that run once per turn. Three things changed for people:
+
+- A cancelled MCP server or runner has the seven seconds. The Claude session was not affected: its process is only ever closed.
+- A process that crashed says so at once. While something held its output, nobody was told, and a turn waited until it was cancelled.
+- Closing does not wait for a process outside the group. In the real program with a stand-in `claude`, 6.7 s before and 1.2 s after.
+
+What had to stay is held by tests that passed before: what the process started and still has its output open gets the rest of
+the five seconds, and is stopped after that. `groupAlive` tells it from a stranger. New is the other side: a command that started a server and
+ended by itself has done its work, and the close that follows leaves that server alone.
+
+Seventeen deliberate breaks. Five were not caught at first: a cancel while a line was still unread, twice; a leftover past its grace;
+and output held on one of the two pipes only, twice.
+
+Gates: shuffled `-race -count=2` of shell, agentcli and mcp, two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`;
+`make check` exit 0 (5,904 tests; sandbox overhead min 6.6 ms). No push, published tags untouched. Next: `kolk -m gpt-plus "..."` asks for an
+OpenRouter key.

@@ -59,20 +59,14 @@ func (r *stderrRing) String() string {
 	return string(r.buf)
 }
 
-func (r *stderrRing) Len() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return len(r.buf)
-}
-
 // LinesProcess is one long-lived child process with line-delimited stdin and
 // stdout. It is suitable for a provider session that accepts NDJSON requests.
 type LinesProcess struct {
 	cmd        *exec.Cmd
 	executable string
 	ctx        context.Context
+	child      *linesChild
 	stdin      io.WriteCloser
-	stdout     io.ReadCloser // kolk's end; closed by Close when a grandchild keeps the other alive
 	lines      chan []byte
 	stop       chan struct{}
 	// writes carries outbound lines to the single writer goroutine. Buffered so
@@ -86,7 +80,11 @@ type LinesProcess struct {
 	// Written before exited closes, so any reader that has observed the close
 	// sees it.
 	hardExit bool
-	once     sync.Once
+	// leftovers records that the child left because kolk closed it, and that
+	// something it started still had its output open. Written before exited
+	// closes, like hardExit.
+	leftovers bool
+	once      sync.Once
 }
 
 // HardExit reports that the child was terminated by a signal that left its work
@@ -132,44 +130,30 @@ func StartLinesProcessWithOptions(ctx context.Context, executable string, args [
 	// they can run vendor tools and report output back into the session. Keep
 	// the normal environment, but do not give them Kolkrabbi's ambient keys.
 	cmd.Env = inheritedEnv(nil)
-	// Created before Start so the cancel ladder can observe the child leaving
-	// and stop climbing; read() closes it once the exit status is final.
-	exited := make(chan struct{})
-	groupChild(cmd, exited)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, fmt.Errorf("opening %s stdin: %w", executable, err)
 	}
-	stdout, err := cmd.StdoutPipe()
+	child, err := startLinesChild(cmd, nil, &stderrRing{})
 	if err != nil {
-		_ = stdin.Close()
-		return nil, fmt.Errorf("opening %s stdout: %w", executable, err)
-	}
-	var stderr stderrRing
-	cmd.Stderr = &stderr
-	// Wait must not hang on a pipe a grandchild kept: after the child has
-	// exited, os/exec gives the copying goroutines this long, then closes the
-	// pipes itself. The same grace the one-shot runner uses (V34.2a).
-	cmd.WaitDelay = outputDrainTimeout
-	if err := cmd.Start(); err != nil {
 		_ = stdin.Close()
 		return nil, fmt.Errorf("starting %s: %w", executable, err)
 	}
 	process := &LinesProcess{
-		cmd: cmd, executable: executable, ctx: ctx, stdin: stdin, stdout: stdout, lines: make(chan []byte),
-		stop: make(chan struct{}), exited: exited,
+		cmd: cmd, executable: executable, ctx: ctx, child: child, stdin: stdin, lines: make(chan []byte),
+		stop: make(chan struct{}), exited: make(chan struct{}),
 		writes: make(chan []byte, 8),
 	}
-	go process.read(stdout, &stderr)
+	go process.read()
 	go process.write()
 	return process, nil
 }
 
-func (p *LinesProcess) read(stdout io.Reader, stderr *stderrRing) {
+// read delivers the child's lines until it is over, and settles how it ended.
+func (p *LinesProcess) read() {
 	defer close(p.exited)
 	defer close(p.lines)
-	var err error
-	if readErr := readProviderLines(stdout, func(line []byte) error {
+	readErr := p.child.deliver(func(line []byte) error {
 		select {
 		case p.lines <- line:
 			return nil
@@ -178,42 +162,36 @@ func (p *LinesProcess) read(stdout io.Reader, stderr *stderrRing) {
 		case <-p.ctx.Done():
 			return p.ctx.Err()
 		}
-	}); readErr != nil {
-		var waitErr error
-		if errors.Is(readErr, context.Canceled) || errors.Is(readErr, context.DeadlineExceeded) {
-			// CommandContext invokes cmd.Cancel when ctx ends. For a provider
-			// process that is the SIGINT -> SIGTERM -> SIGKILL ladder above;
-			// killing here would race that ladder and can skip SIGINT entirely.
-			// Wait lets the ladder own escalation while still guaranteeing a
-			// reap before the process becomes observable as exited.
-			waitErr = p.cmd.Wait()
-		} else {
-			// Reap the child on every other reader failure. In particular, a
-			// provider that exceeded the line bound must not become a zombie
-			// while its descendants keep the pipe alive.
-			_ = killChild(p.cmd)
-			waitErr = p.cmd.Wait()
-		}
-		p.hardExit = exitedHard(waitErr)
-		// A read that failed because Close took the pipe away is the close
-		// working, not a fault to report.
-		select {
-		case <-p.stop:
-			readErr = errLinesProcessClosed
-		default:
-		}
+	})
+	cancelled := errors.Is(readErr, context.Canceled) || errors.Is(readErr, context.DeadlineExceeded)
+	if readErr != nil && !cancelled {
+		// In particular, a provider that exceeded the line bound must not go
+		// on while nobody reads it.
+		p.child.stop()
+		p.hardExit = exitedHard(p.child.waitErr)
 		if !errors.Is(readErr, errLinesProcessClosed) {
-			err = fmt.Errorf("reading %s output: %w", p.executable, readErr)
+			p.exitErr = fmt.Errorf("reading %s output: %w", p.executable, readErr)
 		}
-	} else if waitErr := p.cmd.Wait(); waitErr != nil {
-		p.hardExit = exitedHard(waitErr)
-		if stderr.Len() > 0 {
-			err = fmt.Errorf("provider process exited unsuccessfully: %s: %w", stderr.String(), waitErr)
-		} else {
-			err = waitErr
-		}
+		return
 	}
-	p.exitErr = err
+	// A cancel is not a kill here: os/exec answers it with the SIGINT ->
+	// SIGTERM -> SIGKILL ladder, and finish waits for whichever rung ends the
+	// child.
+	said, waitErr := p.child.finish(p.ctx)
+	p.hardExit = exitedHard(waitErr)
+	select {
+	case <-p.stop:
+		p.leftovers = p.child.held
+	default:
+	}
+	switch {
+	case cancelled:
+		p.exitErr = fmt.Errorf("reading %s output: %w", p.executable, readErr)
+	case waitErr != nil && said != "":
+		p.exitErr = fmt.Errorf("provider process exited unsuccessfully: %s: %w", said, waitErr)
+	default:
+		p.exitErr = waitErr
+	}
 }
 
 // Send hands one line to the provider process.
@@ -270,7 +248,7 @@ func (p *LinesProcess) Queue(line []byte) bool {
 		return false
 	}
 	select {
-	case <-p.exited:
+	case <-p.child.left:
 		return false
 	default:
 	}
@@ -278,7 +256,7 @@ func (p *LinesProcess) Queue(line []byte) bool {
 	select {
 	case p.writes <- payload:
 		return true
-	case <-p.exited:
+	case <-p.child.left:
 		// The child is already gone. Dropping the line is right: Next is about
 		// to report why, and that report is worth more than this one.
 		return false
@@ -294,7 +272,7 @@ func (p *LinesProcess) write() {
 			if _, err := p.stdin.Write(payload); err != nil {
 				return // the reader owns diagnosis; see Send
 			}
-		case <-p.exited:
+		case <-p.child.left:
 			return
 		}
 	}
@@ -329,32 +307,28 @@ func (p *LinesProcess) Close() error {
 	})
 	// A provider CLI is expected to exit once its stdin closes. If one does not,
 	// Kolkrabbi still owns the process and must not hang the session on exit.
-	timer := time.NewTimer(closeGrace)
-	defer timer.Stop()
+	grace := time.NewTimer(closeGrace)
+	defer grace.Stop()
 	select {
 	case <-p.exited:
-		return p.exitErr
-	case <-timer.C:
-	}
-	// The group, not the leader: a provider that will not exit on stdin close
-	// is exactly the one likely to be sitting on a running tool. Then one drain
-	// period for the reader to come back. If it still has not, it is parked in
-	// a read on a pipe something outside the group kept open; closing kolk's
-	// end returns that read, the reader Waits, and Wait is bounded by
-	// WaitDelay. Close therefore returns within closeGrace + 2*outputDrainTimeout
-	// whatever a grandchild does (V34.2a).
-	if p.cmd.Process != nil {
+	case <-grace.C:
+		// The group, not the leader: a provider that will not exit on stdin
+		// close is exactly the one likely to be sitting on a running tool.
+		// After that the reader is back within outputDrainTimeout, whatever a
+		// grandchild outside the group holds open (V34.2a).
 		_ = killChild(p.cmd)
-	}
-	drain := time.NewTimer(outputDrainTimeout)
-	defer drain.Stop()
-	select {
-	case <-p.exited:
-	case <-drain.C:
-		if p.stdout != nil {
-			_ = p.stdout.Close()
-		}
 		<-p.exited
+		return p.exitErr
+	}
+	// It left when asked, and what it started still has its output open: a
+	// server behind a wrapper, saving its work. That gets the rest of the grace.
+	for p.leftovers && groupAlive(p.cmd) {
+		select {
+		case <-grace.C:
+			_ = killChild(p.cmd)
+			return p.exitErr
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
 	return p.exitErr
 }

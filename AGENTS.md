@@ -769,6 +769,13 @@ that has the interrupt ladder: once a run is cancelled Go kills it after that de
 ladder gives seven; it serves MCP servers and `/localia` runners as well as Claude. Then: a single-shot run on a subscription asks for an
 OpenRouter key.
 
+**The vendor process that stays is over when it leaves, and gets the time it was promised, 2026-12-22 (same session).** `LinesProcess`
+(the Claude session, MCP servers, `/localia` runners) runs on `linesChild` too, so both kinds of child end the same way. Its `WaitDelay`
+is gone: a cancelled one was killed after half a second, in the middle of the interrupt ladder. A close waits for the process and for what
+it started, up to `closeGrace`, and not for a process outside its group; what a command left running when it ended by itself is not
+touched. Ask `child.left`, not `exited`, whether something can still be handed to it. Full `make check` GREEN (5,904 tests). No push,
+published tags untouched. **Next:** a single-shot run on a subscription (`kolk -m gpt-plus "..."`) asks for an OpenRouter key.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:
