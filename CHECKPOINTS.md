@@ -719,6 +719,21 @@ the shared full gate is GREEN.
   exit 0 (5,351 tests; sandbox overhead min 22.5 ms at load 55). No
   push, published tags untouched; verification was the author's own
   run. Next: O13.4 `runConfig`.
+- O13.4 (2026-12-22): `runConfig` 541 lines to 45, over a table of
+  verbs and a table of settings (`internal/cli/config_keys.go`), no
+  behaviour change. Tests first, passed on the old code: 22 cases
+  taking a setting from unset to set and back in exact words, 25 refusals that save
+  nothing, and a failed save that announces nothing and leaves the
+  theme alone. RED first: every setting answers every verb, with the
+  known gaps listed. A temporary copy of the old code gave the same
+  output, error, file and theme in 20,234 runs, 3,459 distinct
+  results; it is not in the tree. Four probes each fail. No existing
+  test edited. Gates: two shuffled -race runs of cli with no race,
+  linux and windows vet, full make check exit 0 (5,408 tests; sandbox
+  overhead min 12.4 ms). No push, published tags untouched;
+  verification was the author's own run. Next: O13.5, three settings
+  bugs found on the way and not fixed here; the first saves a
+  password in clear.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

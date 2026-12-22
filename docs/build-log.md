@@ -9831,3 +9831,37 @@ prefix.
 Gates: two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make
 check` exit 0 (5,351 tests; sandbox overhead min 22.5 ms at a load of 55, 9.1 ms in the run before it
 at a load of 16). No push, published tags untouched. Next: O13.4 `runConfig`.
+
+### O13.4 — one entry per setting (2026-12-22)
+
+GitHub had nothing new. `runConfig` was three switches over the same twenty-odd keys, one for each
+of get, set and unset, 541 lines, with 120 of its 259 blocks never run by a test. The plan asked for
+one function per verb; that alone would have left three long switches, so there are two tables:
+`configCommands` for the verbs and `configKeys` for the settings, each entry holding its own get, set
+and unset. An entry returns what to say and the verb prints it after saving, so the save is written
+once per verb and not once per key.
+
+Tests came first and passed on the old code (`config_keys_test.go`): 22 cases taking a setting from unset to
+set and back, each answer exact and the file checked at every step; 25 refusals, exact, that leave no
+file behind; and a settings directory that cannot be written, where nothing may be announced and a
+theme removal may not change the theme.
+
+Proof of no change: a temporary copy of the old code and the new code ran the same 20,234 commands,
+every key with every verb and about fifty values, from an empty file and from a full one, some with
+the directory read-only, comparing output, error and its kind, the saved file and the theme. 3,459
+distinct results, no difference. Not reached on this Mac: the note `sandbox on` prints where no
+sandbox mechanism exists, checked by reading. Probes, each caught by the permanent tests: a setting
+dropped, a removal announced before it is saved, the theme reset before the save, one answer changed.
+
+Found on the way, left as they were, now O13.5:
+
+- `/config set base_url https://user:pass@host` saves the password in clear, which
+  `/config set-base-url` exists to refuse. Checked with a temporary test: the next start then refuses
+  the saved address, and `/config` is only reachable from inside a session, so the way back in is
+  `--base-url`, `OPENROUTER_BASE_URL` or editing the file.
+- `auto_restart_after_update` can be set and not unset.
+- `/config` lists `mode` and `effort`, and answers for neither.
+
+Gates: two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make
+check` exit 0 (5,408 tests; sandbox overhead min 12.4 ms). No push, published tags untouched. Next:
+O13.5.

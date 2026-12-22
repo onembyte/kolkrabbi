@@ -3,14 +3,11 @@ package cli
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/provider"
-	"github.com/onembyte/kolkrabbi/internal/shell"
-	"github.com/onembyte/kolkrabbi/internal/tui"
 )
 
 func (a *app) runConfig(ctx context.Context, args []string) error {
@@ -52,506 +49,149 @@ func (a *app) runConfig(ctx context.Context, args []string) error {
 		return usagef("%s", usageLine("config"))
 	}
 
-	switch args[0] {
-	case "get":
-		if len(args) < 2 {
-			return usagef("usage: /config get <key>")
-		}
-		key := args[1]
-		switch {
-		case key == "model" || key == "model.default":
-			if cfg.Model != "" {
-				fmt.Fprintln(a.stdout, cfg.Model)
-			} else {
-				fmt.Fprintf(a.stdout, "(unset — inherits %s)\n", defaultModel)
-			}
-		case key == "base_url":
-			if cfg.BaseURL != "" {
-				fmt.Fprintln(a.stdout, cfg.BaseURL)
-			} else {
-				fmt.Fprintf(a.stdout, "(unset — inherits %s)\n", provider.DefaultBaseURL)
-			}
-		case key == "auto_restart_after_update":
-			if cfg.AutoRestartAfterUpdate != nil {
-				fmt.Fprintln(a.stdout, map[bool]string{true: "on", false: "off"}[*cfg.AutoRestartAfterUpdate])
-			} else {
-				fmt.Fprintln(a.stdout, "(unset — inherits off)")
-			}
-		case key == "max_run_cost_usd":
-			if cfg.MaxRunCostUSD > 0 {
-				fmt.Fprintf(a.stdout, "%.2f\n", cfg.MaxRunCostUSD)
-			} else {
-				fmt.Fprintln(a.stdout, "(unset — no ceiling)")
-			}
-		case key == "max_concurrent_tasks":
-			if cfg.MaxConcurrentTasks > 0 {
-				fmt.Fprintln(a.stdout, cfg.MaxConcurrentTasks)
-			} else {
-				fmt.Fprintf(a.stdout, "(unset — inherits %d)\n", engine.DefaultConcurrentTasks)
-			}
-		case key == "mouse":
-			if cfg.Mouse != "" {
-				fmt.Fprintln(a.stdout, cfg.Mouse)
-			} else {
-				fmt.Fprintln(a.stdout, "(unset — on: click in the composer to place the cursor)")
-			}
-		case key == "isolation":
-			if cfg.Isolation != "" {
-				fmt.Fprintln(a.stdout, cfg.Isolation)
-			} else {
-				fmt.Fprintf(a.stdout, "(unset — %s: each writing subagent in its own git worktree)\n", config.IsolationWorktree)
-			}
-		case key == "sandbox":
-			if cfg.Sandbox != "" {
-				fmt.Fprintln(a.stdout, cfg.Sandbox)
-			} else {
-				fmt.Fprintln(a.stdout, "(unset — inherits off)")
-			}
-		case key == "subagent_network":
-			if cfg.SubagentNetwork != "" {
-				fmt.Fprintln(a.stdout, cfg.SubagentNetwork)
-			} else {
-				fmt.Fprintf(a.stdout, "(unset — inherits %s)\n", engine.SubagentNetworkAuto)
-			}
-		case strings.HasPrefix(key, "slot."):
-			if model := cfg.Slots[strings.TrimPrefix(key, "slot.")]; model != "" {
-				fmt.Fprintln(a.stdout, model)
-			} else {
-				fmt.Fprintln(a.stdout, "(unset — chosen from the catalogue)")
-			}
-		case key == "routing.on_subscription_limit":
-			a.printContinuityKey(cfg, key)
-		case key == "theme":
-			if cfg.Theme != "" {
-				fmt.Fprintln(a.stdout, cfg.Theme)
-			} else {
-				fmt.Fprintln(a.stdout, "(unset — kolkrabbi)")
-			}
-		case key == "continuity.mode" || key == "continuity.select" || key == "continuity.preferred" || key == "continuity.order":
-			a.printContinuityKey(cfg, key)
-		case key == "continuity.resume":
-			if cfg.Continuity.Resume != "" {
-				fmt.Fprintln(a.stdout, cfg.Continuity.Resume)
-			} else {
-				fmt.Fprintln(a.stdout, "(unset — auto: comes back when the limit lifts)")
-			}
-		case key == "routing.on_free_exhausted":
-			a.printContinuityKey(cfg, key)
-		case strings.HasPrefix(key, "effort.") || strings.HasPrefix(key, "tier."):
-			canonical, err := parseEffortKey(key)
-			if err != nil {
-				return err
-			}
-			if m, ok := cfg.Tiers[canonical]; ok && m != "" {
-				fmt.Fprintln(a.stdout, m)
-			} else {
-				fmt.Fprintf(a.stdout, "(unset — inherits model %s)\n", orDefault(cfg.Model, defaultModel))
-			}
-		case strings.HasPrefix(key, "local."):
-			value, known := config.GetLocal(cfg, key)
-			if !known {
-				return usagef("unknown config key %q; /config lists every setting", key)
-			}
-			if value == "" {
-				fmt.Fprintln(a.stdout, "(unset — Kolkrabbi computes it)")
-			} else {
-				fmt.Fprintln(a.stdout, value)
-			}
-		default:
-			return usagef("unknown config key %q; /config lists every setting", key)
-		}
-
-	case "set":
-		if len(args) < 3 {
-			return usagef("usage: /config set <key> <value>")
-		}
-		key := args[1]
-		val := strings.Join(args[2:], " ")
-		switch {
-		case key == "model" || key == "model.default":
-			cfg.Model = val
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "model → %s\n", val)
-		case key == "base_url":
-			cfg.BaseURL = strings.TrimRight(val, "/")
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "base_url → %s\n", cfg.BaseURL)
-		case key == "auto_restart_after_update":
-			on, err := config.ParseOnOff(val)
-			if err != nil {
-				return usagef("auto_restart_after_update: %v", err)
-			}
-			cfg.AutoRestartAfterUpdate = &on
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "auto_restart_after_update → %s\n", val)
-		case key == "max_run_cost_usd":
-			ceiling, err := strconv.ParseFloat(strings.TrimSpace(val), 64)
-			if err != nil {
-				return usagef("max_run_cost_usd: %q is not a number", val)
-			}
-			// Zero is meaningful — it is how the ceiling is expressed as "none"
-			// in the config — but a negative one is a run that is over budget
-			// before it starts.
-			if ceiling < 0 {
-				return usagef("max_run_cost_usd: %.2f is negative; use 0 for no ceiling", ceiling)
-			}
-			cfg.MaxRunCostUSD = ceiling
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "max_run_cost_usd → %.2f\n", ceiling)
-		case key == "max_concurrent_tasks":
-			width, err := strconv.Atoi(strings.TrimSpace(val))
-			if err != nil {
-				return usagef("max_concurrent_tasks: %q is not a whole number", val)
-			}
-			// One is sequential, which is a choice. Zero is a run that never
-			// starts a task, which is not.
-			if width < 1 {
-				return usagef("max_concurrent_tasks: %d would run nothing; one is the minimum", width)
-			}
-			cfg.MaxConcurrentTasks = width
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "max_concurrent_tasks → %d\n", width)
-		case key == "mouse":
-			state := strings.ToLower(strings.TrimSpace(val))
-			if state != "on" && state != "off" {
-				return usagef("mouse: %q is not on or off", val)
-			}
-			cfg.Mouse = state
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "mouse → %s (takes effect in the next session)\n", state)
-		case key == "isolation":
-			where := strings.ToLower(strings.TrimSpace(val))
-			if where != config.IsolationWorktree && where != config.IsolationShared {
-				return usagef("isolation: %q is not a place; use %s (each writer in its own git worktree) or %s (one tree, one writer at a time)", val, config.IsolationWorktree, config.IsolationShared)
-			}
-			cfg.Isolation = where
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "isolation → %s\n", where)
-		case key == "sandbox":
-			state := strings.ToLower(strings.TrimSpace(val))
-			if state != "on" && state != "off" {
-				// No "auto": a sandbox that downgrades itself is one nobody notices.
-				return usagef("sandbox: %q is not a setting; use on or off", val)
-			}
-			cfg.Sandbox = state
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "sandbox → %s\n", state)
-			if state == "on" {
-				if _, err := shell.Mechanism(); err != nil {
-					fmt.Fprintf(a.stdout, "note: %v — sandboxed commands will refuse on this machine until /sandbox off\n", err)
-				}
-			}
-		case key == "subagent_network":
-			policy, ok := engine.NormalizeSubagentNetwork(val)
-			if !ok {
-				return usagef("subagent_network: %q is not a policy; use auto, on, or off", val)
-			}
-			cfg.SubagentNetwork = policy
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "subagent_network → %s\n", policy)
-			if policy == engine.SubagentNetworkOff {
-				fmt.Fprintln(a.stdout, "strict: a claude child has no network switch and will be refused; codex children run with network off")
-			}
-		case strings.HasPrefix(key, "slot."):
-			name := strings.TrimPrefix(key, "slot.")
-			// Validated at the point of typing. The alternative is a warning at
-			// the next session start, which on a setting nobody looks at twice
-			// means paying for the wrong model until they happen to notice.
-			if err := engine.ValidateSlots(map[string]string{name: val}); err != nil {
-				return usagef("%v", err)
-			}
-			if cfg.Slots == nil {
-				cfg.Slots = map[string]string{}
-			}
-			cfg.Slots[name] = val
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "slot.%s → %s\n", name, val)
-		case key == "routing.on_subscription_limit":
-			policy, err := engine.NormalizeSubscriptionLimit(val)
-			if err != nil {
-				return usagef("routing.on_subscription_limit: %v", err)
-			}
-			cfg.Routing.OnSubscriptionLimit = policy
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "routing.on_subscription_limit → %s\n", policy)
-		case key == "theme":
-			if err := tui.SetTheme(val); err != nil {
-				return usagef("theme: %v", err)
-			}
-			cfg.Theme = tui.ActiveTheme()
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "theme → %s\n", cfg.Theme)
-		case key == "continuity.mode" || key == "continuity.select" || key == "continuity.preferred" || key == "continuity.order":
-			if err := setContinuityKey(cfg, key, val); err != nil {
-				return usagef("%s: %v", key, err)
-			}
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			a.printContinuityKey(cfg, key)
-		case key == "continuity.resume":
-			policy, err := engine.NormalizeResume(val)
-			if err != nil {
-				return usagef("continuity.resume: %v", err)
-			}
-			cfg.Continuity.Resume = policy
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "continuity.resume → %s\n", policy)
-		case key == "routing.on_free_exhausted":
-			policy, err := engine.NormalizeFreeExhausted(val)
-			if err != nil {
-				return usagef("routing.on_free_exhausted: %v", err)
-			}
-			cfg.Routing.OnFreeExhausted = policy
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "routing.on_free_exhausted → %s\n", policy)
-		case strings.HasPrefix(key, "effort.") || strings.HasPrefix(key, "tier."):
-			canonical, err := parseEffortKey(key)
-			if err != nil {
-				return err
-			}
-			if cfg.Tiers == nil {
-				cfg.Tiers = map[string]string{}
-			}
-			cfg.Tiers[canonical] = val
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "effort.%s.model → %s\n", canonical, val)
-		case strings.HasPrefix(key, "local."):
-			if err := config.SetLocal(cfg, key, val); err != nil {
-				return usagef("%s", err)
-			}
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			stored, _ := config.GetLocal(cfg, key)
-			fmt.Fprintf(a.stdout, "%s → %s\n", key, stored)
-		default:
-			return usagef("unknown config key %q; /config lists every setting", key)
-		}
-
-	case "unset":
-		if len(args) < 2 {
-			return usagef("usage: /config unset <key>")
-		}
-		key := args[1]
-		switch {
-		case key == "model" || key == "model.default":
-			cfg.Model = ""
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintln(a.stdout, "removed model")
-		case key == "base_url":
-			cfg.BaseURL = ""
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintln(a.stdout, "removed base_url")
-		case key == "max_run_cost_usd":
-			cfg.MaxRunCostUSD = 0
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintln(a.stdout, "removed max_run_cost_usd; a run has no cost ceiling")
-		case key == "max_concurrent_tasks":
-			cfg.MaxConcurrentTasks = 0
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "removed max_concurrent_tasks; back to %d at a time\n",
-				engine.DefaultConcurrentTasks)
-		case key == "mouse":
-			cfg.Mouse = ""
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintln(a.stdout, "removed mouse; back to on")
-		case key == "isolation":
-			cfg.Isolation = ""
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "removed isolation; back to %s, each writing subagent in its own git worktree\n", config.IsolationWorktree)
-		case key == "sandbox":
-			cfg.Sandbox = ""
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintln(a.stdout, "removed sandbox")
-		case key == "subagent_network":
-			cfg.SubagentNetwork = ""
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "removed subagent_network; back to %s\n", engine.SubagentNetworkAuto)
-		case strings.HasPrefix(key, "slot."):
-			name := strings.TrimPrefix(key, "slot.")
-			delete(cfg.Slots, name)
-			// An emptied map is nilled so it leaves the file entirely: a
-			// `"slots": {}` left behind reads as a decision someone made.
-			if len(cfg.Slots) == 0 {
-				cfg.Slots = nil
-			}
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "removed slot.%s\n", name)
-		case key == "routing.on_subscription_limit":
-			cfg.Routing.OnSubscriptionLimit = ""
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintln(a.stdout, "removed routing.on_subscription_limit; back to asking")
-		case key == "theme":
-			cfg.Theme = ""
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			_ = tui.SetTheme("")
-			fmt.Fprintln(a.stdout, "removed theme; back to kolkrabbi")
-		case key == "continuity.mode" || key == "continuity.select" || key == "continuity.preferred" || key == "continuity.order":
-			switch key {
-			case "continuity.mode":
-				cfg.Continuity.Mode = ""
-			case "continuity.select":
-				cfg.Continuity.Select = ""
-			case "continuity.preferred":
-				cfg.Continuity.Preferred = nil
-			case "continuity.order":
-				cfg.Continuity.Order = nil
-			}
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "removed %s; back to its default\n", key)
-		case key == "continuity.resume":
-			cfg.Continuity.Resume = ""
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintln(a.stdout, "removed continuity.resume; back to auto")
-		case key == "routing.on_free_exhausted":
-			cfg.Routing.OnFreeExhausted = ""
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintln(a.stdout, "removed routing.on_free_exhausted; back to staying free")
-		case strings.HasPrefix(key, "effort.") || strings.HasPrefix(key, "tier."):
-			canonical, err := parseEffortKey(key)
-			if err != nil {
-				return err
-			}
-			if cfg.Tiers != nil {
-				delete(cfg.Tiers, canonical)
-				for _, leg := range []string{"quick", "standard", "deep", "ultra"} {
-					if c, _ := engine.NormalizeEffort(leg); c == canonical {
-						delete(cfg.Tiers, leg)
-					}
-				}
-			}
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "removed effort.%s.model\n", canonical)
-		case strings.HasPrefix(key, "local."):
-			if err := config.UnsetLocal(cfg, key); err != nil {
-				return usagef("%s", err)
-			}
-			if err := config.Save(d.ConfigFile(), cfg); err != nil {
-				return err
-			}
-			fmt.Fprintf(a.stdout, "removed %s\n", key)
-		default:
-			return usagef("unknown config key %q; /config lists every setting", key)
-		}
-
-	case "set-model":
-		if len(args) < 2 {
-			return usagef("usage: /config set-model <model>")
-		}
-		cfg.Model = strings.Join(args[1:], " ")
-		if err := config.Save(d.ConfigFile(), cfg); err != nil {
-			return err
-		}
-		fmt.Fprintf(a.stdout, "default model set to %s\n", cfg.Model)
-
-	case "set-base-url":
-		if len(args) < 2 {
-			return usagef("usage: /config set-base-url <url>")
-		}
-		if err := provider.RefuseCredentialedEndpoint(args[1]); err != nil {
-			return err
-		}
-		cfg.BaseURL = strings.TrimRight(args[1], "/")
-		if err := config.Save(d.ConfigFile(), cfg); err != nil {
-			return err
-		}
-		fmt.Fprintf(a.stdout, "base URL set to %s\n", cfg.BaseURL)
-		if !provider.IsOpenRouterEndpoint(cfg.BaseURL) {
-			// Said at the moment of choosing, because it is the one moment the
-			// user is thinking about this endpoint: the OpenRouter key is bound
-			// to openrouter.ai and will not be sent here.
-			fmt.Fprintln(a.stdout, "this endpoint is used without a key; the OpenRouter key only ever goes to openrouter.ai")
-		}
-
-	case "set-tier":
-		if len(args) < 3 {
-			return usagef("usage: /config set-tier <%s> <model>", effortWords())
-		}
-		canonical, ok := engine.NormalizeEffort(args[1])
-		if !ok {
-			return usagef("unknown effort %q (%s)", args[1], effortWords())
-		}
-		if cfg.Tiers == nil {
-			cfg.Tiers = map[string]string{}
-		}
-		cfg.Tiers[canonical] = args[2]
-		if err := config.Save(d.ConfigFile(), cfg); err != nil {
-			return err
-		}
-		fmt.Fprintf(a.stdout, "tier %s → %s\n", canonical, args[2])
-
-	case "show":
-		// The whole table, as bare /config prints it: /help offers this word
-		// for reading the settings, and it used to print three of them.
-		a.printSettings(cfg, "")
-		if len(cfg.Tiers) == 0 {
-			fmt.Fprintln(a.stdout, "no effort tiers: every effort uses the session model; /config set effort.<level> <model> adds one")
-		}
-
-	default:
+	run, known := configCommands[args[0]]
+	if !known {
 		return usagef("%s", usageLine("config"))
 	}
+	return run(a, savedSettings{path: d.ConfigFile(), cfg: cfg}, args[1:])
+}
+
+// savedSettings is the settings file and what was read from it.
+type savedSettings struct {
+	path string
+	cfg  *config.Config
+}
+
+// save writes the settings back. Nothing is announced before it succeeds.
+func (s savedSettings) save() error { return config.Save(s.path, s.cfg) }
+
+// configCommands are the words /config acts on. args is what follows the word.
+var configCommands = map[string]func(a *app, saved savedSettings, args []string) error{
+	"get":          (*app).configGet,
+	"set":          (*app).configSet,
+	"unset":        (*app).configUnset,
+	"show":         (*app).configShow,
+	"set-model":    (*app).configSetModel,
+	"set-base-url": (*app).configSetBaseURL,
+	"set-tier":     (*app).configSetTier,
+}
+
+func (a *app) configGet(saved savedSettings, args []string) error {
+	if len(args) < 1 {
+		return usagef("usage: /config get <key>")
+	}
+	key, err := lookupConfigKey(args[0])
+	if err != nil {
+		return err
+	}
+	value, err := key.get(saved.cfg, args[0])
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(a.stdout, value)
+	return nil
+}
+
+func (a *app) configSet(saved savedSettings, args []string) error {
+	if len(args) < 2 {
+		return usagef("usage: /config set <key> <value>")
+	}
+	key, err := lookupConfigKey(args[0])
+	if err != nil {
+		return err
+	}
+	said, err := key.set(saved.cfg, args[0], strings.Join(args[1:], " "))
+	if err != nil {
+		return err
+	}
+	if err := saved.save(); err != nil {
+		return err
+	}
+	fmt.Fprintln(a.stdout, said)
+	return nil
+}
+
+func (a *app) configUnset(saved savedSettings, args []string) error {
+	if len(args) < 1 {
+		return usagef("usage: /config unset <key>")
+	}
+	key, err := lookupConfigKey(args[0])
+	if err != nil {
+		return err
+	}
+	if key.unset == nil {
+		return unknownConfigKey(args[0])
+	}
+	said, err := key.unset(saved.cfg, args[0])
+	if err != nil {
+		return err
+	}
+	if err := saved.save(); err != nil {
+		return err
+	}
+	if key.removed != nil {
+		key.removed()
+	}
+	fmt.Fprintln(a.stdout, said)
+	return nil
+}
+
+// configShow prints the whole table, as bare /config does: /help offers this
+// word for reading the settings, and it used to print three of them.
+func (a *app) configShow(saved savedSettings, _ []string) error {
+	a.printSettings(saved.cfg, "")
+	if len(saved.cfg.Tiers) == 0 {
+		fmt.Fprintln(a.stdout, "no effort tiers: every effort uses the session model; /config set effort.<level> <model> adds one")
+	}
+	return nil
+}
+
+func (a *app) configSetModel(saved savedSettings, args []string) error {
+	if len(args) < 1 {
+		return usagef("usage: /config set-model <model>")
+	}
+	saved.cfg.Model = strings.Join(args, " ")
+	if err := saved.save(); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.stdout, "default model set to %s\n", saved.cfg.Model)
+	return nil
+}
+
+func (a *app) configSetBaseURL(saved savedSettings, args []string) error {
+	if len(args) < 1 {
+		return usagef("usage: /config set-base-url <url>")
+	}
+	if err := provider.RefuseCredentialedEndpoint(args[0]); err != nil {
+		return err
+	}
+	saved.cfg.BaseURL = strings.TrimRight(args[0], "/")
+	if err := saved.save(); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.stdout, "base URL set to %s\n", saved.cfg.BaseURL)
+	if !provider.IsOpenRouterEndpoint(saved.cfg.BaseURL) {
+		// Said at the moment of choosing, because it is the one moment the
+		// user is thinking about this endpoint: the OpenRouter key is bound
+		// to openrouter.ai and will not be sent here.
+		fmt.Fprintln(a.stdout, "this endpoint is used without a key; the OpenRouter key only ever goes to openrouter.ai")
+	}
+	return nil
+}
+
+func (a *app) configSetTier(saved savedSettings, args []string) error {
+	if len(args) < 2 {
+		return usagef("usage: /config set-tier <%s> <model>", effortWords())
+	}
+	canonical, ok := engine.NormalizeEffort(args[0])
+	if !ok {
+		return usagef("unknown effort %q (%s)", args[0], effortWords())
+	}
+	setTier(saved.cfg, canonical, args[1])
+	if err := saved.save(); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.stdout, "tier %s → %s\n", canonical, args[1])
 	return nil
 }
 
@@ -644,68 +284,4 @@ func (a *app) printSettings(cfg *config.Config, filter string) bool {
 	}
 	fmt.Fprintf(a.stdout, "\n%d settings · /config <text> to search · /config set <key> <value>\n", len(rows))
 	return true
-}
-
-// printContinuityKey shows one continuity key with its effective value, and
-// for the two deprecated routing knobs, what they alias.
-func (a *app) printContinuityKey(cfg *config.Config, key string) {
-	effective := cfg.EffectiveContinuity()
-	switch key {
-	case "routing.on_subscription_limit":
-		fmt.Fprintf(a.stdout, "%s (deprecated: an alias of continuity.mode; effective mode is %s)\n", orUnset(cfg.Routing.OnSubscriptionLimit, "ask"), effective.Mode)
-	case "routing.on_free_exhausted":
-		fmt.Fprintf(a.stdout, "%s (deprecated: an alias of continuity.order; effective order is %s)\n", orUnset(cfg.Routing.OnFreeExhausted, "free"), strings.Join(effective.Order, ", "))
-	case "continuity.mode":
-		fmt.Fprintf(a.stdout, "%s\n", effective.Mode)
-	case "continuity.select":
-		fmt.Fprintf(a.stdout, "%s\n", effective.Select)
-	case "continuity.preferred":
-		if len(effective.Preferred) == 0 {
-			fmt.Fprintln(a.stdout, "(none — no free model joins a chain until one is listed here)")
-		} else {
-			fmt.Fprintln(a.stdout, strings.Join(effective.Preferred, ", "))
-		}
-	case "continuity.order":
-		fmt.Fprintln(a.stdout, strings.Join(effective.Order, ", "))
-	}
-}
-
-func orUnset(value, inherited string) string {
-	if value == "" {
-		return "(unset — inherits " + inherited + ")"
-	}
-	return value
-}
-
-// setContinuityKey validates and stores one continuity key.
-func setContinuityKey(cfg *config.Config, key, val string) error {
-	switch key {
-	case "continuity.mode":
-		mode, err := engine.NormalizeContinuityMode(val)
-		if err != nil {
-			return err
-		}
-		cfg.Continuity.Mode = mode
-	case "continuity.select":
-		selection, err := engine.NormalizeContinuitySelect(val)
-		if err != nil {
-			return err
-		}
-		cfg.Continuity.Select = selection
-	case "continuity.preferred":
-		var list []string
-		for _, item := range strings.Split(val, ",") {
-			if item = strings.TrimSpace(item); item != "" {
-				list = append(list, item)
-			}
-		}
-		cfg.Continuity.Preferred = list
-	case "continuity.order":
-		order, err := engine.NormalizeContinuityOrder(strings.Split(val, ","))
-		if err != nil {
-			return err
-		}
-		cfg.Continuity.Order = order
-	}
-	return nil
 }

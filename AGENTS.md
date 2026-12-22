@@ -515,6 +515,16 @@ line of `scripts/test-v01-surface.sh` follows the new row text. Full `make
 check` GREEN (5,351 tests). No push, published tags untouched. **Next: O13.4**
 `runConfig` (541 lines), then O14, O18, O16.
 
+**O13.4, 2026-12-22 (same session): a setting is one entry.** To add one, add it
+to `configKeys` in `internal/cli/config_keys.go` with its `get`, `set` and
+`unset`, and to `Config.Settings`. The functions return what to say; `/config`
+saves first and prints after. Pure refactor, answers pinned in
+`config_keys_test.go`. Full `make check` GREEN (5,408 tests). No push, published
+tags untouched. **Next: O13.5**, three bugs the split found: `/config set
+base_url` saves a URL with a password in it, which `set-base-url` refuses, and
+the next start then refuses; `auto_restart_after_update` cannot be unset; `mode`
+and `effort` are listed and not answered. Then O14, O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

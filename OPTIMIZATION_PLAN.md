@@ -1045,7 +1045,8 @@ Order by leverage:
 One function per leaf; each leaf is a pure refactor with `make check` green and no test edited
 except to add one. Measure with the O0.8 arithmetic before and after.
 
-- [x] O13.1 newAgent · [x] O13.2 validateEventData · [x] O13.3 slash · [ ] O13.4 runConfig
+- [x] O13.1 newAgent · [x] O13.2 validateEventData · [x] O13.3 slash · [x] O13.4 runConfig
+- [ ] O13.5 settings bugs the split found
 
 **O13.1 done 2026-12-22: `newAgent` is 46 lines of sequence, from 372.** Its stages are in
 `cli/startup.go`: `loadStartupConfig`, `resolveEndpointAndKey`, `openSession`, `pickModel`,
@@ -1069,6 +1070,18 @@ longest 44 lines (`slashMode`). The table is filled in `init`, because `/help` a
 print it. `slashAliases` holds the one unlisted spelling, `/permission`. One line of
 `scripts/test-v01-surface.sh` matched the `update` row's source text to its closing brace, so it was
 updated to the whole new row. Left: `runConfig` 541.
+
+**O13.4 done 2026-12-22: `runConfig` is 45 lines, from 541.** A table of verbs
+(`configCommands`, `cli/cmd_config.go`) and a table of settings (`configKeys`,
+`cli/config_keys.go`), where one entry holds how a setting is read, set and removed. Saving is in
+one place per verb, and nothing is announced before it succeeds. All four functions are done.
+
+**O13.5, found by the split and left as they were:**
+1. `/config set base_url https://user:pass@host` is saved, password in clear, and the next `kolk`
+   refuses to start on it. `/config set-base-url` refuses the same URL. Fix first.
+2. `auto_restart_after_update` can be set and not removed: `unset` calls it an unknown key.
+3. `/config` lists `mode` and `effort`, and get, set and unset call both unknown keys.
+`TestEverySettingAnswersEveryVerb` names 2 and 3 as exceptions; the fix deletes them.
 
 ### O14 — Package boundaries inside `engine` and `cli`  ·  P3
 
