@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/config"
+	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
 
@@ -142,5 +143,17 @@ func TestTheOldPresetIsNeverChosen(t *testing.T) {
 	}
 	if only := FromCatalog([]provider.ModelInfo{old}); only.Model != provider.DefaultModel || !only.Free {
 		t.Fatalf("a catalog of only the old preset chose %#v, want the free router", only)
+	}
+}
+
+// With no catalog a session starts on the free router, which the README
+// promises and which cannot be retired under a name written here.
+func TestWithNoCatalogASessionStartsOnTheFreeRouter(t *testing.T) {
+	t.Parallel()
+	for _, policy := range []string{engine.OnFreeExhaustedFree, engine.OnFreeExhaustedPaid, engine.OnFreeExhaustedStop} {
+		choice := ApplyFreeExhausted(FromCatalog(provider.FallbackCatalogSeed()), policy)
+		if choice.Model != provider.DefaultModel || !choice.Free {
+			t.Errorf("under %s the offline list starts a session on %#v, want %s", policy, choice, provider.DefaultModel)
+		}
 	}
 }

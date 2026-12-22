@@ -2,6 +2,9 @@ package cli
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,6 +32,23 @@ func TestTheStartingOrderHoldsEndToEnd(t *testing.T) {
 		}
 		if agent.Model != "vendor/free:free" {
 			t.Fatalf("with no subscription the session chose %q, want the free model", agent.Model)
+		}
+	})
+
+	t.Run("with no catalog to be had, the free router", func(t *testing.T) {
+		storeFirstRunKey(t)
+		down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+		}))
+		defer down.Close()
+		a, _, _ := newTestApp(t, "")
+		a.chooseDefault = startmodel.FromCatalog
+		agent, err := a.newAgent(context.Background(), &options{baseURL: down.URL})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if agent.Model != provider.DefaultModel || !slices.Equal(agent.FreeModels, []string{provider.DefaultModel}) {
+			t.Fatalf("offline the session is on %q and can rotate through %v, want only %s", agent.Model, agent.FreeModels, provider.DefaultModel)
 		}
 	})
 

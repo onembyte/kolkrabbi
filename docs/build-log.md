@@ -10121,3 +10121,39 @@ flag test holds it now. The gates were stopped and started again on the final co
 Gates: shuffled `-race -count=2` of provider and engine, two shuffled `-race` runs of cli, no race; `GOOS=linux`
 and `GOOS=windows go vet`; `make check` exit 0 (5,462 tests; sandbox overhead min 7.9 ms). No push,
 published tags untouched. Next: O14.3e.
+
+### O14.3e — the fast lane keeps to models somebody chose (2026-12-22)
+
+GitHub had nothing new. The leaf was three retired names: the offline list, the weekly smoke run and the
+paid model the fast lane fell back to. The fast lane is what names a session, summarises old history and
+drafts commits and pull requests.
+
+Reading who calls it raised a question the leaf did not ask: where does a local session's lane go? To the
+gateway. With a key saved, a session on `ollama/...` had its transcript sent to the best free gateway model
+to be titled after the second turn, and to be summarised at compaction; `/commit` sent the staged diff. The
+code is in every release from v1.2.21, where local models arrived, to v1.3.7. The site says that with a local
+model and no gateway turn nothing goes anywhere at all. Without a key nothing was sent, because there was
+nowhere to send it.
+
+A model on the person's own server, Ollama or an endpoint they attached, is now its own lane, and when it fails
+nothing else is asked. The same rule was missing in one corner of the turn itself: an attached model
+whose name ends in `:free` joined the gateway's rotation when it was rate-limited, taking the conversation
+with it. `hasOwnRoute` answers both.
+
+The paid default is gone and nothing was put in its place. Choosing the cheapest model from the catalog was
+the plan; on the real list that is a model nobody picked, and it would be sent the person's work. A lane
+that fails goes back to the session's own model. A free session tries one other free model, skips one known
+to be capped, and stops there; under `routing.on_free_exhausted stop` it substitutes nothing. No path from a
+free session leads to a bill.
+
+The offline list is the two routers and two names OpenRouter maintains. `openrouter/free` is the only free one,
+so it is what a session starts on with no catalog, as the README says, and it is what the weekly smoke
+run uses. The smoke contract follows the constant instead of a spelling. `make model-names` reads the offline
+list too; it named three dead ones before the change and none after. No request was sent through the new names.
+
+Fifteen deliberate breaks. Three were not caught: a capped free model asked anyway, a paid name in the free
+list, and a failed model's first words kept in front of the next one's answer. Each has a test.
+
+Gates: shuffled `-race -count=2` of engine, provider and startmodel, two shuffled `-race` runs of cli, no race;
+`GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,478 tests; sandbox overhead min 10.4 ms). No
+push, published tags untouched. Next: O14.3f.

@@ -229,7 +229,7 @@ func (a *Agent) streamChatOnObserved(ctx context.Context, pinned pinnedBackend, 
 			return provider.Message{}, meta, fmt.Errorf("%s is rate-limited and routing.on_free_exhausted is `stop`, so nothing was substituted; set it to free or paid to keep going: %w", model, err)
 		}
 
-		if !a.PinnedModel && provider.ModelIsFree(provider.ModelInfo{ID: model}) && len(a.FreeModels) > 1 {
+		if !a.PinnedModel && !a.hasOwnRoute(model) && provider.ModelIsFree(provider.ModelInfo{ID: model}) && len(a.FreeModels) > 1 {
 			var nextCandidate string
 			for _, cand := range a.FreeModels {
 				if tried[cand] {

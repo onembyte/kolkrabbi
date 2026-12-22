@@ -39,4 +39,4 @@ jobs:
             exit 0
           fi
           OPENROUTER_API_KEY="$KOLK_SMOKE_KEY" \
-            ./scripts/smoke.sh --real --model meta-llama/llama-3.3-70b-instruct:free
+            ./scripts/smoke.sh --real --model openrouter/free

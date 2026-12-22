@@ -18,6 +18,17 @@ var ownedPrefixes = map[string]string{
 	"ollama": "a local Ollama server",
 }
 
+// hasOwnRoute reports whether a model is answered by a server of the person's
+// own, attached or not, and never by the session backend.
+func (a *Agent) hasOwnRoute(model string) bool {
+	prefix, _, found := strings.Cut(model, "/")
+	if !found {
+		return false
+	}
+	_, owned := ownedPrefixes[prefix]
+	return owned || a.Routes[prefix] != nil
+}
+
 // backendFor resolves the backend that answers for a model id, and the id it
 // should be asked for. The session backend answers for everything that is not
 // an owned prefix; a routed id reaches its backend with the prefix stripped,

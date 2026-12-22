@@ -21,15 +21,18 @@ type CatalogCache struct {
 	Models   []ModelInfo `json:"models"`
 }
 
-// FallbackCatalogSeed returns a minimal list of verified models used when
-// the machine is completely offline on first launch.
+// FallbackCatalogSeed returns the few models offered when the catalog cannot be
+// loaded and none is saved. Only names OpenRouter keeps are here, its routers
+// and its "latest" ones: a dated name is retired sooner or later, and somebody
+// offline has no list to notice it with. The free router is the only free one,
+// so it is what a session starts on.
 func FallbackCatalogSeed() []ModelInfo {
+	tools := []string{"tools"}
 	return []ModelInfo{
-		{ID: "openrouter/auto", Name: "Auto Router", ContextLength: 128000, SupportedParameters: []string{"tools"}},
-		{ID: "openrouter/free", Name: "Free Router", ContextLength: 128000},
-		{ID: "anthropic/claude-3-7-sonnet", Name: "Claude 3.7 Sonnet", ContextLength: 200000},
-		{ID: "google/gemini-2.5-flash", Name: "Gemini 2.5 Flash", ContextLength: 1048576},
-		{ID: "meta-llama/llama-3.3-70b-instruct:free", Name: "Llama 3.3 70B (free)", ContextLength: 131072, SupportedParameters: []string{"tools"}},
+		{ID: DefaultModel, Name: "Free Router", ContextLength: 128000, SupportedParameters: tools},
+		{ID: "openrouter/auto", Name: "Auto Router", ContextLength: 128000, SupportedParameters: tools},
+		{ID: "~anthropic/claude-sonnet-latest", Name: "Claude Sonnet Latest", ContextLength: 1000000, SupportedParameters: tools},
+		{ID: "~google/gemini-flash-latest", Name: "Gemini Flash Latest", ContextLength: 1048576, SupportedParameters: tools},
 	}
 }
 

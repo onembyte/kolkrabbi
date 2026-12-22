@@ -58,14 +58,16 @@ excludes 'echo .*OPENROUTER_API_KEY|printf .*OPENROUTER_API_KEY' "workflow print
 if [ -f "$WORKFLOW" ]; then
   model=$(grep -oE -- '--model [^ ]+' "$WORKFLOW" | head -1 | awk '{print $2}')
   case "$model" in
-    *:free) pass ;;
+    *:free|openrouter/free) pass ;;
     "")     fail "workflow does not pin a model, so --real would bill openrouter/auto" ;;
     *)      fail "workflow model $model is not a free model" ;;
   esac
-  if [ -n "$model" ] && grep -Fq "\"$model\"" "$ROOT/internal/provider/catalog.go"; then
+  # The catalogue names it through the constant a session starts on.
+  if [ -n "$model" ] && grep -Fxq "const DefaultModel = \"$model\"" "$ROOT/internal/provider/client.go" \
+    && grep -Fq '{ID: DefaultModel,' "$ROOT/internal/provider/catalog.go"; then
     pass
   else
-    fail "workflow model $model is not seeded in the fallback catalogue"
+    fail "workflow model $model is not the one the fallback catalogue starts a session on"
   fi
 else
   fail "cannot check the model: workflow is missing"

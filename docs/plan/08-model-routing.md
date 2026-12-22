@@ -132,9 +132,14 @@ Auxiliary engine operations must not block user interaction or incur high fronti
 - Diff summarization.
 
 #### 3.2 Fast lane selection rules
-1. **Default**:
-   - If the main session uses a free model: Fast Lane uses the same free model or `:nitro` throughput variant.
-   - If the main session uses a paid model: Fast Lane uses the cheapest high-throughput model (e.g. `google/gemini-2.5-flash` or `openai/gpt-4o-mini`), capped at $\le \$0.15 / \text{1M tokens}$.
+1. **Default** (amended 2026-12-22; it was one paid model named in the source):
+   - A model on the person's own server, local or attached: the Fast Lane is that same model. The work
+     never leaves the server they chose.
+   - A free model: that same model.
+   - A subscription: the cheapest rung of that vendor that is signed in.
+   - A paid gateway model: the best discovered free model, or the session's own when there is none.
+   - When the call fails, one more try: back to the session's own model, or for a free session the next
+     free one. It never reaches a paid model nobody chose.
 2. **Speed invariant**:
    - `throughput_last_30m >= 50` tokens/sec from OpenRouter endpoint telemetry.
 3. **Execution context**:

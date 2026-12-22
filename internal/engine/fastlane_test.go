@@ -22,12 +22,12 @@ func TestFastLaneModelSelection(t *testing.T) {
 		t.Errorf("FastLaneModel for free session = %q, want a free model", got)
 	}
 
-	// 2. Paid session model -> Fast lane uses cheap high-throughput model (e.g. gemini-2.5-flash)
+	// 2. Paid session model and no free model known -> the model the person chose
 	paidAg := engine.New(engine.Options{
 		Model: "anthropic/claude-3-7-sonnet",
 	})
-	if got := paidAg.FastLaneModel(); got != "google/gemini-2.5-flash" {
-		t.Errorf("FastLaneModel for paid session = %q, want google/gemini-2.5-flash", got)
+	if got := paidAg.FastLaneModel(); got != "anthropic/claude-3-7-sonnet" {
+		t.Errorf("FastLaneModel for paid session = %q, want the session's own model", got)
 	}
 }
 

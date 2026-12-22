@@ -94,7 +94,7 @@ run it by hand. Revisit if signature verification ever becomes cheap in the stan
 
 `.github/workflows/smoke.yml` runs Mondays at 07:00 UTC and on demand. It drives
 `scripts/smoke.sh --real` — the same script a developer runs locally — against
-`meta-llama/llama-3.3-70b-instruct:free`.
+`openrouter/free`.
 
 Four properties make it safe to have a live key in a workflow at all, and
 `scripts/test-smoke-workflow.sh` (18 checks, in `make check`) fails the build if any of them erodes:
@@ -110,11 +110,13 @@ Four properties make it safe to have a live key in a workflow at all, and
   one are the two that would matter if an action were backdoored.
 
 **Why a free model, and why that one.** `smoke.sh --real` defaults to `openrouter/auto`, which bills.
-The workflow pins the free model that `internal/provider/catalog.go` seeds as the offline fallback,
+The workflow pins the free router that `internal/provider/catalog.go` seeds as the offline fallback,
 so the weekly run exercises exactly the model a keyless user meets first — and it supports tool
 calling, which the smoke script needs. Because the id is spelled in YAML, nothing but a check stops
-it drifting: the contract test extracts the `--model` argument, fails if it is not a `:free` id, and
-fails if it is not present in the fallback catalogue.
+it drifting: the contract test extracts the `--model` argument, fails if it is not free, and fails if
+it is not present in the fallback catalogue. (Amended 2026-12-22: it was a dated `:free` model, which
+OpenRouter retired. The check kept the two names equal and could not see that both were dead;
+`make model-names` can.)
 
 ## Build leaves
 

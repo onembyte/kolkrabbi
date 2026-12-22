@@ -7,29 +7,23 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
 
-const (
-	defaultPaidFastLaneModel = "google/gemini-2.5-flash"
-)
-
 // FastLaneModel returns the model chosen for fast, low-cost auxiliary work:
 // titling, compaction summaries, commit and pull-request drafts, and the
 // boilerplate slot in an orchestrated run.
 //
-// **A free model wins whenever one is available**, whatever the session is
-// running. This used to be the other way round — a paid session model sent the
-// fast lane to a paid default even with a free tool-capable model discovered —
-// which billed exactly the person who chose a strong model for real work every
-// time a session was named. That was deliberate rather than accidental, and it
-// is the decision item 33 changed: the strong model is for the work, and naming
-// a session is not the work.
+// That work carries the conversation and the diff, so the lane only ever goes
+// to a model the person chose or to a free one, and never off their own server.
+// No model name is written here: one that was outlived the model it named.
 //
-// The order is therefore: the session's own model when it is already free
-// (switching costs the prompt cache for nothing), then the best discovered free
-// model, then the low-cost paid default when no free model exists. `slot.fast`
-// overrides all of it for anyone who disagrees.
+// The order: the session's own model when it is on its own server, or already
+// free (switching costs the prompt cache for nothing); the cheapest signed-in
+// rung on a subscription; then the best discovered free model, whatever the
+// session is running, because naming a session is not the work a strong model
+// was chosen for; then the session's own model.
 func (a *Agent) FastLaneModel() string {
-	if model := a.SessionModel(); model != "" && provider.ModelIsFree(provider.ModelInfo{ID: model}) {
-		return model
+	session := a.SessionModel()
+	if a.hasOwnRoute(session) || provider.ModelIsFree(provider.ModelInfo{ID: session}) {
+		return session
 	}
 	// A session on a plan connector is answered by that vendor's own child,
 	// which runs its rungs and nothing else. A gateway free model sent there
@@ -47,7 +41,35 @@ func (a *Agent) FastLaneModel() string {
 	if len(a.FreeModels) > 0 && provider.ModelIsFree(provider.ModelInfo{ID: a.FreeModels[0]}) {
 		return a.FreeModels[0]
 	}
-	return defaultPaidFastLaneModel
+	return session
+}
+
+// fastLaneFallback is the one other model a failed fast-lane call may ask, or
+// nothing. A lane that was not on the session's own model goes back to it. A
+// free session may try another free model, unless the person said to substitute
+// nothing. Nobody chose a paid model by running a free one, so there is no way
+// from here to a bill.
+func (a *Agent) fastLaneFallback(failed string) string {
+	session := a.SessionModel()
+	if session != failed {
+		return session
+	}
+	if a.hasOwnRoute(session) || !provider.ModelIsFree(provider.ModelInfo{ID: session}) {
+		return ""
+	}
+	if policy, err := NormalizeFreeExhausted(a.OnFreeExhausted); err == nil && policy == OnFreeExhaustedStop {
+		return ""
+	}
+	for _, candidate := range a.FreeModels {
+		if candidate == failed || !provider.ModelIsFree(provider.ModelInfo{ID: candidate}) {
+			continue
+		}
+		if _, cooling := a.Cooldowns.Cooling(provider.ScopeModel, a.connectorFor(candidate), candidate); cooling {
+			continue
+		}
+		return candidate
+	}
+	return ""
 }
 
 // FastLaneChat performs an auxiliary, isolated chat completion with no tools
@@ -72,13 +94,16 @@ func (a *Agent) FastLaneChat(ctx context.Context, systemPrompt, userPrompt strin
 	}
 
 	msg, _, err := a.fastLaneCall(ctx, model, messages, onToken)
-	if err != nil && model != defaultPaidFastLaneModel {
+	if err != nil {
 		// Free tiers rate-limit, and this path calls the backend directly
 		// rather than through the turn's free-model rotation. Preferring free
 		// without a net would trade money for a session title that sometimes
 		// fails, so one fallback — and only one, because a fast lane that keeps
 		// trying is a fast lane that stalls the thing it was helping.
-		msg, _, err = a.fastLaneCall(ctx, defaultPaidFastLaneModel, messages, onToken)
+		if other := a.fastLaneFallback(model); other != "" {
+			buf.Reset()
+			msg, _, err = a.fastLaneCall(ctx, other, messages, onToken)
+		}
 	}
 	if err != nil {
 		return "", err

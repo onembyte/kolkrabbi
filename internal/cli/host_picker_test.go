@@ -269,3 +269,18 @@ func TestPickerDrawsAnIdleOllamaFromItsManifestTree(t *testing.T) {
 		}
 	}
 }
+
+// A key on this machine is not leave to use it for a local session. Its title,
+// its summaries and its commit drafts carry the work, so they stay on the
+// server the person picked.
+func TestALocalSessionIsNamedOnItsOwnServer(t *testing.T) {
+	t.Parallel()
+	a, agent := hostPickerApp(t, nil, 0)
+	agent.FreeModels = []string{"vendor/one:free"}
+	if _, err := a.switchModel(context.Background(), agent, "ollama/qwen2.5-coder:7b"); err != nil {
+		t.Fatal(err)
+	}
+	if got := agent.FastLaneModel(); got != "ollama/qwen2.5-coder:7b" {
+		t.Errorf("a local session is named by %q", got)
+	}
+}

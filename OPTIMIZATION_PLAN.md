@@ -1101,7 +1101,7 @@ leaf, with `make arch` updated to name each new package's layer:
 Stop when `agent.go` is under 800 lines and no package has more than 30 non-test files. Do this
 **after** O13.1, which is what makes the `cli` split possible.
 
-- [x] O14.1 saga · [x] O14.2a subagent state · [x] O14.2b status and board in a package · [ ] O14.2c orchestrator (owner to decide) · [x] O14.3a settings (cli/cmd measured and dropped) · [x] O14.3b starting model · [x] O14.3c `openrouter/auto` is not free · [x] O14.3d shortcuts name families · [ ] O14.3e seed, smoke model and fast lane name retired models · [ ] O14.3f the plan a start names
+- [x] O14.1 saga · [x] O14.2a subagent state · [x] O14.2b status and board in a package · [ ] O14.2c orchestrator (owner to decide) · [x] O14.3a settings (cli/cmd measured and dropped) · [x] O14.3b starting model · [x] O14.3c `openrouter/auto` is not free · [x] O14.3d shortcuts name families · [x] O14.3e seed, smoke model and fast lane · [ ] O14.3f the plan a start names
 
 **O14.1 done 2026-12-22.** `internal/engine/saga` holds the saga: 13 non-test files, 1,898 lines, with
 the quality-gate and git ports that only it used. It imports the engine through `RunTurn`,
@@ -1162,12 +1162,12 @@ the retired llama, so O14.3e also decides what the offline seed should offer.
 **O14.3d done 2026-12-22, and cut in three.** What was written down as two small things was bigger. Eleven
 shortcuts people type meant retired models, so `kolk -m sonnet` could not work. They name families now.
 
-**O14.3e.** The same problem where nobody types it. The offline seed names `anthropic/claude-3-7-sonnet`,
-`google/gemini-2.5-flash` and `meta-llama/llama-3.3-70b-instruct:free`, all gone, and the weekly smoke
-workflow runs on the last one, held there by a check that it matches the seed. The fast lane's paid
-default is `google/gemini-2.5-flash`. Do not only rename that one: when a free model fails, `FastLaneChat`
-falls back to it whatever `routing.on_free_exhausted` says, so a free session's title would be billed the
-day the name works again. The catalog is already in memory; the choice should come from it.
+**O14.3e done 2026-12-22.** The offline list holds OpenRouter's routers and maintained names; the weekly
+smoke run uses `openrouter/free`. The plan was to take the fast lane's paid default from the catalog. It
+was dropped after looking at the real list: the cheapest tool-capable models there are ones nobody chose, some
+of them `:batch` variants, and a title or a summary carries the person's work. The lane goes to a free
+model or back to the session's own. Found on the way and fixed: it took a local session's transcript off
+the person's own server.
 
 **O14.3f.** A subscription start takes the first row of the connector, whatever the plan: with no discovered
 catalog, somebody on Claude Max starts on `claude-haiku` and reads "your Claude Pro subscription". The name

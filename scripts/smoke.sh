@@ -6,7 +6,7 @@
 #   ./scripts/smoke.sh --real              # your real key, one cheap turn
 #   ./scripts/smoke.sh --real --key-file ~/keys/openrouter
 #   ./scripts/smoke.sh --real --key-dir  ~/keys       # scan a folder for the key
-#   ./scripts/smoke.sh --real --model google/gemini-2.5-flash
+#   ./scripts/smoke.sh --real --model openrouter/free
 #
 # It never touches your real ~/.config/kolk: HOME is redirected to a scratch
 # directory for the whole run, so the smoke test cannot overwrite your settings

@@ -868,6 +868,22 @@ the shared full gate is GREEN.
   tests; sandbox overhead min 7.9 ms). The rest of what was O14.3d is now
   O14.3e and O14.3f. No push, published tags untouched; verification was
   the author's own run. Next: O14.3e.
+- O14.3e (2026-12-22): the retired names nobody types, and a privacy bug
+  found on the way. With a gateway key saved, a session on an Ollama or
+  attached model sent its transcript to a gateway model to be titled or
+  summarised, and its staged diff for `/commit`; v1.2.21 to v1.3.7 do it.
+  The lane now stays on that server, and so does a turn that is
+  rate-limited on a model whose name ends in `:free`. The lane's paid
+  default is gone: a failed call goes back to the session's own model, or
+  for a free session to one other free model, never to a bill. The offline
+  list and the weekly smoke run use `openrouter/free` and maintained names.
+  RED first. Fifteen deliberate breaks: twelve caught at once, three not
+  (a capped model, a paid name in the free list, half an answer kept) and
+  pinned now. Gates: shuffled -race `-count=2` of engine, provider and
+  startmodel and two runs of cli with no race, linux and windows vet, full
+  make check exit 0 (5,478 tests; sandbox overhead min 10.4 ms). No push,
+  published tags untouched; verification was the author's own run. Next:
+  O14.3f.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

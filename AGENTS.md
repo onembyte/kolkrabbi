@@ -607,6 +607,17 @@ Full `make check` GREEN (5,462 tests). No push, published tags untouched. **Next
 the offline seed, the weekly smoke model and the fast lane's paid default, which name
 retired models too; then O14.3f, the plan name a subscription start prints. Then O18, O16.
 
+**O14.3e, 2026-12-22 (same session): the fast lane goes only to a model the person chose or
+to a free one, and never off their own server.** It titled, summarised and drafted commits for
+an Ollama session on a gateway model whenever a key was saved, in every release from v1.2.21 to
+v1.3.7. `hasOwnRoute` in `internal/engine/route_backend.go` is the test for "their own server":
+ask it before sending a session's text anywhere else, as the lane and the 429 rotation now do.
+There is no paid default any more; write no model name into `fastlane.go`. The offline list holds
+only OpenRouter's routers and maintained names, a session offline starts on `openrouter/free`, and
+the weekly smoke run uses that too. `make model-names` covers the offline list. Full `make check`
+GREEN (5,478 tests). No push, published tags untouched. **Next: O14.3f**, the plan name a
+subscription start prints. Then O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:
