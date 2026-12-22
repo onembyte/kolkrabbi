@@ -8,6 +8,7 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/buildinfo"
 	"github.com/onembyte/kolkrabbi/internal/bus"
 	"github.com/onembyte/kolkrabbi/internal/checkpoint"
+	"github.com/onembyte/kolkrabbi/internal/cli/settings"
 	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/continuity"
 	"github.com/onembyte/kolkrabbi/internal/engine"
@@ -147,7 +148,7 @@ func (a *app) openSession(ctx context.Context, s *startup) (err error) {
 		s.effort = s.sess.Effort
 	}
 	if s.effort == "" {
-		s.effort = a.savedDial(s.cfg.Effort, parseEffort, engine.EffortMedium)
+		s.effort = a.savedDial(s.cfg.Effort, settings.ParseEffort, engine.EffortMedium)
 	}
 	// One discovery per startup, shared by the connector refresh and the
 	// route below. 230 µs, measured.
@@ -162,7 +163,7 @@ func (a *app) openSession(ctx context.Context, s *startup) (err error) {
 		s.mode = s.sess.SessionMode()
 	}
 	if s.mode == "" {
-		s.mode = a.savedDial(s.cfg.Mode, parseMode, engine.ModeCode)
+		s.mode = a.savedDial(s.cfg.Mode, settings.ParseMode, engine.ModeCode)
 	}
 	if s.mode == "" {
 		s.mode = engine.ModeCode

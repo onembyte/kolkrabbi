@@ -123,10 +123,13 @@ var packageLayer = map[string]Layer{
 	"internal/stats":             L5Adapter,
 
 	// L6 — surfaces. The only layer allowed to wire concrete types together.
-	"internal/cli":   L6Surface,
-	"internal/tui":   L6Surface,
-	"internal/serve": L6Surface,
-	"internal/dash":  L6Surface,
+	"internal/cli": L6Surface,
+	// What /config can read, change and remove. The command line imports it, and
+	// it knows nothing of the command line.
+	"internal/cli/settings": L6Surface,
+	"internal/tui":          L6Surface,
+	"internal/serve":        L6Surface,
+	"internal/dash":         L6Surface,
 
 	// Test kit — fakes, fixtures and the rules themselves.
 	"internal/enginetest": LTestKit,

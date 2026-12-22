@@ -34,11 +34,10 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/term"
 )
 
-// defaultModel is OpenRouter's guaranteed zero-cost router. Startup normally
-// picks a stronger free coding model from the live catalog; this remains the
-// safe answer when the catalog is empty or unavailable. Override with -m or
-// `kolk config set-model`.
-const defaultModel = "openrouter/free"
+// defaultModel is what a session starts on when nothing better is known. Startup
+// normally picks a stronger free coding model from the live catalog. Override
+// with -m or `/config set model`.
+const defaultModel = provider.DefaultModel
 
 // app is one CLI process. Commands write through its streams rather than to
 // os.Stdout directly, so the whole surface can be exercised in-process by a
@@ -648,13 +647,6 @@ func (a *app) resolve() (paths.Dirs, error) {
 		fmt.Fprintf(a.stderr, "note: %v\n", err)
 	}
 	return d, nil
-}
-
-func orDefault(s, def string) string {
-	if s == "" {
-		return def
-	}
-	return s
 }
 
 // startBackground runs fn on a goroutine the app owns. ctx is the caller's:

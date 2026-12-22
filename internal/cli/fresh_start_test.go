@@ -245,6 +245,8 @@ func TestKeyMakesTheOpenSessionReady(t *testing.T) {
 	t.Parallel()
 	openRouterEndpointShape(t)
 	a, out, _ := newTestApp(t, "")
+	// A person is typing, whatever this test process itself was given to read.
+	a.isStdinPiped = func() bool { return false }
 	// The real verifier would carry the canary to openrouter.ai; the stub keeps
 	// /key offline while recording the same success shape.
 	remaining := 74.5

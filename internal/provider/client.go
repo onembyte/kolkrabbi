@@ -22,6 +22,10 @@ import (
 
 const DefaultBaseURL = "https://openrouter.ai/api/v1"
 
+// DefaultModel is OpenRouter's guaranteed zero-cost router: the safe answer when
+// nobody chose a model and the catalog is empty or unavailable.
+const DefaultModel = "openrouter/free"
+
 // CompatibleOrigin identifies a user-selected OpenAI-compatible endpoint that
 // does not receive OpenRouter credentials or attribution headers.
 const CompatibleOrigin = "compatible"

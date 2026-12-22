@@ -127,26 +127,6 @@ func TestTheThemeSettingFollowsWhatIsSaved(t *testing.T) {
 	}
 }
 
-// A setting that can be read and not removed, or listed and not read, sends a
-// person to edit the file by hand.
-func TestEverySettingAnswersEveryVerb(t *testing.T) {
-	t.Parallel()
-	for name, key := range configKeys {
-		if key.get == nil || key.set == nil || key.unset == nil {
-			t.Errorf("%s cannot be read, set and removed", name)
-		}
-	}
-	for _, row := range (&config.Config{}).Settings(defaultModel, "") {
-		// configLocalLifetime answers for this one before the table is asked.
-		if row.Key == "local.ephemeral" {
-			continue
-		}
-		if _, err := lookupConfigKey(row.Key); err != nil {
-			t.Errorf("/config lists %s, and asking for it gives: %v", row.Key, err)
-		}
-	}
-}
-
 // refuseWrites makes the saved settings readable and not writable.
 func refuseWrites(t *testing.T, a *app) {
 	t.Helper()
@@ -176,8 +156,9 @@ func TestAChangeThatCannotBeSavedIsNotAnnounced(t *testing.T) {
 			t.Parallel()
 			a, out, errOut := newTestApp(t, "")
 			refuseWrites(t, a)
-			if err := a.runConfig(context.Background(), args); err == nil {
-				t.Error("it reported success")
+			// Nothing was typed wrong, so it must not exit as if it was.
+			if err := a.runConfig(context.Background(), args); exitCode(err) != ExitError {
+				t.Errorf("it exited %d (%v), want %d", exitCode(err), err, ExitError)
 			}
 			if out.Len()+errOut.Len() != 0 {
 				t.Errorf("it said %q, stderr %q", out, errOut)

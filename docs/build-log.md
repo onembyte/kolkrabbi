@@ -9998,3 +9998,38 @@ engine and arch tests were run again. No push, published tags untouched.
 Moving the rest of the subagent files is a question for the owner, with the numbers and a recommendation
 in `OPTIMIZATION_PLAN.md`: five files, 78 methods and 44 fields of the engine. O14.3 does not wait for it.
 It says to move 26 `cmd_*.go` files out of `internal/cli`, and is measured first, as O14.2 was.
+
+### O14.3a — the settings table in its own package (2026-12-22)
+
+GitHub had nothing new. The plan said to move the `cmd_*.go` files to `internal/cli/cmd`. The program that
+measured saga and the subagents says no: 125 of their 198 functions are methods on `app`, using 46 of its
+fields, and the rest of `cli` calls 43 of them back. A second small program asked a better question: which
+declarations never reach `app`, directly or through anything they use. 3,181 of 10,595 lines, and three
+whole files. The largest, the settings table, moved.
+
+`internal/cli/settings` holds one `Key` per setting, with how it is read, set and removed, and `Lookup`. It
+changes a `config.Config` in memory; reading the file, saving and printing stay in `cmd_config.go`. A
+refused value has to exit 2, and that error type belongs to the command line, so the package has its own,
+`Refusal`, turned into the usage error at the end of `runConfig`. `openrouter/free` is now
+`provider.DefaultModel`, beside `DefaultBaseURL`. `orDefault` had one caller and is `cmp.Or`.
+
+The package's tests came first. One moved with it; two are new: a refused value is a `Refusal` and leaves
+the settings as they were, for every setting that refuses anything, and an address with a password is
+never stored.
+
+For the comparison one script ran on a copy of the old tree and on the new: 20,234 `/config` commands, with
+and without saved settings, with a file that can be written and one that cannot. Output, error text,
+error type, exit code, file and theme were identical, 3,659 distinct results, once the temporary folder
+and the project folder were given one name. The script was temporary and is gone.
+
+Nine deliberate breaks. One did not compile the first time, so it was written again, and then it was not
+caught: a settings file that cannot be saved could exit 2, "typed wrong", with no test the wiser.
+`TestAChangeThatCannotBeSavedIsNotAnnounced` now holds the exit code, and the break is caught.
+
+Running the test binary by hand showed `TestKeyMakesTheOpenSessionReady` failing. It asked whether the
+test process's own input is a pipe; `go test` never gives it one. The old code fails the same way. The
+test now says a person is typing.
+
+Gates: shuffled `-race -count=2` of settings, provider and arch, two shuffled `-race` runs of cli, no race;
+`GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,448 tests; sandbox overhead min 9.3 ms). No
+push, published tags untouched. Next: O14.3b.

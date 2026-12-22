@@ -2,9 +2,11 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/onembyte/kolkrabbi/internal/cli/settings"
 	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/provider"
@@ -53,7 +55,14 @@ func (a *app) runConfig(ctx context.Context, args []string) error {
 	if !known {
 		return usagef("%s", usageLine("config"))
 	}
-	return run(a, savedSettings{path: d.ConfigFile(), cfg: cfg}, args[1:])
+	err = run(a, savedSettings{path: d.ConfigFile(), cfg: cfg}, args[1:])
+	// A key or a value the settings refuse is a command typed wrong, and exits
+	// as one.
+	var refused *settings.Refusal
+	if errors.As(err, &refused) {
+		return usagef("%v", err)
+	}
+	return err
 }
 
 // savedSettings is the settings file and what was read from it.
@@ -80,11 +89,11 @@ func (a *app) configGet(saved savedSettings, args []string) error {
 	if len(args) < 1 {
 		return usagef("usage: /config get <key>")
 	}
-	key, err := lookupConfigKey(args[0])
+	key, err := settings.Lookup(args[0])
 	if err != nil {
 		return err
 	}
-	value, err := key.get(saved.cfg, args[0])
+	value, err := key.Get(saved.cfg, args[0])
 	if err != nil {
 		return err
 	}
@@ -96,11 +105,11 @@ func (a *app) configSet(saved savedSettings, args []string) error {
 	if len(args) < 2 {
 		return usagef("usage: /config set <key> <value>")
 	}
-	key, err := lookupConfigKey(args[0])
+	key, err := settings.Lookup(args[0])
 	if err != nil {
 		return err
 	}
-	said, err := key.set(saved.cfg, args[0], strings.Join(args[1:], " "))
+	said, err := key.Set(saved.cfg, args[0], strings.Join(args[1:], " "))
 	if err != nil {
 		return err
 	}
@@ -115,19 +124,19 @@ func (a *app) configUnset(saved savedSettings, args []string) error {
 	if len(args) < 1 {
 		return usagef("usage: /config unset <key>")
 	}
-	key, err := lookupConfigKey(args[0])
+	key, err := settings.Lookup(args[0])
 	if err != nil {
 		return err
 	}
-	said, err := key.unset(saved.cfg, args[0])
+	said, err := key.Unset(saved.cfg, args[0])
 	if err != nil {
 		return err
 	}
 	if err := saved.save(); err != nil {
 		return err
 	}
-	if key.removed != nil {
-		key.removed()
+	if key.Removed != nil {
+		key.Removed()
 	}
 	fmt.Fprintln(a.stdout, said)
 	return nil
@@ -159,25 +168,25 @@ func (a *app) configSetBaseURL(saved savedSettings, args []string) error {
 	if len(args) < 1 {
 		return usagef("usage: /config set-base-url <url>")
 	}
-	if err := setBaseURL(saved.cfg, args[0]); err != nil {
+	if err := settings.SetBaseURL(saved.cfg, args[0]); err != nil {
 		return err
 	}
 	if err := saved.save(); err != nil {
 		return err
 	}
-	fmt.Fprintln(a.stdout, "base URL set to "+saved.cfg.BaseURL+endpointKeyNote(saved.cfg.BaseURL))
+	fmt.Fprintln(a.stdout, "base URL set to "+saved.cfg.BaseURL+settings.EndpointKeyNote(saved.cfg.BaseURL))
 	return nil
 }
 
 func (a *app) configSetTier(saved savedSettings, args []string) error {
 	if len(args) < 2 {
-		return usagef("usage: /config set-tier <%s> <model>", effortWords())
+		return usagef("usage: /config set-tier <%s> <model>", settings.EffortWords())
 	}
 	canonical, ok := engine.NormalizeEffort(args[0])
 	if !ok {
-		return usagef("unknown effort %q (%s)", args[0], effortWords())
+		return usagef("unknown effort %q (%s)", args[0], settings.EffortWords())
 	}
-	setTier(saved.cfg, canonical, args[1])
+	settings.SetTier(saved.cfg, canonical, args[1])
 	if err := saved.save(); err != nil {
 		return err
 	}
@@ -202,27 +211,6 @@ func configWriteCommand(args []string) bool {
 		return false
 	}
 }
-
-func parseEffortKey(key string) (string, error) {
-	parts := strings.Split(key, ".")
-	var level string
-	if len(parts) == 3 && parts[0] == "effort" && parts[2] == "model" {
-		level = parts[1]
-	} else if len(parts) == 2 && (parts[0] == "tier" || parts[0] == "effort") {
-		level = parts[1]
-	} else {
-		return "", usagef("invalid effort config key %q (expected effort.<level>.model)", key)
-	}
-	canonical, ok := engine.NormalizeEffort(level)
-	if !ok {
-		return "", usagef("unknown effort %q (%s)", level, effortWords())
-	}
-	return canonical, nil
-}
-
-// effortWords is the effort ladder as usage and error text spell it, from the
-// engine's own list so the two cannot drift apart.
-func effortWords() string { return strings.Join(engine.CanonicalEfforts, "|") }
 
 func validEffort(s string) bool {
 	_, ok := engine.NormalizeEffort(s)

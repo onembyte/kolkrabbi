@@ -804,6 +804,24 @@ the shared full gate is GREEN.
   was corrected after that run. No push, published tags untouched;
   verification was the author's own run. Next: O14.3, measured first;
   O14.2c is a question for the owner.
+- O14.3a (2026-12-22): measured first, and `internal/cli/cmd` is not a
+  move: 125 of the 198 functions in the 26 `cmd_*.go` files are methods
+  on `app`, which use 46 of its fields. What does come apart is what
+  never reaches `app`; the largest such piece is now the package
+  `internal/cli/settings`, no behaviour change. RED first: the package's
+  own tests, before it existed. Its refusals are a type of its own, made
+  a usage error in one place. Proof: the same script of 20,234 /config
+  commands run on the old tree and the new gave identical output,
+  errors, error types, exit codes, files and themes (3,659 distinct
+  results). Nine deliberate breaks: eight caught at once; the ninth, a
+  file that cannot be saved exiting 2 as if mistyped, was not, and is
+  pinned now. `TestKeyMakesTheOpenSessionReady` failed when the test
+  binary's own input was a pipe, on the old code too; it now says a
+  person is typing. Gates: shuffled -race `-count=2` of settings,
+  provider and arch and two runs of cli with no race, linux and windows
+  vet, full make check exit 0 (5,448 tests; sandbox overhead min
+  9.3 ms). No push, published tags untouched; verification was the
+  author's own run. Next: O14.3b, `default_model.go`.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

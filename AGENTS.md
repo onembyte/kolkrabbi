@@ -566,6 +566,17 @@ owner: O14.2c**, whether the orchestrator should move too; the recommendation in
 `OPTIMIZATION_PLAN.md` is to leave it in the engine. **Next: O14.3**, measured
 first, then O18, O16.
 
+**O14.3a, 2026-12-22 (same session): the settings table is its own package,
+`internal/cli/settings`.** This replaces the paths in the O13.4 and O13.5 notes: to
+add a setting, add it to `keys` in `internal/cli/settings/settings.go` and to
+`Config.Settings`; save a base URL only through `settings.SetBaseURL`. A key or value
+the settings do not take is a `*settings.Refusal`, which `runConfig` turns into the
+usage error, in that one place. The package knows nothing of the command line. The
+plan's `internal/cli/cmd` is not a move and is dropped, with the numbers in
+`OPTIMIZATION_PLAN.md`. Behaviour unchanged. Full `make check` GREEN (5,448 tests).
+No push, published tags untouched. **Next: O14.3b**, `default_model.go`, which needs
+one name from the rest of `cli`. Then O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

@@ -1101,7 +1101,7 @@ leaf, with `make arch` updated to name each new package's layer:
 Stop when `agent.go` is under 800 lines and no package has more than 30 non-test files. Do this
 **after** O13.1, which is what makes the `cli` split possible.
 
-- [x] O14.1 saga · [x] O14.2a subagent state · [x] O14.2b status and board in a package · [ ] O14.2c orchestrator (owner to decide) · [ ] O14.3 cli/cmd
+- [x] O14.1 saga · [x] O14.2a subagent state · [x] O14.2b status and board in a package · [ ] O14.2c orchestrator (owner to decide) · [x] O14.3a settings (cli/cmd measured and dropped) · [ ] O14.3b default model
 
 **O14.1 done 2026-12-22.** `internal/engine/saga` holds the saga: 13 non-test files, 1,898 lines, with
 the quality-gate and git ports that only it used. It imports the engine through `RunTurn`,
@@ -1129,6 +1129,19 @@ need an interface of about 78 methods with one implementation, which hides nothi
 run once per task. What makes `internal/engine` hard to read is `agent.go`, 1,955 lines, and that is
 better reduced as O14.2a did it: take one piece of state at a time out of `Agent`. The saved run
 (`execution.go`, `execution_pause.go`, four fields under `executionMu`) is the largest left.
+
+**O14.3, measured 2026-12-22: `internal/cli/cmd` is not a move, and is dropped.** The 26 `cmd_*.go` files
+hold 198 functions, 125 of them methods on `app`. They use 46 fields, 24 methods and 25 functions of the
+rest of `cli`, and the rest uses 43 of their methods. A file prefix is not a boundary. What never reaches
+`app`, directly or through what it uses, is: 3,181 of 10,595 lines, most of it helpers beside the one
+command that needs them. Three whole files are free of it, one subject each.
+
+**O14.3a done 2026-12-22.** The largest of them is `internal/cli/settings`: one file, 629 lines, one entry
+per setting. It needed five names from the rest and gives eight. Its errors are `*settings.Refusal`, which
+`runConfig` turns into the usage error. O14.3b is `default_model.go`, which needs one name.
+`octopus.go`, 129 lines, needs none and is too small to be worth a package. `internal/cli` has 66
+non-test files, so the goal of 30 is not reachable this way: it would take splitting `app` itself, which
+is worth doing only where a command needs it.
 
 ### O18 — TUI duplicate blocks  ·  P3
 
