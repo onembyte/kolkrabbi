@@ -68,8 +68,8 @@ func mustLoadShapes() shapeTable {
 	}
 	seen := map[string]bool{}
 	for _, rule := range table.Infer {
-		if rule.Prefix == "" || rule.Provider == "" || seen[rule.Prefix] {
-			panic("redact: embedded inference rule is empty or duplicated")
+		if len(rule.Prefix) < 2 || rule.Provider == "" || seen[rule.Prefix] {
+			panic("redact: embedded inference rule is empty, duplicated or one byte long")
 		}
 		if rule.ExactLength == 0 && rule.MinSuffix <= 0 || rule.ScrubMinSuffix < 0 {
 			panic("redact: embedded inference rule has no positive length bound")
@@ -80,8 +80,8 @@ func mustLoadShapes() shapeTable {
 		seen[rule.Prefix] = true
 	}
 	for _, rule := range table.Deny {
-		if (rule.Prefix == "") == (rule.Contains == "") || rule.Kind == DenyNone {
-			panic("redact: embedded denial rule must have one matcher and a kind")
+		if (rule.Prefix == "") == (rule.Contains == "") || len(rule.Prefix) == 1 || rule.Kind == DenyNone {
+			panic("redact: embedded denial rule must have one matcher of two bytes or more and a kind")
 		}
 		if rule.Alphabet != "" && rule.Alphabet != "alnum" && rule.Alphabet != "key" {
 			panic("redact: embedded denial rule has an unknown alphabet")

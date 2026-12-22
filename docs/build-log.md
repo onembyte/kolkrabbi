@@ -10248,3 +10248,44 @@ and exec, in a test that runs a shell command; the rerun took six seconds. Race 
 Gates: shuffled `-race -count=2` of tui, config, session, local and engine, two shuffled `-race` runs of cli with
 different seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,530 tests; sandbox overhead
 min 8.8 ms). No push, published tags untouched. Next: O16.
+
+### O16.1 — look at two bytes before asking (2026-12-22)
+
+GitHub had nothing new. Every event is scrubbed of credentials before anyone sees it, and O1 measured that as over half
+of a publish. It also ruled out the easy answer, skipping some events, so this makes the scrub itself cheaper.
+
+The measurement was the worst case. Its payload is 1 KiB of the letter `x`, which begins two key prefixes, so
+every byte was compared with five shapes. A real token took 0.46 µs. There are benchmarks now for a token, prose,
+code, command output and that worst case.
+
+The scrubber asked up to six matchers at every byte. The first letters of the shapes and keywords are most of the
+alphabet, so it now looks at two bytes in a table of 65,536 bits: the openings of every shape, every keyword in either
+case, and every key registered while running. In prose it stops at fewer than one byte in ten. And a string with no
+escape in it, which is most tokens, is read as it stands and not decoded.
+
+| | before | after |
+|---|---|---|
+| one token | 460 ns, 7 allocations | 212 ns, 3 |
+| 1 KiB of prose | 14.6 µs | 4.2 µs |
+| 1 KiB of code | 15.6 µs | 10.6 µs |
+| 12 KiB of command output | 187 µs | 126 µs |
+| 1 KiB of `x` | 25.4 µs | 3.7 µs |
+| one 1 KiB publish, no spill file | 45.2 µs | 23.5 µs |
+| one 1 KiB publish, spill file | 52.2 µs | 28.0 µs |
+
+Medians of three; the runs after are in `bench/o16-scrub-after.txt`.
+
+The risk is a key that is no longer found. The tests compare `Scrub` with one that asks every matcher at every byte, on
+30,000 texts made of prefixes, near misses, keywords in mixed case, broken UTF-8 and registered keys, 3 million more
+from the fuzzer. A one-off run put the old package beside the new one on every line and file of this repository, plain
+and as JSON: 242,444 texts, 271 with something redacted, no difference.
+
+Twenty-one deliberate breaks; two did not compile and were rewritten. Two pass and are harmless: stopping one byte
+earlier, since no match is two bytes long, and accepting a one-byte prefix, which stops the program at startup
+anyway. One draft copied the whole event first and used 30% more memory on a long output; it copies string by string.
+One new test failed once because a parallel test registered a key between its two scrubs; each registers its own first
+now, and forty shuffled runs pass.
+
+Gates: shuffled `-race` of redact, bus, secret, keystore and hooks, two shuffled `-race` runs of cli with different
+seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,721 tests; sandbox overhead min 7.7 ms).
+No push, published tags untouched. Next: O16.2.

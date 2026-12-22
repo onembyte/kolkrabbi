@@ -930,6 +930,19 @@ the shared full gate is GREEN.
   linux and windows vet, full make check exit 0 (5,530 tests; sandbox
   overhead min 8.8 ms). No push, published tags untouched; verification
   was the author's own run. Next: O16.
+- O16.1 (2026-12-22): scrubbing an event costs less than half for prose and
+  a third less for code and command output, and nothing goes unscrubbed. A table of two-byte openings
+  decides where the matchers are asked, and a string with no escape in it
+  is read as it stands. One token 460 to 212 ns, 1 KiB of prose 14.6 to
+  4.2 us, 12 KiB of command output 187 to 126 us, one 1 KiB publish 45.2
+  to 23.5 us. RED first. Checked against a scrubber that asks at every
+  byte (30,000 made-up texts, 3 million fuzzed) and against the old code
+  on 242,444 texts from this repository: no difference. Twenty-one
+  deliberate breaks: nineteen caught, two harmless. Gates: shuffled -race
+  of redact and its users and two runs of cli with no race, linux and
+  windows vet, full make check exit 0 (5,721 tests; sandbox overhead min
+  7.7 ms). No push, published tags untouched; verification was the
+  author's own run. Next: O16.2.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

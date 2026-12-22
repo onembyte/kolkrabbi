@@ -643,6 +643,13 @@ pickers, the approval and the hidden key input are a few lines each. Whether the
 No push, published tags untouched. **Next: O16.** Give a race run a `-timeout`: Go's race detector hung one on
 this Mac for eight minutes while starting a child process.
 
+**O16.1, 2026-12-22 (same session): the scrubber looks at two bytes before it asks its matchers.** Nothing is
+skipped: every event is still scrubbed, and `TestTheGateHidesNoMatch` compares `Scrub` with one that asks at every
+byte. A shape added to `keyshapes.json`, or a keyword, reaches the gate by itself; a matcher written by hand needs
+its opening in `buildOpenings` and its text in the test's `scrubFragments`. Full `make check` GREEN (5,721 tests). No
+push, published tags untouched. **Next: O16.2**, `Bus.Publish` encodes every event twice, once only to check it.
+That is the last leaf of the optimization queue.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

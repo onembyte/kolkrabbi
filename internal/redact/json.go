@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"unicode/utf8"
 )
 
 // ErrInvalidJSON is returned when input to ScrubJSON is not a valid JSON object.
@@ -22,54 +23,46 @@ func ScrubJSON(data []byte) ([]byte, error) {
 
 	var out bytes.Buffer
 	last := 0
-	for i := 0; i < len(data); {
-		if data[i] == '"' {
-			start := i
-			i++
-			escaped := false
-			for i < len(data) {
-				if escaped {
-					escaped = false
-					i++
-					continue
-				}
-				if data[i] == '\\' {
-					escaped = true
-					i++
-					continue
-				}
-				if data[i] == '"' {
-					break
-				}
-				i++
-			}
-			if i >= len(data) {
-				return nil, ErrInvalidJSON
-			}
-			end := i + 1
-			i++
-
-			rawToken := data[start:end]
-			var decoded string
-			if err := json.Unmarshal(rawToken, &decoded); err != nil {
-				return nil, fmt.Errorf("redact: unmarshal JSON string: %w", err)
-			}
-			scrubbed := Scrub(decoded)
-			if scrubbed != decoded {
-				replacement, err := json.Marshal(scrubbed)
-				if err != nil {
-					return nil, fmt.Errorf("redact: marshal scrubbed string: %w", err)
-				}
-				if out.Cap() == 0 {
-					out.Grow(len(data))
-				}
-				out.Write(data[last:start])
-				out.Write(replacement)
-				last = end
-			}
-		} else {
-			i++
+	for i := 0; i < len(data); i++ {
+		if data[i] != '"' {
+			continue
 		}
+		start := i
+		plain := true
+		for i++; i < len(data) && data[i] != '"'; i++ {
+			if data[i] == '\\' {
+				plain = false
+				i++ // whatever is escaped does not end the string
+			}
+		}
+		if i >= len(data) {
+			return nil, ErrInvalidJSON
+		}
+		// Without an escape the string is its own value, except that
+		// encoding/json repairs UTF-8 as it decodes.
+		var decoded string
+		if value := data[start+1 : i]; plain && utf8.Valid(value) {
+			decoded = string(value)
+		} else {
+			var err error
+			if decoded, err = decodeJSONString(data[start : i+1]); err != nil {
+				return nil, err
+			}
+		}
+		scrubbed := Scrub(decoded)
+		if scrubbed == decoded {
+			continue
+		}
+		replacement, err := json.Marshal(scrubbed)
+		if err != nil {
+			return nil, fmt.Errorf("redact: marshal scrubbed string: %w", err)
+		}
+		if out.Cap() == 0 {
+			out.Grow(len(data))
+		}
+		out.Write(data[last:start])
+		out.Write(replacement)
+		last = i + 1
 	}
 
 	if out.Cap() == 0 {
@@ -81,4 +74,12 @@ func ScrubJSON(data []byte) ([]byte, error) {
 		return nil, ErrInvalidJSON
 	}
 	return result, nil
+}
+
+func decodeJSONString(token []byte) (string, error) {
+	var decoded string
+	if err := json.Unmarshal(token, &decoded); err != nil {
+		return "", fmt.Errorf("redact: unmarshal JSON string: %w", err)
+	}
+	return decoded, nil
 }

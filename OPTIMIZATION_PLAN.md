@@ -1193,6 +1193,22 @@ not the same function: one is a `strings.Cut` where it is used, the other skips 
 `internal/text` is warranted. Left alone: the two pickers' key handling and drawing, alike but for the effort dial,
 the number keys and what Enter does.
 
+### O16 — The scrub and the double encode on the publish path  ·  P3
+
+O1.5 decided that every delta keeps its scrub and that the work belongs inside `redact`.
+
+- [x] O16.1 a gate inside `redact` · [ ] O16.2 encode an event once
+
+**O16.1 done 2026-12-22.** The 25.7 µs this was opened on came from 1 KiB of the letter `x`, which begins two key
+prefixes: the worst case. One real token cost 0.46 µs. A first-byte gate would have done little, because the first
+letters of the shapes and the keywords are most of the alphabet; two bytes skip nine places in ten in prose.
+What is left on a long output is `encoding/json` checking and decoding it. A decoder of our own for escapes would
+save about 35 µs of 126 on 12 KiB, and is not worth having in the scrubber.
+
+**O16.2.** `validateEvent` encodes the whole envelope with a made-up sequence only to see whether it is valid, and then
+`Publish` encodes it again. Keep the order of refusals: a bad event is refused before the clock is read, before a
+sequence number is taken and before a failed spill file is reported.
+
 ---
 
 ## How success is measured

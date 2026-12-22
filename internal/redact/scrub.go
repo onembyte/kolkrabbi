@@ -12,7 +12,13 @@ import (
 	"sync"
 )
 
-const minimumLiteralLength = 12
+const (
+	minimumLiteralLength = 12
+
+	privateKeyOpening = "-----BEGIN "
+	jwtOpening        = "eyJ"
+	bearerWord        = "bearer"
+)
 
 type scrubPattern struct {
 	prefix      string
@@ -34,8 +40,54 @@ var (
 	known       = struct {
 		sync.RWMutex
 		byFirst [256][]knownLiteral
-	}{}
+		// openings is every pair of bytes a match can begin with: the shapes',
+		// and those of the registered literals.
+		openings pairSet
+	}{openings: buildOpenings()}
 )
+
+// pairSet is a set of two-byte openings, one bit each.
+type pairSet [1 << 16 / 64]uint64
+
+func (s *pairSet) has(first, second byte) bool {
+	pair := uint(first)<<8 | uint(second)
+	return s[pair/64]&(1<<(pair%64)) != 0
+}
+
+func (s *pairSet) add(first, second byte) {
+	pair := uint(first)<<8 | uint(second)
+	s[pair/64] |= 1 << (pair % 64)
+}
+
+// buildOpenings collects the openings of everything scrubMatch looks for. The
+// shape table and the keywords are read from their own lists; a new matcher
+// needs its opening here or it never runs, and its text in the test's
+// scrubFragments, where the two are compared. Two bytes rather than one because
+// the first letters of the shapes and the keywords are most of the alphabet.
+func buildOpenings() pairSet {
+	var openings pairSet
+	for _, text := range []string{privateKeyOpening, jwtOpening} {
+		openings.add(text[0], text[1])
+	}
+	for _, patterns := range patternGate {
+		for _, pattern := range patterns {
+			openings.add(pattern.prefix[0], pattern.prefix[1])
+		}
+	}
+	// These are matched in either case.
+	words := []string{bearerWord}
+	for _, keywords := range keywordGate {
+		words = append(words, keywords...)
+	}
+	for _, word := range words {
+		upper := strings.ToUpper(word)
+		openings.add(word[0], word[1])
+		openings.add(word[0], upper[1])
+		openings.add(upper[0], word[1])
+		openings.add(upper[0], upper[1])
+	}
+	return openings
+}
 
 // Register adds an exact process-known credential literal to the scrubber.
 // Short values are ignored because treating a common word as a secret would
@@ -59,6 +111,7 @@ func Register(value string) {
 		}
 	}
 	*bucket = append(*bucket, literal)
+	known.openings.add(value[0], value[1])
 	sort.Slice(*bucket, func(i, j int) bool {
 		return len((*bucket)[i].value) > len((*bucket)[j].value)
 	})
@@ -73,7 +126,13 @@ func Scrub(text string) string {
 
 	last := 0
 	var output strings.Builder
-	for at := 0; at < len(text); {
+	// Nothing scrubMatch looks for is one byte long, so the last byte alone
+	// cannot begin a match.
+	for at := 0; at+1 < len(text); {
+		if !known.openings.has(text[at], text[at+1]) {
+			at++
+			continue
+		}
 		start, end, replacement, ok := scrubMatch(text, at)
 		if !ok {
 			at++
@@ -221,14 +280,13 @@ func shapeAt(text string, at int) (int, string, bool) {
 }
 
 func bearerAt(text string, at int) (int, int, string, bool) {
-	const word = "bearer"
-	if at+len(word) > len(text) || !strings.EqualFold(text[at:at+len(word)], word) {
+	if at+len(bearerWord) > len(text) || !strings.EqualFold(text[at:at+len(bearerWord)], bearerWord) {
 		return 0, 0, "", false
 	}
 	if at > 0 && isWordByte(text[at-1]) {
 		return 0, 0, "", false
 	}
-	start := at + len(word)
+	start := at + len(bearerWord)
 	if start >= len(text) || text[start] != ' ' && text[start] != '\t' {
 		return 0, 0, "", false
 	}
@@ -246,7 +304,7 @@ func bearerAt(text string, at int) (int, int, string, bool) {
 }
 
 func jwtAt(text string, at int) (int, string, bool) {
-	if !strings.HasPrefix(text[at:], "eyJ") {
+	if !strings.HasPrefix(text[at:], jwtOpening) {
 		return 0, "", false
 	}
 	end := at
@@ -284,7 +342,7 @@ func jwtAt(text string, at int) (int, string, bool) {
 }
 
 func privateKeyAt(text string, at int) (int, string, bool) {
-	const begin = "-----BEGIN "
+	const begin = privateKeyOpening
 	if !strings.HasPrefix(text[at:], begin) {
 		return 0, "", false
 	}

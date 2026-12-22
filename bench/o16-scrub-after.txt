@@ -1,0 +1,41 @@
+# kolkrabbi O16.1 after — 2026-12-22T19:09:57Z
+# commit: f4513a7bf98f-dirty
+# go: go version go1.26.4 darwin/arm64
+# cmd: go test ./internal/redact/ ./internal/bus/ -run '^$' -bench 'Scrub|^BenchmarkPublish$' -benchmem -benchtime=500ms -count=3 -p 1
+
+goos: darwin
+goarch: arm64
+pkg: github.com/onembyte/kolkrabbi/internal/redact
+cpu: Apple M3
+BenchmarkScrubJSON/token-8         	 2602533	       209.0 ns/op	  90.90 MB/s	      40 B/op	       3 allocs/op
+BenchmarkScrubJSON/token-8         	 2838014	       212.0 ns/op	  89.63 MB/s	      40 B/op	       3 allocs/op
+BenchmarkScrubJSON/token-8         	 2879425	       248.4 ns/op	  76.50 MB/s	      40 B/op	       3 allocs/op
+BenchmarkScrubJSON/prose-8         	  135338	      4303 ns/op	 240.52 MB/s	    2180 B/op	       3 allocs/op
+BenchmarkScrubJSON/prose-8         	  140446	      4160 ns/op	 248.81 MB/s	    2180 B/op	       3 allocs/op
+BenchmarkScrubJSON/prose-8         	  145599	      4135 ns/op	 250.31 MB/s	    2180 B/op	       3 allocs/op
+BenchmarkScrubJSON/code-8          	   59304	     10237 ns/op	 101.98 MB/s	    4085 B/op	      16 allocs/op
+BenchmarkScrubJSON/code-8          	   56935	     11281 ns/op	  92.54 MB/s	    4085 B/op	      16 allocs/op
+BenchmarkScrubJSON/code-8          	   51658	     10557 ns/op	  98.89 MB/s	    4085 B/op	      16 allocs/op
+BenchmarkScrubJSON/output-8        	    4863	    125961 ns/op	 102.17 MB/s	   44466 B/op	       7 allocs/op
+BenchmarkScrubJSON/output-8        	    4824	    128221 ns/op	 100.37 MB/s	   44466 B/op	       7 allocs/op
+BenchmarkScrubJSON/output-8        	    4861	    124884 ns/op	 103.06 MB/s	   44466 B/op	       7 allocs/op
+BenchmarkScrubJSON/repeated-8      	  163286	      3680 ns/op	 281.29 MB/s	    2180 B/op	       3 allocs/op
+BenchmarkScrubJSON/repeated-8      	  163255	      3695 ns/op	 280.09 MB/s	    2180 B/op	       3 allocs/op
+BenchmarkScrubJSON/repeated-8      	  163122	      3691 ns/op	 280.44 MB/s	    2180 B/op	       3 allocs/op
+BenchmarkScrub12KiB-8              	   12417	     48109 ns/op	 255.42 MB/s	    9664 B/op	     233 allocs/op
+BenchmarkScrub12KiB-8              	   12330	     48231 ns/op	 254.78 MB/s	    9664 B/op	     233 allocs/op
+BenchmarkScrub12KiB-8              	   12513	     48129 ns/op	 255.31 MB/s	    9664 B/op	     233 allocs/op
+PASS
+ok  	github.com/onembyte/kolkrabbi/internal/redact	13.813s
+goos: darwin
+goarch: arm64
+pkg: github.com/onembyte/kolkrabbi/internal/bus
+cpu: Apple M3
+BenchmarkPublish/memory-8         	   23800	     23529 ns/op	         0 spill-bytes/op	   11562 B/op	      24 allocs/op
+BenchmarkPublish/memory-8         	   25646	     23418 ns/op	         0 spill-bytes/op	   11563 B/op	      24 allocs/op
+BenchmarkPublish/memory-8         	   25244	     23512 ns/op	         0 spill-bytes/op	   11531 B/op	      24 allocs/op
+BenchmarkPublish/spill-8          	   21490	     28005 ns/op	      1193 spill-bytes/op	   11589 B/op	      25 allocs/op
+BenchmarkPublish/spill-8          	   21382	     28055 ns/op	      1193 spill-bytes/op	   11592 B/op	      25 allocs/op
+BenchmarkPublish/spill-8          	   21511	     27998 ns/op	      1193 spill-bytes/op	   11589 B/op	      25 allocs/op
+PASS
+ok  	github.com/onembyte/kolkrabbi/internal/bus	5.555s

@@ -132,3 +132,42 @@ func FuzzScrubJSON(f *testing.F) {
 		}
 	})
 }
+
+// benchPayloads are what a session publishes: one token of an answer, a
+// paragraph, a stretch of code, and a command's output with its line breaks.
+// repeated is the shape the first measurement used, a letter that begins two
+// key prefixes at every byte; it is the worst case, not the usual one.
+func benchPayloads(tb testing.TB) map[string][]byte {
+	tb.Helper()
+	fill := func(text string, size int) string { return strings.Repeat(text, size/len(text)+1)[:size] }
+	payloads := map[string][]byte{}
+	for name, text := range map[string]string{
+		"token":    " because",
+		"prose":    fill("The parser reads one line at a time, so a trailing comma is not an error until the next row arrives. ", 1024),
+		"code":     fill("func (p *parser) next() (token, error) { key := p.text[p.at]; if key == ':' { p.at++ }; return p.scan(key) }\n", 1024),
+		"output":   fill("ok  \tgithub.com/onembyte/kolkrabbi/internal/session\t3.274s\n--- PASS: TestSave (0.02s)\n", 12<<10),
+		"repeated": strings.Repeat("x", 1024),
+	} {
+		data, err := json.Marshal(map[string]string{"text": text})
+		if err != nil {
+			tb.Fatal(err)
+		}
+		payloads[name] = data
+	}
+	return payloads
+}
+
+func BenchmarkScrubJSON(b *testing.B) {
+	payloads := benchPayloads(b)
+	for _, name := range []string{"token", "prose", "code", "output", "repeated"} {
+		b.Run(name, func(b *testing.B) {
+			b.SetBytes(int64(len(payloads[name])))
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				if _, err := ScrubJSON(payloads[name]); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
