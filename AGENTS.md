@@ -545,6 +545,17 @@ else used them. The saga posture's system directive stays in
 not a move: the subagent files are 42 methods on `Agent`, so their state has to be
 separated inside `engine` first. Then O14.3, O18, O16.
 
+**O14.2a, 2026-12-22 (same session): what the engine remembers about a run's
+subagents is one value, `Agent.children`** (`subagentBoard` in
+`internal/engine/subagent_board.go`), with its own lock. Ids, last statuses, the
+running count and what is held at a pause go through its methods; it announces
+nothing, and `subagent_events.go` tells the observer and the bus after the lock is
+released. A field added to `boardState` is cleared by `/new` on its own. Behaviour
+unchanged. Full `make check` GREEN (5,446 tests). No push, published tags
+untouched. **Next: O14.2b**: the board and `subagent_status.go` now use nothing of
+the engine, so those two can move to `internal/engine/subagent`. The orchestrator
+cannot yet. Then O14.3, O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

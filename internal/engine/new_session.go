@@ -36,10 +36,7 @@ func (a *Agent) ReplaceSession(sess SessionPort, ckpt Checkpointer) {
 	a.mainWorkMu.Lock()
 	a.mainWorkTurn, a.mainWorkSequence = "", 0
 	a.mainWorkMu.Unlock()
-	a.subagentMu.Lock()
-	a.subagentIDs, a.subagentStatus, a.subagentIDTurn, a.subagentRunning = nil, nil, "", 0
-	a.pausedChildren, a.pausedTasks = nil, nil
-	a.subagentMu.Unlock()
+	a.children.reset()
 	a.slotMu.Lock()
 	a.slotChoice = nil
 	a.slotMu.Unlock()

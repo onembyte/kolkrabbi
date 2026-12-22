@@ -27,10 +27,7 @@ func (a *Agent) mainToolWork(model, effort string) toolWorkOwner {
 
 func (a *Agent) subagentToolWork(index int) toolWorkOwner {
 	owner := toolWorkOwner{subagent: true, index: index}
-	a.subagentMu.Lock()
-	status, found := a.subagentStatus[index]
-	a.subagentMu.Unlock()
-	if found {
+	if status, found := a.children.at(index); found {
 		owner.taskID = status.ID
 		owner.childTurn = status.ChildTurn
 		owner.model = status.Model

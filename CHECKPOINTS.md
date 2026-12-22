@@ -771,6 +771,22 @@ the shared full gate is GREEN.
   overhead min 10.5 ms). No push, published tags untouched;
   verification was the author's own run. Next: O14.2, which was
   measured and is not a move.
+- O14.2a (2026-12-22): the subagent state is one value, `Agent.children`
+  (`subagentBoard`, new `internal/engine/subagent_board.go`), in place of
+  six fields and a mutex on `Agent`; no behaviour change. RED first: four
+  tests of a type that did not exist. Four more pin what no test reached
+  and pass on the old code: how a saved task is queued, a finish without
+  a start, a task that ended staying ended, a repeated step said once.
+  Proof: the old code, kept beside the new for the comparison, agreed on
+  26,773 random scripts (29,767 distinct lines of counts, statuses, bus
+  events and saved tasks), reaching every block of the board. Nine
+  deliberate breaks: eight caught at once; the ninth, a repeated step
+  announced again, was not, and is what the last of those tests is for.
+  Two existing test files read the old fields and now read the board.
+  Gates: shuffled -race `-count=2` of engine and saga and two runs of cli
+  with no race, linux and windows vet, full make check exit 0 (5,446
+  tests; sandbox overhead min 17.0 ms). No push, published tags
+  untouched; verification was the author's own run. Next: O14.2b.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

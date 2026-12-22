@@ -9932,3 +9932,41 @@ Gates: shuffled `-race -count=2` of engine and saga, two shuffled `-race` runs o
 O14.2 was measured with the same program: the subagent files use 78 methods and 50 fields of the rest of
 the engine, and 42 of their functions are methods on `Agent`. Go cannot declare those in another
 package, so that leaf starts by separating state, not by moving files.
+
+### O14.2a — the subagent state is one value (2026-12-22)
+
+GitHub had nothing new. `Agent` held what it remembers about a run's children in six fields under one
+mutex: ids, last statuses, the turn they belong to, how many are working, and two lists held at a
+pause. Three files locked it by hand, and `/new` cleared each field by name. They are now
+`subagentBoard` in `subagent_board.go`. It applies the status rules and announces nothing; a method
+returns what changed, and `subagent_events.go` tells the observer and the bus after the lock is
+released, as before. What `/new` clears is one struct, replaced whole, so a new field cannot be missed.
+
+Coverage first: 13 of 95 blocks of the old file were never reached. Most were guards for errors that
+cannot happen; the ones that decide something were how a saved task is queued and a finish that
+arrives without a start. Tests for those passed on the old code before anything moved. Then tests for the
+board, red because it did not exist.
+
+For the comparison the old code ran beside the new on the same random scripts of 24 steps: starts,
+updates (some invalid), fallbacks, finishes, pauses, turn changes, continued runs, `/new`, with and
+without a bus and observers. 26,773 scripts gave the same counts, statuses, events and saved tasks,
+29,767 distinct lines, and reached every block of the board. That test was temporary and is gone.
+
+Nine deliberate breaks, each in its own copy of the tree. Eight were caught. Announcing a repeated step
+again was not: the rule was in the old code too and nothing tested it. One test does now, and the
+break is caught.
+
+`capture_review_test.go` and `new_session_test.go` read the old fields and now read the board. In the
+second, what `/new` must clear is listed as `children`; `TestAResetBoardHoldsNothing` fills every field
+of the board and fails when a new one is not added to it.
+
+Seen on the way, not changed: `TestPartialOutputGrowsInLinearTime` allows 500 ms of wall-clock time.
+It failed in two of the broken copies, with four race suites running at once, where the break could not
+have touched it. Alone under `-race` it passed five times of five.
+
+Gates: shuffled `-race -count=2` of engine and saga, two shuffled `-race` runs of cli, no race;
+`GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,446 tests; sandbox overhead min
+17.0 ms). No push, published tags untouched.
+
+Next: O14.2b. The board and `subagent_status.go` use nothing of the engine now, so those two can move to
+a package. The orchestrator still uses 78 of its methods and 44 of its fields.

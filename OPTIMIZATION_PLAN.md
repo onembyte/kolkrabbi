@@ -1101,7 +1101,7 @@ leaf, with `make arch` updated to name each new package's layer:
 Stop when `agent.go` is under 800 lines and no package has more than 30 non-test files. Do this
 **after** O13.1, which is what makes the `cli` split possible.
 
-- [x] O14.1 saga · [ ] O14.2 subagent · [ ] O14.3 cli/cmd
+- [x] O14.1 saga · [x] O14.2a subagent state · [ ] O14.2b status and board in a package · [ ] O14.2c orchestrator · [ ] O14.3 cli/cmd
 
 **O14.1 done 2026-12-22.** `internal/engine/saga` holds the saga: 13 non-test files, 1,898 lines, with
 the quality-gate and git ports that only it used. It imports the engine through `RunTurn`,
@@ -1113,6 +1113,13 @@ since `StatusBlocked` is a chapter's status and `SagaStatusBlocked` the saga's.
 They use 78 methods and 50 fields declared in the rest of the engine, and eleven other files use
 theirs. A sub-package needs the state separated first, inside `engine`, before anything moves.
 `agent.go` is 1,966 lines, so the 800-line goal needs the same kind of work.
+
+**O14.2a done 2026-12-22.** The state is `subagentBoard`, one field on `Agent` instead of seven, in a file
+that uses nothing else of the engine. `subagent_status.go` uses nothing of it either, so O14.2b can move
+the two of them. O14.2c is the rest: `orchestrator.go`, `subagent_events.go`, `roster.go`,
+`level_routing.go` and `subagent_backend.go` still use 78 methods and 44 fields of the engine (50
+before), 20 of the methods in `execution.go`, the saved run. Whether the orchestrator is worth a
+package at that price is a question to settle before starting it.
 
 ### O18 — TUI duplicate blocks  ·  P3
 

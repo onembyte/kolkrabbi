@@ -443,25 +443,13 @@ type Agent struct {
 	resumeParent  context.Context
 	resumeRunning sync.WaitGroup
 	// mainWork serializes the parent turn's durable work ledger. Subagent work
-	// has one sequence per task under subagentMu; the parent has one sequence
-	// per turn and never carries child coordinates.
+	// has one sequence per task on the children board; the parent has one
+	// sequence per turn and never carries child coordinates.
 	mainWorkMu       sync.Mutex
 	mainWorkTurn     string
 	mainWorkSequence uint64
-	// subagentIDs pairs a task index with the id both of its lifecycle events
-	// carry, and subagentIDTurn is the turn they belong to. Both are under
-	// subagentMu: the per-task goroutines mint ids concurrently.
-	subagentIDs    map[int]string
-	subagentStatus map[int]SubagentStatus
-	subagentIDTurn string
-	// subagentRunning is how many subagents are working, written from a
-	// goroutine per task and read by whatever is drawing the screen.
-	subagentMu      sync.Mutex
-	subagentRunning int
-	// pausedChildren and pausedTasks are held at a pause and announced once
-	// it is durable (announcePausedChildren); under subagentMu.
-	pausedChildren []pausedChild
-	pausedTasks    []int
+	// children is what is remembered about the run's subagents.
+	children subagentBoard
 	// slotChoice remembers the model picked for each slot, so a plan ranks the
 	// catalogue once per slot rather than once per task.
 	slotMu     sync.Mutex

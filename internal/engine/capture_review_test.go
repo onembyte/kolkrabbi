@@ -614,9 +614,7 @@ func TestAChildIsAnnouncedPausedOnlyAfterTheDurablePause(t *testing.T) {
 			t.Fatalf("a child was announced paused though the pause was never saved: %s", env.Data)
 		}
 	}
-	agent.subagentMu.Lock()
-	defer agent.subagentMu.Unlock()
-	for _, status := range agent.subagentStatus {
+	for _, status := range childStatuses(agent) {
 		if strings.Contains(status.Step, "waiting for allowance") {
 			t.Fatalf("a child claims to wait for an allowance though the pause was never saved: %+v", status)
 		}
@@ -731,9 +729,7 @@ func TestAChildSaysItWaitsOnlyOnceThePauseIsWritten(t *testing.T) {
 		if reason != "pause" {
 			return
 		}
-		agent.subagentMu.Lock()
-		defer agent.subagentMu.Unlock()
-		for _, status := range agent.subagentStatus {
+		for _, status := range childStatuses(agent) {
 			if strings.Contains(status.Step, "waiting for allowance") {
 				early = append(early, status.Step)
 			}
@@ -757,13 +753,11 @@ func TestAChildSaysItWaitsOnlyOnceThePauseIsWritten(t *testing.T) {
 		t.Fatalf("at the pause write, children already said %q", early)
 	}
 	waiting := 0
-	agent.subagentMu.Lock()
-	for _, status := range agent.subagentStatus {
+	for _, status := range childStatuses(agent) {
 		if status.State == SubagentWaiting && status.Step == "paused: waiting for allowance" {
 			waiting++
 		}
 	}
-	agent.subagentMu.Unlock()
 	finished := 0
 	for _, env := range bReplay(t, b) {
 		if env.Type == protocol.EventSubagentFinished && strings.Contains(string(env.Data), `"paused"`) {
@@ -833,9 +827,7 @@ func TestUnlaunchedWorkSaysWhatThePauseWriteDid(t *testing.T) {
 				},
 			})
 			_ = agent.RunTurn(context.Background(), "two things")
-			agent.subagentMu.Lock()
-			second, ok := agent.subagentStatus[1]
-			agent.subagentMu.Unlock()
+			second, ok := agent.children.at(1)
 			if !ok || second.Step != c.want {
 				t.Fatalf("the unlaunched task says %+v (present %v); want %q", second, ok, c.want)
 			}
@@ -895,10 +887,8 @@ func TestACancelAfterAChildsLimitLeavesNoWaitingChild(t *testing.T) {
 	if err := agent.RunTurn(ctx, "two things"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("RunTurn = %v, want the cancel", err)
 	}
-	agent.subagentMu.Lock()
-	defer agent.subagentMu.Unlock()
 	held := 0
-	for _, status := range agent.subagentStatus {
+	for _, status := range childStatuses(agent) {
 		if strings.Contains(status.Step, "waiting for allowance") || strings.Contains(status.Step, "saving the pause") {
 			t.Fatalf("after a cancel a child still says %q", status.Step)
 		}
@@ -907,7 +897,7 @@ func TestACancelAfterAChildsLimitLeavesNoWaitingChild(t *testing.T) {
 		}
 	}
 	if held != 1 {
-		t.Fatalf("%d children say the limit stopped them with no pause saved, want the one: %+v", held, agent.subagentStatus)
+		t.Fatalf("%d children say the limit stopped them with no pause saved, want the one: %+v", held, childStatuses(agent))
 	}
 	for _, env := range bReplay(t, b) {
 		if env.Type == protocol.EventSubagentFinished && strings.Contains(string(env.Data), `"paused"`) {

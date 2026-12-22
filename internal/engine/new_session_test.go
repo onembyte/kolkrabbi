@@ -25,11 +25,11 @@ import (
 // keptFields belong to the process and stay.
 var (
 	renewedFields = []string{"lastTurnID", "hopsThisRun", "askedThisRun", "resumeClaim", "mainWorkTurn", "mainWorkSequence",
-		"subagentIDs", "subagentStatus", "subagentIDTurn", "subagentRunning", "slotChoice", "limitDecided", "limitModel",
+		"children", "slotChoice", "limitDecided", "limitModel",
 		"lastPromptTokens", "preCompact", "postCompact", "runSpend", "sessionSpend", "planLimits", "lastArchive",
-		"saveState", "execution", "partialMain", "partialTask", "pausedChildren", "pausedTasks", "attemptBefore"}
+		"saveState", "execution", "partialMain", "partialTask", "attemptBefore"}
 	keptFields = []string{"Options", "archiveMu", "turnDepth", "resumeClaims", "loadExtraOnce", "resumeMu", "resume", "resumeBase", "resumeStop",
-		"resumeClosed", "resumeDelivering", "resumeDeliveries", "mainWorkMu", "subagentMu", "slotMu", "limitMu", "modelMu",
+		"resumeClosed", "resumeDelivering", "resumeDeliveries", "mainWorkMu", "slotMu", "limitMu", "modelMu",
 		"planLimitsMu", "statsWarnOnce", "rulesMu", "executionMu", "sessMu", "resumeParent", "resumeRunning"}
 )
 
@@ -217,8 +217,7 @@ func TestANewSessionRenewsEveryRenewedField(t *testing.T) {
 	defer a.Close()
 	a.lastTurnID, a.hopsThisRun, a.askedThisRun, a.resumeClaim = "t", 1, true, "c"
 	a.mainWorkTurn, a.mainWorkSequence = "t", 1
-	a.subagentIDs, a.subagentStatus = map[int]string{1: "x"}, map[int]SubagentStatus{1: {}}
-	a.subagentIDTurn, a.subagentRunning = "t", 1
+	a.children.taskID("t", 1, "x") // TestAResetBoardHoldsNothing covers the rest of the board
 	a.slotChoice = map[string]string{"slot": "model"}
 	a.limitDecided, a.limitModel = true, "m"
 	a.lastPromptTokens.Store(5)
@@ -232,7 +231,6 @@ func TestANewSessionRenewsEveryRenewedField(t *testing.T) {
 	a.execution = &continuity.Run{ID: "r"}
 	a.partialMain, a.partialTask = &strings.Builder{}, map[int]*strings.Builder{0: {}}
 	a.attemptBefore = map[int]attemptFacts{-1: {}}
-	a.pausedChildren, a.pausedTasks = []pausedChild{{index: 0}}, []int{1}
 
 	a.ReplaceSession(enginetest.NewFakeSession("s_new", "mock/model"), nil)
 
