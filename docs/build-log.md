@@ -10365,3 +10365,21 @@ three places others serve at. Fifteen deliberate breaks, all caught.
 Gates: shuffled `-race` of provider and local, two shuffled `-race` runs of cli with different seeds, no race; `GOOS=linux`
 and `GOOS=windows go vet`; `make check` exit 0 (5,750 tests; sandbox overhead min 10.6 ms). No push, published tags
 untouched. Next: `/doctor` checks the network at `OPENROUTER_BASE_URL` or OpenRouter, whatever address the session uses.
+
+### `/doctor` checks the address the session uses (2026-12-22)
+
+GitHub had nothing new. A session on a server saved in `base_url` was tried on the real program. The session asked that server
+for its models, and `/doctor` answered `https://openrouter.ai/api/v1 answered HTTP 200`. With the server down it would have
+said the same, which is the one time a person asks.
+
+- The check takes the session's address, as `/models` and `/model` do.
+- It adds where the address was set, up or down: `--base-url`, `OPENROUTER_BASE_URL`, or `base_url in` the file. Nothing is
+  added for OpenRouter's own address when nobody set one.
+- A refused address reads as it does at startup, from the same function, indented for the report.
+
+Eleven deliberate breaks. One passed at first: the steps for clearing the settings, given to a person whose address comes from
+the variable. The settings in that test hold a refused address too, so the steps would have changed nothing for them.
+
+Gates: two shuffled `-race` runs of cli with different seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check`
+exit 0 (5,759 tests; sandbox overhead min 8.2 ms). No push, published tags untouched. Next: `/doctor` looks for saved vendor
+keys in `keys.json` in the config directory, and kolk saves them in `credentials.json` in the data directory.

@@ -672,6 +672,12 @@ is never shown.** kolk never sent it; it was only saved and printed. Ask and sho
 test for a login in an address. Full `make check` GREEN (5,750 tests). No push, published tags untouched. **Next:**
 `/doctor`, whose network check looks only at `OPENROUTER_BASE_URL` and not at the address the session uses.
 
+**`/doctor` checks the address the session uses, 2026-12-22 (same session).** It asked OpenRouter for everyone who had not
+set `OPENROUTER_BASE_URL`, and said the network was fine to a person whose own server was down. It says where the
+address was set, too. `addressSource` and `refusedAddress` in `internal/cli/provider_client.go` are the words for both.
+Full `make check` GREEN (5,759 tests). No push, published tags untouched. **Next:** `doctorVendorKeys` reads vendor keys from
+`keys.json` in the config directory, and they are saved in `credentials.json` in the data directory; read, not yet run.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

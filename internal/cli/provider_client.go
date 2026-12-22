@@ -44,21 +44,42 @@ func (a *app) endpoint(cfg *config.Config) config.ResolvedURL {
 	return config.ResolveBaseURL(a.env, "", cfg)
 }
 
-// endpointClient is the client for a session's address. An address with a
-// password in it is refused with where it was set, because the person reading
-// that may not be the one who set it, or not remember.
+// addressSource names the place a session's address was set in, or nothing when
+// nobody set one.
+func addressSource(endpoint config.ResolvedURL, dirs paths.Dirs) string {
+	switch endpoint.From {
+	case config.FromFlag:
+		return "--base-url"
+	case config.FromEnv:
+		return "OPENROUTER_BASE_URL"
+	case config.FromSettings:
+		return "base_url in " + dirs.ConfigFile()
+	default:
+		return ""
+	}
+}
+
+// refusedAddress is why kolk will not use a session's address, or nil. It says
+// where the address was set, because the person reading it may not be the one
+// who set it, or not remember.
+func refusedAddress(endpoint config.ResolvedURL, dirs paths.Dirs) error {
+	err := provider.RefuseCredentialedEndpoint(endpoint.URL)
+	if err == nil {
+		return nil
+	}
+	err = fmt.Errorf("%w.\nIt comes from %s", err, addressSource(endpoint, dirs))
+	if endpoint.From == config.FromSettings {
+		// /config needs a session, and no session opens on this address.
+		err = fmt.Errorf("%w. To remove it, open a session with\n  kolk --base-url %s\nand run /config unset base_url there",
+			err, provider.DefaultBaseURL)
+	}
+	return err
+}
+
+// endpointClient is the client for a session's address.
 func (a *app) endpointClient(ctx context.Context, endpoint config.ResolvedURL, dirs paths.Dirs) (*provider.Client, error) {
-	if err := provider.RefuseCredentialedEndpoint(endpoint.URL); err != nil {
-		switch endpoint.From {
-		case config.FromFlag:
-			return nil, fmt.Errorf("%w.\nIt comes from --base-url", err)
-		case config.FromEnv:
-			return nil, fmt.Errorf("%w.\nIt comes from OPENROUTER_BASE_URL", err)
-		default:
-			// /config needs a session, and no session opens on this address.
-			return nil, fmt.Errorf("%w.\nIt comes from base_url in %s. To remove it, open a session with\n"+
-				"  kolk --base-url %s\nand run /config unset base_url there", err, dirs.ConfigFile(), provider.DefaultBaseURL)
-		}
+	if err := refusedAddress(endpoint, dirs); err != nil {
+		return nil, err
 	}
 	return providerClientForEndpoint(ctx, endpoint.URL, dirs.CredentialsFile(), a.env)
 }

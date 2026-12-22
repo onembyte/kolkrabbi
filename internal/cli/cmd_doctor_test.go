@@ -1,12 +1,16 @@
 package cli
 
 import (
-	"github.com/onembyte/kolkrabbi/internal/local"
-
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/onembyte/kolkrabbi/internal/config"
+	"github.com/onembyte/kolkrabbi/internal/local"
+	"github.com/onembyte/kolkrabbi/internal/provider"
 )
 
 func TestDoctorReportsEverySection(t *testing.T) {
@@ -167,5 +171,90 @@ func TestDoctorReportsTheSandboxMechanism(t *testing.T) {
 	}
 	if !strings.Contains(section, "seatbelt") && !strings.Contains(section, "landlock") && !strings.Contains(section, "no sandbox mechanism") {
 		t.Fatalf("sandbox section must name the mechanism or its absence:\n%s", section)
+	}
+}
+
+// The network check is about the address the session uses, wherever that was
+// set. It used to ask OpenRouter for everyone who had not set the variable, and
+// told a person whose own server was down that the network was fine.
+func TestDoctorChecksTheAddressTheSessionUses(t *testing.T) {
+	t.Parallel()
+	const unused = "http://127.0.0.1:1/unused"
+	for name, tc := range map[string]struct {
+		flag, env, saved string
+		want             string
+	}{
+		"the flag":     {"HERE", unused, unused, "--base-url"},
+		"the variable": {"", "HERE", unused, "OPENROUTER_BASE_URL"},
+		"the settings": {"", "", "HERE", "base_url in "},
+	} {
+		for state, status := range map[string]string{"up": "answered HTTP 200", "down": "unreachable"} {
+			t.Run(name+", "+state, func(t *testing.T) {
+				t.Parallel()
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					_, _ = w.Write([]byte(`{"data":[{"id":"tiny"}]}`))
+				}))
+				defer server.Close()
+				here := func(address string) string { return strings.Replace(address, "HERE", server.URL+"/v1", 1) }
+				d := isolateHome(t)
+				if err := config.Save(d.ConfigFile(), &config.Config{BaseURL: here(tc.saved)}); err != nil {
+					t.Fatal(err)
+				}
+				setEnv(t, "OPENROUTER_BASE_URL", here(tc.env))
+				a, out, _ := newTestApp(t, "")
+				if _, err := a.newAgent(context.Background(), &options{baseURL: here(tc.flag)}); err != nil {
+					t.Fatal(err)
+				}
+				if state == "down" {
+					server.Close()
+				}
+				out.Reset()
+				a.doctorNetwork(context.Background())
+				want := tc.want
+				if want == "base_url in " {
+					want += d.ConfigFile()
+				}
+				for _, say := range []string{server.URL + "/v1 " + status, want} {
+					if !strings.Contains(out.String(), say) {
+						t.Errorf("/doctor does not say %q:\n%s", say, out)
+					}
+				}
+			})
+		}
+	}
+}
+
+func TestDoctorSaysNothingOfAnAddressNobodySet(t *testing.T) {
+	t.Parallel()
+	setEnv(t, "OPENROUTER_BASE_URL", "")
+	a, out, _ := newTestApp(t, "")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // so that nothing is asked
+	a.doctorNetwork(ctx)
+	if !strings.Contains(out.String(), provider.DefaultBaseURL+" unreachable") || strings.Contains(out.String(), "comes from") {
+		t.Errorf("/doctor said:\n%s", out)
+	}
+}
+
+// A session on a local model opens beside an address kolk refuses. /doctor is
+// where the person finds out, and where it is set.
+func TestDoctorSaysWhereARefusedAddressIsSet(t *testing.T) {
+	t.Parallel()
+	d := saveWithPassword(t)
+	setEnv(t, "OPENROUTER_BASE_URL", "")
+	a, out, _ := newTestApp(t, "")
+	a.doctorNetwork(context.Background())
+	for _, want := range []string{"refused", d.ConfigFile(), "/config unset base_url"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("/doctor does not say %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out.String(), "hunter2") {
+		t.Errorf("/doctor printed the password:\n%s", out)
+	}
+	for _, line := range strings.Split(strings.TrimRight(out.String(), "\n"), "\n") {
+		if !strings.HasPrefix(line, "  ") {
+			t.Errorf("a line of the report is not indented: %q", line)
+		}
 	}
 }

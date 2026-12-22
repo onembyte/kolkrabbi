@@ -340,24 +340,33 @@ func (a *app) doctorTerminal() {
 	}
 }
 
-// doctorNetwork asks whether OpenRouter answers at all. It deliberately does
-// not spend a turn: "can this machine reach the provider" is the question, and
-// a model call would answer a different one at a price.
+// doctorNetwork asks whether the address this session uses answers at all, which
+// is OpenRouter's unless another was set. It deliberately does not spend a turn:
+// "can this machine reach the provider" is the question, and a model call would
+// answer a different one at a price.
 func (a *app) doctorNetwork(ctx context.Context) {
-	base := strings.TrimSpace(a.env("OPENROUTER_BASE_URL"))
-	if base == "" {
-		base = "https://openrouter.ai/api/v1"
-	}
-	if err := provider.RefuseCredentialedEndpoint(base); err != nil {
-		fmt.Fprintf(a.stdout, "  ✗ refused: %v\n", err)
+	dirs, err := a.resolve()
+	if err != nil {
+		fmt.Fprintf(a.stdout, "  ✗ %v\n", err)
 		return
+	}
+	// Settings that cannot be read set no address, and a session has its own.
+	cfg, _ := config.Load(dirs.ConfigFile())
+	endpoint := a.endpoint(cfg)
+	if err := refusedAddress(endpoint, dirs); err != nil {
+		fmt.Fprintf(a.stdout, "  ✗ refused: %s\n", strings.ReplaceAll(err.Error(), "\n", "\n    "))
+		return
+	}
+	base := endpoint.URL
+	if source := addressSource(endpoint, dirs); source != "" {
+		defer fmt.Fprintf(a.stdout, "  · the address comes from %s\n", source)
 	}
 	// Short, because someone with no network is the expected caller and a
 	// diagnostic that hangs is worse than one that says "unreachable".
 	probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	request, err := http.NewRequestWithContext(probeCtx, http.MethodGet, strings.TrimSuffix(base, "/")+"/models", nil)
+	request, err := http.NewRequestWithContext(probeCtx, http.MethodGet, base+"/models", nil)
 	if err != nil {
 		fmt.Fprintf(a.stdout, "  ✗ %s is not a usable address\n", base)
 		return
@@ -365,7 +374,7 @@ func (a *app) doctorNetwork(ctx context.Context) {
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		fmt.Fprintf(a.stdout, "  ✗ %s unreachable\n", base)
-		fmt.Fprintln(a.stdout, "  · a proxy, a VPN, or a --base-url pointing at something that is not running are the usual causes")
+		fmt.Fprintln(a.stdout, "  · a proxy, a VPN, or a server that is not running are the usual causes")
 		return
 	}
 	defer func() { _ = response.Body.Close() }()

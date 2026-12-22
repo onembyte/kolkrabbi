@@ -985,6 +985,19 @@ the shared full gate is GREEN.
   sandbox overhead min 10.6 ms). No push, published tags untouched;
   verification was the author's own run. Next: `/doctor` checks the
   network at an address the session may not be using.
+- `/doctor` checks the address the session uses (2026-12-22). The network
+  check looked at `OPENROUTER_BASE_URL` and otherwise at OpenRouter, so a
+  session on a saved address or on `--base-url` was told about a server it
+  does not use. It now asks the session's own, says whether the flag, the
+  variable or the settings file set it, and shows a refused address the way
+  startup does. Seen before and after on the real program, with a small
+  server up and down. RED first. Eleven deliberate breaks: ten caught at
+  once, one after a check was added (advice to change the settings when
+  the variable is at fault). Gates: two shuffled -race runs of cli with no
+  race, linux and windows vet, full make check exit 0 (5,759 tests;
+  sandbox overhead min 8.2 ms). No push, published tags untouched;
+  verification was the author's own run. Next: the saved vendor keys
+  `/doctor` lists, which it seems to look for in the wrong file.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

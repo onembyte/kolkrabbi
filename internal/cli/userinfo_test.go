@@ -183,6 +183,10 @@ func TestARefusedAddressSaysWhereItIsSet(t *testing.T) {
 			if strings.Contains(err.Error(), "hunter2") {
 				t.Errorf("the refusal repeats the password: %v", err)
 			}
+			// The settings hold one too, but clearing them would not help here.
+			if name != "the settings" && strings.Contains(err.Error(), "/config unset") {
+				t.Errorf("the refusal says to change the settings: %v", err)
+			}
 		})
 	}
 	t.Run("the settings, from inside a session on a local model", func(t *testing.T) {
