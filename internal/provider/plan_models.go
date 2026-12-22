@@ -359,14 +359,15 @@ func EffortForPlan(effort string, offered []string) (string, bool) {
 // rows above, corrected by what each vendor's catalog said when it was last
 // asked. No row here is true because it is in the source.
 //
-// For a vendor the store knows: a seed row the vendor lists keeps its tiers
+// For a vendor that was asked: a seed row the vendor lists keeps its tiers
 // and takes the vendor's efforts, context, and status; a seed row the vendor
 // no longer lists becomes `gone`; a model the vendor lists and the seed never
 // heard of carries no tier, so it is added on every tier the seed uses for
 // that connector only once a turn has verified it (V34.4a, the owner's
 // conservative default) — until then it is reachable by name on the plan the
 // signed-in connector has (ResolvePlanModelFrom) and is a row nowhere. For a
-// vendor the store does not know, the seed rows stand, marked `unverified`.
+// vendor nobody has asked, the seed rows stand, marked `unverified` except
+// where a turn has already proved one.
 func DerivePlanModels(store VendorCatalogs) []PlanModel {
 	out := make([]PlanModel, 0, len(planModelCatalog)+8)
 	tiers := map[string][]string{}
@@ -382,18 +383,15 @@ func DerivePlanModels(store VendorCatalogs) []PlanModel {
 	for _, seed := range planModelCatalog {
 		row := seed
 		row.Status = StatusUnverified
-		catalog, known := store.Vendors[seed.Connector]
-		if known {
-			if discovered, ok := catalog.Find(seed.Model); ok {
-				row.Status = discovered.Status
-				if len(discovered.Efforts) > 0 {
-					row.Efforts = append([]string(nil), discovered.Efforts...)
-				}
-				row.Context = discovered.Context
-				listed[seed.Connector+"\x00"+strings.ToLower(seed.Model)] = true
-			} else if seed.Access == "provider CLI" {
-				row.Status = StatusGone
+		if discovered, ok := store.Vendors[seed.Connector].Find(seed.Model); ok {
+			row.Status = discovered.Status
+			if len(discovered.Efforts) > 0 {
+				row.Efforts = append([]string(nil), discovered.Efforts...)
 			}
+			row.Context = discovered.Context
+			listed[seed.Connector+"\x00"+strings.ToLower(seed.Model)] = true
+		} else if _, asked := store.Listing(seed.Connector); asked && seed.Access == "provider CLI" {
+			row.Status = StatusGone
 		}
 		out = append(out, row)
 	}

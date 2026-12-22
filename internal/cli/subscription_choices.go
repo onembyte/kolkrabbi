@@ -22,11 +22,8 @@ func (a *app) subscriptionModelChoices(manifest provider.ConnectorManifest) []pr
 		if row.Status == provider.StatusGone {
 			continue
 		}
-		if catalog, known := store.Vendors[row.Connector]; known && row.Access == "provider CLI" {
-			discovered, found := catalog.Find(row.Model)
-			if !found || discovered.Hidden || discovered.Status == provider.StatusGone {
-				continue
-			}
+		if discovered, found := store.Vendors[row.Connector].Find(row.Model); found && discovered.Hidden && row.Access == "provider CLI" {
+			continue
 		}
 		out = append(out, row)
 		seen[row.Connector+"\x00"+strings.ToLower(row.Model)] = true

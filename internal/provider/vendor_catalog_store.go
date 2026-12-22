@@ -122,6 +122,22 @@ func (s *VendorCatalogs) Forget(vendor string) {
 	delete(s.Vendors, vendor)
 }
 
+// answeredSource marks a catalog no vendor was asked for: a turn was answered
+// before any discovery had succeeded, and what it proved had to be kept.
+const answeredSource = "verified by a turn"
+
+// Listing returns a vendor's catalog when it is the vendor's own list, and
+// reports whether it is. Only a list can say a model is missing. A catalog that
+// answered turns alone have written holds what they proved and knows nothing of
+// the rest: read as a list, one answer on haiku retired every other Claude model.
+func (s VendorCatalogs) Listing(vendor string) (VendorCatalog, bool) {
+	catalog, ok := s.Vendors[vendor]
+	if !ok || catalog.Source == answeredSource {
+		return VendorCatalog{}, false
+	}
+	return catalog, true
+}
+
 // Verify records that a turn on `vendor` asked for `id` and the vendor
 // answered on `exact` (the resolved model the vendor reported, when it did).
 // A row not yet in the catalog is created, so the first turn of a session
@@ -137,7 +153,7 @@ func (s *VendorCatalogs) Verify(vendor, id, exact string, at time.Time) {
 	catalog := s.Vendors[vendor]
 	catalog.Vendor = vendor
 	if catalog.Source == "" {
-		catalog.Source = "verified by a turn"
+		catalog.Source = answeredSource
 	}
 	found := false
 	for i := range catalog.Models {

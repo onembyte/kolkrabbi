@@ -241,7 +241,7 @@ func (a *app) discoverVendorModels(ctx context.Context, gateway []provider.Model
 		// A vendor that answered recently is not asked again, and asking is
 		// the expensive part: it is a process. Nothing is reported for it
 		// either — a catalog that did not change is not news.
-		if !req.force && catalogIsFresh(store.Vendors[name], now()) {
+		if listing, asked := store.Listing(name); asked && !req.force && catalogIsFresh(listing, now()) {
 			continue
 		}
 		// The turn owns the machine while it is streaming. This is the only
@@ -398,17 +398,20 @@ func (a *app) vendorCatalogs() provider.VendorCatalogs {
 	return store
 }
 
-// vendorKnowsModel is availability as the vendor states it. When the vendor
-// has been asked, its catalog is the answer — a row that is listed, verified,
-// or previewed is spawnable and a row that is gone is not. When it has not
+// vendorKnowsModel is availability as the vendor states it. A row it has is the
+// answer — listed, verified, or previewed is spawnable and gone is not — and
+// when the vendor has been asked, so is a row it does not have. When it has not
 // been asked, the adapter's seed answers, which is what happened before
 // discovery existed.
 func (a *app) vendorKnowsModel(store provider.VendorCatalogs, vendor, model string) bool {
-	if catalog, ok := store.Vendors[strings.ToLower(vendor)]; ok {
-		row, found := catalog.Find(model)
-		return found && row.Status != provider.StatusGone
+	vendor = strings.ToLower(vendor)
+	if row, found := store.Vendors[vendor].Find(model); found {
+		return row.Status != provider.StatusGone
 	}
-	switch strings.ToLower(vendor) {
+	if _, asked := store.Listing(vendor); asked {
+		return false
+	}
+	switch vendor {
 	case "claude":
 		return agentcli.ClaudeKnowsModel(model)
 	case "codex":

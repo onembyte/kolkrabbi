@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -544,5 +545,80 @@ func TestCopilotsAutoIsVerifiedWithTheModelTheVendorChose(t *testing.T) {
 	}
 	if strings.Contains(errOut.String(), "does not list") {
 		t.Fatalf("auto was treated as unknown:\n%s", errOut.String())
+	}
+}
+
+// A Claude sign-in with no OpenRouter list behind it: Claude is previewed from
+// that list, so the lookup fails every time, and one answer on haiku used to
+// be all kolk believed Claude had.
+func TestOneAnswerDoesNotRetireTheVendorsOtherModels(t *testing.T) {
+	t.Parallel()
+	dirs := storeFirstRunKey(t)
+	signInAs(t, dirs, "anthropic", "Claude Max", "claude")
+	a, _, _ := newTestApp(t, "")
+	asked := 0
+	var list []provider.DiscoveredModel
+	a.modelLister = func(string, []provider.ModelInfo) provider.ModelLister {
+		lister := fakeVendorLister{calls: &asked, catalog: provider.VendorCatalog{Vendor: "claude", Source: "gateway preview", Models: list}}
+		if list == nil {
+			lister.err = errors.New("no gateway catalog to preview from")
+		}
+		return lister
+	}
+	manifest, err := provider.LoadConnectors(dirs.ConnectorsFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	picker := func() string {
+		var ids []string
+		for _, row := range a.subscriptionModelChoices(manifest) {
+			if row.Connector == "claude" {
+				ids = append(ids, row.Model)
+			}
+		}
+		return strings.Join(ids, ",")
+	}
+	offered, roster := picker(), a.agentRoster("claude-haiku", "claude")
+
+	for _, when := range []string{"after the answer", "after a lookup that failed"} {
+		a.recordVendorModelOutcome("claude", "claude-haiku", provider.Meta{Model: "claude-haiku-5-5"}, nil)
+		if got := picker(); got != offered {
+			t.Errorf("%s the picker offers %s, and before it %s", when, got, offered)
+		}
+		if got := a.agentRoster("claude-haiku", "claude"); !reflect.DeepEqual(got, roster) {
+			t.Errorf("%s subagents have %+v, and before it %+v", when, got, roster)
+		}
+		for _, model := range []string{"claude-haiku", "claude-sonnet", "claude-opus", "claude-fable"} {
+			if _, err := a.resolvePlanModel(model, manifest); err != nil || !a.rungAvailable()("claude", model) {
+				t.Errorf("%s %s is out of reach: %v", when, model, err)
+			}
+		}
+		if a.rungAvailable()("claude", "gpt-5.6-sol") {
+			t.Errorf("%s claude is said to have a model of another vendor", when)
+		}
+		// Nobody has asked the vendor yet, so the next start does.
+		before := asked
+		a.discoverVendorModels(context.Background(), nil, discoveryRequest{})
+		if asked != before+1 {
+			t.Errorf("%s a start did not ask the vendor for its list", when)
+		}
+	}
+
+	// Once it answers, its word stands, and it is not asked again.
+	list = []provider.DiscoveredModel{{ID: "claude-haiku", Rank: 4, Status: provider.StatusUnverified}}
+	a.discoverVendorModels(context.Background(), nil, discoveryRequest{})
+	if a.rungAvailable()("claude", "claude-opus") {
+		t.Error("a model missing from the vendor's own list is still offered")
+	}
+	before := asked
+	a.discoverVendorModels(context.Background(), nil, discoveryRequest{})
+	if asked != before {
+		t.Error("a vendor that has just answered was asked again")
+	}
+	// A model it drops later stays on file as gone, which is not on offer.
+	list = []provider.DiscoveredModel{{ID: "claude-sonnet", Rank: 3, Status: provider.StatusUnverified}}
+	a.discoverVendorModels(context.Background(), nil, discoveryRequest{force: true})
+	if row, kept := a.vendorCatalogs().Vendors["claude"].Find("claude-haiku"); !kept || row.Status != provider.StatusGone || a.rungAvailable()("claude", "claude-haiku") {
+		t.Errorf("a dropped model is on file as %+v (%t) and still offered: %t", row, kept, a.rungAvailable()("claude", "claude-haiku"))
 	}
 }

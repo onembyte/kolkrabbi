@@ -901,6 +901,20 @@ the shared full gate is GREEN.
   overhead min 11.8 ms). Which model a subscription starts on did not
   change and is the owner's. No push, published tags untouched;
   verification was the author's own run. Next: O14.3g.
+- O14.3g (2026-12-22): one answered turn no longer retires a vendor's
+  other models. With no lookup behind it, the record of one answer on
+  haiku was read as Claude's whole list: opus was refused, the picker
+  offered one model, subagents lost their effort levels, and a start did
+  not ask Claude for six hours. Claude is previewed from OpenRouter's
+  list, so without that list it never recovered. `Listing` returns only a
+  vendor's own list and is what "missing" is decided on; a file already in
+  that state reads correctly. RED first. Eleven deliberate breaks: nine
+  caught at once, two did not compile and were rewritten, one of those
+  not caught (a dropped model handed to a subagent) and pinned now.
+  Gates: shuffled -race `-count=2` of provider and two runs of cli with no
+  race, linux and windows vet, full make check exit 0 (5,488 tests; sandbox
+  overhead min 12.8 ms). No push, published tags untouched; verification
+  was the author's own run. Next: O18.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

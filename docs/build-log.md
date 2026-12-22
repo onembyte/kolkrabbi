@@ -10193,3 +10193,30 @@ model of that vendor read as retired.
 Gates: shuffled `-race -count=2` of provider and startmodel, two shuffled `-race` runs of cli with different
 seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,486 tests; sandbox overhead min 11.8
 ms). No push, published tags untouched. Next: O14.3g.
+
+### O14.3g — one answer is not a list (2026-12-22)
+
+GitHub had nothing new. kolk keeps, per vendor, the models it offers. A lookup writes the vendor's list; an
+answered turn marks the model it ran on as proved, and when there is no list yet it starts the record
+itself. Everything that read the record took it for the list. After one answer on `claude-haiku` with no lookup behind
+it, opus was refused with "claude does not list claude-opus", the picker offered one Claude model, a subagent
+roster lost its effort levels, and the record's date kept the next starts from asking for six hours.
+
+Reproducing it showed it could be permanent. Claude Code has no command that lists models, so its list is
+previewed from OpenRouter's. With no OpenRouter list on the machine that lookup fails every time, and the
+one-model record stayed. That is somebody using only a Claude subscription, offline or on another endpoint.
+
+The record already said where it came from: "verified by a turn", which a real list replaces. `Listing` returns
+a vendor's catalog only when it is a list. Marking rows gone, availability for a subagent, the roster and the
+freshness window use it. What a turn proved still counts wherever it is found. Files written before this
+carry the same words, so they read correctly with nothing to repair.
+
+Eleven deliberate breaks. Two did not compile and were rewritten; one of those then passed every test: a
+model the vendor had dropped could be handed to a subagent. The test drops one now.
+
+Seen and left: a lookup reads the file, waits for a streaming turn, and writes the file whole, so what that turn
+proved can be lost. The next answer records it again.
+
+Gates: shuffled `-race -count=2` of provider, two shuffled `-race` runs of cli with different seeds, no race;
+`GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,488 tests; sandbox overhead min 12.8 ms). No
+push, published tags untouched. Next: O18.

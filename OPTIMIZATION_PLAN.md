@@ -1101,7 +1101,7 @@ leaf, with `make arch` updated to name each new package's layer:
 Stop when `agent.go` is under 800 lines and no package has more than 30 non-test files. Do this
 **after** O13.1, which is what makes the `cli` split possible.
 
-- [x] O14.1 saga · [x] O14.2a subagent state · [x] O14.2b status and board in a package · [ ] O14.2c orchestrator (owner to decide) · [x] O14.3a settings (cli/cmd measured and dropped) · [x] O14.3b starting model · [x] O14.3c `openrouter/auto` is not free · [x] O14.3d shortcuts name families · [x] O14.3e seed, smoke model and fast lane · [x] O14.3f the plan a start names · [ ] O14.3g one answer retires the rest of a vendor
+- [x] O14.1 saga · [x] O14.2a subagent state · [x] O14.2b status and board in a package · [ ] O14.2c orchestrator (owner to decide) · [x] O14.3a settings (cli/cmd measured and dropped) · [x] O14.3b starting model · [x] O14.3c `openrouter/auto` is not free · [x] O14.3d shortcuts name families · [x] O14.3e seed, smoke model and fast lane · [x] O14.3f the plan a start names · [x] O14.3g one answer is not a list
 
 **O14.1 done 2026-12-22.** `internal/engine/saga` holds the saga: 13 non-test files, 1,898 lines, with
 the quality-gate and git ports that only it used. It imports the engine through `RunTurn`,
@@ -1173,12 +1173,9 @@ the person's own server.
 sign-in, which turned Claude Max into Claude Pro. Which model a subscription starts on is unchanged
 (`claude-haiku` for Claude) and is the owner's to decide; the suggestion is `claude-sonnet`.
 
-**O14.3g.** Found while proving O14.3f. `VendorCatalogs.Verify` creates a vendor's catalog when there is none,
-with one model in it, and everything else reads that as the vendor's whole list: `DerivePlanModels` marks
-the other rows `gone`, and opus is refused with "claude does not list claude-opus". It also stamps the time,
-so for six hours no start asks the vendor. It needs a turn answered before discovery has succeeded once: a
-first turn that beats the background lookup, or a machine where the lookup fails. A record of one answer
-must not be taken for a list.
+**O14.3g done 2026-12-22.** It lasted longer than was written here first: Claude is previewed from OpenRouter's
+list, so on a machine without that list every lookup fails and the state never cleared. `Listing` tells a
+vendor's list from a record of answers.
 
 ### O18 — TUI duplicate blocks  ·  P3
 

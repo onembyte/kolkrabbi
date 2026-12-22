@@ -628,6 +628,13 @@ signed-in plan. Startup passes over a model the vendor retired instead of refusi
 answered turn on a vendor that was never asked for its models marks all its others retired. Then O18,
 O16. Which model a subscription starts on is still the owner's to decide.
 
+**O14.3g, 2026-12-22 (same session): one answer is not a vendor's model list.** A turn answered before
+any lookup had succeeded left a catalog with one model in it, and every other model of that vendor read as
+retired. Before concluding that a model is missing, read `VendorCatalogs.Listing(vendor)`, which is only the
+vendor's own list; `Vendors[vendor]` may hold nothing but what turns proved. Files already in that state
+read correctly now. Full `make check` GREEN (5,488 tests). No push, published tags untouched. **Next: O18**,
+the repeated blocks in the TUI, counted first; then O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

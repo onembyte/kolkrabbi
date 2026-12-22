@@ -21,8 +21,8 @@ func (a *app) agentRoster(ceiling, connector string) engine.Roster {
 		if connector != "" && connector != vendor {
 			continue
 		}
-		catalog, found := store.Vendors[vendor]
-		if !found {
+		catalog, asked := store.Listing(vendor)
+		if !asked {
 			continue
 		}
 		selected, found := catalog.Find(ceiling)

@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,5 +104,58 @@ func TestReplaceCarriesVerificationForwardAndRetiresTheDropped(t *testing.T) {
 	}
 	if got := strings.Join(visible, ","); got != "gpt-5.6-sol,gpt-5.7" {
 		t.Fatalf("visible = %s, want the gone row out of sight", got)
+	}
+}
+
+// One answer proves one model. It is not the vendor saying what it has, so it
+// retires nothing: opus was refused with "claude does not list claude-opus" by a
+// file holding a single answer on haiku and no list at all.
+func TestAnAnswerIsNotAList(t *testing.T) {
+	t.Parallel()
+	max := ConnectorManifest{Connectors: []Connector{{Provider: "anthropic", Plan: "Claude Max", Name: "claude", Enabled: true}}}
+	var answered VendorCatalogs
+	answered.Verify("claude", "claude-haiku", "claude-haiku-5-5", time.Now())
+	// The file such a machine already has, written before this was fixed.
+	path := filepath.Join(t.TempDir(), "vendor-models.json")
+	if err := os.WriteFile(path, []byte(`{"version":1,"vendors":{"claude":{"vendor":"claude","source":"verified by a turn",
+		"fetched_at":"2026-12-22T10:00:00Z","models":[{"id":"claude-haiku","exact_ids":["claude-haiku-5-5"],"status":"verified"}]}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	onDisk, err := LoadVendorCatalogs(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, store := range map[string]VendorCatalogs{"fresh": answered, "already on disk": onDisk} {
+		if _, asked := store.Listing("claude"); asked {
+			t.Errorf("%s: one answer reads as the vendor's list", name)
+		}
+		want := map[string]ModelStatus{"claude-haiku": StatusVerified, "claude-sonnet": StatusUnverified, "claude-opus": StatusUnverified, "claude-fable": StatusUnverified}
+		for _, row := range PlanModelsFrom(store, "claude") {
+			if row.Status != want[row.Model] || len(row.Efforts) == 0 {
+				t.Errorf("%s: %s is %q with efforts %v, want %q", name, row.Model, row.Status, row.Efforts, want[row.Model])
+			}
+		}
+		if _, err := ResolvePlanModelFrom(store, "claude-opus", max); err != nil {
+			t.Errorf("%s: opus is refused: %v", name, err)
+		}
+		// The list, when it comes, is believed, and the answer is kept.
+		store.Replace(VendorCatalog{Vendor: "claude", Source: "gateway preview", Models: []DiscoveredModel{
+			{ID: "claude-haiku", Status: StatusUnverified}, {ID: "claude-sonnet", Status: StatusUnverified},
+		}})
+		listing, asked := store.Listing("claude")
+		if haiku, _ := listing.Find("claude-haiku"); !asked || haiku.Status != StatusVerified {
+			t.Errorf("%s: after the list arrived: asked %t, haiku %+v", name, asked, haiku)
+		}
+		if _, err := ResolvePlanModelFrom(store, "claude-opus", max); !errors.Is(err, ErrModelGone) {
+			t.Errorf("%s: opus is not on the list and resolving it says %v", name, err)
+		}
+		// A turn on a listed vendor leaves it listed.
+		store.Verify("claude", "claude-sonnet", "", time.Now())
+		if _, asked := store.Listing("claude"); !asked {
+			t.Errorf("%s: a later answer turned the list back into an answer", name)
+		}
+	}
+	if _, asked := (VendorCatalogs{}).Listing("claude"); asked {
+		t.Error("a vendor nobody has heard from reads as listed")
 	}
 }
