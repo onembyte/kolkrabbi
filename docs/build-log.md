@@ -10639,3 +10639,22 @@ should follow soon.
 
 No code changed. Gate: `make check` exit 0 (5,874 tests; sandbox overhead min 6.7 ms). No push, published tags untouched. Next: nothing
 in `make check` runs the tests outside a git checkout.
+
+### One CI run is outside a git checkout (2026-12-22)
+
+GitHub had nothing new. Two tests had failed wherever the source is not a git repository, and nothing would have shown it if a third
+came. Running the suite a second time in `make check` would hold it, at twice the time.
+
+CI runs the suite four times: on Ubuntu, on macOS, with the race detector, and for the budgets. The race job now moves `.git` away before
+it starts. No run was added. `GIT_CEILING_DIRECTORIES`, which hides a repository from git, would not have done: kolk looks for the
+`.git` folder itself.
+
+The checkout action's own last step returns when it finds no `.git/config`; that was read in its source at the pinned commit.
+`test-workflow-pins.sh` fails when the folder is not moved, when it is moved after the tests, and when more than one job moves it.
+
+Tried in an unpacked archive of the last commit: all 45 packages with tests pass, and the race and coverage command works there on
+two of them. With the fix of `cfd1898` undone, its two tests fail in the archive and pass once it is a repository.
+
+Four deliberate breaks of the contract, all caught. Gate: `make check` exit 0 (5,874 tests; sandbox overhead min 7.8 ms). The job itself has
+not run: that takes a push. Published tags untouched. Next: closing the read end of a vendor's output, the one part of S10.1's process
+shutdown that `CHECKPOINTS.md` calls open.

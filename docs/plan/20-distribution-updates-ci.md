@@ -83,7 +83,7 @@ run it by hand. Revisit if signature verification ever becomes cheap in the stan
 | Job | What it guards |
 | --- | --- |
 | `test` (ubuntu + macos) | the ordinary suite, every module. Windows is advisory until migration step 13. |
-| `race-and-coverage` (ubuntu) | full root-module race suite, coverage total and a 14-day uploaded report (O10.3–4, October 7). |
+| `race-and-coverage` (ubuntu) | full root-module race suite, coverage total and a 14-day uploaded report (O10.3–4, October 7). It moves `.git` away first, so this run is also the one outside a git checkout. |
 | `guardrails` | arch layering, purity, build tags, platforms, the mode surface, the site, the installer, the spec guard, `go.mod` tidiness and the no-`replace` rule, and the four workflow/release contracts. |
 | `lint` | golangci-lint. |
 | `budgets` | binary size baseline + 10% ratchet and 20 MB absolute ceiling, cold-start p50 (30 ms hard / 20 ms soft), test-count floor and two-module dependency ceiling. |

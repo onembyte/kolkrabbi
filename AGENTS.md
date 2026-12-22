@@ -754,6 +754,12 @@ people who use kolk. A leaf that changes what they see adds its line there. At t
 No code changed. Full `make check` GREEN (5,874 tests). No push, published tags untouched. **Next:** nothing in `make check` runs the
 tests outside a git checkout; see whether that can be held without running everything twice.
 
+**One CI run of the tests is made outside a git checkout, 2026-12-22 (same session).** kolk behaves differently where there is no repository,
+and a test that only passes inside one went unseen. The race job in `ci.yml` moves `.git` away before it starts; the other jobs stay in
+the checkout, and `test-workflow-pins.sh` holds both. To see it here, unpack `git archive HEAD` in a scratch folder and run the tests
+there. Full `make check` GREEN (5,874 tests). No push, so it has not run on GitHub yet; published tags untouched. **Next:** the one part of
+S10.1's process shutdown that `CHECKPOINTS.md` calls open, closing the read end of a vendor's output.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

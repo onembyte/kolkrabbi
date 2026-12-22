@@ -52,8 +52,14 @@ jobs:
           cache: true
       # Separate from the shared pass/fail budget log: race instrumentation
       # changes timings and cannot supply the normal performance budget.
-      - name: race tests and root-module coverage
-        run: go test -race -coverprofile=coverage.out -count=1 ./...
+      #
+      # This run is also the one made where there is no git repository, as in
+      # an unpacked source archive: kolk says and does other things there. The
+      # other jobs run the same tests in the checkout.
+      - name: race tests and root-module coverage, outside a git checkout
+        run: |
+          mv .git "$RUNNER_TEMP/kolk-git"
+          go test -race -coverprofile=coverage.out -count=1 ./...
       - name: coverage total
         run: go tool cover -func=coverage.out | tail -n 1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

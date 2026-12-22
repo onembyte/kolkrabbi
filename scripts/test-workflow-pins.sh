@@ -75,6 +75,17 @@ for required in 'race-and-coverage:' 'go test -race -coverprofile=coverage.out -
   fi
 done
 
+# kolk behaves differently where there is no git repository, and a test that
+# only passes inside one goes unseen in a checkout. One of the runs is
+# therefore made without .git, and only one: the others are the checkout.
+if sed -n '/^  race-and-coverage:/,/^  guardrails:/p' "$ci" |
+  awk '/^ +mv \.git /{moved=1} /go test -race/{outside=moved} END{exit !outside}'; then pass; else
+  fail "the race job no longer runs the tests outside a git checkout"
+fi
+if [ "$(grep -cE '^ +mv \.git ' "$ci")" -le 1 ]; then pass; else
+  fail "more than one CI job runs without .git; one must stay a checkout"
+fi
+
 if [ "$failures" -eq 0 ]; then
   printf 'workflow pins: %d checks passed\n' "$checks"
 else

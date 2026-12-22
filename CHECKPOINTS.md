@@ -1136,6 +1136,15 @@ the shared full gate is GREEN.
   and not released. No code changed. Gate: full make check exit 0 (5,874
   tests; sandbox overhead min 6.7 ms). No push, published tags untouched.
   Next: the tests outside a git checkout.
+- One CI run of the tests is made outside a git checkout (2026-12-22).
+  The race job moves `.git` away first; the other three runs stay in the
+  checkout, so nothing runs more often than before. RED first in
+  `test-workflow-pins.sh`, which holds both halves; four deliberate breaks
+  of it, all caught. Proved in an unpacked archive: all 45 packages pass
+  there, and with the fix of `cfd1898` undone its two tests fail there and
+  pass in a checkout. Gate: full make check exit 0 (5,874 tests; sandbox
+  overhead min 7.8 ms). Not run on GitHub yet. No push, published tags
+  untouched. Next: S10.1's read-end close.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
