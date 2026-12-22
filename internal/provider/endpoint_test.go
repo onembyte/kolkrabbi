@@ -22,6 +22,15 @@ func TestABaseURLWithAPasswordIsRefusedHoweverItIsWritten(t *testing.T) {
 		// Without a scheme the address is read as a path or as something else.
 		"user:hunter2@host.invalid/v1",
 		"hunter2@host.invalid/v1",
+		// Read as a host called user, with a port or without.
+		"https://user:12/er2@host.invalid/v1",
+		"https://user:12?er2@host.invalid/v1",
+		"https://user:12#er2@host.invalid/v1",
+		"https://user:/er2@host.invalid/v1",
+		"https://hunt/er2@host.invalid/v1",
+		"https://hunt?er2@host.invalid/v1",
+		"https://hunt#er2@host.invalid/v1",
+		"https://user:12/er2@localhost:8080/v1",
 	} {
 		err := RefuseCredentialedEndpoint(endpoint)
 		if err == nil {
@@ -42,7 +51,10 @@ func TestABaseURLWithoutAPasswordIsNotRefused(t *testing.T) {
 	for _, endpoint := range []string{
 		"", DefaultBaseURL, "http://localhost:11434/v1", "localhost:11434/v1", "host.invalid", "https://[::1]:8080/v1",
 		// An @ after the host is part of the address, not a login.
-		"https://gateway.invalid/v1/@cf/meta", "https://gateway.invalid/v1?owner=a@b",
+		"https://gateway.invalid/v1/@cf/meta", "https://gateway.invalid/v1?owner=a@b", "https://gateway.invalid:8443/v1/@cf/meta",
+		"http://localhost:4000/v1/@cf/meta", "http://LocalHost:4000/v1/@cf/meta", "http://192.0.2.7:4000/v1/@cf/meta", "https://[::1]:8080/v1/@cf/meta",
+		// A name without a dot is a host on the network at home, until an @ follows.
+		"http://nas:4000/v1", "http://nas:4000/v1/%40cf/meta", "http://nas:4000/v1?owner=a%40b",
 		// Broken, and someone else's to report.
 		"https://host.invalid:port/v1",
 	} {
@@ -70,6 +82,10 @@ func TestAnAddressIsShownWithoutItsPassword(t *testing.T) {
 		"https://hunt@er2?x@host.invalid/v1":    "(hidden)",
 		"https://hunt@er2#x@host.invalid/v1":    "(hidden)",
 		"user:hunter2@host.invalid/v1":          "(hidden)",
+		"https://user:12/er2@host.invalid/v1":   "(hidden)",
+		"https://user:12?er2@host.invalid/v1":   "(hidden)",
+		"https://user:12#er2@host.invalid/v1":   "(hidden)",
+		"https://hunt/er2@host.invalid/v1":      "(hidden)",
 		// Nothing to hide.
 		"":                                    "",
 		DefaultBaseURL:                        DefaultBaseURL,
@@ -79,6 +95,10 @@ func TestAnAddressIsShownWithoutItsPassword(t *testing.T) {
 		if got := ShownEndpoint(endpoint); got != want {
 			t.Errorf("%s is shown as %q, want %q", endpoint, got, want)
 		}
+	}
+	// Someone whose address does have an @ in it can still write it.
+	if err := RefuseCredentialedEndpoint("http://nas:4000/v1/@cf/meta"); err == nil || !strings.Contains(err.Error(), "%40") {
+		t.Errorf("the refusal does not say how to write an @ that is no login: %v", err)
 	}
 	for _, endpoint := range []string{"https://hunt@er2/x@host.invalid/v1", "https://hunt@er2?x@host.invalid/v1"} {
 		if err := RefuseCredentialedEndpoint(endpoint); err == nil || strings.Contains(err.Error(), "er2") {

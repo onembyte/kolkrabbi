@@ -104,6 +104,7 @@ func TestLocaliaAddRefusesAPassword(t *testing.T) {
 		"https://hunter2@192.168.1.50:11434/v1",
 		"user:hunter2@192.168.1.50:11434",
 		"http://user:hunt%er2@192.168.1.50:11434",
+		"http://user:12/er2@192.168.1.50:11434",
 	} {
 		a, out, _ := newTestApp(t, "")
 		a.identify = func(context.Context, string) (local.Runtime, error) {
@@ -146,6 +147,8 @@ func TestAPasswordSavedWithAnEndpointIsNeverShown(t *testing.T) {
 			for _, endpoint := range []config.Endpoint{
 				{Name: "shop", Addr: "http://user:hunter2@192.168.1.50:11434", Kind: local.KindOllama, Base: base},
 				{Name: "rig", Addr: "10.0.0.9:11434", Kind: local.KindOllama, Base: "http://10.0.0.9:11434/v1"},
+				// It answered there, so what looks like a login is its path.
+				{Name: "gate", Addr: "http://nas:4000/v1/@cf/meta", Kind: local.KindOpenAI, Base: "http://nas:4000/v1/@cf/meta"},
 			} {
 				if err := a.saveEndpoint(endpoint); err != nil {
 					t.Fatal(err)
@@ -162,7 +165,7 @@ func TestAPasswordSavedWithAnEndpointIsNeverShown(t *testing.T) {
 					t.Errorf("it does not say %q:\n%s", want, out)
 				}
 			}
-			if strings.Contains(out.String(), "rm rig") {
+			if strings.Contains(out.String(), "rm rig") || strings.Contains(out.String(), "rm gate") {
 				t.Errorf("an endpoint with no login is to be removed:\n%s", out)
 			}
 		})

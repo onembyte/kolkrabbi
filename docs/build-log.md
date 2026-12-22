@@ -10454,3 +10454,25 @@ Twelve deliberate breaks, all caught. The old and new real programs were given t
 Gates: two shuffled `-race` runs of cli with different seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check`
 exit 0 (5,812 tests; sandbox overhead min 9.6 ms). No push, published tags untouched. Next: a password of digits followed by `/`,
 `?` or `#` is not seen in an address.
+
+### A password that reads as a port is seen (2026-12-22)
+
+GitHub had nothing new. The refusal of an address with a login left one shape out, on record: a password that starts with digits
+and then has a `/`, `?` or `#`. `http://me:1234/5678@host/v1` is a well-formed address of a host called `me`. On the real program
+all three forms, and a token with a `/` in it (`http://tok/en@host`), were accepted, tried, and shown by `/config` and `/doctor`.
+
+It had been left because gateways use `@` in paths, and that stays allowed. What tells the two apart is the host: a username has no
+dot, and a gateway's name does, or is an IP or `localhost`. So an `@` behind the host counts when the host is a name without a
+dot.
+
+- The cost is a machine on the local network, such as `http://nas:4000/v1/@cf/meta`. It is refused, and the refusal says to write
+  the `@` as `%40`, which is the same path.
+- An endpoint saved with `/localia` answered at its base, so an `@` in that is no login, and it is listed as it was.
+- A username with a dot in this same shape is still not seen. Refusing it would refuse gateways on their own port.
+
+Eleven deliberate breaks, all caught. The refusal's own steps were followed on the real program: open with `--base-url`,
+`/config show` says `(hidden)`, `/config unset base_url` removes it.
+
+Gates: two shuffled `-race` runs of cli and two of provider, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0
+(5,812 tests; sandbox overhead min 6.8 ms). No push, published tags untouched. Next: a test that fails when the source is not a
+git checkout.

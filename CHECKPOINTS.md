@@ -1039,6 +1039,18 @@ the shared full gate is GREEN.
   compared. No push, published tags untouched; verification was the
   author's own run. Next: a password of digits followed by `/`, `?` or `#`
   is not seen in an address.
+- A password that reads as a port is seen (2026-12-22). An address such as
+  `http://me:1234/5678@host` is read as a host called `me` on port 1234, so
+  kolk accepted it and `/config` and `/doctor` showed the password. An `@`
+  behind the host now counts when the host is a name without a dot, as a
+  username is, `localhost` excepted. Real gateways with an `@` in the path
+  are not affected; a machine on the local network with one is told to
+  write `%40`. Left: a username with a dot in it. RED first. Eleven
+  deliberate breaks, all caught. Gates: shuffled -race runs of provider and
+  two of cli with no race, linux and windows vet, full make check exit 0
+  (5,812 tests; sandbox overhead min 6.8 ms); real program tried before and
+  after. No push, published tags untouched; verification was the author's
+  own run. Next: a test that fails when the source is not a git checkout.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -697,6 +697,13 @@ that does read them answers a word it does not know with `a.refuseWords`. Full `
 published tags untouched. **Next:** the "known and not fixed" defects left, first a password of digits followed by `/`, `?` or
 `#`, which is not seen in an address.
 
+**A password that reads as a port is seen, 2026-12-22 (same session).** `http://me:1234/5678@host` is read as a host called `me`,
+so it was accepted, and `/config` and `/doctor` showed it. `provider.CarriesCredential` counts an `@` behind the host when the
+host is a name without a dot, `localhost` excepted. A machine on the local network with an `@` in its path is refused too, and
+told to write `%40`. A username with a dot in it, in that same shape, is still not seen. Full `make check` GREEN (5,812 tests). No
+push, published tags untouched. **Next:** the "known and not fixed" defects left, first
+`TestNewAgentDiscoversOnlyWhenNoUserOrSessionModelExists`, which fails when the source is not a git checkout.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

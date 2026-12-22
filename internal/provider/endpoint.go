@@ -12,15 +12,22 @@ import (
 //
 // A password can break the URL it sits in ('#', '%', '/'), and an address with
 // no scheme is not read as one, so in an address with no readable host any @
-// counts. One case is not told apart: a password that starts with digits and
-// then a '/', '?' or '#' reads as a port and a path, and gateways do use @ in
-// paths.
+// counts. A password that starts with digits and then a '/', '?' or '#' leaves
+// one that reads well, with the username for a host and those digits for a port.
+// Gateways do use @ in paths, so an @ behind the host counts only when the host
+// is a name without a dot, as a username is. That leaves out a username with a
+// dot in it, and takes in a machine on the local network with an @ in its path,
+// which can be written %40.
 func CarriesCredential(address string) bool {
 	u, err := url.Parse(address)
-	if err != nil || u.Host == "" {
-		return strings.Contains(address, "@")
+	switch {
+	case !strings.Contains(address, "@"):
+		return false
+	case err != nil || u.Host == "" || u.User != nil:
+		return true
 	}
-	return u.User != nil
+	host := u.Hostname()
+	return !strings.ContainsAny(host, ".:") && !strings.EqualFold(host, "localhost")
 }
 
 // RefuseCredentialedEndpoint rejects a base URL that carries userinfo --
@@ -40,7 +47,8 @@ func RefuseCredentialedEndpoint(baseURL string) error {
 	if u, readable := pastTheCredential(baseURL); readable {
 		return fmt.Errorf("the base URL for %s carries a username or password; %s", u.Host, why)
 	}
-	return errors.New("the base URL looks like it carries a username or password; " + why)
+	return errors.New("the base URL looks like it carries a username or password; " + why +
+		". If the @ is part of the path, write it as %40")
 }
 
 // ShownEndpoint is an address as it may be shown to its owner: the address

@@ -69,15 +69,21 @@ func (a *app) addEndpoint(ctx context.Context, name, addr string) error {
 // up to v1.3.7 saved an address with the username and password typed in it; the
 // base is the same place without them.
 func endpointAddr(endpoint config.Endpoint) string {
-	if provider.CarriesCredential(endpoint.Addr) {
+	if savedLogin(endpoint) {
 		return endpoint.Base
 	}
 	return endpoint.Addr
 }
 
+// savedLogin reports whether an endpoint was saved with a login in its address.
+// The base is where it answered, so what is in that is not one.
+func savedLogin(endpoint config.Endpoint) bool {
+	return provider.CarriesCredential(endpoint.Addr) && !provider.CarriesCredential(endpoint.Base)
+}
+
 // printSavedLogin says how to be rid of a login saved with an endpoint.
 func (a *app) printSavedLogin(endpoint config.Endpoint) {
-	if provider.CarriesCredential(endpoint.Addr) {
+	if savedLogin(endpoint) {
 		fmt.Fprintf(a.stdout, "  · a username or password is saved with %[1]s, and kolk never sends it; to remove it: /localia rm %[1]s, then /localia add %[1]s %[2]s\n",
 			endpoint.Name, endpoint.Base)
 	}
