@@ -207,7 +207,7 @@ func (a *app) newAgent(ctx context.Context, o *options) (*engine.Agent, error) {
 		}
 	}
 
-	endpoint := config.ResolveBaseURL(o.baseURL, cfg)
+	endpoint := config.ResolveBaseURL(a.env, o.baseURL, cfg)
 	a.sessionEndpoint = endpoint
 	localStartup, err := localStartupSelected(o, cfg, d)
 	if err != nil {
@@ -215,7 +215,7 @@ func (a *app) newAgent(ctx context.Context, o *options) (*engine.Agent, error) {
 	}
 	var client *provider.Client
 	if !localStartup {
-		client, err = providerClientForEndpoint(ctx, endpoint, d.CredentialsFile())
+		client, err = providerClientForEndpoint(ctx, endpoint, d.CredentialsFile(), a.env)
 		if err != nil {
 			// The one refusal an interactive session can resolve from inside
 			// itself: a first run with no key yet. The session opens
@@ -809,9 +809,9 @@ func (a *app) switchModel(ctx context.Context, ag *engine.Agent, ref string) (st
 		}
 		endpoint := a.sessionEndpoint
 		if endpoint == "" {
-			endpoint = config.ResolveBaseURL("", cfg)
+			endpoint = config.ResolveBaseURL(a.env, "", cfg)
 		}
-		remote, err = providerClientForEndpoint(ctx, endpoint, dirs.CredentialsFile())
+		remote, err = providerClientForEndpoint(ctx, endpoint, dirs.CredentialsFile(), a.env)
 		if err != nil {
 			return "", err
 		}

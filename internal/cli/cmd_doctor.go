@@ -276,7 +276,7 @@ func (a *app) doctorKeys(ctx context.Context) {
 		return
 	}
 	// The chain, not a second copy of it: what /doctor says is what kolk uses.
-	res, err := keystore.Resolve(ctx, keystore.Ref{Provider: "openrouter", Profile: "default"}, os.Getenv, keystore.NewFileStore(d.CredentialsFile()))
+	res, err := keystore.Resolve(ctx, keystore.Ref{Provider: "openrouter", Profile: "default"}, a.env, keystore.NewFileStore(d.CredentialsFile()))
 	switch {
 	case err == nil:
 		fmt.Fprintf(a.stdout, "  ✓ openrouter  %s  from %s  (kolk key --why shows the chain)\n", redact.Mask(res.Value.Reveal()), res.Source)
@@ -301,11 +301,11 @@ func (a *app) doctorVendorKeys(ctx context.Context) {
 	}
 	for _, vendor := range provider.KeyedVendors() {
 		env := provider.VendorKeyEnv(vendor)
-		if value := strings.TrimSpace(os.Getenv(env)); value != "" {
+		if value := strings.TrimSpace(a.env(env)); value != "" {
 			fmt.Fprintf(a.stdout, "  ✓ %-11s %s  from %s\n", vendor, redact.Mask(value), env)
 			continue
 		}
-		if cred, err := resolveVendorCredential(ctx, vendor, filepath.Join(d.Config, "keys.json")); err == nil && cred.Reveal() != "" {
+		if cred, err := resolveVendorCredential(ctx, vendor, filepath.Join(d.Config, "keys.json"), a.env); err == nil && cred.Reveal() != "" {
 			fmt.Fprintf(a.stdout, "  ✓ %-11s %s  from the key store\n", vendor, redact.Mask(cred.Reveal()))
 		}
 	}
@@ -331,11 +331,11 @@ func (a *app) doctorTerminal() {
 	fmt.Fprintf(a.stdout, "  · %d columns × %d rows\n", width, height)
 	switch {
 	case !interactive:
-		fmt.Fprintf(a.stdout, "  · colour off while redirected (TERM=%s)\n", os.Getenv("TERM"))
-	case os.Getenv("NO_COLOR") != "":
+		fmt.Fprintf(a.stdout, "  · colour off while redirected (TERM=%s)\n", a.env("TERM"))
+	case a.env("NO_COLOR") != "":
 		fmt.Fprintln(a.stdout, "  · colour off because NO_COLOR is set")
 	default:
-		fmt.Fprintf(a.stdout, "  · colour on (TERM=%s)\n", os.Getenv("TERM"))
+		fmt.Fprintf(a.stdout, "  · colour on (TERM=%s)\n", a.env("TERM"))
 	}
 }
 
@@ -343,7 +343,7 @@ func (a *app) doctorTerminal() {
 // not spend a turn: "can this machine reach the provider" is the question, and
 // a model call would answer a different one at a price.
 func (a *app) doctorNetwork(ctx context.Context) {
-	base := strings.TrimSpace(os.Getenv("OPENROUTER_BASE_URL"))
+	base := strings.TrimSpace(a.env("OPENROUTER_BASE_URL"))
 	if base == "" {
 		base = "https://openrouter.ai/api/v1"
 	}

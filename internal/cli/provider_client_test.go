@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -54,9 +55,9 @@ func TestProviderClientConstructionFollowsEndpointPrecedence(t *testing.T) {
 			d := storeFirstRunKey(t)
 			t.Setenv("OPENROUTER_BASE_URL", tt.env)
 			cfg := &config.Config{BaseURL: tt.saved}
-			endpoint := config.ResolveBaseURL(tt.flag, cfg)
+			endpoint := config.ResolveBaseURL(os.Getenv, tt.flag, cfg)
 
-			client, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile())
+			client, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile(), os.Getenv)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -123,7 +124,7 @@ func TestProviderClientEndpointMatrixDecidesKeyedOrKeyless(t *testing.T) {
 	for _, endpoint := range keyed {
 		t.Run("keyed "+endpoint, func(t *testing.T) {
 			d := storeFirstRunKey(t)
-			client, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile())
+			client, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile(), os.Getenv)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -140,7 +141,7 @@ func TestProviderClientEndpointMatrixDecidesKeyedOrKeyless(t *testing.T) {
 		t.Run("keyless "+endpoint, func(t *testing.T) {
 			d := isolateHome(t)
 			writeCorruptCredentialManifest(t, d.CredentialsFile())
-			client, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile())
+			client, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile(), os.Getenv)
 			if err != nil {
 				t.Fatalf("keyless endpoint %q read the credential manifest: %v", endpoint, err)
 			}
@@ -160,7 +161,7 @@ func TestProviderClientEndpointMatrixDecidesKeyedOrKeyless(t *testing.T) {
 		t.Run("refused "+endpoint, func(t *testing.T) {
 			d := isolateHome(t)
 			writeCorruptCredentialManifest(t, d.CredentialsFile())
-			_, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile())
+			_, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile(), os.Getenv)
 			if err == nil || !strings.Contains(err.Error(), "carries a username or password") {
 				t.Fatalf("credentialed endpoint %q was not refused as such: %v", endpoint, err)
 			}
@@ -173,7 +174,7 @@ func TestProviderClientEndpointMatrixDecidesKeyedOrKeyless(t *testing.T) {
 
 func TestProviderClientCanonicalEndpointWithoutAKeyIsGuidedNotKeyless(t *testing.T) {
 	d := isolateHome(t)
-	client, err := providerClientForEndpoint(context.Background(), provider.DefaultBaseURL, d.CredentialsFile())
+	client, err := providerClientForEndpoint(context.Background(), provider.DefaultBaseURL, d.CredentialsFile(), os.Getenv)
 	if client != nil {
 		t.Fatal("canonical OpenRouter without a credential produced a client")
 	}
@@ -222,7 +223,7 @@ func TestModelsUsesCustomEndpointWithoutReadingOpenRouterCredential(t *testing.T
 func TestAVendorOriginGetsAKeyedVendorClient(t *testing.T) {
 	d := storeFirstRunKey(t)
 	t.Setenv("XAI_API_KEY", "xai-from-env-"+strings.Repeat("0", 20))
-	client, err := providerClientForEndpoint(context.Background(), "https://api.x.ai/v1", d.CredentialsFile())
+	client, err := providerClientForEndpoint(context.Background(), "https://api.x.ai/v1", d.CredentialsFile(), os.Getenv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +232,7 @@ func TestAVendorOriginGetsAKeyedVendorClient(t *testing.T) {
 	}
 
 	t.Setenv("XAI_API_KEY", "")
-	_, err = providerClientForEndpoint(context.Background(), "https://api.x.ai/v1", d.CredentialsFile())
+	_, err = providerClientForEndpoint(context.Background(), "https://api.x.ai/v1", d.CredentialsFile(), os.Getenv)
 	if err == nil || !strings.Contains(err.Error(), "/key xai") || !strings.Contains(err.Error(), "XAI_API_KEY") || strings.Contains(err.Error(), "OPENROUTER") {
 		t.Fatalf("no xai key: err = %v; want /key xai and XAI_API_KEY named, not OpenRouter", err)
 	}
@@ -240,7 +241,7 @@ func TestAVendorOriginGetsAKeyedVendorClient(t *testing.T) {
 	if err := keystore.NewFileStore(d.CredentialsFile()).Set(context.Background(), keystore.Ref{Provider: "xai"}, stored); err != nil {
 		t.Fatal(err)
 	}
-	client, err = providerClientForEndpoint(context.Background(), "https://api.x.ai/v1", d.CredentialsFile())
+	client, err = providerClientForEndpoint(context.Background(), "https://api.x.ai/v1", d.CredentialsFile(), os.Getenv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +250,7 @@ func TestAVendorOriginGetsAKeyedVendorClient(t *testing.T) {
 	}
 
 	// A compatible endpoint nobody chose stays keyless, as before.
-	plain, err := providerClientForEndpoint(context.Background(), "http://saved.invalid/v1", d.CredentialsFile())
+	plain, err := providerClientForEndpoint(context.Background(), "http://saved.invalid/v1", d.CredentialsFile(), os.Getenv)
 	if err != nil || plain.HasKey() || plain.Origin != provider.CompatibleOrigin {
 		t.Fatalf("compatible endpoint = %+v, %v; want keyless", plain, err)
 	}

@@ -39,7 +39,7 @@ func (a *app) runServe(ctx context.Context, args []string) error {
 		return usagef("kolk serve refuses --token: a bearer token on the command line sits in `ps` and in shell history. " +
 			"Set KOLK_AUTH_TOKEN in the environment instead, or pair a device with `kolk serve --pair` and let it hold its own token")
 	}
-	token := os.Getenv("KOLK_AUTH_TOKEN")
+	token := a.env("KOLK_AUTH_TOKEN")
 
 	// Which conversation the server hosts is asked before anything binds: a
 	// listener opened first would have to be closed again on a refused answer.

@@ -705,6 +705,7 @@ push; coverage number in the build log.
 finding for the ledger, not a reason to serialise. Rollback per package by removing `t.Parallel()`.
 
 - [x] O10.1 sleeps · [ ] O10.2 parallel · [x] O10.3 race job · [x] O10.4 coverage · [x] O10.5 cmd tests
+- O10.6 cli isolation (owner's d2, 2026-10-29): [x] O10.6a env seam · [ ] O10.6b fixture · [ ] O10.6c parallel
 
 **2026-10-07 partial closeout.** Ubuntu CI now runs the full root-module race suite with coverage
 and uploads a 14-day report through a SHA-pinned action. Local race+coverage passed, total 83.6%.
@@ -879,6 +880,17 @@ now runs its process-safe tests in parallel: pure seven + cli, shell, agentcli, 
 local, engine, checkpoint, keystore, arch, with the overhead budget contention-immune since
 part 6.** Next: the O4 gate with the owner (delta-watermark design, cli isolation decision),
 then O13, O14, O18, O16 per the audit's order.
+
+**O10.6a done 2026-12-22: cli reads its environment through one seam.** `app.environ` (nil = the
+process, which is all production ever runs with) answers every environment read a command makes:
+credential chain, base URL, vendor keys, directories (`paths.ResolveFrom`), the host model store
+and the environments handed to Ollama and to a restart. It is a list because a lookup function
+could not serve the readers that need all of it; the first draft used one and left 12
+`os.Environ()` reads and `paths.Resolve()` on the process, so an app holding its own environment
+still located the developer's real `~/.config/kolk`. A source guard now fails on any new direct
+read. Still the process's own, on purpose: `PATH` lookups, what the terminal declares to `term`,
+and what child commands inherit. No speed is claimed: the package is as serial as before (50 s).
+O10.6b moves the fixture off `t.Setenv`; O10.6c converts the tests that then qualify.
 
 **Phase 2 exit.** O3, O5, O6, O7, O8, O10 ticked; a 200-session, 20k-record profile starts and
 resumes as fast as an empty one; CI runs the suite once, in parallel, under `-race`.

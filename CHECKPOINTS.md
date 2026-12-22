@@ -620,6 +620,24 @@ the shared full gate is GREEN.
   No push, published tags untouched; verification was the author's
   own run — no second agent active.
 
+- O10.6a (2026-12-22): the cli environment seam, first of three
+  leaves of the isolation redesign the owner approved as d2. The
+  leaf was found half-built and uncommitted from 2026-10-29 and not
+  compiling; it was finished, not restarted. `app.environ` replaces
+  the draft's lookup function, because the model store, the Ollama
+  child and the restart need the whole list; `paths.ResolveFrom`
+  takes the home directory from the given environment too. RED
+  first: with the draft seam an injected app still located the
+  developer's real directories, and the source guard listed 12
+  `os.Environ()` reads around it. nil stays the process, so
+  production behaviour is unchanged. Gates: -race -shuffle=on
+  -count=2 on cli/paths/config green (cli 87.790 s), linux vet,
+  windows build, full make check exit 0 (5,302 tests, sandbox
+  overhead min 17.3 ms). No push, published tags untouched;
+  verification was the author's own run — no second agent active.
+  Next: O10.6b, the fixture off `t.Setenv`; then O10.6c, the
+  parallel conversion; then O13.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

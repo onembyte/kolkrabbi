@@ -193,7 +193,7 @@ func TestFreshInteractiveStartOpensASetupSessionOverPTY(t *testing.T) {
 	// endpoint explicitly, because a fresh app has no session endpoint yet and
 	// an empty one would answer with a keyless compatible client.
 	restart, _, _ := newTestApp(t, "")
-	client, err := providerClientForEndpoint(context.Background(), provider.DefaultBaseURL, mustCredentialsFile(t, restart))
+	client, err := providerClientForEndpoint(context.Background(), provider.DefaultBaseURL, mustCredentialsFile(t, restart), restart.env)
 	if err != nil || client == nil {
 		t.Fatalf("the stored key did not survive the restart: client=%v err=%v", client, err)
 	}
@@ -355,7 +355,7 @@ func TestKeyedVendorEndpointHasItsOwnBannerAndRefusal(t *testing.T) {
 	}
 	const googleBase = "https://generativelanguage.googleapis.com/v1beta/openai/"
 
-	_, err = providerClientForEndpoint(context.Background(), googleBase, dirs.CredentialsFile())
+	_, err = providerClientForEndpoint(context.Background(), googleBase, dirs.CredentialsFile(), a.env)
 	if err == nil {
 		t.Fatal("a keyed vendor endpoint opened without a key")
 	}
@@ -374,7 +374,7 @@ func TestKeyedVendorEndpointHasItsOwnBannerAndRefusal(t *testing.T) {
 
 	// The environment override reaches the vendor client without a store.
 	t.Setenv("GEMINI_API_KEY", "AIzaEscCancelsTheVendorBanner0123456")
-	client, err := providerClientForEndpoint(context.Background(), googleBase, dirs.CredentialsFile())
+	client, err := providerClientForEndpoint(context.Background(), googleBase, dirs.CredentialsFile(), a.env)
 	if err != nil || client == nil {
 		t.Fatalf("the vendor environment override did not open a client: %v", err)
 	}

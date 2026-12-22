@@ -51,7 +51,7 @@ func (a *app) continuityCandidates(ctx context.Context) []continuity.Candidate {
 			out = append(out, c)
 		}
 	}
-	if cred, err := resolveOpenRouterCredential(ctx, dirs.CredentialsFile()); err == nil && !cred.IsZero() {
+	if cred, err := resolveOpenRouterCredential(ctx, dirs.CredentialsFile(), a.env); err == nil && !cred.IsZero() {
 		for _, model := range a.catalog {
 			if _, _, ranked := engine.RankModel(model.ID); !ranked {
 				continue

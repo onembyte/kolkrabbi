@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 )
 
+// homeVar is the variable os.UserHomeDir reads on this platform.
+const homeVar = "HOME"
+
 // resolve implements the XDG Base Directory layout on every Unix, macOS
 // included.
 //

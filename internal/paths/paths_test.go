@@ -232,3 +232,23 @@ func TestResolveUsesTheRealEnvironment(t *testing.T) {
 		t.Errorf("String() must name every directory for bug reports:\n%s", d.String())
 	}
 }
+
+// ResolveFrom is Resolve for a caller holding its own environment: the home
+// directory comes from that environment too. Half of one and half of the
+// process would put an isolated app's state in the developer's real home.
+func TestResolveFromReadsOnlyTheGivenEnvironment(t *testing.T) {
+	home := t.TempDir()
+	d, err := ResolveFrom(env(homeVar, home))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, dir := range map[string]string{"config": d.Config, "data": d.Data, "cache": d.Cache} {
+		if !strings.HasPrefix(dir, home+string(filepath.Separator)) {
+			t.Errorf("%s = %q, want it under the given home %q", name, dir, home)
+		}
+	}
+
+	if d, err := ResolveFrom(env()); err == nil {
+		t.Errorf("an empty environment resolved to %+v; it must fail, not borrow the process home", d)
+	}
+}

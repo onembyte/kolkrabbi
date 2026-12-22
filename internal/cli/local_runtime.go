@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -40,7 +39,7 @@ func (a *app) bindLocalRuntime(cfg *config.Config, dirs paths.Dirs, root string)
 		return
 	}
 	a.localRuntime = &local.HostStarter{
-		Discover: func(ctx context.Context) local.Host { return a.discoverLocalRuntime(ctx, dirs) }, Environ: os.Environ(), Out: a.stdout,
+		Discover: func(ctx context.Context) local.Host { return a.discoverLocalRuntime(ctx, dirs) }, Environ: a.environment(), Out: a.stdout,
 		Persistent: !cfg.LocalForProject(root).EphemeralEnabled(),
 		CPUChosen:  a.localCPUChosen,
 		Project:    root, StateDir: filepath.Join(dirs.LocalRuntimeDir(), "projects"),

@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/engine"
@@ -136,7 +135,7 @@ func (a *app) performRestart(ag *engine.Agent) {
 			fmt.Fprintf(a.stderr, "warning: %v\n", closeErr)
 		}
 	}
-	if err := a.replaceSelf(path, restartArgs(ag, a.sessionOnDisk), os.Environ()); err != nil {
+	if err := a.replaceSelf(path, restartArgs(ag, a.sessionOnDisk), a.environment()); err != nil {
 		fmt.Fprintf(a.stderr, "could not restart into %s: %v\nRun kolk again to use it.\n", a.restartInto, err)
 	}
 }

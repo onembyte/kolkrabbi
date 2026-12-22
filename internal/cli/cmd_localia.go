@@ -90,7 +90,7 @@ func (a *app) runLocaliaWith(ctx context.Context, ag *engine.Agent, args []strin
 	// The store is the user's own Ollama's (option E): OLLAMA_MODELS or
 	// ~/.ollama/models. Free disk is measured where the pull will land, on
 	// the nearest directory of that path that exists.
-	store := local.HostModelDir(os.Environ())
+	store := local.HostModelDir(a.environment())
 	hardware := a.hardware(ctx, existingAncestor(store))
 
 	fmt.Fprintf(a.stdout, "system RAM: %s\n", capacityLabel(hardware.SystemRAM))
@@ -252,7 +252,7 @@ func (a *app) printLocalPlan(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	hardware := a.usableHardware(ctx, existingAncestor(local.HostModelDir(os.Environ())))
+	hardware := a.usableHardware(ctx, existingAncestor(local.HostModelDir(a.environment())))
 
 	plan, err := local.PlanFit(hardware, localRuntimeConfig(cfg), entry.Requirement())
 	if err != nil {
@@ -260,7 +260,7 @@ func (a *app) printLocalPlan(ctx context.Context, name string) error {
 	}
 
 	fmt.Fprintf(a.stdout, "%s (%s, %s)\n", entry.Name, entry.Parameters, entry.Quantization)
-	fmt.Fprintf(a.stdout, "  download:  %s into your Ollama's store, %s\n", local.HumanBytes(plan.StorageBytes), local.HostModelDir(os.Environ()))
+	fmt.Fprintf(a.stdout, "  download:  %s into your Ollama's store, %s\n", local.HumanBytes(plan.StorageBytes), local.HostModelDir(a.environment()))
 	fmt.Fprintf(a.stdout, "  disk free: %s\n", local.HumanBytes(plan.DiskFreeBytes))
 	fmt.Fprintf(a.stdout, "  placement: %s", plan.Placement)
 	if plan.Accelerator != "" {
@@ -371,13 +371,13 @@ func (a *app) pullLocalModel(ctx context.Context, name string, approved bool) er
 	if err != nil {
 		return err
 	}
-	plan, err := local.PlanFit(a.usableHardware(ctx, existingAncestor(local.HostModelDir(os.Environ()))), localRuntimeConfig(cfg), entry.Requirement())
+	plan, err := local.PlanFit(a.usableHardware(ctx, existingAncestor(local.HostModelDir(a.environment()))), localRuntimeConfig(cfg), entry.Requirement())
 	if err != nil {
 		return err
 	}
 
 	fmt.Fprintf(a.stdout, "%s (%s, %s)\n", entry.Name, entry.Parameters, entry.Quantization)
-	fmt.Fprintf(a.stdout, "  download:  %s into your Ollama's store, %s\n", local.HumanBytes(plan.StorageBytes), local.HostModelDir(os.Environ()))
+	fmt.Fprintf(a.stdout, "  download:  %s into your Ollama's store, %s\n", local.HumanBytes(plan.StorageBytes), local.HostModelDir(a.environment()))
 	fmt.Fprintf(a.stdout, "  placement: %s", plan.Placement)
 	if plan.Accelerator != "" {
 		fmt.Fprintf(a.stdout, " (%s, index %d)", plan.Accelerator, plan.GPUIndex)
@@ -411,7 +411,7 @@ func (a *app) pullLocalModel(ctx context.Context, name string, approved bool) er
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	current, err := local.PlanFit(a.usableHardware(ctx, existingAncestor(local.HostModelDir(os.Environ()))), localRuntimeConfig(cfg), entry.Requirement())
+	current, err := local.PlanFit(a.usableHardware(ctx, existingAncestor(local.HostModelDir(a.environment()))), localRuntimeConfig(cfg), entry.Requirement())
 	if err != nil {
 		return fmt.Errorf("fit changed before the model download: %w; check /localia plan %s", err, entry.Name)
 	}
@@ -577,7 +577,7 @@ func (a *app) startHostWith(ctx context.Context, host local.Host, setup bool) (s
 	if a.startHost != nil {
 		return a.startHost(ctx, host)
 	}
-	starter := &local.HostStarter{Binary: host.Binary, Environ: os.Environ(), Out: a.stdout}
+	starter := &local.HostStarter{Binary: host.Binary, Environ: a.environment(), Out: a.stdout}
 	if setup && a.installLocalRuntime != nil {
 		dirs, err := a.resolve()
 		if err != nil {

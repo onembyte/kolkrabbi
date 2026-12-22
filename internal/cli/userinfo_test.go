@@ -18,7 +18,7 @@ func TestABaseURLCarryingCredentialsIsRefusedBeforeAnyClientExists(t *testing.T)
 		"https://user:password@host.invalid/v1",
 		"https://user:password@openrouter.ai/api/v1",
 	} {
-		client, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile())
+		client, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile(), os.Getenv)
 		if err == nil {
 			t.Fatalf("%s was accepted; client BaseURL=%q", endpoint, client.BaseURL)
 		}

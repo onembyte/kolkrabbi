@@ -455,6 +455,19 @@ five leaves ticked. Next: the approved cli
 serial-isolation leaf (the owner's d2, with his TUI priority), then
 O13 per the audit's order.**
 
+**O10.6a, 2026-12-22 (Claude Code session): the cli environment seam is
+finished and green.** First of three leaves of the approved isolation
+redesign. Every environment read a command makes goes through `a.env`,
+`a.environment` or `a.locate`; `app.environ` nil means the process, so
+production is unchanged. `TestNoCommandReadsTheProcessEnvironmentAroundTheSeam`
+fails on a new direct read — do not add to its allowlist without a reason.
+`PATH` lookups, the terminal's declarations and what child commands inherit
+stay the process's own. Full `make check` GREEN (5,302 tests). No push,
+published tags untouched. **Next: O10.6b** (`isolateHome`, `newTestApp`,
+`replFixture` and `storeFirstRunKey` isolate through `app.environ` instead of
+`t.Setenv`), then **O10.6c** (`t.Parallel` for the tests that then qualify;
+those that set `PATH` stay serial), then O13 per the audit's order.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

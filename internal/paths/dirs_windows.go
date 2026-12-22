@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 )
 
+// homeVar is the variable os.UserHomeDir reads on this platform.
+const homeVar = "USERPROFILE"
+
 // resolve implements the Windows Known Folders layout.
 //
 // The split that matters: config goes in %AppData%, which ROAMS to a domain

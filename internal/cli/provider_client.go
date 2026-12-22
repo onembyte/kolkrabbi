@@ -36,7 +36,9 @@ func credentialMissingBanner(err error) (string, bool) {
 // providerClientForEndpoint resolves credential requirements from the endpoint
 // before touching OpenRouter's credential store. Compatible endpoints are
 // deliberately keyless; only canonical OpenRouter loads and receives its key.
-func providerClientForEndpoint(ctx context.Context, endpoint, credentialPath string) (*provider.Client, error) {
+// The environment is the caller's (a.env): the credential chain must see the
+// same environment the rest of the app does, never half of it.
+func providerClientForEndpoint(ctx context.Context, endpoint, credentialPath string, getenv func(string) string) (*provider.Client, error) {
 	// Before the keyed/keyless decision: a URL carrying credentials is refused
 	// whatever host it names (V34.1d.3).
 	if err := provider.RefuseCredentialedEndpoint(endpoint); err != nil {
@@ -46,7 +48,7 @@ func providerClientForEndpoint(ctx context.Context, endpoint, credentialPath str
 	// bound to that origin alone (V34.4c.1); any other non-gateway endpoint is
 	// a compatible server and takes none.
 	if vendor, ok := provider.KeyedVendorOrigin(endpoint); ok {
-		apiKey, err := resolveVendorCredential(ctx, vendor, credentialPath)
+		apiKey, err := resolveVendorCredential(ctx, vendor, credentialPath, getenv)
 		if err != nil {
 			return nil, err
 		}
@@ -66,7 +68,7 @@ func providerClientForEndpoint(ctx context.Context, endpoint, credentialPath str
 		return provider.NewCompatibleClient(endpoint), nil
 	}
 
-	apiKey, err := resolveOpenRouterCredential(ctx, credentialPath)
+	apiKey, err := resolveOpenRouterCredential(ctx, credentialPath, getenv)
 	if err != nil {
 		return nil, err
 	}

@@ -58,6 +58,12 @@ type app struct {
 	mcpStarter mcp.Starter
 	stdout     io.Writer
 	stderr     io.Writer
+	// environ is the environment this app reads, as os.Environ would list it,
+	// injected so a test can point one app at a different environment than the
+	// process — process env has no per-goroutine form, and t.Setenv panics
+	// under t.Parallel. nil means the real one, exactly what production runs
+	// with. A list rather than a lookup, because some readers need all of it.
+	environ []string
 	// dirs is resolved lazily and once. `kolk help` and `kolk version` must
 	// work on a machine where the home directory cannot be found at all, so
 	// nothing touches the filesystem until a command actually needs it.
@@ -241,7 +247,7 @@ func newApp() *app {
 	a.listCloudCatalog = local.ListCloudCatalog
 	a.listCloudModels = local.ListCloudModels
 	a.signIn = local.SignIn
-	a.pulledNames = func() map[string]bool { return local.PulledNames(local.HostModelDir(os.Environ())) }
+	a.pulledNames = func() map[string]bool { return local.PulledNames(local.HostModelDir(a.environment())) }
 	a.signInBudget = 2 * time.Minute
 	a.newActivity = func(out io.Writer) engine.ActivityIndicator {
 		return newOctopusActivity(out, term.Color())
@@ -561,6 +567,32 @@ func (a *app) printJSON(v any) error {
 	return nil
 }
 
+// env reads one variable of this app's environment. Everything a command
+// reads — the credential chain, the endpoint, the vendor variables — goes
+// through here rather than os.Getenv directly, so an injected environment is
+// the whole one the app sees, never half of it. What the terminal declares to
+// package term, and what child commands inherit, stay the process's own.
+func (a *app) env(name string) string {
+	if a.environ == nil {
+		return os.Getenv(name)
+	}
+	for _, entry := range a.environ {
+		if key, value, ok := strings.Cut(entry, "="); ok && key == name {
+			return value
+		}
+	}
+	return ""
+}
+
+// environment is the same environment as a list, for the readers that take
+// one: the host model store, and the children kolk hands an environment to.
+func (a *app) environment() []string {
+	if a.environ == nil {
+		return os.Environ()
+	}
+	return a.environ
+}
+
 // locate resolves kolk's paths without creating or migrating anything. The
 // first-run credential check uses this read-only half so learning that a key
 // is missing cannot leave state behind.
@@ -568,7 +600,11 @@ func (a *app) locate() (paths.Dirs, error) {
 	if a.dirs.Data != "" {
 		return a.dirs, nil
 	}
-	d, err := paths.Resolve()
+	resolve := paths.Resolve
+	if a.environ != nil {
+		resolve = func() (paths.Dirs, error) { return paths.ResolveFrom(a.env) }
+	}
+	d, err := resolve()
 	if err != nil {
 		return paths.Dirs{}, err
 	}

@@ -28,12 +28,12 @@ import (
 // paletteTier maps the terminal's own colour declarations to the TUI's escape
 // tiers. Truecolor and 256-color terminals get the full palette; a plain
 // 16-color one gets its nearest equivalents rather than garbage or nothing.
-func paletteTier() string {
-	colorTerm := strings.TrimSpace(strings.ToLower(os.Getenv("COLORTERM")))
+func (a *app) paletteTier() string {
+	colorTerm := strings.TrimSpace(strings.ToLower(a.env("COLORTERM")))
 	if strings.Contains(colorTerm, "truecolor") || strings.Contains(colorTerm, "24bit") {
 		return "truecolor"
 	}
-	termName := strings.TrimSpace(strings.ToLower(os.Getenv("TERM")))
+	termName := strings.TrimSpace(strings.ToLower(a.env("TERM")))
 	if strings.Contains(termName, "256color") ||
 		strings.Contains(termName, "kitty") ||
 		strings.Contains(termName, "alacritty") ||
@@ -91,7 +91,7 @@ func (a *app) tuiRepl(ctx context.Context, ag *engine.Agent) error {
 	// change while kolk is attached to it, and a NO_COLOR user who opted out
 	// of colour should not find purple SGR on every frame.
 	if term.Color() {
-		tui.SetPalette(paletteTier())
+		tui.SetPalette(a.paletteTier())
 		// The look from the setting; an unset or unknown theme is the default.
 		if d, err := a.resolve(); err == nil {
 			if cfg, err := config.Load(d.ConfigFile()); err == nil {
@@ -660,7 +660,7 @@ func (a *app) localPlacementWarning(ctx context.Context, model string) string {
 	}
 	// The turn may have ended by cancellation. Placement is session state;
 	// using that canceled context would make a real GPU probe look absent.
-	hardware := a.usableHardware(context.WithoutCancel(ctx), existingAncestor(local.HostModelDir(os.Environ())))
+	hardware := a.usableHardware(context.WithoutCancel(ctx), existingAncestor(local.HostModelDir(a.environment())))
 	// Disk room and RAM admission decide whether a pull can proceed; this
 	// footer asks only where the automatic choice would place the model.
 	hardware.DiskFree = local.Capacity{Bytes: math.MaxUint64, Known: true}
@@ -937,7 +937,7 @@ func (a *app) hostModelRows(ctx context.Context, manifest provider.ConnectorMani
 	}
 	// The same bounded probe `kolk localia` uses; 112 µs on the owner's
 	// machine, and a process exec where nvidia-smi exists.
-	cpuOnly := len(a.usableHardware(ctx, existingAncestor(local.HostModelDir(os.Environ()))).Accelerators) == 0
+	cpuOnly := len(a.usableHardware(ctx, existingAncestor(local.HostModelDir(a.environment()))).Accelerators) == 0
 
 	rows := make([]tui.ModelSpec, 0, len(models))
 	for _, m := range models {

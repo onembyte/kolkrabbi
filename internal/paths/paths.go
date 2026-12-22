@@ -59,8 +59,24 @@ func UserCacheDir() (string, error) { return os.UserCacheDir() }
 // than papered over with a relative path that would scatter state into
 // whatever directory kolk happened to be run from.
 func Resolve() (Dirs, error) {
-	home, homeErr := UserHomeDir()
-	d := resolve(os.Getenv, home)
+	home, err := UserHomeDir()
+	return resolved(os.Getenv, home, err)
+}
+
+// ResolveFrom computes the directories for a caller holding its own
+// environment. The home directory comes from that environment too: borrowing
+// the process's would put an isolated caller's state in the real home of
+// whoever is running it.
+func ResolveFrom(getenv func(string) string) (Dirs, error) {
+	home := getenv(homeVar)
+	if home == "" {
+		return resolved(getenv, "", fmt.Errorf("%s is not set", homeVar))
+	}
+	return resolved(getenv, home, nil)
+}
+
+func resolved(getenv func(string) string, home string, homeErr error) (Dirs, error) {
+	d := resolve(getenv, home)
 
 	if d.Config == "" || d.Data == "" || d.Cache == "" {
 		if homeErr != nil {

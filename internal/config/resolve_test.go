@@ -24,10 +24,25 @@ func TestResolveBaseURL(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			t.Setenv("OPENROUTER_BASE_URL", c.env)
-			if got := ResolveBaseURL(c.flag, c.cfg); got != c.want {
+			t.Parallel()
+			// The environment arrives as a value, not through the process:
+			// precedence is the function's contract, and a value keeps the
+			// cases independent of each other and of the machine.
+			if got := ResolveBaseURL(func(string) string { return c.env }, c.flag, c.cfg); got != c.want {
 				t.Errorf("ResolveBaseURL(%q, %+v) = %q, want %q", c.flag, c.cfg, got, c.want)
 			}
 		})
+	}
+}
+
+// A nil environment is the empty one, the keystore.Resolve rule: a caller that
+// hands over nothing gets no env override, never a silent read of the process.
+func TestResolveBaseURLWithNoEnvironmentFallsToConfig(t *testing.T) {
+	t.Parallel()
+	if got := ResolveBaseURL(nil, "", &Config{BaseURL: "http://cfg"}); got != "http://cfg" {
+		t.Errorf("ResolveBaseURL(nil) = %q, want the saved config", got)
+	}
+	if got := ResolveBaseURL(nil, "http://flag", nil); got != "http://flag" {
+		t.Errorf("ResolveBaseURL(nil, flag) = %q, want the flag", got)
 	}
 }

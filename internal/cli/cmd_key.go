@@ -204,7 +204,7 @@ func (a *app) reconnectAfterKey(ctx context.Context, ag *engine.Agent) {
 	if err != nil {
 		return
 	}
-	client, err := providerClientForEndpoint(ctx, a.sessionEndpoint, dirs.CredentialsFile())
+	client, err := providerClientForEndpoint(ctx, a.sessionEndpoint, dirs.CredentialsFile(), a.env)
 	if err != nil {
 		// Still nothing this endpoint can use — the session stays not-ready,
 		// and /key --why says why.
@@ -313,7 +313,7 @@ func (a *app) runKeyWhy(ctx context.Context, args []string) error {
 	}
 	store := routedStore(dirs.CredentialsFile(), a.keychainSpawner)
 	for _, name := range providers {
-		res, err := keystore.Resolve(ctx, keystore.Ref{Provider: name, Profile: "default"}, os.Getenv, store)
+		res, err := keystore.Resolve(ctx, keystore.Ref{Provider: name, Profile: "default"}, a.env, store)
 		fmt.Fprintf(a.stdout, "%s\n", name)
 		for _, link := range res.Trace {
 			detail := link.Detail

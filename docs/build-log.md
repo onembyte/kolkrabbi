@@ -9640,3 +9640,34 @@ ticked. Gates for this leaf: full make check exit 0 (5,294 tests, unchanged — 
 push, published tags untouched; verification was the author's own run — no second agent active.
 Next: the approved cli serial-isolation leaf (the owner's d2: "we need the TUI to be as intuitive,
 easy to use and UX-UI friendly"), then O13 per the audit's order.
+
+### O10.6a — the cli environment seam (2026-12-22)
+
+First leaf of the isolation redesign the owner approved as d2. GitHub was checked first:
+`origin/main` had nothing new (still `c40eb01`), no open pull requests or issues, weekly smoke green
+through 2026-12-07. The leaf itself was in the tree uncommitted since 2026-10-29, not compiling.
+
+**What was wrong with the draft.** It injected `getenv func(string) string`. A lookup cannot answer
+the readers that take the whole list, so `local.HostModelDir(os.Environ())`, the Ollama child, the
+restart and `paths.Resolve()` still read the process. Its own comment promised "never half of it".
+
+**RED.** `paths.ResolveFrom` undefined; then, with only the new seam in place,
+`TestTheAppsEnvironmentIsItsOwn` showed an app with its own `KOLK_*_DIR` locating
+`~/.config/kolk`, and `TestNoCommandReadsTheProcessEnvironmentAroundTheSeam` listed 12 direct
+reads in `cli.go`, `cmd_localia.go`, `cmd_update.go`, `local_runtime.go` and `tui_repl.go`.
+
+**GREEN.** `app.environ []string`, nil for the process. `a.env` looks one variable up,
+`a.environment` returns the list, `a.locate` resolves directories from it. An empty injected
+environment is still injected: a variable it omits is unset, never borrowed. `ResolveFrom` takes
+the home directory from the same environment (`HOME`, or `USERPROFILE` on Windows) and fails when
+there is none. `config.ResolveBaseURL` takes the environment as a value.
+
+**Left on the process, on purpose:** `PATH` lookups in `internal/shell`; what the terminal declares
+to `internal/term`; home-directory abbreviation in display paths; and `toolchainCaches`, which
+describes the environment confined child commands inherit. The guard names that last exception.
+
+Test callers of the changed functions pass `os.Getenv` or their app's `a.env`; no assertion changed.
+Commands: `go test -race -shuffle=on -count=2 ./internal/cli ./internal/paths ./internal/config`
+(87.790 / 1.371 / 1.317 s), `GOOS=linux go vet`, `GOOS=windows go build ./...`, `make check` exit 0
+(5,302 tests; sandbox overhead min 17.3 ms, soft line 20). No speed is claimed: cli runs 50 s, as
+serial as before. No push, published tags untouched. Next: O10.6b, the fixture off `t.Setenv`.

@@ -69,7 +69,7 @@ func (a *app) runPlans(ctx context.Context, args []string) error {
 		// every other API-key row is a catalog entry kolk cannot yet use.
 		if plan.Auth == "API key" && isKeyedVendor(plan.Provider) {
 			status = "no key"
-			if key, err := resolveVendorCredential(ctx, plan.Provider, dirs.CredentialsFile()); err == nil && !key.IsZero() {
+			if key, err := resolveVendorCredential(ctx, plan.Provider, dirs.CredentialsFile(), a.env); err == nil && !key.IsZero() {
 				status = "key set"
 			}
 		}
