@@ -41,11 +41,34 @@ func ProviderEnv(provider string) string {
 	return providerEnv[strings.ToLower(strings.TrimSpace(provider))]
 }
 
+// PassedOver says why the key in KOLK_API_KEY is not used for a provider, or
+// nothing when it is, or when there is none. It is one provider's key: the one
+// KOLK_PROVIDER names, else the one its shape shows. A key of no known shape,
+// with nobody named, is for whichever provider is asked.
+func PassedOver(getenv func(string) string, provider string) string {
+	value := strings.TrimSpace(getenv("KOLK_API_KEY"))
+	if value == "" {
+		return ""
+	}
+	shape := redact.Classify(value)
+	if shape.Denial != redact.DenyNone {
+		return "not an API key, by its shape"
+	}
+	owner, by := strings.ToLower(strings.TrimSpace(getenv("KOLK_PROVIDER"))), "KOLK_PROVIDER"
+	if owner == "" {
+		owner, by = shape.Provider, "its shape"
+	}
+	if owner == "" || owner == provider {
+		return ""
+	}
+	return "for " + owner + ", by " + by
+}
+
 // Link is one rung of the chain as the trace reports it.
 type Link struct {
 	Rank    int
 	Name    string
-	Outcome string // none | absent | hit | shadowed | error
+	Outcome string // none | absent | not used | hit | shadowed | error
 	Detail  string
 }
 
@@ -59,8 +82,8 @@ type Resolution struct {
 }
 
 // Resolve walks plan 05 §1 step B: a secret-bearing flag (structurally none,
-// printed as such), KOLK_API_KEY, the provider's own variable, then the
-// store. First hit wins and the search stops; a link with nothing continues;
+// printed as such), KOLK_API_KEY when it is this provider's (PassedOver), the
+// provider's own variable, then the store. First hit wins and the search stops; a link with nothing continues;
 // a backend that is locked, unavailable or slow stops the chain with a named
 // error, never falling through to "no credential". After a hit the remaining
 // links are probed, never read, so the trace can say what they held.
@@ -77,9 +100,11 @@ func Resolve(ctx context.Context, ref Ref, getenv func(string) string, store Sto
 		res.Value, res.Source = secret.New(value), name
 	}
 
-	// 1. KOLK_API_KEY, its provider from KOLK_PROVIDER or the key's shape;
-	// a shape that belongs elsewhere warns and is still used as asked.
-	if v := strings.TrimSpace(getenv("KOLK_API_KEY")); v != "" {
+	// 1. KOLK_API_KEY, when it is this provider's. A shape that belongs
+	// elsewhere warns when KOLK_PROVIDER says otherwise, and is used as told.
+	if why := PassedOver(getenv, ref.Provider); why != "" {
+		res.Trace = append(res.Trace, Link{Rank: 1, Name: "KOLK_API_KEY", Outcome: "not used", Detail: why})
+	} else if v := strings.TrimSpace(getenv("KOLK_API_KEY")); v != "" {
 		link := Link{Rank: 1, Name: "KOLK_API_KEY", Outcome: "hit", Detail: redact.Mask(v)}
 		if shape := redact.Classify(v).Provider; shape != "" && shape != ref.Provider {
 			res.Warning = fmt.Sprintf("KOLK_API_KEY looks like a %s key and is being used for %s; kolk does not re-route a secret by its shape", shape, ref.Provider)

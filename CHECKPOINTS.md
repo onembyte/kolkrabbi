@@ -1073,6 +1073,24 @@ the shared full gate is GREEN.
   overhead min 9.1 ms). No push, published tags untouched; verification was
   the author's own run. Next: `KOLK_MODE`, `KOLK_EFFORT` and
   `KOLK_PROVIDER`, promised or not.
+- The key in `KOLK_API_KEY` goes only to its own provider (2026-12-22).
+  Found while looking for `KOLK_PROVIDER`, which a comment claimed and the
+  code did not read. The key was used for whichever provider the session
+  was on: an OpenRouter key went to Google or xAI when the address was
+  theirs, an xAI or Anthropic key to OpenRouter in any session, and a
+  Claude subscription token too, in v1.3.1 to v1.3.7. The warning that a
+  test asked for was dropped on the way. Plan 05 had it right: the key is
+  for the provider `KOLK_PROVIDER` names, else the one its shape shows.
+  When it is passed over the chain goes on, `/key --why` says why, and so
+  does the message that there is no key. `kolk help` names both variables.
+  RED first, six wrong pairs. Thirteen deliberate breaks, all caught.
+  Gates: shuffled -race runs of keystore and two of cli with no race, linux
+  and windows vet, full make check exit 0 (5,834 tests; sandbox overhead min
+  11.7 ms); real program tried with made-up keys and no network. No push,
+  published tags untouched; verification was the author's own run. Not
+  built and not promised to anyone: `KOLK_MODEL`, `KOLK_BASE_URL`,
+  `KOLK_EFFORT`, `KOLK_MODE` (plan 18); owner to decide. Next: a lookup of
+  a vendor's models can lose what a streaming turn proved.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

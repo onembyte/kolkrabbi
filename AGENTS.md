@@ -717,6 +717,15 @@ time it. No production code changed. Full `make check` GREEN (5,814 tests). No p
 settings plan 18 names in the environment, `KOLK_MODE` and `KOLK_EFFORT`, and `KOLK_PROVIDER`, which a comment mentions: find
 which are promised and which exist.
 
+**The key in `KOLK_API_KEY` goes only to its own provider, 2026-12-22 (same session).** It was used for whichever provider the
+session was on, in v1.3.1 to v1.3.7: an OpenRouter key went to Google or xAI, an xAI key to OpenRouter. It belongs to the provider
+`KOLK_PROVIDER` names, else the one its shape shows (plan 05 §1.1, link 1); a key of no known shape is for whoever is asked.
+`keystore.PassedOver` is the one place that decides, and says why. A subscription token is never used. Full `make check` GREEN
+(5,834 tests). No push, published tags untouched. **Open for the owner:** plan 18 names `KOLK_MODEL`, `KOLK_BASE_URL`,
+`KOLK_EFFORT` and `KOLK_MODE`; none is built and nothing people read promises them. The recommendation is not to build them: the
+flags and `/config` do the same. **Next:** the "known and not fixed" defects left, first a lookup of a vendor's models, which can
+lose what a streaming turn proved.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

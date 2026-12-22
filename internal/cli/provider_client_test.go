@@ -278,3 +278,56 @@ func TestStartupOnAPlanQualifiedModelSettlesOnThePlansBareModel(t *testing.T) {
 		t.Fatalf("agent model = %q, want the plan's bare model", ag.Model)
 	}
 }
+
+// kolk says that the OpenRouter key only ever goes to openrouter.ai, and binds
+// every key to one place. A key in KOLK_API_KEY went to whichever provider the
+// session was on, so each of these left for a company it does not belong to.
+func TestAKeyInTheEnvironmentGoesOnlyToItsProvider(t *testing.T) {
+	t.Parallel()
+	keys := map[string]string{
+		"openrouter": "sk-or-v1-" + strings.Repeat("g", 24),
+		"google":     "AIza" + strings.Repeat("a", 35),
+		"xai":        "xai-" + strings.Repeat("x", 24),
+	}
+	places := map[string]string{
+		"openrouter": provider.DefaultBaseURL,
+		"google":     "https://generativelanguage.googleapis.com/v1beta/openai",
+		"xai":        "https://api.x.ai/v1",
+	}
+	for owner, key := range keys {
+		for place, endpoint := range places {
+			t.Run(owner+" key at "+place, func(t *testing.T) {
+				t.Parallel()
+				d := isolateHome(t)
+				setEnv(t, "KOLK_API_KEY", key)
+				client, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile(), getenvOf(t))
+				if owner == place {
+					if err != nil || client.Key().Reveal() != key {
+						t.Fatalf("its own provider did not get it: %v", err)
+					}
+					return
+				}
+				if err == nil {
+					t.Fatalf("the %s key is on its way to %s", owner, endpoint)
+				}
+				banner, missing := credentialMissingBanner(err)
+				if !missing {
+					t.Fatalf("err = %v, want the session to open without a key", err)
+				}
+				// Someone who did set a key is told why there is none.
+				for _, said := range []string{err.Error(), banner} {
+					if !strings.Contains(said, "KOLK_API_KEY") || !strings.Contains(said, "for "+owner+", by its shape") {
+						t.Errorf("it does not say why the key it was given is not used: %s", said)
+					}
+					if strings.Contains(said, key) {
+						t.Error("it repeats the key")
+					}
+				}
+			})
+		}
+	}
+	d := isolateHome(t)
+	if _, err := providerClientForEndpoint(context.Background(), provider.DefaultBaseURL, d.CredentialsFile(), getenvOf(t)); err == nil || strings.Contains(err.Error(), "KOLK_API_KEY") {
+		t.Errorf("with no key at all it speaks of KOLK_API_KEY: %v", err)
+	}
+}

@@ -297,9 +297,9 @@ func TestDoctorListsTheKeysKolkWouldUse(t *testing.T) {
 			saved: map[string]string{"google": vendorKey}, env: map[string]string{"GEMINI_API_KEY": otherKey},
 			want: []string{"✗ openrouter no key found", "✓ google " + redact.Mask(otherKey) + " from GEMINI_API_KEY"},
 		},
-		"KOLK_API_KEY before everything": {
+		"KOLK_API_KEY for its provider alone": {
 			saved: map[string]string{"google": vendorKey}, env: map[string]string{"GEMINI_API_KEY": otherKey, "KOLK_API_KEY": gatewayKey},
-			want: []string{"✓ openrouter " + redact.Mask(gatewayKey) + " from KOLK_API_KEY", "✓ google " + redact.Mask(gatewayKey) + " from KOLK_API_KEY", "✓ xai " + redact.Mask(gatewayKey) + " from KOLK_API_KEY"},
+			want: []string{"✓ openrouter " + redact.Mask(gatewayKey) + " from KOLK_API_KEY", "✓ google " + redact.Mask(otherKey) + " from GEMINI_API_KEY"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

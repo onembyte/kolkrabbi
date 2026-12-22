@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/onembyte/kolkrabbi/internal/config"
+	"github.com/onembyte/kolkrabbi/internal/keystore"
 	"github.com/onembyte/kolkrabbi/internal/paths"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
@@ -107,10 +108,10 @@ func providerClientForEndpoint(ctx context.Context, endpoint, credentialPath str
 			return nil, &credentialMissing{
 				guided: guidedAction(fmt.Sprintf("kolk needs your %s API key before it can use %s.\n"+
 					"No session was started. Run kolk — the session opens without a key — then use /key %s (it asks for the key, hidden).\n"+
-					"Or export %s and retry", vendor, endpoint, vendor, provider.VendorKeyEnv(vendor))),
+					"Or export %s and retry", vendor, endpoint, vendor, provider.VendorKeyEnv(vendor)) + notItsKey(getenv, vendor)),
 				banner: fmt.Sprintf("kolk has no %s API key yet, so %s cannot answer.\n"+
 					"/key %s adds it here (it asks for the key, hidden).\n"+
-					"Or restart with %s exported", vendor, endpoint, vendor, provider.VendorKeyEnv(vendor)),
+					"Or restart with %s exported", vendor, endpoint, vendor, provider.VendorKeyEnv(vendor)) + notItsKey(getenv, vendor),
 			}
 		}
 		return provider.NewVendorClient(vendor, apiKey.Reveal())
@@ -128,11 +129,21 @@ func providerClientForEndpoint(ctx context.Context, endpoint, credentialPath str
 			guided: guidedAction("kolk needs an API key to use OpenRouter models.\n" +
 				"No session was started. Run kolk — the session opens without a key — then use /key (it asks for the key, hidden).\n" +
 				"Or export OPENROUTER_API_KEY and retry.\n" +
-				"Or start locally, without a key: kolk -m ollama/qwen2.5-coder:7b"),
+				"Or start locally, without a key: kolk -m ollama/qwen2.5-coder:7b" + notItsKey(getenv, "openrouter")),
 			banner: "kolk has no OpenRouter API key yet, so cloud models cannot answer.\n" +
 				"/key adds it here (it asks for the key, hidden).\n" +
-				"Or restart with OPENROUTER_API_KEY exported, or start locally, without a key: kolk -m ollama/qwen2.5-coder:7b",
+				"Or restart with OPENROUTER_API_KEY exported, or start locally, without a key: kolk -m ollama/qwen2.5-coder:7b" + notItsKey(getenv, "openrouter"),
 		}
 	}
 	return provider.NewOpenRouterClient(endpoint, apiKey.Reveal())
+}
+
+// notItsKey tells someone who did set KOLK_API_KEY why kolk has no key for a
+// provider, as a last line, or nothing when that is not the reason.
+func notItsKey(getenv func(string) string, providerName string) string {
+	why := keystore.PassedOver(getenv, providerName)
+	if why == "" {
+		return ""
+	}
+	return "\nThe key in KOLK_API_KEY is not used here: it is " + why
 }

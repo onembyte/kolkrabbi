@@ -556,6 +556,8 @@ What it can do:
 
 Env:
   OPENROUTER_API_KEY            overrides the stored OpenRouter key
+  KOLK_API_KEY                  overrides the key of the provider it belongs to:
+                                the one its shape shows, or KOLK_PROVIDER names
   OPENROUTER_BASE_URL           overrides the saved base URL
   KOLK_CONFIG_DIR / _DATA_DIR / _CACHE_DIR
                                 override where settings, sessions and caches live

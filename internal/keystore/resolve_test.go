@@ -89,17 +89,58 @@ func TestResolveStopsOnALockedBackendAndContinuesPastNothing(t *testing.T) {
 	}
 }
 
-// KOLK_API_KEY with a shape that belongs to another provider warns and is
-// still used for the provider asked; it is never re-routed.
-func TestResolveWarnsOnAShapeMismatchAndDoesNotReroute(t *testing.T) {
+// KOLK_API_KEY is one provider's key: the one KOLK_PROVIDER names, else the one
+// its shape shows. It is sent to no other. A key of no known shape, with nobody
+// named, is for whichever provider is asked.
+func TestKolkAPIKeyIsOneProvidersKey(t *testing.T) {
 	t.Parallel()
-	ref := Ref{Provider: "openrouter", Profile: "default"}
-	got, err := Resolve(context.Background(), ref, env(map[string]string{"KOLK_API_KEY": "sk-ant-api03-" + strings.Repeat("a", 20)}), fakeStore{})
-	if err != nil || got.Source != "KOLK_API_KEY" {
-		t.Fatalf("resolution = %+v, %v", got, err)
-	}
-	if !strings.Contains(got.Warning, "anthropic") {
-		t.Fatalf("no shape warning: %q", got.Warning)
+	gateway, xai, opaque := "sk-or-v1-"+strings.Repeat("g", 20), "xai-"+strings.Repeat("x", 24), strings.Repeat("o", 24)
+	for name, tc := range map[string]struct {
+		asked, key, named string
+		source            string // of the credential, KOLK_API_KEY or the store
+		detail            string // of the first link, when the key is passed over
+		warns             string
+	}{
+		"its own, by shape":            {asked: "openrouter", key: gateway, source: "KOLK_API_KEY"},
+		"another's, by shape":          {asked: "google", key: gateway, source: "store (file)", detail: "for openrouter, by its shape"},
+		"another's, the other way":     {asked: "openrouter", key: xai, source: "store (file)", detail: "for xai, by its shape"},
+		"no shape":                     {asked: "google", key: opaque, source: "KOLK_API_KEY"},
+		"its own, by name":             {asked: "google", key: opaque, named: " Google ", source: "KOLK_API_KEY"},
+		"another's, by name":           {asked: "openrouter", key: opaque, named: "google", source: "store (file)", detail: "for google, by KOLK_PROVIDER"},
+		"named against its shape":      {asked: "google", key: gateway, named: "google", source: "KOLK_API_KEY", warns: "openrouter"},
+		"a subscription token":         {asked: "openrouter", key: "sk-ant-oat01-" + strings.Repeat("a", 20), source: "store (file)", detail: "not an API key, by its shape"},
+		"a subscription token, named":  {asked: "openrouter", key: "sk-ant-oat01-" + strings.Repeat("a", 20), named: "openrouter", source: "store (file)", detail: "not an API key, by its shape"},
+		"a name nobody has, and shape": {asked: "openrouter", key: gateway, named: "openruoter", source: "store (file)", detail: "for openruoter, by KOLK_PROVIDER"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			saved := secret.New("saved-" + strings.Repeat("s", 20))
+			store := fakeStore{values: map[string]secret.Secret{tc.asked + "/default": saved}}
+			vars := env(map[string]string{"KOLK_API_KEY": tc.key, "KOLK_PROVIDER": tc.named})
+			got, err := Resolve(context.Background(), Ref{Provider: tc.asked, Profile: "default"}, vars, store)
+			if err != nil {
+				t.Fatal(err)
+			}
+			value := tc.key
+			if tc.source != "KOLK_API_KEY" {
+				value = saved.Reveal()
+			}
+			if got.Source != tc.source || got.Value.Reveal() != value {
+				t.Errorf("source %q, the right value %v, want %q", got.Source, got.Value.Reveal() == value, tc.source)
+			}
+			if link := got.Trace[1]; tc.detail != "" && (link.Outcome != "not used" || link.Detail != tc.detail) {
+				t.Errorf("the trace says %q %q, want not used, %q", link.Outcome, link.Detail, tc.detail)
+			}
+			if (got.Warning != "") != (tc.warns != "") || !strings.Contains(got.Warning, tc.warns) {
+				t.Errorf("warning %q, want one about %q", got.Warning, tc.warns)
+			}
+			if why := PassedOver(vars, tc.asked); why != tc.detail {
+				t.Errorf("PassedOver = %q, want %q", why, tc.detail)
+			}
+			if len(got.Trace) != 4 {
+				t.Errorf("trace = %+v, want every link", got.Trace)
+			}
+		})
 	}
 }
 

@@ -286,7 +286,7 @@
         <article class="spec-card" data-status="available">
           <div class="spec-meta"><span class="status-badge">Available now</span><span>SECRETS</span></div>
           <h3>Inspectable credential sources</h3>
-          <p>One chain, first hit wins: <code>KOLK_API_KEY</code>, then the provider's own variable from a
+          <p>One chain, first hit wins: <code>KOLK_API_KEY</code> when it is that provider's, then the provider's own variable from a
             short fixed list, then the store, where a manifest routes each key to exactly one backend.
             <code>/key --why</code> shows every link, the hit and what it shadowed, masks only. A store
             that is locked or unavailable stops with its own remedy and is never read as "no key".

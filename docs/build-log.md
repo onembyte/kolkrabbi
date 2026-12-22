@@ -10509,3 +10509,34 @@ No production code changed.
 Gates: two shuffled `-race` runs of engine and two of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0
 (5,814 tests; sandbox overhead min 9.1 ms). No push, published tags untouched. Next: plan 18 names `KOLK_MODE` and `KOLK_EFFORT`,
 and a comment names `KOLK_PROVIDER`; find which are promised and which exist.
+
+### The key in KOLK_API_KEY goes only to its own provider (2026-12-22)
+
+GitHub had nothing new. The leaf was to find which `KOLK_*` settings are promised and which exist.
+
+Plan 18 names `KOLK_MODEL`, `KOLK_BASE_URL`, `KOLK_EFFORT` and `KOLK_MODE`. None is built, and neither the README, the site nor
+`kolk help` says otherwise. That is left to the owner; the flags and `/config` already do it.
+
+`KOLK_PROVIDER` was in a comment of `keystore.Resolve`: "KOLK_API_KEY, its provider from KOLK_PROVIDER or the key's shape". The code
+read neither. It gave the key to whichever provider was asked for and set a warning, which `resolveCredential` dropped. So with
+`KOLK_API_KEY` exported, an OpenRouter key was sent to Google or xAI when the session's address was theirs, and an xAI key, an
+Anthropic key or a Claude subscription token was sent to OpenRouter in any session. kolk says that "the OpenRouter key only ever
+goes to openrouter.ai"; the transport binds a key to a place, and was handed the wrong one. The resolver came in v1.3.1.
+
+- `keystore.PassedOver` answers whose key it is, as plan 05 §1.1 has it: `KOLK_PROVIDER`, else the shape. A key of no known shape
+  is for whoever is asked, as before. What `/key` refuses by shape, a subscription, GitHub, AWS or Slack token, is never used.
+- A key that is passed over does not end the chain: the provider's own variable and the store come next, so a saved OpenRouter key
+  works again beside an xAI key in the environment.
+- With no other key, the message that there is none ends with the reason: "The key in KOLK_API_KEY is not used here: it is for
+  xai, by its shape".
+- An older test asked for the opposite, that the key be "still used for the provider asked". That holds now only when
+  `KOLK_PROVIDER` says so.
+
+A key in a provider's own variable, such as `OPENROUTER_API_KEY`, is still taken at its word whatever its shape.
+
+Thirteen deliberate breaks, all caught. The real program was tried with made-up keys and its network pointed at a closed port; the
+old one was not, since it would have sent them.
+
+Gates: two shuffled `-race` runs of cli and two of keystore, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0
+(5,834 tests; sandbox overhead min 11.7 ms). No push, published tags untouched. Next: a lookup of a vendor's models can lose what a
+streaming turn proved.
