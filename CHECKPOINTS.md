@@ -734,6 +734,25 @@ the shared full gate is GREEN.
   verification was the author's own run. Next: O13.5, three settings
   bugs found on the way and not fixed here; the first saves a
   password in clear.
+- O13.5 (2026-12-22): the three settings bugs, fixed tests-first.
+  (1) No way of saving a base URL keeps a password: `/config set
+  base_url` skipped the guard, and the guard itself passed every
+  address it could not parse, so `/config set-base-url` saved a
+  password with a `#` in it too, and /doctor printed one. Fixed in
+  `RefuseCredentialedEndpoint`, which all callers share; not told
+  apart: a password of digits followed by `/`, `?` or `#`, which
+  reads as a port and a path. Both commands now say which key the
+  address is used with, and no longer say "without a key" for an
+  address that takes a vendor's key. (2) `auto_restart_after_update`
+  can be unset. (3) `mode` and `effort` can be read, set and removed,
+  and a new session starts at them; a flag and a resumed session
+  still win, an unknown word is said and passed over, and a vendor
+  CLI is still sent no effort when nobody chose one. Seven deliberate
+  breaks, each caught by the tests. Gates: two shuffled -race runs of
+  cli and `-count=2` of provider and config with no race, linux and
+  windows vet, full make check exit 0 (5,430 tests; sandbox overhead
+  min 15.3 ms). No push, published tags untouched; verification was
+  the author's own run. Next: O14.1.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -140,10 +140,14 @@ func (a *app) openSession(ctx context.Context, s *startup) (err error) {
 	}
 	// Effort follows the model's shape (pickModel): -e flag > the resumed
 	// session's dial, so a session continues at the width of work it was left
-	// running at.
+	// running at > config. It stays empty when none of them says, which is
+	// not the same as medium: a vendor CLI is then left at its own default.
 	s.effort = s.o.effort
 	if s.effort == "" {
 		s.effort = s.sess.Effort
+	}
+	if s.effort == "" {
+		s.effort = a.savedDial(s.cfg.Effort, parseEffort, engine.EffortMedium)
 	}
 	// One discovery per startup, shared by the connector refresh and the
 	// route below. 230 µs, measured.
@@ -151,16 +155,34 @@ func (a *app) openSession(ctx context.Context, s *startup) (err error) {
 		s.host = a.localHost(ctx)
 	}
 	// Mode follows effort's shape: --mode flag > the resumed session's mode >
-	// code. The plan backend needs the same resolved value, because mode is
-	// part of its spawn contract.
+	// config > code. The plan backend needs the same resolved value, because
+	// mode is part of its spawn contract.
 	s.mode = s.o.mode
 	if s.mode == "" {
 		s.mode = s.sess.SessionMode()
 	}
 	if s.mode == "" {
+		s.mode = a.savedDial(s.cfg.Mode, parseMode, engine.ModeCode)
+	}
+	if s.mode == "" {
 		s.mode = engine.ModeCode
 	}
 	return nil
+}
+
+// savedDial is where the settings file leaves a dial, or nothing. The file can
+// be edited by hand, so a word the dial does not have is said, with what the
+// session gets instead, and passed over.
+func (a *app) savedDial(saved string, parse func(string) (string, error), instead string) string {
+	if saved == "" {
+		return ""
+	}
+	value, err := parse(saved)
+	if err != nil {
+		fmt.Fprintf(a.stderr, "config: %v; using %s\n", err, instead)
+		return ""
+	}
+	return value
 }
 
 // pickModel settles the model. Precedence: -m flag > the resumed session's

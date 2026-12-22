@@ -1046,7 +1046,7 @@ One function per leaf; each leaf is a pure refactor with `make check` green and 
 except to add one. Measure with the O0.8 arithmetic before and after.
 
 - [x] O13.1 newAgent · [x] O13.2 validateEventData · [x] O13.3 slash · [x] O13.4 runConfig
-- [ ] O13.5 settings bugs the split found
+- [x] O13.5 settings bugs the split found
 
 **O13.1 done 2026-12-22: `newAgent` is 46 lines of sequence, from 372.** Its stages are in
 `cli/startup.go`: `loadStartupConfig`, `resolveEndpointAndKey`, `openSession`, `pickModel`,
@@ -1082,6 +1082,13 @@ one place per verb, and nothing is announced before it succeeds. All four functi
 2. `auto_restart_after_update` can be set and not removed: `unset` calls it an unknown key.
 3. `/config` lists `mode` and `effort`, and get, set and unset call both unknown keys.
 `TestEverySettingAnswersEveryVerb` names 2 and 3 as exceptions; the fix deletes them.
+
+**O13.5 done 2026-12-22.** All three fixed, and two were wider than recorded. The password guard
+passed any address it could not parse, so a password with `#`, `%`, `/`, `?` or a space in it was
+saved by both commands; it is fixed in the guard, which every caller shares. `mode` and `effort`
+were never read at startup, so they are now real settings: flag, then the resumed session, then the
+settings file, then the default (plan 18 §2.1). `KOLK_MODE` and `KOLK_EFFORT` from that plan are
+still not built. O13 is complete.
 
 ### O14 — Package boundaries inside `engine` and `cli`  ·  P3
 

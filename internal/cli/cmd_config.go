@@ -119,9 +119,6 @@ func (a *app) configUnset(saved savedSettings, args []string) error {
 	if err != nil {
 		return err
 	}
-	if key.unset == nil {
-		return unknownConfigKey(args[0])
-	}
 	said, err := key.unset(saved.cfg, args[0])
 	if err != nil {
 		return err
@@ -162,20 +159,13 @@ func (a *app) configSetBaseURL(saved savedSettings, args []string) error {
 	if len(args) < 1 {
 		return usagef("usage: /config set-base-url <url>")
 	}
-	if err := provider.RefuseCredentialedEndpoint(args[0]); err != nil {
+	if err := setBaseURL(saved.cfg, args[0]); err != nil {
 		return err
 	}
-	saved.cfg.BaseURL = strings.TrimRight(args[0], "/")
 	if err := saved.save(); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.stdout, "base URL set to %s\n", saved.cfg.BaseURL)
-	if !provider.IsOpenRouterEndpoint(saved.cfg.BaseURL) {
-		// Said at the moment of choosing, because it is the one moment the
-		// user is thinking about this endpoint: the OpenRouter key is bound
-		// to openrouter.ai and will not be sent here.
-		fmt.Fprintln(a.stdout, "this endpoint is used without a key; the OpenRouter key only ever goes to openrouter.ai")
-	}
+	fmt.Fprintln(a.stdout, "base URL set to "+saved.cfg.BaseURL+endpointKeyNote(saved.cfg.BaseURL))
 	return nil
 }
 

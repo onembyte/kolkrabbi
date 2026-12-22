@@ -64,3 +64,38 @@ func TestDoctorRefusesACredentialedBaseURLInsteadOfPrintingIt(t *testing.T) {
 		t.Fatalf("/doctor did not say it refused the URL:\n%s", out)
 	}
 }
+
+// There are two ways to save the address, and one of them used to skip the
+// check: the password reached the file, and the next start refused it.
+func TestNeitherWayOfSavingABaseURLKeepsAPassword(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{"set", "base_url"}, {"set-base-url"}} {
+		for _, endpoint := range []string{"https://user:hunter2@host.invalid/v1", "https://user:hunt#er2@host.invalid/v1"} {
+			t.Run(args[0]+" "+endpoint, func(t *testing.T) {
+				t.Parallel()
+				d := isolateHome(t)
+				a, out, _ := newTestApp(t, "")
+				err := a.runConfig(context.Background(), append(args, endpoint))
+				if err == nil || !strings.Contains(err.Error(), "/key") {
+					t.Errorf("err = %v, want a refusal that says where a key belongs", err)
+				}
+				if out.Len() != 0 {
+					t.Errorf("it also said %q", out)
+				}
+				if body, err := os.ReadFile(d.ConfigFile()); err == nil {
+					t.Errorf("a refusal wrote the settings: %s", body)
+				}
+			})
+		}
+	}
+}
+
+func TestDoctorDoesNotPrintAPasswordItCannotParse(t *testing.T) {
+	t.Parallel()
+	setEnv(t, "OPENROUTER_BASE_URL", "https://user:hunt%er2@host.invalid/v1")
+	a, out, _ := newTestApp(t, "")
+	a.doctorNetwork(context.Background())
+	if strings.Contains(out.String(), "er2") || !strings.Contains(out.String(), "refus") {
+		t.Fatalf("/doctor said:\n%s", out)
+	}
+}

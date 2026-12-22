@@ -73,7 +73,12 @@ func TestEverySettingIsReadSetAndRemovedInItsOwnWords(t *testing.T) {
 	for _, life := range []configLife{
 		{"model", "vendor/model", "(unset — inherits openrouter/free)", "model → vendor/model", "vendor/model", "removed model"},
 		{"model.default", "vendor/model", "(unset — inherits openrouter/free)", "model → vendor/model", "vendor/model", "removed model"},
-		{"base_url", "https://api.example.com/v1/", "(unset — inherits https://openrouter.ai/api/v1)", "base_url → https://api.example.com/v1", "https://api.example.com/v1", "removed base_url"},
+		{"base_url", "https://api.example.com/v1/", "(unset — inherits https://openrouter.ai/api/v1)", "base_url → https://api.example.com/v1\nthis endpoint is used without a key; the OpenRouter key only ever goes to openrouter.ai", "https://api.example.com/v1", "removed base_url"},
+		{"base_url", "https://api.x.ai/v1", "(unset — inherits https://openrouter.ai/api/v1)", "base_url → https://api.x.ai/v1\nthis endpoint is used with your xai API key; /key xai adds it", "https://api.x.ai/v1", "removed base_url"},
+		{"base_url", "https://openrouter.ai/api/v1/", "(unset — inherits https://openrouter.ai/api/v1)", "base_url → https://openrouter.ai/api/v1", "https://openrouter.ai/api/v1", "removed base_url"},
+		{"mode", "Agent", "(unset — inherits code)", "mode → agent (new sessions start in it; /mode changes this one)", "agent", "removed mode; back to code"},
+		{"effort", "3", "(unset — inherits medium)", "effort → high (new sessions start at it; /effort changes this one)", "high", "removed effort; back to medium"},
+		{"auto_restart_after_update", "on", "(unset — inherits off)", "auto_restart_after_update → on", "on", "removed auto_restart_after_update; back to off"},
 		{"max_run_cost_usd", "2.5", "(unset — no ceiling)", "max_run_cost_usd → 2.50", "2.50", "removed max_run_cost_usd; a run has no cost ceiling"},
 		{"max_concurrent_tasks", "7", "(unset — inherits 3)", "max_concurrent_tasks → 7", "7", "removed max_concurrent_tasks; back to 3 at a time"},
 		{"mouse", "OFF", "(unset — on: click in the composer to place the cursor)", "mouse → off (takes effect in the next session)", "off", "removed mouse; back to on"},
@@ -123,26 +128,20 @@ func TestTheThemeSettingFollowsWhatIsSaved(t *testing.T) {
 }
 
 // A setting that can be read and not removed, or listed and not read, sends a
-// person to edit the file by hand. The ones below do that today; the list may
-// only shrink (OPTIMIZATION_PLAN.md O13.5).
+// person to edit the file by hand.
 func TestEverySettingAnswersEveryVerb(t *testing.T) {
 	t.Parallel()
-	cannotBeRemoved := map[string]bool{"auto_restart_after_update": true}
 	for name, key := range configKeys {
-		if key.get == nil || key.set == nil {
-			t.Errorf("%s cannot be read and set", name)
-		}
-		if (key.unset == nil) != cannotBeRemoved[name] {
-			t.Errorf("%s can be removed: %v", name, key.unset != nil)
+		if key.get == nil || key.set == nil || key.unset == nil {
+			t.Errorf("%s cannot be read, set and removed", name)
 		}
 	}
-	notAnswered := map[string]bool{"mode": true, "effort": true}
 	for _, row := range (&config.Config{}).Settings(defaultModel, "") {
 		// configLocalLifetime answers for this one before the table is asked.
 		if row.Key == "local.ephemeral" {
 			continue
 		}
-		if _, err := lookupConfigKey(row.Key); (err != nil) != notAnswered[row.Key] {
+		if _, err := lookupConfigKey(row.Key); err != nil {
 			t.Errorf("/config lists %s, and asking for it gives: %v", row.Key, err)
 		}
 	}
@@ -220,6 +219,8 @@ func TestConfigRefusalsSayWhyAndSaveNothing(t *testing.T) {
 		{[]string{"set", "isolation", "docker"}, `isolation: "docker" is not a place; use worktree (each writer in its own git worktree) or shared (one tree, one writer at a time)`},
 		{[]string{"set", "sandbox", "auto"}, `sandbox: "auto" is not a setting; use on or off`},
 		{[]string{"set", "subagent_network", "maybe"}, `subagent_network: "maybe" is not a policy; use auto, on, or off`},
+		{[]string{"set", "mode", "plan"}, `unknown mode "plan" (chat|code|agent)`},
+		{[]string{"set", "effort", "huge"}, `unknown effort "huge"` + efforts},
 		{[]string{"set", "slot.nosuch", "m"}, "unknown model slot nosuch (the slots are orchestrator, worker, explore, fast)"},
 	} {
 		t.Run(tc.args[0]+" "+tc.args[len(tc.args)-1], func(t *testing.T) {

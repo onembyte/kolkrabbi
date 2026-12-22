@@ -9865,3 +9865,40 @@ Found on the way, left as they were, now O13.5:
 Gates: two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make
 check` exit 0 (5,408 tests; sandbox overhead min 12.4 ms). No push, published tags untouched. Next:
 O13.5.
+
+### O13.5 — three settings bugs, two of them wider than recorded (2026-12-22)
+
+GitHub had nothing new.
+
+**A password in a base URL.** `/config set base_url` did not call the check that `/config
+set-base-url` calls. Before fixing that, the check was tried on passwords that break the URL they sit
+in, and it passed eight of ten forms: anything `url.Parse` refuses (`#`, `%`, `/`, `?`, a space or `[`
+in the password) and anything without a scheme. So `set-base-url` saved those too, and `/doctor`
+printed one in full when it called the address unusable. The fix is in `RefuseCredentialedEndpoint`:
+an address with no readable host is refused for any `@` in it, and that refusal names no host, since
+what looks like one may be part of the password. `https://gateway/v1/@cf/...` still passes. Not told
+apart from it: a password of digits followed by `/`, `?` or `#`, which reads as a port and a path.
+Both commands now save through one function, `setBaseURL`.
+
+The line about keys is shared too. `set base_url` did not have it, and `set-base-url` said "used
+without a key" about `api.x.ai`, which takes the xAI key.
+
+**`auto_restart_after_update`** can be unset.
+
+**`mode` and `effort`.** `/config` listed both as the value in effect, and startup read neither, in any
+version: the verbs that saved them, 2026-08-26 to 2026-09-02, saved something nothing read. A setter
+alone would have announced a setting that does nothing, so startup reads them, in the order plans 07
+and 18 give: flag, resumed session, settings file, default. The environment twins in plan 18
+(`KOLK_MODE`, `KOLK_EFFORT`) are not built.
+
+My first version filled in `medium` when nothing was saved. That is what the engine does, but a
+vendor CLI is also started with this value, and there an empty effort means "your own default": it
+would have changed what every subscription session is started with. No test covered it; one does now.
+
+Tests first, red for the reasons above. Seven deliberate breaks, each in its own copy of the tree,
+each caught. Gates: two shuffled `-race` runs of cli and `-count=2` of provider and config, no race;
+`GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,430 tests; sandbox overhead min
+15.3 ms). No push, published tags untouched. Next: O14.1.
+
+Not done: a settings file that already holds a password still shows it in `/config`, and the refusal
+at the next start does not say the address came from that file.

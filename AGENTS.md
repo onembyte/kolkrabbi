@@ -525,6 +525,17 @@ base_url` saves a URL with a password in it, which `set-base-url` refuses, and
 the next start then refuses; `auto_restart_after_update` cannot be unset; `mode`
 and `effort` are listed and not answered. Then O14, O18, O16.
 
+**O13.5, 2026-12-22 (same session): the three settings bugs are fixed, and O13
+is complete.** Save a base URL only through `setBaseURL` in
+`internal/cli/config_keys.go`: it holds the password check for both commands.
+The check itself is `provider.RefuseCredentialedEndpoint`, which now also refuses
+an address it cannot read that has an `@` in it. `mode` and `effort` in the
+settings file are read at startup, after the flag and the resumed session; an
+effort nobody chose stays empty, because a vendor CLI then keeps its own default.
+Full `make check` GREEN (5,430 tests). No push, published tags untouched.
+**Next: O14.1**, moving saga out of `internal/engine`, then O14.2, O14.3, O18,
+O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

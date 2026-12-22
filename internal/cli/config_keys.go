@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -30,6 +31,8 @@ type configKey struct {
 var configKeys = map[string]configKey{
 	"model":                         modelKey,
 	"model.default":                 modelKey,
+	"mode":                          modeKey,
+	"effort":                        effortKey,
 	"base_url":                      baseURLKey,
 	"auto_restart_after_update":     autoRestartKey,
 	"max_run_cost_usd":              runCostKey,
@@ -89,18 +92,98 @@ var modelKey = configKey{
 	},
 }
 
+// modeKey and effortKey are where a new session starts (openSession). They do
+// not touch the session they are typed in, and say so.
+var modeKey = configKey{
+	get: func(cfg *config.Config, _ string) (string, error) {
+		return orInherited(cfg.Mode, "inherits "+engine.ModeCode), nil
+	},
+	set: func(cfg *config.Config, _, val string) (string, error) {
+		mode, err := parseMode(val)
+		if err != nil {
+			return "", usagef("%v", err)
+		}
+		cfg.Mode = mode
+		return "mode → " + mode + " (new sessions start in it; /mode changes this one)", nil
+	},
+	unset: func(cfg *config.Config, _ string) (string, error) {
+		cfg.Mode = ""
+		return "removed mode; back to " + engine.ModeCode, nil
+	},
+}
+
+var effortKey = configKey{
+	get: func(cfg *config.Config, _ string) (string, error) {
+		return orInherited(cfg.Effort, "inherits "+engine.EffortMedium), nil
+	},
+	set: func(cfg *config.Config, _, val string) (string, error) {
+		effort, err := parseEffort(val)
+		if err != nil {
+			return "", usagef("%v", err)
+		}
+		cfg.Effort = effort
+		return "effort → " + effort + " (new sessions start at it; /effort changes this one)", nil
+	},
+	unset: func(cfg *config.Config, _ string) (string, error) {
+		cfg.Effort = ""
+		return "removed effort; back to " + engine.EffortMedium, nil
+	},
+}
+
+func parseMode(word string) (string, error) {
+	mode := strings.ToLower(strings.TrimSpace(word))
+	if !slices.Contains(engine.Modes, mode) {
+		return "", fmt.Errorf("unknown mode %q (%s)", word, strings.Join(engine.Modes, "|"))
+	}
+	return mode, nil
+}
+
+func parseEffort(word string) (string, error) {
+	effort, known := engine.NormalizeEffort(word)
+	if !known {
+		return "", fmt.Errorf("unknown effort %q (%s)", word, effortWords())
+	}
+	return effort, nil
+}
+
 var baseURLKey = configKey{
 	get: func(cfg *config.Config, _ string) (string, error) {
 		return orInherited(cfg.BaseURL, "inherits "+provider.DefaultBaseURL), nil
 	},
 	set: func(cfg *config.Config, _, val string) (string, error) {
-		cfg.BaseURL = strings.TrimRight(val, "/")
-		return "base_url → " + cfg.BaseURL, nil
+		if err := setBaseURL(cfg, val); err != nil {
+			return "", err
+		}
+		return "base_url → " + cfg.BaseURL + endpointKeyNote(cfg.BaseURL), nil
 	},
 	unset: func(cfg *config.Config, _ string) (string, error) {
 		cfg.BaseURL = ""
 		return "removed base_url", nil
 	},
+}
+
+// setBaseURL is the one way an address reaches the settings, for both commands
+// that save one: a password in it must never get as far as the file.
+func setBaseURL(cfg *config.Config, address string) error {
+	if err := provider.RefuseCredentialedEndpoint(address); err != nil {
+		return err
+	}
+	cfg.BaseURL = strings.TrimRight(address, "/")
+	return nil
+}
+
+// endpointKeyNote is the line that says which key an address is used with. It
+// is said at the moment of choosing, because it is the one moment the user is
+// thinking about this endpoint. The OpenRouter key is bound to openrouter.ai
+// and is not sent anywhere else.
+func endpointKeyNote(baseURL string) string {
+	if provider.IsOpenRouterEndpoint(baseURL) {
+		return ""
+	}
+	if vendor, keyed := provider.KeyedVendorOrigin(baseURL); keyed {
+		return fmt.Sprintf("\nthis endpoint is used with your %s API key; /key %s adds it", vendor, vendor)
+	}
+	return "\nthis endpoint is used without a key; the OpenRouter key only ever goes to openrouter.ai"
 }
 
 var autoRestartKey = configKey{
@@ -117,6 +200,10 @@ var autoRestartKey = configKey{
 		}
 		cfg.AutoRestartAfterUpdate = &on
 		return "auto_restart_after_update → " + val, nil
+	},
+	unset: func(cfg *config.Config, _ string) (string, error) {
+		cfg.AutoRestartAfterUpdate = nil
+		return "removed auto_restart_after_update; back to off", nil
 	},
 }
 
