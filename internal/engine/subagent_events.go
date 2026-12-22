@@ -3,6 +3,7 @@ package engine
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 
 	"github.com/onembyte/kolkrabbi/internal/bus"
 	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
@@ -43,7 +44,7 @@ func (a *Agent) subagentTaskID(index int) string {
 func (a *Agent) newSubagentStatus(tasks []Task, index int, childTurn, model, effort string) subagent.Status {
 	summary := tasks[index].Title
 	if summary == "" {
-		summary = "task " + itoa(index+1)
+		summary = "task " + strconv.Itoa(index+1)
 	}
 	return subagent.Status{
 		ID:        a.subagentTaskID(index),

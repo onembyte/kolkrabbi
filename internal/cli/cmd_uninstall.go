@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/onembyte/kolkrabbi/internal/local"
 	"github.com/onembyte/kolkrabbi/internal/paths"
 )
 
@@ -62,9 +63,9 @@ func (a *app) runUninstall(_ context.Context, args []string) error {
 	var total int64
 	for _, item := range planned {
 		total += item.bytes
-		fmt.Fprintf(a.stdout, "  %-46s %8s  %s\n", item.path, humanBytes(item.bytes), item.what)
+		fmt.Fprintf(a.stdout, "  %-46s %10s  %s\n", item.path, local.HumanBytes(uint64(item.bytes)), item.what)
 	}
-	fmt.Fprintf(a.stdout, "  %-46s %8s\n", "total", humanBytes(total))
+	fmt.Fprintf(a.stdout, "  %-46s %10s\n", "total", local.HumanBytes(uint64(total)))
 	if keepData {
 		fmt.Fprintln(a.stdout, "\nKept: your API key, settings and saved sessions.")
 	} else {

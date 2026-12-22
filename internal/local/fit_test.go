@@ -128,3 +128,17 @@ func TestPlanFitDoesNotSpreadAcrossGPUs(t *testing.T) {
 		t.Fatal("two cards must not be pooled without the user opting in")
 	}
 }
+
+// Every size kolk prints goes through here: a download, a session's snapshots,
+// what an uninstall takes with it.
+func TestHumanBytes(t *testing.T) {
+	t.Parallel()
+	for bytes, want := range map[uint64]string{
+		0: "0 B", 1023: "1023 B", 1024: "1.0 KiB", 40 << 10: "40.0 KiB",
+		3 << 19: "1.5 MiB", 1 << 30: "1.0 GiB", 2 << 40: "2.0 TiB", 5 << 50: "5120.0 TiB",
+	} {
+		if got := HumanBytes(bytes); got != want {
+			t.Errorf("HumanBytes(%d) = %q, want %q", bytes, got, want)
+		}
+	}
+}

@@ -10220,3 +10220,31 @@ proved can be lost. The next answer records it again.
 Gates: shuffled `-race -count=2` of provider, two shuffled `-race` runs of cli with different seeds, no race;
 `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,488 tests; sandbox overhead min 12.8 ms). No
 push, published tags untouched. Next: O18.
+
+### O18 — one way to open an overlay (2026-12-22)
+
+GitHub had nothing new. The plan reported a block repeated five times in `tui/runtime.go`, and it was five: the
+question, the two pickers, the approval and the hidden key input each opened, waited, and cleaned up after a
+cancelled turn with their own copy. They are `awaitOverlay` now, and `runtime.go` is about 75 lines shorter.
+
+Each copy began with a list of what might already have the keyboard, and attaching a program had a sixth. A table
+that tries every opener against every owner found the lists disagreed. With the hidden key input open, a question,
+either picker or an attached program was let in; an attached program was also let in behind the command menu.
+Bytes typed for a key would have gone to the program. Nothing reaches this today: only `/key` opens the hidden input,
+inside the one running turn. The list is one function now, and the table replaces the older matrix, which had
+neither the hidden input nor the menu. On the old code the final tests fail in those five cases and nowhere else.
+
+The helpers: `slices.Contains` for three hand-written copies, `min`, `strconv.Itoa`, and one way to write a size.
+`kolk sessions`, `kolk uninstall` and `kolk doctor` said "40KB" for what `kolk localia` calls "40.0 KiB"; all say the
+second. The uninstall column is two characters wider for it.
+
+Twenty-five deliberate breaks. Five passed at first. One matters: a cancelled overlay could close the one opened after
+it. That, a rule stored twice, an address asked twice and the count a subagent is told have tests. The fifth is only
+a larger buffer for the same read.
+
+One race run hung for eight minutes. The stack is Go's race detector, waiting inside a child process between fork
+and exec, in a test that runs a shell command; the rerun took six seconds. Race runs get a `-timeout` from here.
+
+Gates: shuffled `-race -count=2` of tui, config, session, local and engine, two shuffled `-race` runs of cli with
+different seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,530 tests; sandbox overhead
+min 8.8 ms). No push, published tags untouched. Next: O16.

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/provider"
@@ -243,18 +244,6 @@ func (e *DoomLoopError) Error() string {
 	return "stopped: " + e.Tool + " repeated without progress"
 }
 
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var digits []byte
-	for n > 0 {
-		digits = append([]byte{byte('0' + n%10)}, digits...)
-		n /= 10
-	}
-	return string(digits)
-}
-
 // answerDoomLoop decides what happens instead of making a call that has proved
 // it changes nothing. It returns either an error that ends the turn, or the
 // text to hand back as the tool's result.
@@ -275,7 +264,7 @@ func (a *Agent) answerDoomLoop(ctx context.Context, loop *doomLoop, tc provider.
 			return "", stop
 		}
 		loop.denied = true
-		return "Error: this exact call has already been made " + itoa(doomThreshold-1) +
+		return "Error: this exact call has already been made " + strconv.Itoa(doomThreshold-1) +
 			" times with the same result, so it was not run again. Do something different, or stop.", nil
 	}
 
@@ -294,7 +283,7 @@ func (a *Agent) answerDoomLoop(ctx context.Context, loop *doomLoop, tc provider.
 	// "always allow me to spend your budget achieving nothing".
 	allowed, _ := a.confirm(ctx, Confirmation{
 		Action: "run " + tc.Function.Name + " again",
-		Detail: "it has already run " + itoa(doomThreshold-1) + " times with the same arguments and the same result: " +
+		Detail: "it has already run " + strconv.Itoa(doomThreshold-1) + " times with the same arguments and the same result: " +
 			compactArguments(tc.Function.Arguments),
 	})
 	if !allowed {

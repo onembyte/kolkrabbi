@@ -92,7 +92,7 @@ func PlanFit(hardware Hardware, config Config, model ModelRequirement) (FitPlan,
 	}
 	if model.StorageBytes > hardware.DiskFree.Bytes {
 		return FitPlan{}, fmt.Errorf("%s needs %s on disk and only %s is free",
-			model.Name, humanBytes(model.StorageBytes), humanBytes(hardware.DiskFree.Bytes))
+			model.Name, HumanBytes(model.StorageBytes), HumanBytes(hardware.DiskFree.Bytes))
 	}
 
 	mode := strings.ToLower(strings.TrimSpace(config.GPUMode))
@@ -148,7 +148,7 @@ func planOnGPU(plan FitPlan, accelerator Accelerator, index int, config Config, 
 	}
 	if usable < model.VRAMBytes {
 		return FitPlan{}, fmt.Errorf("%s needs %s of VRAM and %s offers %s after reserved headroom",
-			model.Name, humanBytes(model.VRAMBytes), accelerator.Name, humanBytes(usable))
+			model.Name, HumanBytes(model.VRAMBytes), accelerator.Name, HumanBytes(usable))
 	}
 	plan.Placement = PlacementGPU
 	plan.Accelerator = accelerator.Name
@@ -171,7 +171,7 @@ func planOnCPU(plan FitPlan, hardware Hardware, config Config, model ModelRequir
 		// Swap would make this "work" and then be unusably slow, which is a
 		// worse answer than no.
 		return FitPlan{}, fmt.Errorf("%s needs %s of RAM and only %s is available after reserved headroom",
-			model.Name, humanBytes(model.RAMBytes), humanBytes(usable))
+			model.Name, HumanBytes(model.RAMBytes), HumanBytes(usable))
 	}
 	plan.Placement = PlacementCPU
 	plan.RequiredBytes = model.RAMBytes
@@ -195,9 +195,7 @@ func usableVRAM(accelerator Accelerator, config Config) (uint64, bool) {
 
 // HumanBytes formats a byte count for a person reading a plan or a status
 // line. Sizes here decide whether a multi-gigabyte download is worth starting.
-func HumanBytes(b uint64) string { return humanBytes(b) }
-
-func humanBytes(b uint64) string {
+func HumanBytes(b uint64) string {
 	const unit = 1 << 10
 	if b < unit {
 		return fmt.Sprintf("%d B", b)

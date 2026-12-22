@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/continuity"
+	"github.com/onembyte/kolkrabbi/internal/local"
 	"github.com/onembyte/kolkrabbi/internal/session"
 	"github.com/onembyte/kolkrabbi/internal/stats"
 )
@@ -451,20 +452,7 @@ func snapshotSize(dir, id string) string {
 	if err != nil {
 		return ""
 	}
-	return "snap:" + humanBytes(total) + " "
-}
-
-func humanBytes(n int64) string {
-	switch {
-	case n >= 1<<30:
-		return fmt.Sprintf("%.1fGB", float64(n)/(1<<30))
-	case n >= 1<<20:
-		return fmt.Sprintf("%.1fMB", float64(n)/(1<<20))
-	case n >= 1<<10:
-		return fmt.Sprintf("%dKB", n/(1<<10))
-	default:
-		return fmt.Sprintf("%dB", n)
-	}
+	return "snap:" + local.HumanBytes(uint64(total)) + " "
 }
 
 // warnAboutSharedCheckouts says once when live sessions overlap.
@@ -511,18 +499,12 @@ func (a *app) reportBlockedSessions(dir string) {
 		}
 		fmt.Fprintf(a.stdout, "\n… %s is waiting for you: %s\n", card.Name(), blocked.Tool)
 		if detail := strings.TrimSpace(blocked.Detail); detail != "" {
-			fmt.Fprintf(a.stdout, "  %s\n", firstLine(detail))
+			// One line is what a listing can spare.
+			line, _, _ := strings.Cut(detail, "\n")
+			fmt.Fprintf(a.stdout, "  %s\n", line)
 		}
 		fmt.Fprintf(a.stdout, "  resume it with `kolk -s %s` to answer.\n", card.ID)
 	}
-}
-
-// firstLine keeps a prompt's detail to the one line a listing can spare.
-func firstLine(text string) string {
-	if line, _, found := strings.Cut(text, "\n"); found {
-		return line
-	}
-	return text
 }
 
 // sessionCost is what a session has spent, when anything is recorded for it.

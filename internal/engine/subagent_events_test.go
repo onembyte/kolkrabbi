@@ -7,6 +7,7 @@ import (
 	"io"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -99,7 +100,7 @@ func TestConcurrentSubagentWorkUpdatesStayGloballyOrdered(t *testing.T) {
 	a.lastTurnID = "t_01ARYZ6S41TSV4RRFFQ69G5FAW"
 	tasks := make([]Task, count)
 	for index := range tasks {
-		tasks[index] = Task{Title: "task " + itoa(index+1), Kind: KindResearch}
+		tasks[index] = Task{Title: "task " + strconv.Itoa(index+1), Kind: KindResearch}
 	}
 
 	var wg sync.WaitGroup

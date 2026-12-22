@@ -2,213 +2,178 @@ package tui
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"io"
-	"sync"
 	"testing"
 	"time"
 )
 
-// terminalOwner names every operation that can make the runtime the sole
-// consumer of keyboard input. The matrix below is deliberately directed:
-// refusing a question while a picker is open does not prove that the picker
-// refuses while the question is open.
-type terminalOwner uint8
+// overlayOpener is one way to take the keyboard. open blocks until it is
+// answered, refused or cancelled, and reports whether it was answered; showing
+// says whether it has the keyboard now.
+type overlayOpener struct {
+	name    string
+	open    func(ctx context.Context, r *Runtime) bool
+	showing func(r *Runtime) bool
+	answer  Key
+}
 
-const (
-	ownerQuestion terminalOwner = iota
-	ownerApproval
-	ownerModelPicker
-	ownerConfigPicker
-	ownerAttached
-)
-
-func (o terminalOwner) String() string {
-	switch o {
-	case ownerQuestion:
-		return "question"
-	case ownerApproval:
-		return "approval"
-	case ownerModelPicker:
-		return "model-picker"
-	case ownerConfigPicker:
-		return "config-picker"
-	case ownerAttached:
-		return "attached"
-	default:
-		return "unknown-owner"
+func overlayOpeners() []overlayOpener {
+	return []overlayOpener{
+		{"question", func(ctx context.Context, r *Runtime) bool {
+			_, ok := r.Ask(ctx, Question{Prompt: "Which?", Options: []string{"a", "b"}})
+			return ok
+		}, func(r *Runtime) bool { return r.controller.Question() != nil }, Key{Kind: KeyEnter}},
+		{"model picker", func(ctx context.Context, r *Runtime) bool {
+			_, ok := r.AskModel(ctx, []ModelPickEntry{{ID: "vendor/model"}})
+			return ok
+		}, func(r *Runtime) bool { return r.modelPick != nil }, Key{Kind: KeyEnter}},
+		{"settings picker", func(ctx context.Context, r *Runtime) bool {
+			_, ok := r.AskConfig(ctx, []SettingSpec{{Key: "effort"}})
+			return ok
+		}, func(r *Runtime) bool { return r.controller.ConfigPicker() != nil }, Key{Kind: KeyEnter}},
+		{"approval", func(ctx context.Context, r *Runtime) bool {
+			return r.Decide(ctx, Approval{Action: "run"}) == DecisionAllow
+		}, func(r *Runtime) bool { return r.controller.Approval() != nil }, Key{Kind: KeyText, Text: "y"}},
+		{"hidden input", func(ctx context.Context, r *Runtime) bool {
+			_, ok := r.ReadSecret(ctx, "key: ")
+			return ok
+		}, func(r *Runtime) bool { return r.controller.Secret() != nil }, Key{Kind: KeyEnter}},
 	}
 }
 
-// TestEveryTerminalOwnerRefusesEveryOtherOwner is the complete H7 contract:
-// every one of the five entry points rejects each of the other four. The
-// candidate runs separately because a missing guard would block it; the
-// timeout then turns that hang into one failing subtest rather than a suite
-// that never reports its result.
-func TestEveryTerminalOwnerRefusesEveryOtherOwner(t *testing.T) {
-	owners := []terminalOwner{
-		ownerQuestion,
-		ownerApproval,
-		ownerModelPicker,
-		ownerConfigPicker,
-		ownerAttached,
-	}
-	for _, active := range owners {
-		for _, candidate := range owners {
-			if active == candidate {
-				continue
-			}
-			t.Run(fmt.Sprintf("%s_refuses_%s", candidate, active), func(t *testing.T) {
-				r := NewRuntime(RuntimeOptions{})
-				activeSession := openTerminalOwner(t, r, active)
-				defer activeSession.stop()
+func showing(r *Runtime, o overlayOpener) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return o.showing(r)
+}
 
+func overlayRuntime() *Runtime {
+	return NewRuntime(RuntimeOptions{Output: io.Discard, Status: Status{Mode: "code", Lifecycle: "ready"},
+		Commands: []CommandSpec{{Name: "help", Summary: "show help"}}})
+}
+
+// The keyboard has one owner. Whatever has it, everything else that wants it is
+// refused at once and leaves it alone. The rule was once a list copied into each
+// opener, and twice the copies fell out of step.
+func TestTheKeyboardHasOneOwner(t *testing.T) {
+	openers := overlayOpeners()
+	attach := overlayOpener{name: "attached program", open: func(ctx context.Context, r *Runtime) bool {
+		return r.RunAttached(ctx, func(io.Reader, io.Writer, int, int) error { <-ctx.Done(); return nil }) == nil
+	}, showing: func(r *Runtime) bool { return r.attached != nil }}
+	palette := overlayOpener{name: "command menu", open: func(ctx context.Context, r *Runtime) bool {
+		r.HandleKey(Key{Kind: KeyEnter})
+		return true
+	}, showing: func(r *Runtime) bool { return r.controllerHoldsPicker() }}
+
+	for _, owner := range append(openers, attach, palette) {
+		for _, other := range append(openers, attach) {
+			t.Run(other.name+" while the "+owner.name+" is open", func(t *testing.T) {
+				r := overlayRuntime()
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
-				result := make(chan terminalAttempt, 1)
-				go func() {
-					result <- attemptTerminalOwner(ctx, r, candidate)
-				}()
+				owned := make(chan bool, 1)
+				go func() { owned <- owner.open(ctx, r) }()
+				waitFor(t, 2*time.Second, "the "+owner.name, func() bool { return showing(r, owner) })
 
+				second, stop := context.WithCancel(context.Background())
+				defer stop()
+				refused := make(chan bool, 1)
+				go func() { refused <- other.open(second, r) }()
 				select {
-				case attempt := <-result:
-					if attempt.accepted {
-						t.Fatalf("%s was accepted while %s already owned keyboard input (err: %v)", candidate, active, attempt.err)
+				case accepted := <-refused:
+					if accepted {
+						t.Error("it was accepted")
 					}
+				case <-time.After(300 * time.Millisecond):
+					t.Error("it took the keyboard instead of being refused")
+				}
+				if !showing(r, owner) {
+					t.Errorf("the %s was closed by it", owner.name)
+				}
+				cancel()
+				select {
+				case <-owned:
 				case <-time.After(2 * time.Second):
-					// A broken guard may have opened a second overlay or attached a
-					// child. Cancellation must still release that waiter so this
-					// test can fail cleanly and the next matrix case can run.
-					cancel()
-					select {
-					case attempt := <-result:
-						if attempt.accepted {
-							t.Fatalf("%s claimed keyboard input behind %s and returned only after cancellation (err: %v)", candidate, active, attempt.err)
-						}
-						t.Fatalf("%s blocked while %s already owned keyboard input", candidate, active)
-					case <-time.After(2 * time.Second):
-						t.Fatalf("%s blocked and did not respond to cancellation while %s owned keyboard input", candidate, active)
-					}
+					t.Errorf("the %s did not end with its turn", owner.name)
 				}
 			})
 		}
 	}
 }
 
-type terminalOwnerSession struct {
-	stop func()
-}
-
-// openTerminalOwner creates exactly one active owner and returns a bounded
-// cleanup function. Context cancellation closes overlay waiters; attach has a
-// separate release because RunAttached deliberately leaves callback lifetime
-// to its caller.
-func openTerminalOwner(t *testing.T, r *Runtime, owner terminalOwner) terminalOwnerSession {
-	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	var release chan struct{}
-	var once sync.Once
-
-	switch owner {
-	case ownerQuestion:
-		go func() {
-			defer close(done)
-			_, _ = r.Ask(ctx, Question{Prompt: "Which?", Options: []string{"one", "two"}})
-		}()
-		waitFor(t, 2*time.Second, "the question to open", func() bool {
-			r.mu.Lock()
-			defer r.mu.Unlock()
-			return r.controller.Question() != nil
-		})
-	case ownerApproval:
-		go func() {
-			defer close(done)
-			_ = r.Decide(ctx, Approval{Action: "run"})
-		}()
-		waitFor(t, 2*time.Second, "the approval to open", func() bool {
-			return r.Approval() != nil
-		})
-	case ownerModelPicker:
-		go func() {
-			defer close(done)
-			_, _ = r.AskModel(ctx, []ModelPickEntry{{ID: "vendor/model"}})
-		}()
-		waitFor(t, 2*time.Second, "the model picker to open", func() bool {
-			r.mu.Lock()
-			defer r.mu.Unlock()
-			return r.controller.ModelPicker() != nil
-		})
-	case ownerConfigPicker:
-		go func() {
-			defer close(done)
-			_, _ = r.AskConfig(ctx, []SettingSpec{{Key: "effort"}})
-		}()
-		waitFor(t, 2*time.Second, "the config picker to open", func() bool {
-			return r.ConfigPicker() != nil
-		})
-	case ownerAttached:
-		release = make(chan struct{})
-		started := make(chan struct{})
-		go func() {
-			defer close(done)
-			_ = r.RunAttached(ctx, func(io.Reader, io.Writer, int, int) error {
-				close(started)
-				<-release
-				return nil
+// Answered, dismissed, or cancelled with its turn, an overlay gives everything
+// back: the screen, the status line, the draft, and the keyboard for the next one.
+func TestAnOverlayGivesTheKeyboardBack(t *testing.T) {
+	for _, overlay := range overlayOpeners() {
+		for _, how := range []string{"answered", "dismissed", "cancelled"} {
+			t.Run(overlay.name+" "+how, func(t *testing.T) {
+				r := overlayRuntime()
+				r.HandleKey(Key{Kind: KeyText, Text: "my draft"})
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				done := make(chan bool, 1)
+				go func() { done <- overlay.open(ctx, r) }()
+				waitFor(t, 2*time.Second, "the overlay", func() bool { return showing(r, overlay) })
+				switch how {
+				case "answered":
+					r.HandleKey(overlay.answer)
+				case "dismissed":
+					r.HandleKey(Key{Kind: KeyEscape})
+				case "cancelled":
+					cancel()
+				}
+				select {
+				case ok := <-done:
+					if ok != (how == "answered") {
+						t.Errorf("it reported an answer: %t", ok)
+					}
+				case <-time.After(2 * time.Second):
+					t.Fatal("it never returned")
+				}
+				r.mu.Lock()
+				free, lifecycle, draft := !r.keyboardTakenLocked(), r.controller.status.Lifecycle, r.controller.editor.Draft()
+				r.mu.Unlock()
+				// Choosing a setting writes the command for it; nothing else
+				// touches what was typed.
+				want := "my draft"
+				if how == "answered" && overlay.name == "settings picker" {
+					want = "/config set effort "
+				}
+				if !free || lifecycle != "ready" || draft != want {
+					t.Errorf("afterwards: keyboard free %t, status %q, draft %q, want %q", free, lifecycle, draft, want)
+				}
 			})
-		}()
-		select {
-		case <-started:
-		case <-time.After(2 * time.Second):
-			t.Fatal("the attached owner did not take the terminal")
 		}
-	default:
-		t.Fatalf("unsupported terminal owner %v", owner)
 	}
-
-	return terminalOwnerSession{stop: func() {
-		once.Do(func() {
-			if release != nil {
-				close(release)
-			}
-			cancel()
-			select {
-			case <-done:
-			case <-time.After(2 * time.Second):
-				t.Errorf("%s owner did not clean up after cancellation", owner)
-			}
-		})
-	}}
 }
 
-type terminalAttempt struct {
-	accepted bool
-	err      error
-}
+// The turn that opened an overlay may end after its overlay was answered and
+// while the next one is up. It must leave that one alone.
+func TestACancelledOverlayLeavesTheNextOneOpen(t *testing.T) {
+	r := overlayRuntime()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	first := overlayOpeners()[0]
+	done := make(chan bool, 1)
+	go func() { done <- first.open(ctx, r) }()
+	waitFor(t, 2*time.Second, "the first question", func() bool { return showing(r, first) })
 
-func attemptTerminalOwner(ctx context.Context, r *Runtime, owner terminalOwner) terminalAttempt {
-	switch owner {
-	case ownerQuestion:
-		_, ok := r.Ask(ctx, Question{Prompt: "Other?", Options: []string{"one", "two"}})
-		return terminalAttempt{accepted: ok}
-	case ownerApproval:
-		decision := r.Decide(ctx, Approval{Action: "run"})
-		return terminalAttempt{accepted: decision != DecisionDeny}
-	case ownerModelPicker:
-		_, ok := r.AskModel(ctx, []ModelPickEntry{{ID: "vendor/model"}})
-		return terminalAttempt{accepted: ok}
-	case ownerConfigPicker:
-		_, ok := r.AskConfig(ctx, []SettingSpec{{Key: "effort"}})
-		return terminalAttempt{accepted: ok}
-	case ownerAttached:
-		err := r.RunAttached(ctx, func(io.Reader, io.Writer, int, int) error {
-			<-ctx.Done()
-			return ctx.Err()
-		})
-		return terminalAttempt{accepted: !errors.Is(err, ErrAlreadyAttached), err: err}
-	default:
-		return terminalAttempt{accepted: true, err: fmt.Errorf("unsupported terminal owner %v", owner)}
+	// The lock holds the first worker between its cancellation and its cleanup,
+	// which is where the next question arrives.
+	next := make(chan questionReply, 1)
+	r.mu.Lock()
+	cancel()
+	r.question = next
+	r.controller.RequestQuestion(Question{Prompt: "Next?", Options: []string{"c", "d"}})
+	r.mu.Unlock()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the cancelled worker never returned")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if open := r.controller.Question(); r.question != next || open == nil || open.Prompt != "Next?" {
+		t.Errorf("the next question was closed: %+v", open)
 	}
 }

@@ -235,7 +235,7 @@ func TestAnInteractiveTierAsksAndOffersNoStandingRule(t *testing.T) {
 	if decider.asked[0].Rule != "" {
 		t.Errorf("a standing rule was offered for a doom loop: %q", decider.asked[0].Rule)
 	}
-	if !strings.Contains(decider.asked[0].Detail, "same result") {
+	if !strings.Contains(decider.asked[0].Detail, "already run 2 times with the same arguments and the same result") {
 		t.Errorf("the question does not say why it is being asked: %q", decider.asked[0].Detail)
 	}
 }
@@ -354,5 +354,15 @@ func TestACycleIsReportedOnce(t *testing.T) {
 	}
 	if fired != 1 {
 		t.Fatalf("the guard fired %d times for one cycle, want exactly 1", fired)
+	}
+}
+
+// A subagent has nobody to ask, so the refusal itself has to say how often.
+func TestASubagentIsToldHowOftenItRepeatedACall(t *testing.T) {
+	t.Parallel()
+	told, err := (&Agent{}).answerDoomLoop(context.Background(), &doomLoop{},
+		provider.ToolCall{Function: provider.FunctionCall{Name: "bash"}}, true)
+	if err != nil || !strings.Contains(told, "already been made 2 times") {
+		t.Errorf("told %q, %v", told, err)
 	}
 }

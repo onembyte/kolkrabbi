@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/paths"
@@ -151,7 +152,7 @@ func (r Rule) match(request tools.Request) bool {
 		if !isMCPTool(request.Tool) {
 			return false
 		}
-	case names != nil && !contains(names, request.Tool):
+	case names != nil && !slices.Contains(names, request.Tool):
 		return false
 	case names == nil && isMCPTool(request.Tool):
 		// `any` and `*` mean every tool, and a server's tool is a tool. Without
@@ -183,15 +184,6 @@ func (r Rule) targets(request tools.Request) []string {
 		return nil
 	}
 	return []string{request.Display, filepath.ToSlash(request.Path)}
-}
-
-func contains(list []string, want string) bool {
-	for _, item := range list {
-		if item == want {
-			return true
-		}
-	}
-	return false
 }
 
 // Match returns the decision of the last rule that covers the request.

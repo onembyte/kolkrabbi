@@ -1184,7 +1184,14 @@ count with `rg` first (reported ×5). Also fold the reported duplicate helpers (
 `humanBytes` with differing output, hand-rolled `contains`/`min64` on Go 1.25) into one each using
 `strings.Contains`, `min`, and a shared `internal/text` helper if one is warranted.
 
-- [ ] O18.1
+- [x] O18.1
+
+**Done 2026-12-22.** The count was right: five. `awaitOverlay` is the one method, and `keyboardTakenLocked` the one
+answer to who has the keyboard, which had six copies that disagreed. `contains` (three), `min64` and `itoa` are the
+standard library's. `humanBytes` is `local.HumanBytes`, which counts in KiB and says so. The two `firstLine`s were
+not the same function: one is a `strings.Cut` where it is used, the other skips blank lines and stays in `saga`. No
+`internal/text` is warranted. Left alone: the two pickers' key handling and drawing, alike but for the effort dial,
+the number keys and what Enter does.
 
 ---
 

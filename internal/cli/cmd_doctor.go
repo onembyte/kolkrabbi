@@ -71,7 +71,7 @@ func (a *app) runDoctor(ctx context.Context, args []string) error {
 
 	fmt.Fprintln(a.stdout, "\ntools")
 	total, perTool := tools.SchemaCost()
-	fmt.Fprintf(a.stdout, "  · %d tools, %s of schema on every request\n", len(perTool), humanBytes(int64(total)))
+	fmt.Fprintf(a.stdout, "  · %d tools, %s of schema on every request\n", len(perTool), local.HumanBytes(uint64(total)))
 
 	fmt.Fprintln(a.stdout, "\nnetwork")
 	a.doctorNetwork(ctx)

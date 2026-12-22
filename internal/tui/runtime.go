@@ -592,11 +592,6 @@ type questionReply struct {
 	dismissed bool
 }
 
-// Ask puts a fixed-option question on screen and blocks the calling model
-// worker until it is answered or dismissed. Only the worker blocks: the read
-// loop keeps running, so the picker responds to keys and the session can still
-// be interrupted.
-//
 // controllerHoldsPicker reports whether the controller is showing the command
 // palette — the one overlay it opens on its own, from the idle composer's
 // blank Enter. The runtime owns no reply channel for that picker: nothing
@@ -608,80 +603,76 @@ func (r *Runtime) controllerHoldsPicker() bool {
 	return r.modelPick == nil && r.controller.ModelPicker() != nil
 }
 
-// ok is false when the question was dismissed. A second question arriving while
-// one is open is refused rather than queued -- the model should be working on
-// the first answer, not stacking questions in front of the person.
+// keyboardTakenLocked reports whether something already has the keyboard: an
+// overlay waiting for an answer, the command palette, or an attached program.
+// Everything that would take it asks here. Each opener used to carry its own
+// copy of this list, and twice a new overlay was missing from some of them.
+func (r *Runtime) keyboardTakenLocked() bool {
+	return r.approval != nil || r.secret != nil || r.question != nil || r.modelPick != nil ||
+		r.configPick != nil || r.attached != nil || r.controllerHoldsPicker()
+}
+
+// awaitOverlay opens one overlay and blocks the calling worker until it is
+// answered. Only the worker blocks: the read loop keeps running, so the overlay
+// responds to keys and the session can still be interrupted. slot is the
+// runtime's reply channel for this kind of overlay and show puts it on screen,
+// called with the lock held.
+//
+// ok is false when nothing answered: something else has the keyboard, or the
+// context ended. A second overlay is refused rather than queued -- the model
+// should be working on the first answer, not stacking questions in front of the
+// person.
+func awaitOverlay[T any](ctx context.Context, r *Runtime, slot *chan T, show func()) (answer T, ok bool) {
+	reply := make(chan T, 1)
+	r.mu.Lock()
+	if r.keyboardTakenLocked() {
+		r.mu.Unlock()
+		return answer, false
+	}
+	*slot = reply
+	show()
+	r.renderLocked()
+	r.mu.Unlock()
+
+	select {
+	case answer = <-reply:
+		return answer, true
+	case <-ctx.Done():
+		// The turn was interrupted. Take the overlay down rather than leave it
+		// on screen waiting for an answer nobody is listening for any more.
+		r.mu.Lock()
+		if *slot == reply {
+			*slot = nil
+			_ = r.controller.HandleKey(Key{Kind: KeyInterrupt})
+			r.renderLocked()
+		}
+		r.mu.Unlock()
+		return answer, false
+	}
+}
+
+// Ask puts a fixed-option question on screen and returns the option chosen, or
+// false when it was dismissed or refused.
 func (r *Runtime) Ask(ctx context.Context, question Question) (string, bool) {
 	if len(question.Options) == 0 {
 		return "", false
 	}
-	reply := make(chan questionReply, 1)
-	r.mu.Lock()
-	if r.question != nil || r.approval != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil || r.controllerHoldsPicker() {
-		r.mu.Unlock()
+	answer, ok := awaitOverlay(ctx, r, &r.question, func() { r.controller.RequestQuestion(question) })
+	if !ok || answer.dismissed {
 		return "", false
 	}
-	r.question = reply
-	r.controller.RequestQuestion(question)
-	r.renderLocked()
-	r.mu.Unlock()
-
-	select {
-	case answer := <-reply:
-		if answer.dismissed {
-			return "", false
-		}
-		return answer.option, true
-	case <-ctx.Done():
-		// The turn was interrupted. Take the picker down rather than leave it
-		// on screen waiting for an answer nobody is listening for any more.
-		r.mu.Lock()
-		if r.question == reply {
-			r.question = nil
-			_ = r.controller.HandleKey(Key{Kind: KeyInterrupt})
-			r.renderLocked()
-		}
-		r.mu.Unlock()
-		return "", false
-	}
+	return answer.option, true
 }
 
 // AskModel opens the /model picker and returns the command line to run, or
 // false when the picker was dismissed or refused (another overlay is already
-// open, or no rows were given). Like Ask, it blocks only the calling worker.
+// open, or no rows were given).
 func (r *Runtime) AskModel(ctx context.Context, entries []ModelPickEntry) (string, bool) {
 	if len(entries) == 0 {
 		return "", false
 	}
-	reply := make(chan string, 1)
-	r.mu.Lock()
-	if r.question != nil || r.approval != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil || r.controllerHoldsPicker() {
-		r.mu.Unlock()
-		return "", false
-	}
-	r.modelPick = reply
-	r.controller.RequestModelPicker(entries)
-	r.renderLocked()
-	r.mu.Unlock()
-
-	select {
-	case answer := <-reply:
-		if answer == "" {
-			return "", false
-		}
-		return answer, true
-	case <-ctx.Done():
-		// The turn was interrupted. Take the picker down rather than leave it
-		// on screen waiting for an answer nobody is listening for any more.
-		r.mu.Lock()
-		if r.modelPick == reply {
-			r.modelPick = nil
-			_ = r.controller.HandleKey(Key{Kind: KeyInterrupt})
-			r.renderLocked()
-		}
-		r.mu.Unlock()
-		return "", false
-	}
+	command, _ := awaitOverlay(ctx, r, &r.modelPick, func() { r.controller.RequestModelPicker(entries) })
+	return command, command != ""
 }
 
 // AskConfig opens the /config picker and returns the setting key chosen, or
@@ -693,33 +684,8 @@ func (r *Runtime) AskConfig(ctx context.Context, entries []SettingSpec) (string,
 	if len(entries) == 0 {
 		return "", false
 	}
-	reply := make(chan string, 1)
-	r.mu.Lock()
-	if r.question != nil || r.approval != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil || r.controllerHoldsPicker() {
-		r.mu.Unlock()
-		return "", false
-	}
-	r.configPick = reply
-	r.controller.RequestConfigPicker(entries)
-	r.renderLocked()
-	r.mu.Unlock()
-
-	select {
-	case answer := <-reply:
-		if answer == "" {
-			return "", false
-		}
-		return answer, true
-	case <-ctx.Done():
-		r.mu.Lock()
-		if r.configPick == reply {
-			r.configPick = nil
-			_ = r.controller.HandleKey(Key{Kind: KeyInterrupt})
-			r.renderLocked()
-		}
-		r.mu.Unlock()
-		return "", false
-	}
+	key, _ := awaitOverlay(ctx, r, &r.configPick, func() { r.controller.RequestConfigPicker(entries) })
+	return key, key != ""
 }
 
 // Confirm displays a focused approval overlay and blocks only the calling
@@ -731,31 +697,13 @@ func (r *Runtime) Confirm(ctx context.Context, approval Approval) bool {
 
 // Decide is Confirm with the answer kept whole, so a caller that can act on
 // "always" is not handed a boolean that has already forgotten which yes it was.
+// Refused or interrupted, it is a no.
 func (r *Runtime) Decide(ctx context.Context, approval Approval) Decision {
-	reply := make(chan Decision, 1)
-	r.mu.Lock()
-	if r.approval != nil || r.secret != nil || r.question != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil || r.controllerHoldsPicker() {
-		r.mu.Unlock()
+	decision, ok := awaitOverlay(ctx, r, &r.approval, func() { r.controller.RequestApproval(approval) })
+	if !ok {
 		return DecisionDeny
 	}
-	r.approval = reply
-	r.controller.RequestApproval(approval)
-	r.renderLocked()
-	r.mu.Unlock()
-
-	select {
-	case decision := <-reply:
-		return decision
-	case <-ctx.Done():
-		r.mu.Lock()
-		if r.approval == reply {
-			r.approval = nil
-			_ = r.controller.HandleKey(Key{Kind: KeyInterrupt})
-			r.renderLocked()
-		}
-		r.mu.Unlock()
-		return DecisionDeny
-	}
+	return decision
 }
 
 // Snapshot returns a race-free copy of all independently rendered regions.
@@ -1048,33 +996,10 @@ type secretReply struct {
 
 // ReadSecret opens the masked overlay and blocks the caller -- a slash command
 // running on the turn goroutine -- until Enter delivers the value or the
-// overlay is dismissed. Decide's shape exactly: one overlay at a time, the
-// context cancels it, and the UI goroutine never waits on anyone.
+// overlay is dismissed.
 func (r *Runtime) ReadSecret(ctx context.Context, prompt string) (string, bool) {
-	reply := make(chan secretReply, 1)
-	r.mu.Lock()
-	if r.approval != nil || r.secret != nil || r.question != nil || r.modelPick != nil || r.configPick != nil || r.attached != nil || r.controllerHoldsPicker() {
-		r.mu.Unlock()
-		return "", false
-	}
-	r.secret = reply
-	r.controller.RequestSecret(prompt)
-	r.renderLocked()
-	r.mu.Unlock()
-
-	select {
-	case got := <-reply:
-		return got.value, got.ok
-	case <-ctx.Done():
-		r.mu.Lock()
-		if r.secret == reply {
-			r.secret = nil
-			_ = r.controller.HandleKey(Key{Kind: KeyInterrupt})
-			r.renderLocked()
-		}
-		r.mu.Unlock()
-		return "", false
-	}
+	reply, _ := awaitOverlay(ctx, r, &r.secret, func() { r.controller.RequestSecret(prompt) })
+	return reply.value, reply.ok
 }
 
 func (r *Runtime) Secret() *SecretPrompt {

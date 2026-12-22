@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -728,7 +729,7 @@ func dependencyWaitStep(task Task) string {
 	}
 	numbers := make([]string, 0, len(task.Needs))
 	for _, need := range task.Needs {
-		numbers = append(numbers, itoa(need+1))
+		numbers = append(numbers, strconv.Itoa(need+1))
 	}
 	label := "tasks "
 	if len(numbers) == 1 {

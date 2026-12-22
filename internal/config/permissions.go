@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/onembyte/kolkrabbi/internal/atomicfile"
 )
@@ -81,7 +82,7 @@ func (p *Permissions) For(root string) []string {
 // Add records a rule. An empty root means every project.
 func (p *Permissions) Add(rule, root string) {
 	if root == "" {
-		if !containsString(p.Always, rule) {
+		if !slices.Contains(p.Always, rule) {
 			p.Always = append(p.Always, rule)
 		}
 		return
@@ -89,7 +90,7 @@ func (p *Permissions) Add(rule, root string) {
 	if p.Projects == nil {
 		p.Projects = map[string][]string{}
 	}
-	if !containsString(p.Projects[root], rule) {
+	if !slices.Contains(p.Projects[root], rule) {
 		p.Projects[root] = append(p.Projects[root], rule)
 	}
 }
@@ -125,13 +126,4 @@ func (p *Permissions) Remove(rule, root string) bool {
 		p.Projects[root] = kept
 	}
 	return removed
-}
-
-func containsString(list []string, want string) bool {
-	for _, item := range list {
-		if item == want {
-			return true
-		}
-	}
-	return false
 }

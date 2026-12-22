@@ -635,6 +635,14 @@ vendor's own list; `Vendors[vendor]` may hold nothing but what turns proved. Fil
 read correctly now. Full `make check` GREEN (5,488 tests). No push, published tags untouched. **Next: O18**,
 the repeated blocks in the TUI, counted first; then O16.
 
+**O18, 2026-12-22 (same session): an overlay is opened in one place.** `awaitOverlay` in
+`internal/tui/runtime.go` opens it, waits, and takes it down when the turn is cancelled; the question, the two
+pickers, the approval and the hidden key input are a few lines each. Whether the keyboard is free is
+`keyboardTakenLocked`, and only that: add a new overlay's channel there and a row to `overlayOpeners` in
+`ownership_matrix_test.go`. Print a byte count through `local.HumanBytes`. Full `make check` GREEN (5,530 tests).
+No push, published tags untouched. **Next: O16.** Give a race run a `-timeout`: Go's race detector hung one on
+this Mac for eight minutes while starting a child process.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

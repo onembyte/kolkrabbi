@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -91,7 +92,7 @@ func Identify(ctx context.Context, addr string) (Runtime, error) {
 	guarded := false
 	for _, candidate := range bases {
 		endpoint := root + candidate + "/models"
-		if contains(tried, endpoint) {
+		if slices.Contains(tried, endpoint) {
 			continue
 		}
 		tried = append(tried, endpoint)
@@ -202,13 +203,4 @@ func splitAddr(addr string) (root, base string, err error) {
 	}
 	base = strings.TrimSuffix(parsed.Path, "/")
 	return parsed.Scheme + "://" + parsed.Host, base, nil
-}
-
-func contains(list []string, want string) bool {
-	for _, item := range list {
-		if item == want {
-			return true
-		}
-	}
-	return false
 }

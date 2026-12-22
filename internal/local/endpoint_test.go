@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -65,6 +66,26 @@ func TestIdentifyTellsTheRuntimesApart(t *testing.T) {
 				t.Fatalf("models = %q", found.Models)
 			}
 		})
+	}
+}
+
+// A base the user writes out is often one of the conventions. It is asked once.
+func TestIdentifyAsksEachAddressOnce(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	asked := map[string]int{}
+	quiet := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		asked[r.URL.Path]++
+		mu.Unlock()
+		http.NotFound(w, r)
+	}))
+	defer quiet.Close()
+	_, _ = Identify(context.Background(), quiet.URL+"/v1")
+	mu.Lock()
+	defer mu.Unlock()
+	if asked["/v1/models"] != 1 || asked["/engines/v1/models"] != 1 {
+		t.Errorf("asked %v, want each list once", asked)
 	}
 }
 

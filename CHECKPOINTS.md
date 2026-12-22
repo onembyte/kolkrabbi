@@ -915,6 +915,21 @@ the shared full gate is GREEN.
   race, linux and windows vet, full make check exit 0 (5,488 tests; sandbox
   overhead min 12.8 ms). No push, published tags untouched; verification
   was the author's own run. Next: O18.
+- O18 (2026-12-22): the five copies of "open an overlay, wait, take it
+  down if the turn is cancelled" are one method, and so are the six
+  copies of "does something have the keyboard". The copies disagreed:
+  with the hidden key input open, a question, either picker or an
+  attached program was let in, and an attached program was let in behind
+  the command menu. No command reaches that today. Helpers written by hand
+  are the standard library's, and sizes have one format: `kolk sessions`,
+  `uninstall` and `doctor` say "40.0 KiB" where they said "40KB". The
+  final overlay tests fail on the old code in those five cases only.
+  Twenty-five deliberate breaks: twenty caught at once, four pinned now,
+  one harmless (a larger buffer for the same read). Gates: shuffled -race
+  `-count=2` of the changed packages and two runs of cli with no race,
+  linux and windows vet, full make check exit 0 (5,530 tests; sandbox
+  overhead min 8.8 ms). No push, published tags untouched; verification
+  was the author's own run. Next: O16.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

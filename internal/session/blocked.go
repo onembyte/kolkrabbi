@@ -123,17 +123,10 @@ func readTail(path string, limit int64) ([]byte, error) {
 			return nil, err
 		}
 	}
-	buffer := make([]byte, min64(size, limit))
+	buffer := make([]byte, min(size, limit))
 	n, err := file.Read(buffer)
 	if err != nil && n == 0 {
 		return nil, err
 	}
 	return buffer[:n], nil
-}
-
-func min64(a, b int64) int64 {
-	if a < b {
-		return a
-	}
-	return b
 }

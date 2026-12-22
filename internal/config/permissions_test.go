@@ -64,11 +64,13 @@ func TestAddingARuleSurvivesAReload(t *testing.T) {
 }
 
 func TestTheSameRuleIsNotStoredTwice(t *testing.T) {
-	stored := &Permissions{}
-	stored.Add("allow bash(git *)", "/p")
-	stored.Add("allow bash(git *)", "/p")
-	if got := stored.For("/p"); len(got) != 1 {
-		t.Fatalf("got %v, want one copy", got)
+	for _, root := range []string{"/p", ""} {
+		stored := &Permissions{}
+		stored.Add("allow bash(git *)", root)
+		stored.Add("allow bash(git *)", root)
+		if got := stored.For("/p"); len(got) != 1 {
+			t.Fatalf("added for %q: got %v, want one copy", root, got)
+		}
 	}
 }
 

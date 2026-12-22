@@ -37,10 +37,9 @@ func TestSessionsReportsTheSnapshotStoreSize(t *testing.T) {
 		t.Fatalf("runSessions: %v", err)
 	}
 	out := stdout.String()
-	if !strings.Contains(out, "snap:") {
-		t.Errorf("the listing never mentions the snapshot store:\n%s", out)
-	}
-	if !strings.Contains(out, "40") {
+	// The same words for a size as `kolk localia` and the installer use: 1024
+	// bytes are a KiB everywhere, not a KB in half the program.
+	if !strings.Contains(out, "snap:40.0 KiB ") {
 		t.Errorf("the listing does not report the store's size:\n%s", out)
 	}
 }
