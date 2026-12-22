@@ -155,7 +155,7 @@ var dispositions = []Disposition{
 	{Provider: "deepseek", Status: dispositionDeferred, AccessPath: "API key (deferred)", Billing: "unknown", Evidence: []string{"owner decision 2026-09-05: deferred"}},
 	{Provider: "qwen", Status: dispositionDeferred, AccessPath: "API key (deferred)", Billing: "unknown", Evidence: []string{"owner decision 2026-09-05: deferred"}},
 	{Provider: "cohere", Status: dispositionDeferred, AccessPath: "API key (deferred)", Billing: "unknown", Evidence: []string{"owner decision 2026-09-05: deferred"}},
-	{Provider: "ollama", Status: dispositionDeferred, AccessPath: "ollama.com paid tier (deferred); the local server is `kolk localia`", Billing: "unknown", Evidence: []string{"plan 24: not in the v1 checklist"}},
+	{Provider: "ollama", Status: dispositionDeferred, AccessPath: "ollama.com paid tier (deferred); the local server is `/localia`", Billing: "unknown", Evidence: []string{"plan 24: not in the v1 checklist"}},
 }
 
 func dispositionFor(provider string) (Disposition, bool) {

@@ -41,7 +41,7 @@ func TestKeyWhyRendersTheChainWithTheFirstHit(t *testing.T) {
 // it never reads as "no key".
 func TestALockedStoreIsNamedNotMistakenForNoKey(t *testing.T) {
 	t.Parallel()
-	advice := keyStoreAdvice(errors.New("wrapped: " + keystore.ErrLocked.Error()))
+	advice := keyStoreAdvice("google", errors.New("wrapped: "+keystore.ErrLocked.Error()))
 	if advice != "" {
 		t.Fatalf("an unrelated error got store advice: %q", advice)
 	}
@@ -50,8 +50,13 @@ func TestALockedStoreIsNamedNotMistakenForNoKey(t *testing.T) {
 		keystore.ErrTimeout:     "did not answer",
 		keystore.ErrUnavailable: "unavailable",
 	} {
-		if got := keyStoreAdvice(err); !strings.Contains(got, want) || strings.Contains(got, "no key") {
+		if got := keyStoreAdvice("google", err); !strings.Contains(got, want) || strings.Contains(got, "no key") {
 			t.Fatalf("advice for %v = %q, want %q and never 'no key'", err, got, want)
+		}
+		// A locked store can be unlocked. The others need a way around them.
+		around := strings.Contains(keyStoreAdvice("google", err), "`/key google`") && strings.Contains(keyStoreAdvice("google", err), "GEMINI_API_KEY")
+		if around == errors.Is(err, keystore.ErrLocked) {
+			t.Errorf("advice for %v = %q", err, keyStoreAdvice("google", err))
 		}
 	}
 }

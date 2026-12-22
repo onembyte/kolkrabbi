@@ -10405,3 +10405,26 @@ key in a file. The keychain was only the played one the tests have: a trial woul
 Gates: two shuffled `-race` runs of cli with different seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check`
 exit 0 (5,766 tests; sandbox overhead min 7.3 ms). No push, published tags untouched. Next: messages that name commands kolk
 no longer has.
+
+### Messages name commands that exist (2026-12-22)
+
+GitHub had nothing new. Most commands moved into the session on 2026-09-02. A scan of the string literals in the source for `kolk
+<word>` and `/word` found what stayed behind: five messages with `kolk key`, one with `kolk localia`, no unknown `/command`.
+
+Trying the advice before rewording it showed that two of them could not work under any name. A key kept in a store that
+does not answer came with "move the key with `kolk key --backend file`". Moving reads the key from that store, fails, and
+prints the same advice. And kolk refuses to start in that state, with no advice at all, so there is no session to type in.
+
+- The advice: save the key again with `/key <provider>`, which keeps it in a file; if kolk does not start, start it with the
+  provider's variable set to the key first. The refusal at startup ends with it. A test follows it from a refused start to a
+  start without the variable. A locked store keeps its own advice, to unlock it.
+- `kolk key clean`, for a copy left in the keychain after a move, never existed, and `/key clean` would have asked for the key
+  of a provider called "clean". The warning says which item to delete in Keychain Access.
+- `command_names_test.go` is the scan, kept.
+
+Twelve deliberate breaks. Four passed at first and have tests: no way around a store that is only slow, advice about another
+provider's key in `--why` and in a failed move, and the copy left behind without its account.
+
+Gates: two shuffled `-race` runs of cli with different seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check`
+exit 0 (5,770 tests; sandbox overhead min 6.8 ms). No push, published tags untouched. Next: `/undo tasks` is read as
+`/undo task s`.

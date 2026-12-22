@@ -684,6 +684,12 @@ key store". It asks `keystore.Resolve` over `routedStore`, as the client does; d
 check` GREEN (5,766 tests). No push, published tags untouched. **Next:** messages that name commands kolk no longer has,
 such as `kolk key --backend file` for `/key --backend file`.
 
+**Messages name commands that exist, and the advice about a key that cannot be read works, 2026-12-22 (same session).**
+`command_names_test.go` reads every string in the source and fails on `kolk <command>` for one that lives in the session, or
+on a `/command` nobody made. `keyStoreAdvice` takes the provider's name; its steps must work for a person kolk has just
+refused to start for, and a test follows them. Full `make check` GREEN (5,770 tests). No push, published tags untouched.
+**Next:** the "known and not fixed" defects left, first `/undo tasks`, which is read as `/undo task s`.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

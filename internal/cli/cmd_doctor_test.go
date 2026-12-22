@@ -340,8 +340,10 @@ func TestDoctorListsTheKeysKolkWouldUse(t *testing.T) {
 			if len(said) > len(tc.want) {
 				t.Errorf("it says more than %q:\n%s", tc.want, out)
 			}
-			if tc.broken && strings.Count(out.String(), "key --backend file") != len(tc.want) {
-				t.Errorf("a keychain that does not answer comes without its remedy:\n%s", out)
+			for _, remedy := range []string{"`/key openrouter`", "`/key google`"} {
+				if tc.broken && !strings.Contains(out.String(), remedy) {
+					t.Errorf("a keychain that does not answer comes without its remedy %s:\n%s", remedy, out)
+				}
 			}
 			for _, key := range []string{gatewayKey, vendorKey, otherKey} {
 				if strings.Contains(out.String(), key) {

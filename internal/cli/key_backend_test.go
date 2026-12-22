@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/keystore"
+	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/secret"
 )
 
@@ -127,4 +128,111 @@ func mustRead(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return b
+}
+
+// A key can be routed to a store this machine does not have, such as a keychain
+// when the settings came from another machine. kolk then does not start. What it
+// said to do was a command it no longer had, for something that needs that store.
+// So the advice is followed here, to the letter, until kolk starts.
+func TestTheAdviceForAKeyThatCannotBeReadWorks(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := isolateHome(t)
+	seedFirstRunCatalog(t, d) // so that nothing is fetched
+	openRouterEndpointShape(t)
+	ref := keystore.Ref{Provider: "openrouter", Profile: "default"}
+	if err := keystore.NewFileStore(d.CredentialsFile()).SetRouted(ctx, ref, "vault", "sk-or-v1-…gate", "hash", "", keystore.WriteMetadata{}); err != nil {
+		t.Fatal(err)
+	}
+	start := func(stdin string) (*app, error) {
+		a, _, _ := newTestApp(t, stdin)
+		a.verifyOpenRouter = func(context.Context, secret.Secret) (provider.KeyStatus, error) { return provider.KeyStatus{}, nil }
+		_, err := a.newAgent(ctx, &options{})
+		return a, err
+	}
+	_, err := start("")
+	if err == nil {
+		t.Fatal("kolk started without the key it was told it has")
+	}
+	for _, step := range []string{"OPENROUTER_API_KEY", "`/key openrouter`"} {
+		if !strings.Contains(err.Error(), step) {
+			t.Errorf("the refusal does not give the step %s: %v", step, err)
+		}
+	}
+	if strings.Contains(err.Error(), "--backend") {
+		t.Errorf("moving a key needs the store that does not answer: %v", err)
+	}
+
+	key := "sk-or-v1-" + strings.Repeat("n", 24)
+	setEnv(t, "OPENROUTER_API_KEY", key)
+	a, err := start(key + "\n")
+	if err != nil {
+		t.Fatalf("kolk does not start with the variable set: %v", err)
+	}
+	if err := a.runKey(ctx, nil, []string{"openrouter"}); err != nil {
+		t.Fatalf("/key openrouter: %v", err)
+	}
+	setEnv(t, "OPENROUTER_API_KEY", "")
+	if _, err := start(""); err != nil {
+		t.Errorf("kolk still does not start: %v", err)
+	}
+}
+
+// Leaving the keychain can fail at the very end, with the key already moved. The
+// copy left behind is named, with where to find it.
+func TestACopyLeftInTheKeychainIsNamed(t *testing.T) {
+	t.Parallel()
+	d := isolateHome(t)
+	if err := keystore.NewFileStore(d.CredentialsFile()).Set(context.Background(), keystore.Ref{Provider: "google"}, secret.New("AIzaSyACopyLeftInTheKeychainIsNamed")); err != nil {
+		t.Fatal(err)
+	}
+	a, _, errOut := newTestApp(t, "")
+	play := &playSecurity{}
+	a.keychainSpawner = play
+	if err := a.runKey(context.Background(), nil, []string{"--backend", "keychain", "google"}); err != nil {
+		t.Fatal(err)
+	}
+	errOut.Reset()
+	a.keychainSpawner = keepingKeychain{play}
+	if err := a.runKey(context.Background(), nil, []string{"--backend", "file", "google"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"still in the keychain", "Keychain Access", "item named kolk with the account google/default"} {
+		if !strings.Contains(errOut.String(), want) {
+			t.Errorf("the warning does not say %q: %s", want, errOut)
+		}
+	}
+}
+
+// Wherever the trouble is met, the advice is about that provider's key.
+func TestTheAdviceIsAboutTheKeyThatWasAskedFor(t *testing.T) {
+	t.Parallel()
+	d := isolateHome(t)
+	if err := keystore.NewFileStore(d.CredentialsFile()).Set(context.Background(), keystore.Ref{Provider: "google"}, secret.New("AIzaSyTheAdviceIsAboutThisKeyOnly00")); err != nil {
+		t.Fatal(err)
+	}
+	a, out, _ := newTestApp(t, "")
+	play := &playSecurity{}
+	a.keychainSpawner = play
+	if err := a.runKey(context.Background(), nil, []string{"--backend", "keychain", "google"}); err != nil {
+		t.Fatal(err)
+	}
+	a.keychainSpawner = silentKeychain{play}
+	if err := a.runKey(context.Background(), nil, []string{"--backend", "file", "google"}); err == nil || !strings.Contains(err.Error(), "`/key google`") {
+		t.Errorf("moving it: err = %v, want advice about the google key", err)
+	}
+	out.Reset()
+	if err := a.runKey(context.Background(), nil, []string{"--why", "google"}); err != nil || !strings.Contains(out.String(), "`/key google`") {
+		t.Errorf("/key --why gives no advice about the google key: %v\n%s", err, out)
+	}
+}
+
+// keepingKeychain does everything but delete.
+type keepingKeychain struct{ *playSecurity }
+
+func (k keepingKeychain) Run(ctx context.Context, argv []string, stdin string) ([]byte, int, error) {
+	if argv[1] == "delete-generic-password" {
+		return nil, 36, nil
+	}
+	return k.playSecurity.Run(ctx, argv, stdin)
 }

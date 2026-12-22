@@ -26,7 +26,11 @@ func resolveCredential(ctx context.Context, providerName, manifestPath string, g
 	case errors.Is(err, keystore.ErrNotFound):
 		return secret.Secret{}, nil
 	default:
-		return secret.Secret{}, fmt.Errorf("reading the saved %s credential: %w", providerName, secret.ScrubError(err))
+		advice := keyStoreAdvice(providerName, err)
+		if advice != "" {
+			advice = "\n" + advice
+		}
+		return secret.Secret{}, fmt.Errorf("reading the saved %s credential: %w%s", providerName, secret.ScrubError(err), advice)
 	}
 }
 
@@ -49,14 +53,23 @@ func resolveVendorCredential(ctx context.Context, vendor, manifestPath string, g
 // keyStoreAdvice is the remedy for a store that could not answer — locked,
 // unavailable, or slow — in the words plan 05 §1.2 requires: named, and
 // never "no key". Empty for any other error.
-func keyStoreAdvice(err error) string {
+//
+// It is read by a person kolk may have refused to start for, so each step works
+// from there. Moving the key with /key --backend is not one: that reads it from
+// the store that does not answer.
+func keyStoreAdvice(providerName string, err error) string {
+	variable := keystore.ProviderEnv(providerName)
+	if variable == "" {
+		variable = "KOLK_API_KEY"
+	}
+	again := fmt.Sprintf("save the key again with `/key %s`, which keeps it in a file. If kolk does not start, start it with %s set to the key first", providerName, variable)
 	switch {
 	case errors.Is(err, keystore.ErrLocked):
 		return "the credential store is locked: unlock it (on macOS, `security unlock-keychain`) and run this again; kolk will not guess another source while it is locked"
 	case errors.Is(err, keystore.ErrTimeout):
-		return "the credential store did not answer in time; try again, and if it keeps timing out move the key with `kolk key --backend file`"
+		return "the credential store did not answer in time. Try again; if it keeps timing out, " + again
 	case errors.Is(err, keystore.ErrUnavailable):
-		return "the credential store is unavailable on this machine; move the key with `kolk key --backend file`, or set the provider's own variable for this session"
+		return "the credential store is unavailable on this machine: " + again
 	}
 	return ""
 }

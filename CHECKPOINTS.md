@@ -1011,6 +1011,20 @@ the shared full gate is GREEN.
   windows vet, full make check exit 0 (5,766 tests; sandbox overhead min
   7.3 ms). No push, published tags untouched; verification was the
   author's own run. Next: messages that name commands kolk no longer has.
+- Messages name commands that exist (2026-12-22). A scan of every string in
+  the source found six that named one kolk no longer has: five `kolk key`,
+  one `kolk localia`. Two were the advice for a key in a store that does
+  not answer, and it was circular: `--backend file` reads the key from that
+  store. The advice is now to save the key again with `/key <provider>`,
+  and to start kolk with the provider's variable set if it does not start.
+  The refusal at startup gives it, where it gave none. A copy left in the
+  keychain is said with where to delete it; `kolk key clean` never
+  existed. The scan stays as a test. RED first. Twelve deliberate breaks:
+  eight caught at once, four after a test was added. Gates: two shuffled
+  -race runs of cli with no race, linux and windows vet, full make check
+  exit 0 (5,770 tests; sandbox overhead min 6.8 ms). No push, published
+  tags untouched; verification was the author's own run. Next:
+  `/undo tasks` is read as `/undo task s`.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

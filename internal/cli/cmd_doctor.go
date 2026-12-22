@@ -287,7 +287,7 @@ func (a *app) doctorKeys(ctx context.Context) {
 			fmt.Fprintf(a.stdout, "  ✓ %-11s %s  from %s\n", name, redact.Mask(res.Value.Reveal()), res.Source)
 		case !errors.Is(err, keystore.ErrNotFound):
 			fmt.Fprintf(a.stdout, "  ✗ %-11s %v\n", name, err)
-			if advice := keyStoreAdvice(err); advice != "" {
+			if advice := keyStoreAdvice(name, err); advice != "" {
 				fmt.Fprintf(a.stdout, "    %s\n", advice)
 			}
 		case name == "openrouter":

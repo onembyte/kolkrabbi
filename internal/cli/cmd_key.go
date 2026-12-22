@@ -296,7 +296,7 @@ func (a *app) readSecretLine(prompt string) (value string, hidden bool, err erro
 	return strings.TrimSpace(line), false, nil
 }
 
-// runKeyWhy is `kolk key --why [provider]` (plan 05 §1): the chain rendered
+// runKeyWhy is `/key --why [provider]` (plan 05 §1): the chain rendered
 // link by link — the flag that is empty by design, KOLK_API_KEY, the
 // provider's own variable, the store — with the first hit and what it
 // shadowed, masks only, never a value.
@@ -326,10 +326,10 @@ func (a *app) runKeyWhy(ctx context.Context, args []string) error {
 		case err == nil:
 			fmt.Fprintf(a.stdout, "  → %s\n", res.Source)
 		case errors.Is(err, keystore.ErrNotFound):
-			fmt.Fprintln(a.stdout, "  → no credential; add one with `kolk key "+name+"`")
+			fmt.Fprintln(a.stdout, "  → no credential; add one with `/key "+name+"`")
 		default:
 			fmt.Fprintf(a.stdout, "  → %v\n", err)
-			if advice := keyStoreAdvice(err); advice != "" {
+			if advice := keyStoreAdvice(name, err); advice != "" {
 				fmt.Fprintf(a.stdout, "    %s\n", advice)
 			}
 		}
@@ -344,7 +344,7 @@ func (a *app) runKeyWhy(ctx context.Context, args []string) error {
 // (plan 05 §3.1), said once when a credential first moves there.
 const keychainNotice = "The OS keychain encrypts the credential at rest — against a stolen disk, a backup, a synced dotfiles directory. It gives you nothing against code running as you, which can read it back with no prompt."
 
-// runKeyBackend is `kolk key --backend keychain|file [provider]` (plan 05
+// runKeyBackend is `/key --backend keychain|file [provider]` (plan 05
 // §3.6): read the old copy, write the new one, read it back and compare,
 // update the manifest, then delete the old — never delete-then-write. A
 // failed last delete leaves an orphan that is said aloud, because a silently
@@ -352,7 +352,7 @@ const keychainNotice = "The OS keychain encrypts the credential at rest — agai
 func (a *app) runKeyBackend(ctx context.Context, backendName string, rest []string) error {
 	target := keystore.Backend(strings.ToLower(strings.TrimSpace(backendName)))
 	if target != keystore.BackendFile && target != keystore.BackendKeychain {
-		return usagef("kolk key --backend <keychain|file> [provider]")
+		return usagef("usage: /key --backend <keychain|file> [provider]")
 	}
 	providerName := "openrouter"
 	if len(rest) > 0 {
@@ -382,7 +382,7 @@ func (a *app) runKeyBackend(ctx context.Context, backendName string, rest []stri
 	}
 	value, err := from.Get(ctx, ref)
 	if err != nil {
-		if advice := keyStoreAdvice(err); advice != "" {
+		if advice := keyStoreAdvice(providerName, err); advice != "" {
 			return fmt.Errorf("%w\n  %s", secret.ScrubError(err), advice)
 		}
 		return secret.ScrubError(err)
@@ -400,7 +400,8 @@ func (a *app) runKeyBackend(ctx context.Context, backendName string, rest []stri
 		return fmt.Errorf("the %s did not read back what was written for %s; the old copy in %s is untouched", target, ref, entry.Backend)
 	}
 	if err := deleteOrphan(ctx, from, ref); err != nil {
-		fmt.Fprintf(a.stderr, "warning: an orphaned copy of %s remains in %s — remove it with `kolk key clean`: %v\n", ref, entry.Backend, secret.ScrubError(err))
+		fmt.Fprintf(a.stderr, "warning: the old copy of %s is still in the %s: %v\n"+
+			"To remove it, open Keychain Access and delete the item named kolk with the account %s\n", ref, entry.Backend, secret.ScrubError(err), ref)
 	}
 	fmt.Fprintf(a.stdout, "%s moved to the %s\n", ref, target)
 	return nil
