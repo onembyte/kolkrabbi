@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -293,9 +294,43 @@ func (s *Shadow) RestoreTo(ctx context.Context, commit string) error {
 	return nil
 }
 
+// needsCopy reports whether the turn's snapshot is no help for the file at abs,
+// so that it has to be copied before it is written. That is a file git does not
+// add: one the project ignores, or one in a repository of its own inside it.
+// The snapshot is asked rather than the ignore rules, which the turn itself can
+// change. A file outside the project is never put back, so it needs no copy.
+func (s *Store) needsCopy(ctx context.Context, abs string) bool {
+	path, inside := s.inProject(shell.RealPath(abs))
+	if !inside {
+		return false
+	}
+	commit, taken := s.snapshots[s.turn]
+	return !taken || !s.shadow.holds(ctx, commit, path)
+}
+
+// inProject names a resolved path from the project root, the way git does.
+func (s *Store) inProject(real string) (string, bool) {
+	if !beneath(s.root, real) {
+		return "", false
+	}
+	rel, err := filepath.Rel(s.root, real)
+	return filepath.ToSlash(rel), err == nil
+}
+
+// holds reports whether one snapshot has a file at path. A git that cannot
+// answer counts as no: a copy too many costs a file, one too few loses it.
+func (s *Shadow) holds(ctx context.Context, commit, path string) bool {
+	result, err := s.git(ctx, "git cat-file -e "+shell.Quote(commit+":"+path))
+	return err == nil && result.OK()
+}
+
 // rewindSnapshot puts the whole work tree back to the snapshot taken at the
 // start of one turn, which is what makes `/undo` cover a change kolk never made
 // itself.
+//
+// The files the snapshot does not hold go back first, from their copies. The
+// snapshot has the last word: a file made by a command and then edited was
+// copied as the command left it, and was not there when the turn began.
 //
 // The paths are read before the restore, not after: afterwards there is by
 // construction nothing left to compare.
@@ -308,16 +343,25 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, commit string) ([]
 	if err != nil {
 		return nil, err
 	}
+	copied, err := s.restoreEntries(turn)
+	for _, path := range copied {
+		if name, inside := s.inProject(shell.RealPath(path)); inside {
+			path = name
+		}
+		if !slices.Contains(changed, path) {
+			changed = append(changed, path)
+		}
+	}
+	if err != nil {
+		return copied, err
+	}
 	modes := s.shadow.modesOf(changed)
 	if err := s.shadow.RestoreTo(ctx, commit); err != nil {
-		return nil, err
+		return copied, err
 	}
 	s.shadow.reapplyModes(modes)
 	delete(s.snapshots, turn)
-	if err := s.saveManifest(); err != nil {
-		return changed, err
-	}
-	return changed, nil
+	return changed, s.forgetEntries(turn)
 }
 
 // modesOf reads the permission bits of the regular files among paths, before a

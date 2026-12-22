@@ -53,9 +53,21 @@ The snapshot happens at **turn start**, capturing the tree as it was before anyt
 — which is what "take back the last turn" means, and it captures `bash` changes from the previous
 turn as a side effect of being a whole-tree snapshot rather than a set of pre-write copies.
 
-`Record(tool, path)` stays on the port and stays meaningful for the copy store. For the shadow store
-it is a no-op: a whole-tree snapshot already contains every path, and re-snapshotting per write would
-be the per-tool-call cadence rejected above.
+`Record(ctx, tool, path)` stays on the port and stays meaningful for the copy store. For the shadow
+store it copies only what the turn's snapshot does not hold.
+
+**Amended 2026-12-22.** This section said that `Record` is a no-op under the shadow store because a
+whole-tree snapshot contains every path. It contains every path git adds. An ignored file, a file git
+tracks against its own ignore rules and a file in a nested repository are not in it, so from v1.2.2 to
+v1.3.7 an edit kolk itself made to a `.env` could not be taken back, although §4 promises exactly that.
+
+- The snapshot is asked for the path, not the ignore rules: a turn can change those.
+- Taking a turn back restores the copies first and the snapshot last. The snapshot decides whatever it
+  holds, and removes what was made in the turn.
+- A turn's copies are deleted when the whole turn is back. A rewind that was refused can be run again.
+- A file outside the project is not copied under this store, and is never put back.
+- What `bash` does to a file the snapshot does not hold stays done. Snapshotting ignored files would put
+  build output in the store, and would write an old copy over a database a running server still uses.
 
 ### 3. What it costs, measured
 

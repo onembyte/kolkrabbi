@@ -28,14 +28,14 @@ func TestOriginalIsTheStateBeforeTheSessionTouchedIt(t *testing.T) {
 	// Two turns editing the same file. The session diff has to be against what
 	// was there before any of it, not before the most recent edit.
 	store.BeginTurn(context.Background())
-	if err := store.Record("edit_file", path); err != nil {
+	if err := store.Record(context.Background(), "edit_file", path); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte("second\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	store.BeginTurn(context.Background())
-	if err := store.Record("edit_file", path); err != nil {
+	if err := store.Record(context.Background(), "edit_file", path); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte("third\n"), 0o600); err != nil {
@@ -60,7 +60,7 @@ func TestAFileTheSessionCreatedHasNoOriginal(t *testing.T) {
 	path := filepath.Join(work, "new.go")
 
 	store.BeginTurn(context.Background())
-	if err := store.Record("write_file", path); err != nil {
+	if err := store.Record(context.Background(), "write_file", path); err != nil {
 		t.Fatal(err)
 	}
 
@@ -94,7 +94,7 @@ func TestChangedPathsAreListedOnceInOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		store.BeginTurn(context.Background())
-		if err := store.Record("edit_file", path); err != nil {
+		if err := store.Record(context.Background(), "edit_file", path); err != nil {
 			t.Fatal(err)
 		}
 	}

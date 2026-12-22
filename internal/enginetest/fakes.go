@@ -235,7 +235,7 @@ func (c *FakeCheckpointer) BeginTurn(context.Context) {
 	c.Turns++
 }
 
-func (c *FakeCheckpointer) Record(tool, path string) error {
+func (c *FakeCheckpointer) Record(_ context.Context, tool, path string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.Recorded = append(c.Recorded, tool+":"+path)

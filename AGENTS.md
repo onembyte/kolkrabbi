@@ -801,6 +801,15 @@ sentence on the comparison pages stays until the release. Full `make check` GREE
 untouched; the site changes when `main` is pushed. **Next:** `/undo` does not bring back a file git ignores, and the session does
 not say so; the pages do now.
 
+**kolk's own edit of an ignored file can be taken back, 2026-12-22 (same session).** In a git repository, v1.2.2 to v1.3.7 kept no copy of a
+file the snapshot does not hold (`.env`, a nested repository, a file tracked against the ignore rules): `/undo` said "no file changes" and
+the content was gone. `Checkpointer.Record` takes the turn's context now and copies such a file; ask `needsCopy`, which asks the snapshot
+and not the ignore rules. A rewind restores the copies first and the snapshot last, and deletes the copies when all of it is
+back. `shell.RealPath` gives a file one name before it exists, while it does and after. Full `make check` GREEN (5,971 tests). No push,
+published tags untouched. **Next:** `/changes` and `/diff` have said "no file changes" in every git repository since v1.2.2: they read only
+the copies. A checkpoint test for a command belongs in a git repository as well as outside one. Then: say in `/undo` which ignored
+files a command changed or deleted.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

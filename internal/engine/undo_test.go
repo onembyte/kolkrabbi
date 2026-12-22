@@ -16,8 +16,8 @@ type fakeCheckpointer struct {
 	calls    int
 }
 
-func (f *fakeCheckpointer) BeginTurn(context.Context)      {}
-func (f *fakeCheckpointer) Record(tool, path string) error { return nil }
+func (f *fakeCheckpointer) BeginTurn(context.Context)                         {}
+func (f *fakeCheckpointer) Record(_ context.Context, tool, path string) error { return nil }
 
 // Per-task snapshots are orchestration's business; undo takes back whole turns
 // and never consults them.

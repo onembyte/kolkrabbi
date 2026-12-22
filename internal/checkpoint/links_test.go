@@ -34,7 +34,7 @@ func TestRewindRefusesToWriteThroughASymlinkPlantedAtThePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.BeginTurn(context.Background())
-	if err := s.Record("edit_file", p); err != nil {
+	if err := s.Record(context.Background(), "edit_file", p); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(p, []byte("v2\n"), 0o644); err != nil {
@@ -82,7 +82,7 @@ func TestRewindRefusesToWriteThroughASymlinkedParentDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.BeginTurn(context.Background())
-	if err := s.Record("edit_file", p); err != nil {
+	if err := s.Record(context.Background(), "edit_file", p); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.RemoveAll(sub); err != nil {

@@ -62,6 +62,12 @@ Written by hand, from what was built and tested after 1.3.7.
 - `kolk sessions clear <id>` deleted every session, of every folder, in every
   release up to 1.3.7. It is refused now; `kolk sessions rm <id>` deletes one.
   `kolk sessions clear` alone still deletes them all.
+- `/undo` and `/rewind` take back kolk's own edit of a file git ignores, such as
+  `.env`. In a git repository, 1.2.2 to 1.3.7 kept no copy of one: `/undo` said "no
+  file changes" and the earlier content was lost. What a `bash` command does to
+  such a file still cannot be taken back.
+- An `/undo` that was refused, because a link was in the way, can be run again as
+  its message says. The copies of the files it had already restored were gone.
 - A free session no longer moves to `openrouter/auto`, which is billed, when the
   free models are rate-limited. 1.1.7 to 1.3.7 could.
 - A Claude Max sign-in stays Claude Max after an answer from Haiku or Sonnet. It

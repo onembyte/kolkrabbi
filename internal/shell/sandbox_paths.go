@@ -41,8 +41,24 @@ func bestRealPath(path string) string {
 	return filepath.Clean(abs)
 }
 
-// RealPath is bestRealPath for callers outside the package: the path with its
-// links resolved where they exist and cleaned where they do not. The checkpoint
-// store records it beside every path it backs up, and compares it again before
-// a restore, so a link planted in between is a difference rather than a write.
-func RealPath(path string) string { return bestRealPath(path) }
+// RealPath is the path with its links resolved. What is not there yet, or no
+// longer, is named from the nearest directory that is, so a file has one name
+// before it is made, while it exists and after it is gone. The checkpoint store
+// records it beside every path it backs up, and compares it again before a
+// restore, so a link planted in between is a difference rather than a write.
+func RealPath(path string) string {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return filepath.Clean(path)
+	}
+	missing := ""
+	for there := abs; ; there = filepath.Dir(there) {
+		if real, err := filepath.EvalSymlinks(there); err == nil {
+			return filepath.Join(real, missing)
+		}
+		if there == filepath.Dir(there) {
+			return abs
+		}
+		missing = filepath.Join(filepath.Base(there), missing)
+	}
+}

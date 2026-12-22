@@ -18,7 +18,7 @@ func TestRewindRestoresEditedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.BeginTurn(context.Background())
-	if err := s.Record("edit_file", p); err != nil {
+	if err := s.Record(context.Background(), "edit_file", p); err != nil {
 		t.Fatal(err)
 	}
 	os.WriteFile(p, []byte("v2"), 0o644) // the "edit"
@@ -48,7 +48,7 @@ func TestRewindDeletesCreatedFile(t *testing.T) {
 
 	s, _ := Open(store)
 	s.BeginTurn(context.Background())
-	if err := s.Record("write_file", p); err != nil { // file does not exist yet
+	if err := s.Record(context.Background(), "write_file", p); err != nil { // file does not exist yet
 		t.Fatal(err)
 	}
 	os.WriteFile(p, []byte("hello"), 0o644) // the "write"
@@ -70,13 +70,13 @@ func TestRewindIsPerTurnAndOrdered(t *testing.T) {
 	s, _ := Open(store)
 
 	s.BeginTurn(context.Background()) // turn 1
-	s.Record("edit_file", p)
+	s.Record(context.Background(), "edit_file", p)
 	os.WriteFile(p, []byte("turn1"), 0o644)
 
 	s.BeginTurn(context.Background()) // turn 2: two changes to the same file
-	s.Record("edit_file", p)
+	s.Record(context.Background(), "edit_file", p)
 	os.WriteFile(p, []byte("turn2a"), 0o644)
-	s.Record("edit_file", p)
+	s.Record(context.Background(), "edit_file", p)
 	os.WriteFile(p, []byte("turn2b"), 0o644)
 
 	// rewinding must undo only turn 2, restoring the pre-turn-2 state
@@ -106,7 +106,7 @@ func TestStorePersistsAcrossReopen(t *testing.T) {
 
 	s1, _ := Open(store)
 	s1.BeginTurn(context.Background())
-	s1.Record("edit_file", p)
+	s1.Record(context.Background(), "edit_file", p)
 	os.WriteFile(p, []byte("v2"), 0o644)
 
 	// reopen (simulates kolk restart + --resume) and rewind from the new store

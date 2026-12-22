@@ -26,7 +26,7 @@ func diffFixture(t *testing.T) (*app, *checkpoint.Store, string, *bytes.Buffer) 
 func recordEdit(t *testing.T, store *checkpoint.Store, path, after string) {
 	t.Helper()
 	store.BeginTurn(context.Background())
-	if err := store.Record("edit_file", path); err != nil {
+	if err := store.Record(context.Background(), "edit_file", path); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte(after), 0o600); err != nil {
@@ -79,7 +79,7 @@ func TestACreatedFileIsShownAsNew(t *testing.T) {
 	a, store, work, out := diffFixture(t)
 	path := filepath.Join(work, "new.go")
 	store.BeginTurn(context.Background())
-	if err := store.Record("write_file", path); err != nil {
+	if err := store.Record(context.Background(), "write_file", path); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, []byte("package main\n"), 0o600); err != nil {
@@ -180,7 +180,7 @@ func TestDiffNeverPrintsASecretFromABackupOrTheWorkingFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	store.BeginTurn(context.Background())
-	if err := store.Record("edit_file", env); err != nil {
+	if err := store.Record(context.Background(), "edit_file", env); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(env, []byte("DATABASE_PASSWORD=newpasswordalsolongenough99\n"), 0o600); err != nil {
@@ -188,7 +188,7 @@ func TestDiffNeverPrintsASecretFromABackupOrTheWorkingFile(t *testing.T) {
 	}
 	created := filepath.Join(work, "secrets.yaml")
 	store.BeginTurn(context.Background())
-	if err := store.Record("write_file", created); err != nil {
+	if err := store.Record(context.Background(), "write_file", created); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(created, []byte("api_key: 9f8e7d6c5b4a39281706abcdef012345\n"), 0o600); err != nil {

@@ -1210,6 +1210,23 @@ the shared full gate is GREEN.
   deliberate breaks, all caught. Gates: full make check exit 0 (5,957 tests;
   sandbox overhead min 6.9 ms). No Go code changed. No push, published tags
   untouched. Next: say in the session that `/undo` leaves ignored files.
+- kolk's own edit of an ignored file can be taken back (2026-12-22). Found
+  while adding a sentence about ignored files: under the snapshot store
+  `Record` copied nothing, because "the snapshot already contains every path".
+  It contains what git adds. In the real program an edited `.env` stayed
+  edited, `/undo` said "no file changes", and no copy existed. Such a file is
+  copied now, asked of the snapshot itself. Found on the way and fixed: an
+  `/undo` that was refused could not be run again, since the copies already
+  used were deleted; a file that was gone had another name in a project
+  reached through a link; and a created file was removed through a folder that
+  had become a link. RED first; twenty-eight deliberate breaks, all caught, one after a
+  better test. The first gate run caught a race in an older cli test, which read
+  its screen while the session painted; forced, fixed, and all gates run again.
+  Gates: two shuffled -race runs of checkpoint, engine, shell and
+  tools and two of cli with no race, linux and windows vet, full make check
+  exit 0 (5,971 tests; sandbox overhead min 7.3 ms). No push, published tags
+  untouched. Next: `/changes` and `/diff`, which show nothing in a git
+  repository.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

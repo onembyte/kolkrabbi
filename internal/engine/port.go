@@ -73,7 +73,7 @@ type SessionPort interface {
 // Checkpointer is the pre-write snapshot port.
 type Checkpointer interface {
 	BeginTurn(context.Context)
-	Record(tool, path string) error
+	Record(ctx context.Context, tool, path string) error
 	RewindLastTurn(context.Context) ([]string, error)
 	// BeginTask and EndTask bracket one writing subagent, so a task that makes
 	// a mess can be taken back without touching the tasks around it (A33.8).

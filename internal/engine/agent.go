@@ -1137,13 +1137,13 @@ func actionLabel(r tools.Request) string {
 // repair on the next start has a dangling tool call to answer rather than a
 // silent gap. noteFileWrite then promotes this round's own save from the
 // interval to a durable one, so the *result* is no staler than the files.
-func (a *Agent) preWrite(tool, path string) error {
+func (a *Agent) preWrite(ctx context.Context, tool, path string) error {
 	a.flush(saveFileWrite)
 	a.noteFileWrite()
 	if a.Ckpt == nil {
 		return nil
 	}
-	return a.Ckpt.Record(tool, path)
+	return a.Ckpt.Record(ctx, tool, path)
 }
 
 func (a *Agent) responseLabel() string { return "kolk-" + a.Mode }
@@ -1300,7 +1300,7 @@ func (a *Agent) executeToolWith(ctx context.Context, tc provider.ToolCall, out i
 	// A write in a task's own tree is not a write in the user's tree: the
 	// landing is what changes that, under its own snapshot, so the file-level
 	// record for /undo is kept only for writes to the session's root.
-	preWrite := a.preWrite
+	preWrite := func(tool, path string) error { return a.preWrite(ctx, tool, path) }
 	if root != a.Root {
 		preWrite = nil
 	}

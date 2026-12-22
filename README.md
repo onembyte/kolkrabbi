@@ -241,13 +241,13 @@ aborts that run.
   `/compact` forces it, `/compact undo` puts the conversation back, and a turn
   refused for length is recovered rather than lost.
 - **Checkpoints**: in a git repository every turn starts with a snapshot of the
-  working tree, kept outside it, so what `bash` changed can be taken back too,
-  except in files git ignores: a deleted `.env` stays deleted. Elsewhere kolk
-  copies each file before its own `write_file`/`edit_file`, what `bash` changes
-  stays, and the session says so when it starts. `/changes` lists the changes,
-  `/diff` shows them as diffs, `/rewind` restores the last turn's files and
-  `/undo` takes back the files *and* the conversation (repeatable, survives
-  restarts).
+  working tree, kept outside it, so what `bash` changed can be taken back too. A
+  file git ignores is not in it. kolk copies such a file, and every file where
+  there is no repository, before its own `write_file`/`edit_file`; what `bash`
+  does to one stays, so a `.env` it deleted stays deleted. Without a repository
+  the session says so when it starts. `/changes` lists the changes, `/diff` shows
+  them as diffs, `/rewind` restores the last turn's files and `/undo` takes back
+  the files *and* the conversation (repeatable, survives restarts).
 - **Project memory**: `KOLKRABBI.md` or `AGENTS.md` in the working directory
   is added to the system prompt. `/remember` adds one line of personal guidance
   beneath it, without editing a project file.

@@ -117,7 +117,7 @@ func changedFiles(t *testing.T, ag *engine.Agent) (edited, created string) {
 	store.BeginTurn(context.Background())
 	write(edited, "before\n")
 	for tool, path := range map[string]string{"edit_file": edited, "write_file": created} {
-		if err := store.Record(tool, path); err != nil {
+		if err := store.Record(context.Background(), tool, path); err != nil {
 			t.Fatal(err)
 		}
 	}

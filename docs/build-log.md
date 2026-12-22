@@ -10795,3 +10795,42 @@ about the other tools was not checked. They keep the sentence about the gateway 
 
 Gates: full `make check` exit 0 (5,957 tests; sandbox overhead min 6.9 ms). No Go code changed. No push, published tags untouched. Next: say in the session that
 `/undo` leaves files git ignores.
+
+### The copy nobody kept (2026-12-22)
+
+GitHub had nothing new. The leaf was to be one sentence: `/undo` does not bring back what a command did to a file git ignores. Reading the
+code for the right place to say it, `Record` turned out to return at once when the snapshot store is in use, since "the turn's opening snapshot
+already contains every path". It contains every path git adds. An ignored file is not one of them, so nothing at all was kept of it.
+
+In the real program, in a git repository with `.env` ignored, the model changed `.env` with kolk's own `write_file`:
+
+| | `/undo` says | `.env` |
+| --- | --- | --- |
+| before | undid the last turn: 4 messages, no file changes | changed, the original gone |
+| after | undid the last turn: 4 messages, 1 file(s) restored: .env | original |
+
+Plan 32 promises this in its section on secrets ("`/undo` needs their exact bytes, so the store keeps them") and rules it out in the section before
+it, where `Record` is a no-op. The plan is amended. The same held for a file in a nested repository and for one git tracks against its own rules.
+
+The snapshot is asked whether it holds the path, not git whether it ignores it: a turn can edit `.gitignore` first. The copies go back before the
+snapshot does, so for everything the snapshot knows, it has the last word.
+
+Three more defects were in the way:
+
+- A refused `/undo` tells the person to remove the link and run it again. The second run failed with "missing backup", because each copy was
+  deleted as soon as it was used. They are deleted when the whole turn is back.
+- `shell.RealPath` resolved a file that exists and left one that does not. In a project reached through a link, a file kolk edited and a
+  command then deleted had two names, and `/undo` refused it.
+- A file kolk created was removed by its path alone. With a folder above it replaced by a link, that removed the file of the same name elsewhere.
+
+And one is next: `/changes` and `/diff` read only the copies, so in a git repository they have said "no file changes recorded this session" since
+v1.2.2. Their tests all ran in a folder without git.
+
+Twenty-eight deliberate breaks, all caught; one after a better test.
+
+The first run of the gates found a data race in cli, in a test this leaf does not touch: `TestALoginRunsInsideTheSessionOnItsOwnTerminal` reads its
+screen while the session still paints on it. A thousand runs did not show it again; a copy of the test that reads for as long as the frame timer can
+fire shows it every time, and not with the locked screen the test has now. All gates were run again.
+
+Gates: shuffled `-race -count=2` of checkpoint, engine, shell and tools, two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`;
+`make check` exit 0 (5,971 tests; sandbox overhead min 7.3 ms). No push, published tags untouched. Next: `/changes` and `/diff` in a git repository.

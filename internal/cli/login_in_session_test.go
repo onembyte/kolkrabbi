@@ -6,6 +6,7 @@ import (
 	"context"
 	"io"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/provider"
@@ -23,7 +24,8 @@ func TestALoginRunsInsideTheSessionOnItsOwnTerminal(t *testing.T) {
 	t.Parallel()
 	input, keys := io.Pipe()
 	defer keys.Close()
-	var screen strings.Builder
+	// The session is still running when its screen is read below.
+	var screen lockedScreen
 	runtime := tui.NewRuntime(tui.RuntimeOptions{Input: input, Output: &screen,
 		Status: tui.Status{Mode: "code", Lifecycle: "ready"}})
 
@@ -56,6 +58,24 @@ func TestALoginRunsInsideTheSessionOnItsOwnTerminal(t *testing.T) {
 	if !strings.Contains(got, "kolkrabbi") {
 		t.Errorf("the session did not come back after the login:\n%s", got)
 	}
+}
+
+// lockedScreen is a terminal that can be read while a session paints on it.
+type lockedScreen struct {
+	mu   sync.Mutex
+	text strings.Builder
+}
+
+func (s *lockedScreen) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.text.Write(p)
+}
+
+func (s *lockedScreen) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.text.String()
 }
 
 // The runner has to be preferred over every other path when a session is up,

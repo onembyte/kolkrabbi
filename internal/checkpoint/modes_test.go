@@ -27,7 +27,7 @@ func TestRewindPreservesARestrictiveModeInTheCopyStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.BeginTurn(context.Background())
-	if err := s.Record("edit_file", p); err != nil {
+	if err := s.Record(context.Background(), "edit_file", p); err != nil {
 		t.Fatal(err)
 	}
 	// The edit, then a `rm` by a later bash command: the file is gone when

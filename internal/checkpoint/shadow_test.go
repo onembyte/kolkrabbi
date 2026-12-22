@@ -358,7 +358,7 @@ func TestRewindUsesWhicheverStoreCapturedTheTurn(t *testing.T) {
 	if err := os.WriteFile(target, []byte("one\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.Record("edit_file", target); err != nil {
+	if err := store.Record(context.Background(), "edit_file", target); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
 	if err := os.WriteFile(target, []byte("changed\n"), 0o600); err != nil {

@@ -1,16 +1,22 @@
-// Package checkpoint records the state of files before the agent modifies
-// them (via write_file/edit_file), so changes can be rewound turn by turn —
-// same idea as Claude Code's checkpoints. It cannot track changes made by
-// arbitrary bash commands; only the agent's own file tools are covered.
+// Package checkpoint records the state of files before a turn changes them, so
+// changes can be rewound turn by turn.
+//
+// In a git repository a turn begins with a snapshot of the whole tree, which
+// covers what bash changes too. A file the snapshot does not hold, and every
+// file where there is no repository, is copied before one of the agent's own
+// file tools (write_file/edit_file) writes to it; what bash does to such a file
+// cannot be taken back.
 package checkpoint
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/atomicfile"
@@ -43,9 +49,10 @@ type manifest struct {
 	Seq     int     `json:"seq"`
 	Entries []Entry `json:"entries"`
 	// Snapshots maps a turn to the shadow commit taken at its start. A turn
-	// appears here or in Entries, never both: which one says how it was
-	// captured, so a session that gained or lost `git` half-way through still
-	// rewinds each turn the way that turn was recorded.
+	// that appears here is rewound to it, and its Entries are the files the
+	// commit does not hold; one that does not has Entries alone. So a session
+	// that gained or lost `git` half-way through still rewinds each turn the way
+	// that turn was recorded.
 	Snapshots map[int]string `json:"snapshots,omitempty"`
 	// Tasks are the per-subagent snapshots, so a rewind survives the session
 	// that took them: the commits live in the shadow store either way, and a
@@ -120,17 +127,13 @@ func (s *Store) BeginTurn(ctx context.Context) {
 
 // Record snapshots the current state of path before it is modified. Call it
 // after user confirmation but before the actual write/edit.
-func (s *Store) Record(tool, path string) error {
-	// Under the shadow strategy the turn's opening snapshot already contains
-	// every path, so copying one file before it is written records a state
-	// nothing can address — and would make the same turn recoverable two ways,
-	// which is how the two stores could disagree.
-	if s.shadow != nil {
-		return nil
-	}
+func (s *Store) Record(ctx context.Context, tool, path string) error {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		abs = path
+	}
+	if s.shadow != nil && !s.needsCopy(ctx, abs) {
+		return nil
 	}
 	content, err := os.ReadFile(abs)
 	existed := err == nil
@@ -177,20 +180,25 @@ func (s *Store) RewindLastTurn(ctx context.Context) ([]string, error) {
 		return s.rewindSnapshot(ctx, last, commit)
 	}
 
-	var keep, undo []Entry
-	for _, e := range s.entries {
-		if e.Turn == last {
-			undo = append(undo, e)
-		} else {
-			keep = append(keep, e)
-		}
+	restored, err := s.restoreEntries(last)
+	if err != nil {
+		return restored, err
 	}
+	return restored, s.forgetEntries(last)
+}
 
+// restoreEntries puts back every file copied in one turn, newest change first,
+// and returns their paths. It forgets nothing: when it is refused half-way, or
+// what comes after it fails, the same rewind can be run again.
+func (s *Store) restoreEntries(turn int) ([]string, error) {
 	var restored []string
-	for i := len(undo) - 1; i >= 0; i-- {
-		e := undo[i]
+	for i := len(s.entries) - 1; i >= 0; i-- {
+		e := s.entries[i]
+		if e.Turn != turn {
+			continue
+		}
 		if !e.Existed {
-			if err := os.Remove(e.Path); err != nil && !os.IsNotExist(err) {
+			if err := removeCreated(e); err != nil {
 				return restored, err
 			}
 		} else {
@@ -202,16 +210,54 @@ func (s *Store) RewindLastTurn(ctx context.Context) ([]string, error) {
 				return restored, err
 			}
 		}
-		if e.Backup != "" {
-			// Best effort: the file is already restored, so a backup that
-			// cannot be deleted is litter, not a failed rewind.
-			_ = os.Remove(filepath.Join(s.dir, e.Backup))
-		}
 		restored = append(restored, e.Path)
 	}
+	return restored, nil
+}
 
+// removeCreated takes away a file the turn created. One that is no longer there
+// is done, and so is one whose place a directory has taken. A directory above it
+// that is a link now would send the removal somewhere else, so that is refused,
+// as restore refuses to write there; a link at the path itself is only unlinked.
+func removeCreated(e Entry) error {
+	info, err := os.Lstat(e.Path)
+	switch {
+	case os.IsNotExist(err), errors.Is(err, syscall.ENOTDIR), err == nil && info.IsDir():
+		return nil
+	case err != nil:
+		return err
+	}
+	if in := shell.RealPath(filepath.Dir(e.Path)); e.Real != "" && in != filepath.Dir(e.Real) {
+		return fmt.Errorf("checkpoint: %s is in %s now, not in %s where it was created; refusing to remove it there. Remove the link and run /undo again", e.Path, in, filepath.Dir(e.Real))
+	}
+	if err := os.Remove(e.Path); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
+// forgetEntries drops one turn's copies once it has been taken back. The record
+// goes first: a copy nothing names is litter, and a name without its copy is a
+// rewind that cannot be done.
+func (s *Store) forgetEntries(turn int) error {
+	var keep, done []Entry
+	for _, e := range s.entries {
+		if e.Turn == turn {
+			done = append(done, e)
+		} else {
+			keep = append(keep, e)
+		}
+	}
 	s.entries = keep
-	return restored, s.saveManifest()
+	if err := s.saveManifest(); err != nil {
+		return err
+	}
+	for _, e := range done {
+		if e.Backup != "" {
+			_ = os.Remove(filepath.Join(s.dir, e.Backup))
+		}
+	}
+	return nil
 }
 
 // Changes returns a copy of all recorded (not yet rewound) changes, in order.
