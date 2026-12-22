@@ -303,8 +303,12 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 	// `/undo task <n>` takes back one writing subagent and leaves the rest
 	// of the turn standing (A33.8). The bare form is unchanged: the whole
 	// turn, files and conversation together.
-	if rest := strings.TrimSpace(arg); strings.HasPrefix(rest, "task") {
-		a.undoTask(ctx, ag, strings.TrimSpace(strings.TrimPrefix(rest, "task")))
+	if words := strings.Fields(arg); len(words) > 0 {
+		if words[0] != "task" {
+			a.refuseWords("undo", arg)
+			return
+		}
+		a.undoTask(ctx, ag, strings.Join(words[1:], " "))
 		return
 	}
 	result, err := ag.Undo(ctx)
@@ -433,12 +437,17 @@ func (a *app) slashRemember(_ context.Context, _ *engine.Agent, arg string) {
 }
 
 func (a *app) slashCompact(ctx context.Context, ag *engine.Agent, arg string) {
-	if strings.TrimSpace(arg) == "undo" {
+	switch strings.TrimSpace(arg) {
+	case "":
+	case "undo":
 		if ag.RestoreCompaction() {
 			fmt.Fprintln(a.stdout, "restored the conversation replaced by the last compaction")
 		} else {
 			fmt.Fprintln(a.stdout, "no compaction to undo in this session")
 		}
+		return
+	default:
+		a.refuseWords("compact", arg)
 		return
 	}
 	target := int(float64(ag.ContextWindow) * 0.5)
@@ -481,11 +490,7 @@ func (a *app) slashDash(_ context.Context, _ *engine.Agent, arg string) {
 	}
 }
 
-func (a *app) slashUpdate(ctx context.Context, _ *engine.Agent, arg string) (ends bool) {
-	if arg != "" {
-		fmt.Fprintln(a.stdout, "usage: /update")
-		return false
-	}
+func (a *app) slashUpdate(ctx context.Context, _ *engine.Agent, _ string) (ends bool) {
 	if err := a.applyUpdate(ctx, true); err != nil {
 		fmt.Fprintf(a.stderr, "update failed: %v\n", err)
 	}

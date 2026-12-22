@@ -99,7 +99,9 @@ func (a *app) repl(ctx context.Context, ag *engine.Agent) error {
 		goal, markedSaga := inlineSagaPrompt(line)
 		sagaRequest := markedSaga && goal != ""
 		if looksLikeSlashCommand(line) && !sagaRequest {
-			switch strings.Fields(line)[0] {
+			// The whole line, because with anything after it the command is
+			// refused, and the session goes on as it was.
+			switch line {
 			case "/exit", "/quit":
 				// Cancel a delivered turn before waiting for its turn lock.
 				stopResume()

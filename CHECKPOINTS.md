@@ -1025,6 +1025,20 @@ the shared full gate is GREEN.
   exit 0 (5,770 tests; sandbox overhead min 6.8 ms). No push, published
   tags untouched; verification was the author's own run. Next:
   `/undo tasks` is read as `/undo task s`.
+- A session command does nothing with words it does not know (2026-12-22).
+  The note said `/undo tasks` was read as "task s". Trying other words
+  showed worse: `/undo tsk 2` and `/undo 2` took back the whole turn,
+  `/rewind <file>` restored every file, `/full-auto off` turned full-auto
+  on, `/new <request>` started a session and dropped the request. A
+  command that takes nothing is now refused when something follows it,
+  except `/help`; `/undo`, `/compact` and `/plan` refuse words they do not
+  know. A refused `/exit` or `/new` leaves a paused turn waiting. RED
+  first. Twelve deliberate breaks, all caught. Gates: two shuffled -race
+  runs of cli with no race, linux and windows vet, full make check exit 0
+  (5,812 tests; sandbox overhead min 9.6 ms); old and new real programs
+  compared. No push, published tags untouched; verification was the
+  author's own run. Next: a password of digits followed by `/`, `?` or `#`
+  is not seen in an address.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

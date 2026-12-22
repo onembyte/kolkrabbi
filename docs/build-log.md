@@ -10428,3 +10428,29 @@ provider's key in `--why` and in a failed move, and the copy left behind without
 Gates: two shuffled `-race` runs of cli with different seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check`
 exit 0 (5,770 tests; sandbox overhead min 6.8 ms). No push, published tags untouched. Next: `/undo tasks` is read as
 `/undo task s`.
+
+### A session command does nothing with words it does not know (2026-12-22)
+
+GitHub had nothing new. The leaf was `/undo tasks`, read as `/undo task s`. Each command was tried with a word it does not know,
+and the harmless case was the one in the note. Everything else after `/undo` was ignored and the whole turn went back, files and
+conversation. The same for commands that take nothing: `/rewind <file>` restored every file, `/full-auto off` set full-auto,
+`/new <request>` left the session and dropped the request, `/exit <anything>` ended it.
+
+- A row of `slashCommandTable` without `args` is refused when words follow it, in `slash`, so a command added later is covered.
+  `/help` is the exception.
+- `/undo`, `/compact` and `/plan` read their words and refuse the ones they do not know, as `/mode`, `/effort`, `/rate`,
+  `/resume` and `/sandbox` did. `/plan on` is kept.
+- The refusal repeats the words, since they may be a request typed after `/new` or `/ask`:
+  `/new does not take "fix the login", so nothing was done. usage: /new`.
+- The plain prompt stopped the wait for a paused turn on any line starting with `/exit` or `/new`, before running it. It does so
+  now only when the line is that command.
+
+`/update` exists outside too, so the first version said `usage: kolk update` in a session; tests already there caught it.
+Some subcommands still ignore what follows a complete request (`/config unset theme b`, `/localia rm a b`, `/version x`). They
+do what was named and nothing else, and were left.
+
+Twelve deliberate breaks, all caught. The old and new real programs were given the same lines in a throwaway home.
+
+Gates: two shuffled `-race` runs of cli with different seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check`
+exit 0 (5,812 tests; sandbox overhead min 9.6 ms). No push, published tags untouched. Next: a password of digits followed by `/`,
+`?` or `#` is not seen in an address.

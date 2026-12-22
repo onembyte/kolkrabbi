@@ -466,6 +466,12 @@ func usageLine(name string) string {
 	if c := lookupCommand(name); c != nil {
 		return strings.TrimSpace("usage: kolk " + c.name + " " + c.args)
 	}
+	return sessionUsageLine(name)
+}
+
+// sessionUsageLine is how a command is used inside a session, which for one that
+// also exists outside, such as update, is not what usageLine says.
+func sessionUsageLine(name string) string {
 	for _, sc := range slashCommandTable {
 		if sc.name == name {
 			return strings.TrimSpace("usage: /" + sc.name + " " + sc.args)

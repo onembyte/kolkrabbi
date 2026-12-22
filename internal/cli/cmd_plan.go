@@ -26,8 +26,10 @@ func (a *app) planMode(ag *engine.Agent, arg string) {
 	switch strings.ToLower(strings.TrimSpace(arg)) {
 	case "off", "exit", "done":
 		a.leavePlanMode(ag)
-	default:
+	case "", "on":
 		a.enterPlanMode(ag)
+	default:
+		a.refuseWords("plan", arg)
 	}
 }
 

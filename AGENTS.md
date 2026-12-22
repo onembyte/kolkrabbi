@@ -690,6 +690,13 @@ on a `/command` nobody made. `keyStoreAdvice` takes the provider's name; its ste
 refused to start for, and a test follows them. Full `make check` GREEN (5,770 tests). No push, published tags untouched.
 **Next:** the "known and not fixed" defects left, first `/undo tasks`, which is read as `/undo task s`.
 
+**A session command does nothing with words it does not know, 2026-12-22 (same session).** `/undo tsk 2` took back the whole
+turn, `/rewind <file>` restored every file, and `/full-auto off` turned full-auto on. A row of `slashCommandTable` with no
+`args` is refused when something follows it (`/help` excepted), so give a new command that reads its words an `args` text; one
+that does read them answers a word it does not know with `a.refuseWords`. Full `make check` GREEN (5,812 tests). No push,
+published tags untouched. **Next:** the "known and not fixed" defects left, first a password of digits followed by `/`, `?` or
+`#`, which is not seen in an address.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

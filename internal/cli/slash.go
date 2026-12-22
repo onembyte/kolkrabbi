@@ -249,10 +249,22 @@ func (a *app) slash(ctx context.Context, ag *engine.Agent, line string) bool {
 	cmd := strings.Fields(line)[0]
 	arg := strings.TrimSpace(strings.TrimPrefix(line, cmd))
 	if command, known := lookupSlash(cmd); known {
+		// /help answers whatever comes with it: it is for someone who does not
+		// know the commands yet.
+		if command.args == "" && arg != "" && command.name != "help" {
+			a.refuseWords(command.name, arg)
+			return false
+		}
 		return command.run(a, ctx, ag, arg)
 	}
 	a.slashMarkdown(ctx, ag, strings.TrimPrefix(cmd, "/"), arg)
 	return false
+}
+
+// refuseWords answers a command whose words it does not know. It has not run:
+// `/undo tsk 2` is a slip, and taking back the whole turn is not what it asked.
+func (a *app) refuseWords(name, words string) {
+	fmt.Fprintf(a.stdout, "/%s does not take %q, so nothing was done. %s\n", name, words, sessionUsageLine(name))
 }
 
 // markdownCommand looks one up by name.

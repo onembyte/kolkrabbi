@@ -60,7 +60,7 @@ func TestSlashCommandsAnswerInAQuietSession(t *testing.T) {
 		{line: "/localia bogus", stderr: "localia error: " + usageLine("localia") + "\n"},
 		{line: "/key a b c", stderr: "key error: " + usageLine("key") + "\n"},
 		{line: "/config bogus", stderr: "config error: " + usageLine("config") + "\n"},
-		{line: "/update x", stdout: "usage: /update\n"},
+		{line: "/update x", stdout: "/update does not take \"x\", so nothing was done. usage: /update\n"},
 		{line: "/update", stderr: "update failed: updater is not configured\n"},
 		{line: "/saga", stdout: "use /saga inside your request, for example: build an ecommerce web app /saga\n"},
 	} {
