@@ -760,6 +760,15 @@ the checkout, and `test-workflow-pins.sh` holds both. To see it here, unpack `gi
 there. Full `make check` GREEN (5,874 tests). No push, so it has not run on GitHub yet; published tags untouched. **Next:** the one part of
 S10.1's process shutdown that `CHECKPOINTS.md` calls open, closing the read end of a vendor's output.
 
+**A Codex or Copilot turn ends when the vendor's program does, 2026-12-22 (same session).** It ended when the program's output did, and
+whatever the program left running keeps that open: the answer was complete, the turn went on, and a cancel did not end it. `RunLines` runs
+its child through `linesChild` in `internal/shell/lines_child.go`: kolk owns the pipes, waits for the child beside reading them, and gives
+what is still on its way half a second of waiting. A cancelled run also kills what is left of its group. Do not set `WaitDelay` on a child
+that has the interrupt ladder: once a run is cancelled Go kills it after that delay, whatever the ladder still allows. Full `make check` GREEN
+(5,890 tests). No push, published tags untouched. **Next:** `LinesProcess`, which has exactly that `WaitDelay`, half a second where the
+ladder gives seven; it serves MCP servers and `/localia` runners as well as Claude. Then: a single-shot run on a subscription asks for an
+OpenRouter key.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

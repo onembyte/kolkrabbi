@@ -10658,3 +10658,35 @@ two of them. With the fix of `cfd1898` undone, its two tests fail in the archive
 Four deliberate breaks of the contract, all caught. Gate: `make check` exit 0 (5,874 tests; sandbox overhead min 7.8 ms). The job itself has
 not run: that takes a push. Published tags untouched. Next: closing the read end of a vendor's output, the one part of S10.1's process
 shutdown that `CHECKPOINTS.md` calls open.
+
+### A turn ends when the vendor's program does (2026-12-22)
+
+GitHub had nothing new. The leaf was "closing the read end" of a vendor's output, open in the ledger since August. For the Claude
+process that stays, V34.2a had done it. For the programs that run once per turn, Codex and Copilot, nobody had.
+
+A program's output ends when everyone who inherited it has let go. A server that a vendor's tool started may hold it for hours. `RunLines`
+read to the end and then waited for the program, so the answer was complete and the turn went on. Cancelling did not end it: the signals
+go to the program's group, and a process with a session of its own is not in it. With a stand-in `codex` that leaves a 25-second process
+behind, `kolk -m gpt-plus` took 25.2 s before and 0.7 s after, with the same answer. Every release that runs Codex has it,
+v1.2.21 to v1.3.7.
+
+`linesChild` owns the pipes and waits for the program beside reading them. Once it has left, what may still be on its way gets half a
+second, the time the bash tool gives. Only waiting counts: what the program wrote is in the pipe already, so a slow screen loses none of
+it, and whoever goes on writing uses the time up. The prompt goes the same way, because `cmd.Stdin` makes `Wait` wait until all of
+it is read. A program that left with 0 did its work, whatever it left running, and that is left alone.
+
+A second defect came out of the tests: a background job that ignores the interrupt outlived a cancelled turn, because the ladder
+stops when the program itself is gone. What is left of the group is killed then.
+
+Go's `WaitDelay` would have been one line and wrong. It starts at the cancel too, and when it is over Go kills the program: half a second
+where the ladder gives a vendor five to end its turn and say what it cost. `LinesProcess` has had that line since V34.2a. The Claude
+session is not cancelled that way, but an MCP server and a `/localia` runner are. That is the next leaf.
+
+Seventeen deliberate breaks. Five were not caught at first, and two only by luck: one test hung on which of two ready channels Go
+picks, the other on when the garbage collector runs. All have exact tests now. A limit on bytes was removed, since breaking it changed
+nothing.
+
+Also found: `kolk -m gpt-plus "..."` asks for an OpenRouter key when none is saved, though the model needs none.
+
+Gates: shuffled `-race -count=2` of shell, agentcli and local, two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go
+vet`; `make check` exit 0 (5,890 tests; sandbox overhead min 6.5 ms). No push, published tags untouched. Next: `LinesProcess`.

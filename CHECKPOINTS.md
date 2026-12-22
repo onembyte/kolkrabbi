@@ -1145,6 +1145,18 @@ the shared full gate is GREEN.
   pass in a checkout. Gate: full make check exit 0 (5,874 tests; sandbox
   overhead min 7.8 ms). Not run on GitHub yet. No push, published tags
   untouched. Next: S10.1's read-end close.
+- A Codex or Copilot turn ends when the vendor's program does (2026-12-22).
+  This closes the read-end item of S10.1d2 for the programs that run once
+  per turn; V34.2a had closed it for the one that stays. In the real program
+  with a stand-in `codex` that leaves a process running, the turn took 25.2
+  s, as long as that process lived, and takes 0.7 s now. RED first, seven
+  ways to hang and a background job that outlived a cancel. Seventeen
+  deliberate breaks, all caught, seven of them after better tests. Gates:
+  shuffled -race runs of shell, agentcli and local and two of cli with no
+  race, linux and windows vet, full make check exit 0 (5,890 tests; sandbox
+  overhead min 6.5 ms). No push, published tags untouched; verification was
+  the author's own run. Next: `LinesProcess`, where Go cuts the interrupt
+  ladder short after half a second.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
@@ -7067,6 +7079,8 @@ Delivery order for this gate, each as its own TDD checkpoint after L0.8:
     grandchild that escaped the group with its own `setsid` would still hold it. An earlier note in
     this session claimed this was "probably covered" — it is not, and the correction is the reason
     this entry now cites line-level evidence rather than a recollection.
+    **Closed.** V34.2a did it for the persistent child's `Close` on 2026-09-05; `linesChild` did it for
+    the programs that run once per turn on 2026-12-22, with `os.Pipe()` as described here.
   - **P6's post-result drain does not exist.** Corrected 2026-08-29, replacing a claim in this very
     entry that it did and merely disagreed on its deadline. It does not, because P6's drain and
     `resyncGrace` are different mechanisms that this session read as one:
@@ -7316,7 +7330,8 @@ Acceptance checklist:
 - [ ] **not done, and not ticked:** the bounded drain that does not kill on `result` (P6). The
   SIGINT-first ladder (S10.1d3, shipped), `EPIPE`-tolerant async stdin (S10.1d7, shipped), and the
   drain that keeps cancelled-turn accounting (S10.1d6, shipped) were all built after this list was
-  written. Only the **read-end close** remains genuinely open.
+  written. Only the **read-end close** remains genuinely open. *(2026-12-22: it is closed, see S10.1d2;
+  what is left of this line is the drain after a `result` of the persistent child.)*
 
 ### S10.1d1 built — a session-long buffer nobody was emptying
 

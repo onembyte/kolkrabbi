@@ -85,6 +85,9 @@ func RunLines(ctx context.Context, executable string, args []string, stdin io.Re
 // RunLinesWithOptions is RunLines with an explicit process working directory.
 // The provider receives the same credential-scrubbed environment as a
 // persistent provider process.
+//
+// It ends when the child does. What the child left running may keep its output
+// open for as long as it likes; that is not the child's output (linesChild).
 func RunLinesWithOptions(ctx context.Context, executable string, args []string, stdin io.Reader, onLine func([]byte) error, options ProcessOptions) error {
 	options, err := normalizeProcessOptions(options)
 	if err != nil {
@@ -97,29 +100,18 @@ func RunLinesWithOptions(ctx context.Context, executable string, args []string, 
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Dir = options.Dir
 	cmd.Env = inheritedEnv(nil)
-	cmd.Stdin = stdin
-	// Bounded like Run's capture: a provider CLI that floods stderr must not
-	// cost that much memory to report a failure from.
-	stderr := &capture{limit: maxCapture}
-	cmd.Stderr = stderr
-	stdout, err := cmd.StdoutPipe()
+	child, err := startLinesChild(cmd, stdin)
 	if err != nil {
-		return &NotStartedError{msg: fmt.Sprintf("opening %s stdout: %v", executable, err), err: err}
-	}
-	exited := make(chan struct{})
-	groupChild(cmd, exited)
-	if err := cmd.Start(); err != nil {
 		return &NotStartedError{msg: fmt.Sprintf("starting %s: %v", executable, err), err: err}
 	}
-	defer close(exited)
-	if err := readProviderLines(stdout, onLine); err != nil {
-		_ = killChild(cmd)
-		_ = cmd.Wait()
+	if err := child.deliver(onLine); err != nil {
+		child.stop()
 		return fmt.Errorf("reading %s output: %w", executable, err)
 	}
-	if err := cmd.Wait(); err != nil {
-		if stderr.Len() > 0 {
-			return fmt.Errorf("%s exited unsuccessfully: %s: %w", executable, stderr.String(), err)
+	said, err := child.finish(ctx)
+	if err != nil {
+		if said != "" {
+			return fmt.Errorf("%s exited unsuccessfully: %s: %w", executable, said, err)
 		}
 		return fmt.Errorf("%s exited unsuccessfully: %w", executable, err)
 	}
