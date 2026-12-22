@@ -9737,3 +9737,33 @@ Gates: three shuffled plain runs; two shuffled `-race` runs, no race; `GOOS=linu
 go vet`; `make check` exit 0 (5,308 tests; sandbox overhead min 16.8 ms, soft 20). Root suite 33 s
 uncached. O10 asked for half of O0.7's 23.9 s, measured on a suite of 2,200 top-level tests; that is
 not met. No push, published tags untouched. Next: O13.1.
+
+### O13.1 — `newAgent` becomes a sequence (2026-12-22)
+
+GitHub had nothing new. A pure refactor, so the net came first. The suite checked what `newAgent`
+returns but not the order it works in, and the order is visible: warnings are read top to bottom,
+and a refusal should leave no trace of a session that never started. `startup_order_test.go` was
+written against the old function and passed there:
+
+- `TestStartupSpeaksAndOpensThingsInOrder` starts in a directory with no repository, on a legacy
+  preset and a misspelled slot, and holds the four lines startup says, that the host is discovered
+  once and before the model is chosen, that the catalog and the migrated config come before it too,
+  and that nothing is in the sessions directory until there is a model.
+- `TestARefusedStartOpensNothing`: a mistyped permission (before the profile is opened at all), a
+  missing session, and a `stop` policy with nothing free.
+
+Then the split, into `internal/cli/startup.go`. The plan asked for each stage to return a value the
+next consumes; they fill one `startup` struct instead, grouped by the stage that sets each field,
+because sixteen of the values meet again in `engineOptions`. Comments moved with their code. A line
+multiset comparison of the old function against the new code, with the `s.` prefixes removed, left
+only signatures, error returns, declarations and the struct. It also caught two slips of the
+mechanical rename before they compiled into anything: a user-facing "free-model" and a closure's own
+`model` parameter.
+
+Probes: opening the stores before `pickModel`, and resolving the profile before the permission check,
+each fail the new tests. Left as it was, and worth knowing: a plan model that is refused in
+`openBackend` is refused after the session's stores are open, as before.
+
+Gates: two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make
+check` exit 0 (5,313 tests; sandbox overhead min 17.8 ms). `run.go` 1,054 lines to 726, `startup.go`
+about 435. No push, published tags untouched. Next: O13.2.

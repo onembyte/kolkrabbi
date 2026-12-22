@@ -12,11 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/onembyte/kolkrabbi/internal/buildinfo"
-	"github.com/onembyte/kolkrabbi/internal/bus"
-	"github.com/onembyte/kolkrabbi/internal/checkpoint"
 	"github.com/onembyte/kolkrabbi/internal/config"
-	"github.com/onembyte/kolkrabbi/internal/continuity"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/hooks"
 	"github.com/onembyte/kolkrabbi/internal/local"
@@ -169,368 +165,44 @@ func (a *app) printPendingCredential(w io.Writer) {
 	fmt.Fprintln(w, "this session is open anyway: /help lists what works meanwhile, /exit quits")
 }
 
-// newAgent resolves config, key, session and model into a ready engine.
+// newAgent resolves config, key, session and model into a ready engine. The
+// stages are in startup.go; their order is part of what startup promises, and
+// startup_order_test.go holds it.
 func (a *app) newAgent(ctx context.Context, o *options) (*engine.Agent, error) {
 	// Before anything else: a mistyped flag should be a mistyped flag, not a
 	// message about a missing API key.
-	permission := engine.DefaultPermission
-	if o.permission != "" {
-		resolved, ok := engine.NormalizePermission(o.permission)
-		if !ok {
-			return nil, usagef("permission %q is not one of ask, auto-approve or full-auto", o.permission)
-		}
-		permission = resolved
-	}
-
-	d, err := a.locate()
+	permission, err := requestedPermission(o)
 	if err != nil {
 		return nil, err
 	}
-	root, err := verifiedProjectRoot()
-	if err != nil {
+	s := &startup{o: o, permission: permission}
+	if err := a.loadStartupConfig(s); err != nil {
 		return nil, err
 	}
-	cfg, err := config.Load(d.ConfigFile())
-	if err != nil {
+	if err := a.resolveEndpointAndKey(ctx, s); err != nil {
 		return nil, err
-	}
-	a.bindLocalRuntime(cfg, d, root)
-	if retireLegacyFreeConfig(cfg) {
-		fmt.Fprintf(a.stderr,
-			"warning: %s is no longer guaranteed free; replacing the old free preset with live free-model discovery\n",
-			legacyFreePreset,
-		)
-		// Persisted, so the migration and its warning happen once. Rewriting the
-		// config only in memory made this line the first thing every session said.
-		if err := config.Save(d.ConfigFile(), cfg); err != nil {
-			fmt.Fprintf(a.stderr, "warning: could not save the migrated config: %v\n", err)
-		}
-	}
-
-	endpoint := config.ResolveBaseURL(a.env, o.baseURL, cfg)
-	a.sessionEndpoint = endpoint
-	localStartup, err := localStartupSelected(o, cfg, d)
-	if err != nil {
-		return nil, err
-	}
-	var client *provider.Client
-	if !localStartup {
-		client, err = providerClientForEndpoint(ctx, endpoint, d.CredentialsFile(), a.env)
-		if err != nil {
-			// The one refusal an interactive session can resolve from inside
-			// itself: a first run with no key yet. The session opens
-			// not-ready — /key works there, turns refuse bounded until one
-			// does — instead of exiting before the /key it tells the person
-			// to run (the gap this closes). Single-shot and piped runs keep
-			// the bounded refusal: they have no session to run /key in.
-			if banner, missing := credentialMissingBanner(err); missing && a.runIsInteractive(o) {
-				a.pendingCredential = banner
-				client = nil
-			} else {
-				return nil, err
-			}
-		}
 	}
 	// Before the first turn, what the vendor's terms say about this key.
-	printVendorNotice(a.stderr, client)
-
-	d, err = a.resolve()
-	if err != nil {
+	printVendorNotice(a.stderr, s.client)
+	if err := a.openSession(ctx, s); err != nil {
 		return nil, err
 	}
-
-	sess, err := a.resolveSession(o)
-	if err != nil {
+	if err := a.pickModel(ctx, s); err != nil {
 		return nil, err
 	}
-	// One catalog load for the whole startup, and it never waits on the network
-	// while any cache exists: a fresh cache is used, a stale one is used and
-	// refreshed behind the prompt, and only a first run with no cache at all
-	// fetches, bounded so a slow network cannot hold the prompt hostage. 1.2.2
-	// made two catalog requests here, one of them uncached and unbounded, and
-	// the blank screen it produced was timed at ten seconds.
-	var catalog []provider.ModelInfo
-	if client != nil {
-		catalog = a.loadCatalog(ctx, client, d.CatalogFile())
-	}
-	// Model precedence: -m flag > the resumed session's model > config > the
-	// live zero-cost coding choice. Explicit user choices never cause a catalog
-	// request and a resumed session never changes models behind the user's back.
-	// Effort follows the same shape: -e flag > the resumed session's dial, so a
-	// session continues at the width of work it was left running at.
-	effort := o.effort
-	if effort == "" {
-		effort = sess.Effort
-	}
-	// One discovery per startup, shared by the connector refresh and the
-	// route below. 230 µs, measured.
-	var host local.Host
-	if a.discoverHost != nil {
-		host = a.localHost(ctx)
-	}
-	model := o.model
-	if model == "" {
-		model = sess.Model
-	}
-	// Mode follows effort's shape: --mode flag > the resumed session's mode >
-	// code. The plan backend needs the same resolved value, because mode is
-	// part of its spawn contract.
-	mode := o.mode
-	if mode == "" {
-		mode = sess.SessionMode()
-	}
-	if mode == "" {
-		mode = engine.ModeCode
-	}
-	// meteredFallback is the gateway model a run can continue on when the
-	// subscription it started on runs out. Empty means there is none, and a
-	// limit ends the run rather than quietly starting to bill.
-	meteredFallback := ""
-	if model == "" {
-		model = cfg.Model
-	}
-	if model == "" {
-		choice := defaultModelChoice{Model: defaultModel, Free: true}
-		if a.chooseDefault != nil {
-			choice = a.chooseDefault(catalog)
-		}
-		// A first run must not start on a billed model because the catalogue
-		// happened to list no free coding one (B12.13). The policy governs the
-		// substitution, never the preference: free is preferred either way.
-		choice = applyFreeExhausted(choice, cfg.Routing.OnFreeExhausted)
-		// A subscription that is signed in and has answered before outranks any
-		// gateway model: it is already paid for, and billing metered credit
-		// while it sits idle is the plainest waste there is (A33.6). Only a
-		// connector that is enabled *and* verified counts — "listed" is a row
-		// in the matrix, not a capability.
-		// The Ollama connector's "verified" is re-read from the server first
-		// (E6): a sign-in can lapse, and a claim recorded last month must not
-		// pick this session's default. One POST, only when a server runs.
-		a.refreshOllamaConnector(ctx, d.ConnectorsFile(), host)
-		if connectors, err := provider.LoadConnectors(d.ConnectorsFile()); err == nil {
-			gateway := choice.Model
-			choice = chooseSessionModel(a.planModels(""), choice, connectors)
-			// Remember what the gateway would have answered with. When the
-			// subscription runs out mid-run, that is the model there is to fall
-			// back to — and it is only a fallback if a subscription was
-			// actually chosen over it (A33.7).
-			if choice.Model != gateway {
-				meteredFallback = gateway
-			}
-		}
-		model = choice.Model
-		if model == "" {
-			// `stop` returns no model on purpose. Falling back to the router
-			// here would substitute exactly what the policy refused, which is
-			// how a setting becomes decoration.
-			if choice.Refused {
-				return nil, fmt.Errorf("%s", choice.Warning)
-			}
-			model = defaultModel
-		}
-		if choice.Warning != "" {
-			fmt.Fprintf(a.stderr, "warning: %s\n", choice.Warning)
-		}
-	}
-	sess.Model = model
-
-	ckpt, err := checkpoint.Open(sess.CkptDir())
-	if err != nil {
-		// Checkpointing is a convenience, never a precondition for a turn.
-		fmt.Fprintf(a.stderr, "warning: checkpoints disabled: %v\n", err)
-		ckpt = nil
-	}
-	if ckpt != nil {
-		// The same root the file tools are confined to, so the snapshot and the
-		// path jail cannot disagree about what the project is.
-		ckpt.UseShadow(ctx, root)
-		if notice := ckpt.Notice(); notice != "" {
-			fmt.Fprintf(a.stderr, "%s\n", notice)
-		}
-	}
-
-	// Marks the session live for as long as this process runs it. Advisory,
-	// and deliberately not fatal: a platform without file locks still runs
-	// sessions, it just cannot report which are running.
-	if held, err := session.Hold(d.Sessions(), sess.ID); err == nil {
-		a.sessionHold = held
-	}
-
-	if o.debug {
-		path := filepath.Join(d.Sessions(), sess.ID+".debug.log")
-		if log, err := openDebugLog(path); err == nil {
-			a.debugLog = log
-			// The header is the half of a bug report people forget to include.
-			// Everything here is a fact about this machine and this run; the
-			// scrubber runs over it like every other line.
-			info := buildinfo.Get()
-			a.debugLog.Printf("kolk %s (%s) %s/%s, go %s", info.Version, info.Commit, info.OS, info.Arch, info.Go)
-			if client != nil {
-				a.debugLog.Printf("base url %s", client.BaseURL)
-			}
-		} else {
-			fmt.Fprintf(a.stderr, "warning: --debug could not open %s: %v\n", path, err)
-		}
-	}
-
-	var eventBus *bus.Bus
-	if b, err := bus.New(sess.ID, bus.Options{
-		SpillPath: filepath.Join(d.Sessions(), sess.ID+".events.ndjson"),
-		// One event per streamed token, and the journal used to fsync every one
-		// of them: a long answer spent seconds on the disk instead of the
-		// screen. The turn boundary and the permission prompts are the places a
-		// reconnecting client must not be asked the same question twice, so
-		// those still reach the platter, and so does Close. Everything the
-		// person actually reads is in the session file either way. Rollback for
-		// a suspected loss of durability is one word here: bus.SyncEvery.
-		SyncPolicy: bus.SyncOnTurnBoundary,
-	}); err == nil {
-		eventBus = b
-	}
-
+	a.openSessionStores(ctx, s)
 	// Kept in memory so a later /model switch and the TUI's model picker
 	// resolve against the snapshot startup used, with no further read or request.
-	a.catalog = catalog
-	freeModels := provider.RankFreeModels(catalog)
-	if len(freeModels) == 0 {
-		freeModels = provider.RankFreeModels(provider.FallbackCatalogSeed())
-	}
+	a.catalog = s.catalog
 
-	// The vendor conversation handle is noted the moment the backend owns
-	// one, and the engine's next save writes it to disk; a failed save only
-	// costs the resume, never the turn.
+	// Declared first: what is built below reads the agent as it is when asked.
 	var ag *engine.Agent
-	backend, model, err := a.planBackend(model, mode, effort, sess.ProviderStateName(),
-		noteOnCurrentSession(sess, func() *engine.Agent { return ag }), permission)
-	if err != nil {
+	current := func() *engine.Agent { return ag }
+	if err := a.openBackend(s, current); err != nil {
 		return nil, err
 	}
-
-	// A misspelled slot is silently ignored otherwise, which means paying for
-	// the wrong model for as long as it takes someone to notice — on a setting
-	// nobody looks at twice, indefinitely.
-	if err := engine.ValidateSlots(cfg.Slots); err != nil {
-		fmt.Fprintf(a.stderr, "config: %v\n", err)
-	}
-	if localStartup && backend == nil {
-		backend = localOnlyBackend{}
-	}
-
-	// Declared first: ConnectorName reads the agent's session as it is when
-	// asked. /new and /clear replace the session (ReplaceSession), so a
-	// session captured here would answer for one that is gone.
-	ag = engine.New(engine.Options{
-		Client:     client,
-		Backend:    backend,
-		Model:      model,
-		Mode:       mode,
-		Effort:     effort,
-		Permission: permission,
-		Root:       root,
-		// Off unless the saved config says on. The session switch is /sandbox.
-		Sandbox: sandboxFromConfig(cfg.Sandbox, root, d),
-		SubagentCapabilities: engine.SubagentCapabilities{
-			Workspace: root,
-		},
-		// Network for each child is decided per task from this policy, not
-		// declared here: a research task may reach the web, an edit task may
-		// not, and a vendor with no switch is said to have it rather than
-		// pretended not to.
-		SubagentNetwork: cfg.SubagentNetwork,
-		Sess:            sess,
-		Ckpt:            ckpt,
-		Isolator:        isolatorFor(cfg, d),
-		Cooldowns:       engine.OpenCooldowns(sess.CooldownsFile(), d.CooldownsFile()),
-		In:              a.in,
-		Out:             a.stdout,
-		Recorder:        stats.NewStore(d.Data),
-		Tiers:           cfg.Tiers,
-		Slots:           cfg.Slots,
-		// Each orchestrated task gets its own vendor process rather than
-		// sharing the session's: one backend means one conversation and one
-		// mutex, so subagents would serialise and write their briefings into a
-		// single transcript.
-		SubagentBackend: a.subagentBackend(),
-		// What the run may climb down to: a cheaper rung of a vendor the user
-		// has actually signed into through kolk.
-		RungAvailable: a.rungAvailable(),
-		AgentRoster:   a.agentRoster,
-		// What to do when the plan behind the session runs out: ask (the
-		// default), switch to the metered model below, or stop (A33.7).
-		OnSubscriptionLimit: cfg.Routing.OnSubscriptionLimit,
-		// And what to do when no free model will answer (B12.13).
-		OnFreeExhausted: cfg.Routing.OnFreeExhausted,
-		// A session paused on a limit comes back on its own unless told to wait
-		// for /resume; the monitor confirms the lift without spending tokens,
-		// and a handover's check is the sign-in it already has (V35.2b).
-		ResumePolicy: cfg.Continuity.Resume,
-		// Tool servers, started on first need (plan 16 §3).
-		ExtraTools: extraTools(a.newMCPPool(cfg)),
-		// The continuity block, aliases folded in (plan 35 §2.4, §2.6).
-		ContinuityMode: cfg.EffectiveContinuity().Mode,
-		Select:         cfg.EffectiveContinuity().Select,
-		Preferred:      cfg.EffectiveContinuity().Preferred,
-		Order:          cfg.EffectiveContinuity().Order,
-		// What could continue the work when the model stops (plan 35 §2.3).
-		Candidates:       func() []continuity.Candidate { return a.continuityCandidates(ctx) },
-		HandoverSignedIn: a.connectorSignedIn,
-		// Which connector a model runs through: the key a limit on it cools,
-		// and the sign-in a pause on it is probed through.
-		ConnectorName: func(model string) string { return a.connectorIn(ag.Session(), model) },
-		MeteredModel:  func() string { return meteredFallback },
-		// The catalogue the session already fetched, so an unset slot can be
-		// resolved by what each role needs instead of collapsing to the effort
-		// model (A33.4). Already in memory: this costs nothing to pass.
-		Catalog: catalog,
-		// This machine's own opinion of each model, folded once per process
-		// and shared with the continuity candidates above: Aggregate decodes
-		// the whole usage log, measured at 102 ms on a 20k-record one, so it
-		// must never be on a per-plan path.
-		ModelRatings:       modelRatings(a.ratingsByModel(d.Data)),
-		MaxRunCostUSD:      cfg.MaxRunCostUSD,
-		MaxConcurrentTasks: cfg.MaxConcurrentTasks,
-		Bus:                eventBus,
-		PinnedModel:        o.model != "",
-		FreeModels:         freeModels,
-		ContextWindow:      a.contextWindowFor(model),
-		UserMemoryFile:     d.MemoryFile(),
-	})
-	// How the session moves to one of the candidates when asked (plan 35
-	// §2.5): the surface owns the backends, so it performs the switch.
-	ag.Switch = func(ctx context.Context, c continuity.Candidate) (string, error) {
-		return a.switchModel(ctx, ag, c.Ref())
-	}
-	// The user's own Ollama, when one is running, answers for ollama/<model>
-	// through the router (E2, E5). Adopted read-only: this session never
-	// stops a server it did not start. Discovery costs 230 µs, measured.
-	// No discovery seam means no discovery, never a panic: an app built
-	// without one simply has no host route.
-	{
-		// Every configured local endpoint answers for its own name, which is
-		// the model-id prefix (plan 37); this machine's Ollama keeps the name
-		// it has always had.
-		ag.Routes = endpointRoutes(cfg)
-		if a.localRuntime != nil && (host.State != local.HostAbsent || a.localRuntime.Provision != nil) {
-			// The same owner supplies chat, pulls, model discovery and status.
-			// Closing this route stops only a session-owned runtime.
-			ag.Routes[local.SidecarName] = local.NewLazyHostBackend(a.localRuntime)
-		}
-	}
-	// Rules the user already wrote down apply from the first turn. A stored
-	// permission that only takes effect after someone opens /permissions is a
-	// permission that was not actually stored.
-	a.applyRules(ag)
-
-	// What this run actually runs at is what the session remembers: the dial
-	// level, and the connector that answers for it — the same state /effort
-	// and /model keep current as the run goes on.
-	sess.SetEffort(ag.Effort)
-	sess.SetMode(ag.Mode)
-	if wrapped, ok := backend.(*verifyingBackend); ok {
-		sess.SetConnector(wrapped.plan.Connector)
-	} else {
-		sess.SetConnector("")
-	}
+	ag = engine.New(a.engineOptions(ctx, s, current))
+	a.wireAgent(s, ag)
 
 	// Last, and only once the agent exists: every start maps what every
 	// signed-in vendor offers, so the model commands show what the vendor
@@ -539,7 +211,7 @@ func (a *app) newAgent(ctx context.Context, o *options) (*engine.Agent, error) {
 	// while a turn is streaming — which is what the agent's flag is for
 	// (OPTIMIZATION_PLAN.md O8). Started here rather than half way up this
 	// function so that flag is never read before it exists.
-	a.refreshVendorCatalogsInBackground(ctx, catalog, ag.TurnActive)
+	a.refreshVendorCatalogsInBackground(ctx, s.catalog, ag.TurnActive)
 	return ag, nil
 }
 

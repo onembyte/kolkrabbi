@@ -1045,7 +1045,15 @@ Order by leverage:
 One function per leaf; each leaf is a pure refactor with `make check` green and no test edited
 except to add one. Measure with the O0.8 arithmetic before and after.
 
-- [ ] O13.1 newAgent · [ ] O13.2 validateEventData · [ ] O13.3 slash · [ ] O13.4 runConfig
+- [x] O13.1 newAgent · [ ] O13.2 validateEventData · [ ] O13.3 slash · [ ] O13.4 runConfig
+
+**O13.1 done 2026-12-22: `newAgent` is 46 lines of sequence, from 372.** Its stages are in
+`cli/startup.go`: `loadStartupConfig`, `resolveEndpointAndKey`, `openSession`, `pickModel`,
+`openSessionStores`, `openBackend`, `engineOptions`, `wireAgent`. They fill one `startup` value
+rather than each returning its own, because sixteen of those values meet in `engineOptions`. The
+longest stage is that one, 82 lines and nearly all of it a struct literal. The order is behaviour,
+so `startup_order_test.go` was written and passed against the old function first. Measured the
+O0.8 way, the other three are now `runConfig` 541, `validateEventData` 463, `slash` 461.
 
 ### O14 — Package boundaries inside `engine` and `cli`  ·  P3
 

@@ -673,6 +673,20 @@ the shared full gate is GREEN.
   is recorded as such. No push, published tags untouched;
   verification was the author's own run. Next: O13.1 `newAgent`.
 
+- O13.1 (2026-12-22): `newAgent` split into eight stages in
+  `internal/cli/startup.go`, no behaviour change: 372 lines to 46.
+  Two characterization tests came first and passed on the old code:
+  what startup says and opens, in order, and that a refused start
+  leaves nothing in the sessions directory. Two probes (stores
+  opened before the model, the flag checked after the profile) each
+  fail them. The moved code was compared with the original as a
+  multiset of lines: only signatures, error returns and the struct
+  differ. No existing test edited. Gates: two shuffled -race runs of
+  cli with no race, linux and windows vet, full make check exit 0
+  (5,313 tests; sandbox overhead min 17.8 ms). No push, published
+  tags untouched; verification was the author's own run. Next:
+  O13.2 `validateEventData`.
+
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
 optimization/polish work and a verified Homebrew release. Codex completed the

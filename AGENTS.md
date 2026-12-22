@@ -490,6 +490,13 @@ deleting the real test binary. Full `make check` GREEN (5,308 tests, sandbox
 overhead min 16.8 ms). No push, published tags untouched. **Next: O13.1**, a
 pure refactor of `newAgent` (372 lines), then O13.2-.4, O14, O18, O16.
 
+**O13.1, 2026-12-22 (same session): `newAgent` is a sequence; its stages live
+in `internal/cli/startup.go`.** Pure refactor, 372 lines to 46. A new startup
+step goes in the stage it belongs to; the order is held by
+`startup_order_test.go`. Full `make check` GREEN (5,313 tests). No push,
+published tags untouched. **Next: O13.2** `validateEventData` (463 lines), then
+O13.3 `slash`, O13.4 `runConfig`, O14, O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:
