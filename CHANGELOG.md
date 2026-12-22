@@ -8,6 +8,72 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 Releases and prebuilt binaries: <https://github.com/onembyte/kolkrabbi/releases>
 
+## [Unreleased]
+
+Written by hand, from what was built and tested after 1.3.7.
+
+### Security
+
+- The key in `KOLK_API_KEY` goes only to the provider it belongs to: the one its
+  format shows, or the one `KOLK_PROVIDER` names. 1.3.1 to 1.3.7 sent it to
+  whichever provider the session used, so an OpenRouter key could reach Google or
+  xAI, and an xAI, Google or Anthropic key, or a Claude subscription token, could
+  reach OpenRouter. If you set that variable with a key of another provider than
+  the one in use, replace that key. Keys saved with `/key` were not affected.
+- A session on your own server, Ollama or an endpoint you attached, keeps its text
+  there. With an OpenRouter key saved, 1.2.21 to 1.3.7 sent such a session's text
+  to a model on OpenRouter to name the session, to summarise it when it grew long
+  and to draft commits and pull requests.
+- An address with a username or password in it is refused by `--base-url`,
+  `/config` and `/localia add`, also when the password makes it read as something
+  else. One that an earlier version saved is no longer shown by `/config` or
+  `/doctor`, and the refusal says where it is set and how to remove it. If the `@`
+  is a part of the path, write it as `%40`.
+
+### Added
+
+- `kolk` opens without a key. `/key` adds one and the same session goes on.
+- Enter on an empty line opens a searchable list of the commands, and commands
+  with choices open a menu. Choosing from the list only fills in the line.
+- A session on a local model starts Ollama when it is not running, and shows what
+  it prints in a side panel; `/localia serve` opens and closes the panel.
+- `kolk update` works outside a session, and `/pmodels-refresh` asks signed-in
+  providers for their models again.
+- `mode` and `effort` can be saved with `/config set`, and a new session starts
+  with them. They were listed before and never read.
+- `kolk help` lists `KOLK_API_KEY` and `KOLK_PROVIDER`.
+
+### Changed
+
+- Model shortcuts mean a family's newest model: `sonnet`, `opus`, `haiku`,
+  `gemini`, `flash`, `pro` and `deepseek` name what OpenRouter keeps up to date.
+  They, `r1` and `coder` had meant models that are gone or cannot call tools. `o3`
+  and `o3-mini` are no longer shortcuts.
+- Words a command does not know stop it, and it says how it is used. `/undo tsk 2`
+  took back the whole turn, `/full-auto off` turned full-auto on, and
+  `/localia rm a b` removed `a` and said nothing of `b`.
+- A Claude subscription session sends each new message instead of the whole
+  conversation again, while the same Claude process is running.
+- A long session opens faster: its largest event journal takes about 0.13 seconds
+  to read instead of 1.2.
+
+### Fixed
+
+- `kolk sessions clear <id>` deleted every session, of every folder, in every
+  release up to 1.3.7. It is refused now; `kolk sessions rm <id>` deletes one.
+  `kolk sessions clear` alone still deletes them all.
+- A free session no longer moves to `openrouter/auto`, which is billed, when the
+  free models are rate-limited. 1.1.7 to 1.3.7 could.
+- A Claude Max sign-in stays Claude Max after an answer from Haiku or Sonnet. It
+  was recorded as Claude Pro, and Opus was refused from then on.
+- One answered turn no longer hides a provider's other models, and looking a
+  provider's models up keeps what was learned while it ran.
+- `/doctor` checks the address the session uses, and lists the keys kolk would use,
+  those in the keychain and those of Google and xAI included.
+- The advice for a key that cannot be read works, and messages name commands that
+  exist.
+- `auto_restart_after_update` can be unset.
+
 ## [1.3.7] — 2026-10-07
 
 ### Fixed
@@ -20,6 +86,9 @@ Releases and prebuilt binaries: <https://github.com/onembyte/kolkrabbi/releases>
 
 Credential-free startup remains an open onboarding task; this release does not
 change that requirement or model entitlement.
+
+The releases from 1.2.2 to 1.3.6 have no entry here; their commits are listed on
+the releases page.
 
 ## [1.2.1] — 2026-08-27
 

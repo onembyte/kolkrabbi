@@ -748,6 +748,12 @@ name with a port when what follows it is a host too. A mail address in the path 
 told to write `%40`. Full `make check` GREEN (5,874 tests). No push, published tags untouched. **Next:** what the next release
 changes, written down for the owner, and `docs/october-release-checklist.md`, which still calls the start without a key open.
 
+**The next release is described in `CHANGELOG.md`, 2026-12-22 (same session).** What changed since v1.3.7 is under Unreleased, written for
+people who use kolk. A leaf that changes what they see adds its line there. At the release, that heading takes the version and the date.
+`docs/october-release-checklist.md` no longer calls the start without a key open: it was built on 2026-10-27 and waits for the release.
+No code changed. Full `make check` GREEN (5,874 tests). No push, published tags untouched. **Next:** nothing in `make check` runs the
+tests outside a git checkout; see whether that can be held without running everything twice.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

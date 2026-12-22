@@ -1128,6 +1128,14 @@ the shared full gate is GREEN.
   check exit 0 (5,874 tests; sandbox overhead min 7.1 ms); real program
   tried. No push, published tags untouched; verification was the author's
   own run. Next: the release notes for what is unreleased.
+- The next release is described in `CHANGELOG.md`, under Unreleased
+  (2026-12-22): three security fixes first, then what is new, changed and
+  fixed since v1.3.7, for people who use kolk. The versions each bug was in
+  come from the leaves' records, and two were read again in the v1.3.7
+  source. The October checklist says that the start without a key is built
+  and not released. No code changed. Gate: full make check exit 0 (5,874
+  tests; sandbox overhead min 6.7 ms). No push, published tags untouched.
+  Next: the tests outside a git checkout.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

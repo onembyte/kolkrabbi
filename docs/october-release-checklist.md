@@ -271,6 +271,10 @@ verb or sending commands to a model; cover hidden key input, provider login,
 cancellation, persistence and first model turn test-first. Then take the ordered
 optimization queue in `docs/optimization-resume-audit.md`, one owned leaf at a time.
 
+**Built 2026-10-27 in `5be0f6a`, not yet released** (note of 2026-12-22): what
+follows is the acceptance it was built to. The packaged smoke at its end waits for
+the next version. What that version changes is in `CHANGELOG.md` under Unreleased.
+
 Independent fresh-profile PTY verification reproduced this gap and the refusal
 of `kolk key`. Acceptance for this next, unimplemented leaf:
 

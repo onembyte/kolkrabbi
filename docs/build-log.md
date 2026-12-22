@@ -10618,3 +10618,24 @@ did nothing, and it was removed.
 Gates: two shuffled `-race` runs of cli and two of provider, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0
 (5,874 tests; sandbox overhead min 7.1 ms). No push, published tags untouched. Next: what the next release changes, written down for
 the owner.
+
+### The next release, written down (2026-12-22)
+
+GitHub had nothing new. Fifty-six commits are not on GitHub, and the only account of them was this log, which is written for whoever
+builds kolk. `CHANGELOG.md` has an Unreleased part now, for people who use it: three security fixes first, with what to do about
+the first, then what is new, changed and fixed. Refactors, tests and speed that nobody would notice are left out.
+
+The versions named come from the records of each leaf. Two statements were read again in the v1.3.7 source before they were written:
+a key saved with `/key` was looked up by its provider, so only `KOLK_API_KEY` could go to the wrong one; and `/localia rm a b` read
+the first name and nothing after it.
+
+The changelog has no entry for 1.2.2 to 1.3.6, and says so now. Those were not reconstructed.
+
+`docs/october-release-checklist.md` still called the start without a key open. A note at that place says that it was built in
+`5be0f6a` and that its last step, trying the packaged program, waits for the release.
+
+For the owner: these notes name two leaks that v1.3.7 still has, and so do the commit messages. When they are pushed, the release
+should follow soon.
+
+No code changed. Gate: `make check` exit 0 (5,874 tests; sandbox overhead min 6.7 ms). No push, published tags untouched. Next: nothing
+in `make check` runs the tests outside a git checkout.
