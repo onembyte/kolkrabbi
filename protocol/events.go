@@ -100,6 +100,61 @@ func KnownEventTypes() []EventType {
 	return append([]EventType(nil), knownEventTypes...)
 }
 
+// eventValidator checks one event's payload. It is given the event so that
+// what it refuses is refused in that event's name.
+type eventValidator func(event EventType, raw json.RawMessage) error
+
+// eventValidators holds one validator for each known event. Each is defined
+// beside the payload it checks.
+var eventValidators = map[EventType]eventValidator{
+	EventHello:               validateHello,
+	EventMessageDelta:        validateMessageDelta,
+	EventMessageCompleted:    validateMessageCompleted,
+	EventReasoningDelta:      validateReasoningDelta,
+	EventToolRequested:       validateToolRequested,
+	EventToolStarted:         validateToolStarted,
+	EventToolOutput:          validateToolOutput,
+	EventToolFinished:        validateToolFinished,
+	EventPermissionRequested: validatePermissionRequested,
+	EventPermissionResolved:  validatePermissionResolved,
+	EventSubagentStarted:     validateSubagentStarted,
+	EventSubagentFinished:    validateSubagentFinished,
+	EventWorkUpdated:         validateWorkUpdated,
+	EventUsageReported:       entityPayload(validateUsageEntity),
+	EventScoreRecorded:       entityPayload(validateScoreEntity),
+	EventCheckpointCreated:   validateCheckpointCreated,
+	EventError:               entityPayload(validateErrorEntity),
+	EventLog:                 validateLog,
+	EventSessionStarted:      validateSessionStarted,
+	EventSessionUpdated:      validateSessionUpdated,
+	EventSessionEnded:        validateSessionEnded,
+	EventTurnStarted:         validateTurnStarted,
+	EventTurnFinished:        validateTurnFinished,
+	EventTurnCancelled:       validateTurnCancelled,
+	EventProviderLimit:       validateProviderLimit,
+	EventRecoveryFailed:      validateRecoveryFailed,
+}
+
+// validateEventData checks a known event's payload. An unknown event is not an
+// error: a newer producer stays readable by an older client.
+func validateEventData(event EventType, raw json.RawMessage) error {
+	validate, known := eventValidators[event]
+	if !known {
+		return nil
+	}
+	return validate(event, raw)
+}
+
+// entityPayload is the validator of an event whose data is a whole entity.
+func entityPayload(validate func(json.RawMessage) error) eventValidator {
+	return func(event EventType, raw json.RawMessage) error {
+		if err := validate(raw); err != nil {
+			return fmt.Errorf("protocol: %s data: %w", event, err)
+		}
+		return nil
+	}
+}
+
 // HelloData is the payload of EventHello and the future /v1/hello response.
 type HelloData struct {
 	Protocol     string   `json:"protocol"`
@@ -107,9 +162,44 @@ type HelloData struct {
 	Capabilities []string `json:"capabilities"`
 }
 
+func validateHello(event EventType, raw json.RawMessage) error {
+	var data HelloData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if data.Protocol != Version {
+		return fmt.Errorf("protocol: %s data.protocol must be %q", event, Version)
+	}
+	if err := requireText(event, textField{"server", data.Server}); err != nil {
+		return err
+	}
+	if data.Capabilities == nil {
+		return fmt.Errorf("protocol: %s data.capabilities must be an array", event)
+	}
+	seen := make(map[string]struct{}, len(data.Capabilities))
+	for _, capability := range data.Capabilities {
+		if capability == "" {
+			return fmt.Errorf("protocol: %s capability names must be non-empty", event)
+		}
+		if _, duplicate := seen[capability]; duplicate {
+			return fmt.Errorf("protocol: %s capability %q is duplicated", event, capability)
+		}
+		seen[capability] = struct{}{}
+	}
+	return nil
+}
+
 // MessageDeltaData is the payload of EventMessageDelta.
 type MessageDeltaData struct {
 	Text string `json:"text"`
+}
+
+func validateMessageDelta(event EventType, raw json.RawMessage) error {
+	var data MessageDeltaData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	return requireText(event, textField{"text", data.Text})
 }
 
 // MessageCompletedData is the payload of EventMessageCompleted.
@@ -117,9 +207,30 @@ type MessageCompletedData struct {
 	Text string `json:"text"`
 }
 
+func validateMessageCompleted(event EventType, raw json.RawMessage) error {
+	var data struct {
+		Text *string `json:"text"`
+	}
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if data.Text == nil {
+		return fmt.Errorf("protocol: %s data.text must be present and string-valued", event)
+	}
+	return nil
+}
+
 // ReasoningDeltaData is the payload of EventReasoningDelta.
 type ReasoningDeltaData struct {
 	Text string `json:"text"`
+}
+
+func validateReasoningDelta(event EventType, raw json.RawMessage) error {
+	var data ReasoningDeltaData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	return requireText(event, textField{"text", data.Text})
 }
 
 // ToolExecutor identifies who executes a requested tool.
@@ -136,6 +247,15 @@ func validToolExecutor(executor ToolExecutor) bool {
 	return executor == ToolExecutorKolk || executor == ToolExecutorProvider
 }
 
+// validateToolOrigin is what every tool event ends on: who ran the call, and
+// for which task.
+func validateToolOrigin(event EventType, executor ToolExecutor, taskID, childTurn string) error {
+	if !validToolExecutor(executor) {
+		return fmt.Errorf("protocol: %s data.executor must be %q or %q", event, ToolExecutorKolk, ToolExecutorProvider)
+	}
+	return validateToolWorkCorrelation(event, taskID, childTurn)
+}
+
 // ToolRequestedData is the payload of EventToolRequested. Arguments retains
 // the provider's complete JSON text without normalization.
 type ToolRequestedData struct {
@@ -147,12 +267,41 @@ type ToolRequestedData struct {
 	ChildTurn string       `json:"child_turn,omitempty"`
 }
 
+func validateToolRequested(event EventType, raw json.RawMessage) error {
+	var data ToolRequestedData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if err := requireText(event,
+		textField{"id", data.ID},
+		textField{"name", data.Name},
+		textField{"arguments", data.Arguments},
+	); err != nil {
+		return err
+	}
+	if !json.Valid([]byte(data.Arguments)) {
+		return fmt.Errorf("protocol: %s data.arguments must contain valid JSON", event)
+	}
+	return validateToolOrigin(event, data.Executor, data.TaskID, data.ChildTurn)
+}
+
 // ToolStartedData is the payload of EventToolStarted.
 type ToolStartedData struct {
 	ID        string       `json:"id"`
 	Executor  ToolExecutor `json:"executor"`
 	TaskID    string       `json:"task_id,omitempty"`
 	ChildTurn string       `json:"child_turn,omitempty"`
+}
+
+func validateToolStarted(event EventType, raw json.RawMessage) error {
+	var data ToolStartedData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if err := requireText(event, textField{"id", data.ID}); err != nil {
+		return err
+	}
+	return validateToolOrigin(event, data.Executor, data.TaskID, data.ChildTurn)
 }
 
 // ToolOutputData is the payload of EventToolOutput. Output may be empty when
@@ -165,6 +314,26 @@ type ToolOutputData struct {
 	ChildTurn string       `json:"child_turn,omitempty"`
 }
 
+func validateToolOutput(event EventType, raw json.RawMessage) error {
+	var data struct {
+		ID        string       `json:"id"`
+		Output    *string      `json:"output"`
+		Executor  ToolExecutor `json:"executor"`
+		TaskID    string       `json:"task_id"`
+		ChildTurn string       `json:"child_turn"`
+	}
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if err := requireText(event, textField{"id", data.ID}); err != nil {
+		return err
+	}
+	if data.Output == nil {
+		return fmt.Errorf("protocol: %s data.output must be present and string-valued", event)
+	}
+	return validateToolOrigin(event, data.Executor, data.TaskID, data.ChildTurn)
+}
+
 // ToolFinishedData is the payload of EventToolFinished. OK reports whether
 // the invocation produced a valid tool result.
 type ToolFinishedData struct {
@@ -175,6 +344,26 @@ type ToolFinishedData struct {
 	ChildTurn string       `json:"child_turn,omitempty"`
 }
 
+func validateToolFinished(event EventType, raw json.RawMessage) error {
+	var data struct {
+		ID        string       `json:"id"`
+		OK        *bool        `json:"ok"`
+		Executor  ToolExecutor `json:"executor"`
+		TaskID    string       `json:"task_id"`
+		ChildTurn string       `json:"child_turn"`
+	}
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if err := requireText(event, textField{"id", data.ID}); err != nil {
+		return err
+	}
+	if data.OK == nil {
+		return fmt.Errorf("protocol: %s data.ok must be present and boolean-valued", event)
+	}
+	return validateToolOrigin(event, data.Executor, data.TaskID, data.ChildTurn)
+}
+
 // PermissionRequestedData is the payload of EventPermissionRequested. Diff is
 // omitted when the action has no separate diff preview.
 type PermissionRequestedData struct {
@@ -182,6 +371,33 @@ type PermissionRequestedData struct {
 	Tool   string `json:"tool"`
 	Detail string `json:"detail"`
 	Diff   string `json:"diff,omitempty"`
+}
+
+func validatePermissionRequested(event EventType, raw json.RawMessage) error {
+	var fields map[string]json.RawMessage
+	if err := eventPayload(event, raw, &fields); err != nil {
+		return err
+	}
+	var data struct {
+		ID     string  `json:"id"`
+		Tool   string  `json:"tool"`
+		Detail string  `json:"detail"`
+		Diff   *string `json:"diff"`
+	}
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if err := requireText(event,
+		textField{"id", data.ID},
+		textField{"tool", data.Tool},
+		textField{"detail", data.Detail},
+	); err != nil {
+		return err
+	}
+	if _, present := fields["diff"]; present && data.Diff == nil {
+		return fmt.Errorf("protocol: %s data.diff must be string-valued when present", event)
+	}
+	return nil
 }
 
 // PermissionDecision is the closed decision vocabulary for a permission
@@ -211,6 +427,28 @@ type PermissionResolvedData struct {
 	Reason   string             `json:"reason,omitempty"`
 }
 
+func validatePermissionResolved(event EventType, raw json.RawMessage) error {
+	var fields map[string]json.RawMessage
+	if err := eventPayload(event, raw, &fields); err != nil {
+		return err
+	}
+	var data PermissionResolvedData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if err := requireText(event, textField{"id", data.ID}); err != nil {
+		return err
+	}
+	if !validPermissionDecision(data.Decision) {
+		return fmt.Errorf("protocol: %s data.decision must be %q, %q, or %q", event,
+			PermissionDecisionAllow, PermissionDecisionAllowSession, PermissionDecisionDeny)
+	}
+	if _, present := fields["reason"]; present && data.Reason == "" {
+		return fmt.Errorf("protocol: %s data.reason must be non-empty and string-valued when present", event)
+	}
+	return nil
+}
+
 // SubagentStartedData correlates a parent turn with one child task and turn.
 // Index and Total are 1-based presentation coordinates, not scheduler state.
 type SubagentStartedData struct {
@@ -228,6 +466,29 @@ type SubagentStartedData struct {
 	Model string `json:"model,omitempty"`
 }
 
+func validateSubagentStarted(event EventType, raw json.RawMessage) error {
+	var data SubagentStartedData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if err := validateSubagentCorrelation(event, data.ID, data.ChildTurn, data.Mode); err != nil {
+		return err
+	}
+	if err := requireText(event, textField{"task", data.Task}); err != nil {
+		return err
+	}
+	if data.Index < 1 {
+		return fmt.Errorf("protocol: %s data.index must be at least 1", event)
+	}
+	if data.Total < 1 {
+		return fmt.Errorf("protocol: %s data.total must be at least 1", event)
+	}
+	if data.Index > data.Total {
+		return fmt.Errorf("protocol: %s data.index must not exceed data.total", event)
+	}
+	return nil
+}
+
 // SubagentFinishedData records the outcome of one correlated child turn. The
 // child turn's completed message and diagnostics own result and error text.
 type SubagentFinishedData struct {
@@ -241,6 +502,25 @@ type SubagentFinishedData struct {
 	// Model is the rung that actually ran it, which is not always the rung it
 	// started on: a cheaper one that would not spawn falls back to the ceiling.
 	Model string `json:"model,omitempty"`
+}
+
+func validateSubagentFinished(event EventType, raw json.RawMessage) error {
+	var data struct {
+		ID        string `json:"id"`
+		ChildTurn string `json:"child_turn"`
+		Mode      string `json:"mode"`
+		OK        *bool  `json:"ok"`
+	}
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if err := validateSubagentCorrelation(event, data.ID, data.ChildTurn, data.Mode); err != nil {
+		return err
+	}
+	if data.OK == nil {
+		return fmt.Errorf("protocol: %s data.ok must be present and boolean-valued", event)
+	}
+	return nil
 }
 
 // WorkRole identifies which execution scope owns one observed work step.
@@ -317,6 +597,58 @@ type WorkUpdatedData struct {
 	Effort    string    `json:"effort,omitempty"`
 }
 
+func validateWorkUpdated(event EventType, raw json.RawMessage) error {
+	var data WorkUpdatedData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if !validWorkRole(data.Role) {
+		return fmt.Errorf("protocol: %s data.role is not defined", event)
+	}
+	if !validWorkState(data.State) {
+		return fmt.Errorf("protocol: %s data.state is not defined", event)
+	}
+	if !validWorkPhase(data.Phase) {
+		return fmt.Errorf("protocol: %s data.phase is not defined", event)
+	}
+	terminal := data.State == WorkStateDone || data.State == WorkStateFailed || data.State == WorkStateBlocked
+	if terminal != (data.Phase == WorkPhaseComplete) {
+		return fmt.Errorf("protocol: %s data.state %q is incompatible with phase %q", event, data.State, data.Phase)
+	}
+	if err := requireText(event, textField{"step", data.Step}); err != nil {
+		return err
+	}
+	if data.Sequence < 1 {
+		return fmt.Errorf("protocol: %s data.sequence must be at least 1", event)
+	}
+	return validateWorkCorrelation(event, data)
+}
+
+// validateWorkCorrelation holds main work to the parent turn alone, and
+// subagent work to its task, its child turn and its place among them.
+func validateWorkCorrelation(event EventType, data WorkUpdatedData) error {
+	switch data.Role {
+	case WorkRoleMain:
+		if !validID(data.ID, 't') {
+			return fmt.Errorf("protocol: %s main data.id must be a canonical t_ ULID", event)
+		}
+		if data.ChildTurn != "" || data.Index != 0 || data.Total != 0 {
+			return fmt.Errorf("protocol: %s main work must omit child correlation", event)
+		}
+	case WorkRoleSubagent:
+		if !validID(data.ID, 'k') {
+			return fmt.Errorf("protocol: %s subagent data.id must be a canonical k_ ULID", event)
+		}
+		if !validID(data.ChildTurn, 't') {
+			return fmt.Errorf("protocol: %s subagent data.child_turn must be a canonical t_ ULID", event)
+		}
+		if data.Index < 1 || data.Total < 1 || data.Index > data.Total {
+			return fmt.Errorf("protocol: %s subagent index/total must be valid one-based coordinates", event)
+		}
+	}
+	return nil
+}
+
 // CheckpointCreatedData identifies one durable pre-write snapshot without
 // exposing backup storage details or file content.
 type CheckpointCreatedData struct {
@@ -325,6 +657,31 @@ type CheckpointCreatedData struct {
 	Tool    string `json:"tool"`
 	Path    string `json:"path"`
 	Existed bool   `json:"existed"`
+}
+
+func validateCheckpointCreated(event EventType, raw json.RawMessage) error {
+	var data struct {
+		ID      string `json:"id"`
+		Reason  string `json:"reason"`
+		Tool    string `json:"tool"`
+		Path    string `json:"path"`
+		Existed *bool  `json:"existed"`
+	}
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if err := requireText(event,
+		textField{"id", data.ID},
+		textField{"reason", data.Reason},
+		textField{"tool", data.Tool},
+		textField{"path", data.Path},
+	); err != nil {
+		return err
+	}
+	if data.Existed == nil {
+		return fmt.Errorf("protocol: %s data.existed must be present and boolean-valued", event)
+	}
+	return nil
 }
 
 // LogLevel is the closed severity vocabulary for non-error diagnostics.
@@ -386,12 +743,60 @@ type LogData struct {
 	Message string   `json:"message,omitempty"`
 }
 
+func validateLog(event EventType, raw json.RawMessage) error {
+	var fields map[string]json.RawMessage
+	if err := eventPayload(event, raw, &fields); err != nil {
+		return err
+	}
+	var data LogData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if !validLogLevel(data.Level) {
+		return fmt.Errorf("protocol: %s data.level is not defined", event)
+	}
+	if !validLogCode(data.Code) {
+		return fmt.Errorf("protocol: %s data.code is not defined", event)
+	}
+	for _, field := range []textField{
+		{"field", data.Field},
+		{"was", data.Was},
+		{"became", data.Became},
+		{"message", data.Message},
+	} {
+		if _, present := fields[field.name]; present && field.value == "" {
+			return fmt.Errorf("protocol: %s data.%s must be non-empty and string-valued when present", event, field.name)
+		}
+	}
+	_, fieldPresent := fields["field"]
+	if _, present := fields["was"]; present && !fieldPresent {
+		return fmt.Errorf("protocol: %s data.was requires data.field", event)
+	}
+	if _, present := fields["became"]; present && !fieldPresent {
+		return fmt.Errorf("protocol: %s data.became requires data.field", event)
+	}
+	return nil
+}
+
 // SessionStartedData is the payload of EventSessionStarted.
 type SessionStartedData struct {
 	Model  string `json:"model"`
 	Mode   string `json:"mode"`
 	Effort string `json:"effort"`
 	CWD    string `json:"cwd"`
+}
+
+func validateSessionStarted(event EventType, raw json.RawMessage) error {
+	var data SessionStartedData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	return requireText(event,
+		textField{"model", data.Model},
+		textField{"mode", data.Mode},
+		textField{"effort", data.Effort},
+		textField{"cwd", data.CWD},
+	)
 }
 
 // SessionUpdatedData is the payload of EventSessionUpdated. At least one
@@ -403,9 +808,42 @@ type SessionUpdatedData struct {
 	Title  string `json:"title,omitempty"`
 }
 
+func validateSessionUpdated(event EventType, raw json.RawMessage) error {
+	var fields map[string]json.RawMessage
+	if err := eventPayload(event, raw, &fields); err != nil {
+		return err
+	}
+	if len(fields) == 0 {
+		return fmt.Errorf("protocol: %s data must contain at least one field", event)
+	}
+	var data SessionUpdatedData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	for _, field := range []textField{
+		{"model", data.Model},
+		{"mode", data.Mode},
+		{"effort", data.Effort},
+		{"title", data.Title},
+	} {
+		if _, present := fields[field.name]; present && field.value == "" {
+			return fmt.Errorf("protocol: %s data.%s must be non-empty", event, field.name)
+		}
+	}
+	return nil
+}
+
 // SessionEndedData is the payload of EventSessionEnded.
 type SessionEndedData struct {
 	Reason string `json:"reason"`
+}
+
+func validateSessionEnded(event EventType, raw json.RawMessage) error {
+	var data SessionEndedData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	return requireText(event, textField{"reason", data.Reason})
 }
 
 // TurnStartedData is the payload of EventTurnStarted.
@@ -416,6 +854,19 @@ type TurnStartedData struct {
 	Effort string `json:"effort"`
 }
 
+func validateTurnStarted(event EventType, raw json.RawMessage) error {
+	var data TurnStartedData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	return requireText(event,
+		textField{"input", data.Input},
+		textField{"model", data.Model},
+		textField{"mode", data.Mode},
+		textField{"effort", data.Effort},
+	)
+}
+
 // TurnFinishedData is the payload of EventTurnFinished. RawReason preserves an
 // optional provider-specific finish reason without restricting future values.
 type TurnFinishedData struct {
@@ -423,9 +874,35 @@ type TurnFinishedData struct {
 	RawReason string `json:"raw_reason,omitempty"`
 }
 
+func validateTurnFinished(event EventType, raw json.RawMessage) error {
+	var fields map[string]json.RawMessage
+	if err := eventPayload(event, raw, &fields); err != nil {
+		return err
+	}
+	var data TurnFinishedData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	if err := requireText(event, textField{"reason", data.Reason}); err != nil {
+		return err
+	}
+	if _, present := fields["raw_reason"]; present && data.RawReason == "" {
+		return fmt.Errorf("protocol: %s data.raw_reason must be non-empty when present", event)
+	}
+	return nil
+}
+
 // TurnCancelledData is the payload of EventTurnCancelled.
 type TurnCancelledData struct {
 	Reason string `json:"reason"`
+}
+
+func validateTurnCancelled(event EventType, raw json.RawMessage) error {
+	var data TurnCancelledData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
+	}
+	return requireText(event, textField{"reason", data.Reason})
 }
 
 // ProviderLimitData is the payload of EventProviderLimit: which limit, keyed on
@@ -447,466 +924,41 @@ var providerLimitKinds = map[string]bool{"subscription_allowance": true, "accoun
 var providerLimitScopes = map[string]bool{"model": true, "account": true, "endpoint": true}
 var providerLimitActions = map[string]bool{"retry": true, "rotate": true, "recommend": true, "ask": true, "switch": true, "pause": true, "resume": true, "stop": true}
 
-func validateEventData(event EventType, raw json.RawMessage) error {
-	var text string
-	switch event {
-	case EventRecoveryFailed:
-		return validateRecoveryFailed(raw)
-	case EventHello:
-		var data HelloData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if data.Protocol != Version {
-			return fmt.Errorf("protocol: %s data.protocol must be %q", event, Version)
-		}
-		if data.Server == "" {
-			return fmt.Errorf("protocol: %s data.server must be non-empty", event)
-		}
-		if data.Capabilities == nil {
-			return fmt.Errorf("protocol: %s data.capabilities must be an array", event)
-		}
-		seen := make(map[string]struct{}, len(data.Capabilities))
-		for _, capability := range data.Capabilities {
-			if capability == "" {
-				return fmt.Errorf("protocol: %s capability names must be non-empty", event)
-			}
-			if _, duplicate := seen[capability]; duplicate {
-				return fmt.Errorf("protocol: %s capability %q is duplicated", event, capability)
-			}
-			seen[capability] = struct{}{}
-		}
-		return nil
-	case EventMessageDelta:
-		var data MessageDeltaData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		text = data.Text
-	case EventMessageCompleted:
-		var data struct {
-			Text *string `json:"text"`
-		}
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if data.Text == nil {
-			return fmt.Errorf("protocol: %s data.text must be present and string-valued", event)
-		}
-		return nil
-	case EventReasoningDelta:
-		var data ReasoningDeltaData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		text = data.Text
-	case EventToolRequested:
-		var data ToolRequestedData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		for _, field := range []struct {
-			name  string
-			value string
-		}{
-			{name: "id", value: data.ID},
-			{name: "name", value: data.Name},
-			{name: "arguments", value: data.Arguments},
-		} {
-			if field.value == "" {
-				return fmt.Errorf("protocol: %s data.%s must be non-empty", event, field.name)
-			}
-		}
-		if !json.Valid([]byte(data.Arguments)) {
-			return fmt.Errorf("protocol: %s data.arguments must contain valid JSON", event)
-		}
-		if !validToolExecutor(data.Executor) {
-			return fmt.Errorf("protocol: %s data.executor must be %q or %q", event, ToolExecutorKolk, ToolExecutorProvider)
-		}
-		return validateToolWorkCorrelation(event, data.TaskID, data.ChildTurn)
-	case EventToolStarted:
-		var data ToolStartedData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if data.ID == "" {
-			return fmt.Errorf("protocol: %s data.id must be non-empty", event)
-		}
-		if !validToolExecutor(data.Executor) {
-			return fmt.Errorf("protocol: %s data.executor must be %q or %q", event, ToolExecutorKolk, ToolExecutorProvider)
-		}
-		return validateToolWorkCorrelation(event, data.TaskID, data.ChildTurn)
-	case EventToolOutput:
-		var data struct {
-			ID        string       `json:"id"`
-			Output    *string      `json:"output"`
-			Executor  ToolExecutor `json:"executor"`
-			TaskID    string       `json:"task_id"`
-			ChildTurn string       `json:"child_turn"`
-		}
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if data.ID == "" {
-			return fmt.Errorf("protocol: %s data.id must be non-empty", event)
-		}
-		if data.Output == nil {
-			return fmt.Errorf("protocol: %s data.output must be present and string-valued", event)
-		}
-		if !validToolExecutor(data.Executor) {
-			return fmt.Errorf("protocol: %s data.executor must be %q or %q", event, ToolExecutorKolk, ToolExecutorProvider)
-		}
-		return validateToolWorkCorrelation(event, data.TaskID, data.ChildTurn)
-	case EventToolFinished:
-		var data struct {
-			ID        string       `json:"id"`
-			OK        *bool        `json:"ok"`
-			Executor  ToolExecutor `json:"executor"`
-			TaskID    string       `json:"task_id"`
-			ChildTurn string       `json:"child_turn"`
-		}
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if data.ID == "" {
-			return fmt.Errorf("protocol: %s data.id must be non-empty", event)
-		}
-		if data.OK == nil {
-			return fmt.Errorf("protocol: %s data.ok must be present and boolean-valued", event)
-		}
-		if !validToolExecutor(data.Executor) {
-			return fmt.Errorf("protocol: %s data.executor must be %q or %q", event, ToolExecutorKolk, ToolExecutorProvider)
-		}
-		return validateToolWorkCorrelation(event, data.TaskID, data.ChildTurn)
-	case EventPermissionRequested:
-		var fields map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &fields); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		var data struct {
-			ID     string  `json:"id"`
-			Tool   string  `json:"tool"`
-			Detail string  `json:"detail"`
-			Diff   *string `json:"diff"`
-		}
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		for _, field := range []struct {
-			name  string
-			value string
-		}{
-			{name: "id", value: data.ID},
-			{name: "tool", value: data.Tool},
-			{name: "detail", value: data.Detail},
-		} {
-			if field.value == "" {
-				return fmt.Errorf("protocol: %s data.%s must be non-empty", event, field.name)
-			}
-		}
-		if _, present := fields["diff"]; present && data.Diff == nil {
-			return fmt.Errorf("protocol: %s data.diff must be string-valued when present", event)
-		}
-		return nil
-	case EventPermissionResolved:
-		var fields map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &fields); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		var data PermissionResolvedData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if data.ID == "" {
-			return fmt.Errorf("protocol: %s data.id must be non-empty", event)
-		}
-		if !validPermissionDecision(data.Decision) {
-			return fmt.Errorf("protocol: %s data.decision must be %q, %q, or %q", event,
-				PermissionDecisionAllow, PermissionDecisionAllowSession, PermissionDecisionDeny)
-		}
-		if _, present := fields["reason"]; present && data.Reason == "" {
-			return fmt.Errorf("protocol: %s data.reason must be non-empty and string-valued when present", event)
-		}
-		return nil
-	case EventSubagentStarted:
-		var data SubagentStartedData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if err := validateSubagentCorrelation(event, data.ID, data.ChildTurn, data.Mode); err != nil {
-			return err
-		}
-		if data.Task == "" {
-			return fmt.Errorf("protocol: %s data.task must be non-empty", event)
-		}
-		if data.Index < 1 {
-			return fmt.Errorf("protocol: %s data.index must be at least 1", event)
-		}
-		if data.Total < 1 {
-			return fmt.Errorf("protocol: %s data.total must be at least 1", event)
-		}
-		if data.Index > data.Total {
-			return fmt.Errorf("protocol: %s data.index must not exceed data.total", event)
-		}
-		return nil
-	case EventSubagentFinished:
-		var data struct {
-			ID        string `json:"id"`
-			ChildTurn string `json:"child_turn"`
-			Mode      string `json:"mode"`
-			OK        *bool  `json:"ok"`
-		}
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if err := validateSubagentCorrelation(event, data.ID, data.ChildTurn, data.Mode); err != nil {
-			return err
-		}
-		if data.OK == nil {
-			return fmt.Errorf("protocol: %s data.ok must be present and boolean-valued", event)
-		}
-		return nil
-	case EventWorkUpdated:
-		var data WorkUpdatedData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if !validWorkRole(data.Role) {
-			return fmt.Errorf("protocol: %s data.role is not defined", event)
-		}
-		if !validWorkState(data.State) {
-			return fmt.Errorf("protocol: %s data.state is not defined", event)
-		}
-		if !validWorkPhase(data.Phase) {
-			return fmt.Errorf("protocol: %s data.phase is not defined", event)
-		}
-		terminal := data.State == WorkStateDone || data.State == WorkStateFailed || data.State == WorkStateBlocked
-		if terminal != (data.Phase == WorkPhaseComplete) {
-			return fmt.Errorf("protocol: %s data.state %q is incompatible with phase %q", event, data.State, data.Phase)
-		}
-		if data.Step == "" {
-			return fmt.Errorf("protocol: %s data.step must be non-empty", event)
-		}
-		if data.Sequence < 1 {
-			return fmt.Errorf("protocol: %s data.sequence must be at least 1", event)
-		}
-		switch data.Role {
-		case WorkRoleMain:
-			if !validID(data.ID, 't') {
-				return fmt.Errorf("protocol: %s main data.id must be a canonical t_ ULID", event)
-			}
-			if data.ChildTurn != "" || data.Index != 0 || data.Total != 0 {
-				return fmt.Errorf("protocol: %s main work must omit child correlation", event)
-			}
-		case WorkRoleSubagent:
-			if !validID(data.ID, 'k') {
-				return fmt.Errorf("protocol: %s subagent data.id must be a canonical k_ ULID", event)
-			}
-			if !validID(data.ChildTurn, 't') {
-				return fmt.Errorf("protocol: %s subagent data.child_turn must be a canonical t_ ULID", event)
-			}
-			if data.Index < 1 || data.Total < 1 || data.Index > data.Total {
-				return fmt.Errorf("protocol: %s subagent index/total must be valid one-based coordinates", event)
-			}
-		}
-		return nil
-	case EventUsageReported:
-		if err := validateUsageEntity(raw); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		return nil
-	case EventScoreRecorded:
-		if err := validateScoreEntity(raw); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		return nil
-	case EventCheckpointCreated:
-		var data struct {
-			ID      string `json:"id"`
-			Reason  string `json:"reason"`
-			Tool    string `json:"tool"`
-			Path    string `json:"path"`
-			Existed *bool  `json:"existed"`
-		}
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		for _, field := range []struct {
-			name  string
-			value string
-		}{
-			{name: "id", value: data.ID},
-			{name: "reason", value: data.Reason},
-			{name: "tool", value: data.Tool},
-			{name: "path", value: data.Path},
-		} {
-			if field.value == "" {
-				return fmt.Errorf("protocol: %s data.%s must be non-empty", event, field.name)
-			}
-		}
-		if data.Existed == nil {
-			return fmt.Errorf("protocol: %s data.existed must be present and boolean-valued", event)
-		}
-		return nil
-	case EventError:
-		if err := validateErrorEntity(raw); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		return nil
-	case EventLog:
-		var fields map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &fields); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		var data LogData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if !validLogLevel(data.Level) {
-			return fmt.Errorf("protocol: %s data.level is not defined", event)
-		}
-		if !validLogCode(data.Code) {
-			return fmt.Errorf("protocol: %s data.code is not defined", event)
-		}
-		for _, field := range []struct {
-			name  string
-			value string
-		}{
-			{name: "field", value: data.Field},
-			{name: "was", value: data.Was},
-			{name: "became", value: data.Became},
-			{name: "message", value: data.Message},
-		} {
-			if _, present := fields[field.name]; present && field.value == "" {
-				return fmt.Errorf("protocol: %s data.%s must be non-empty and string-valued when present", event, field.name)
-			}
-		}
-		_, fieldPresent := fields["field"]
-		if _, present := fields["was"]; present && !fieldPresent {
-			return fmt.Errorf("protocol: %s data.was requires data.field", event)
-		}
-		if _, present := fields["became"]; present && !fieldPresent {
-			return fmt.Errorf("protocol: %s data.became requires data.field", event)
-		}
-		return nil
-	case EventSessionStarted:
-		var data SessionStartedData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		for _, field := range []struct {
-			name  string
-			value string
-		}{
-			{name: "model", value: data.Model},
-			{name: "mode", value: data.Mode},
-			{name: "effort", value: data.Effort},
-			{name: "cwd", value: data.CWD},
-		} {
-			if field.value == "" {
-				return fmt.Errorf("protocol: %s data.%s must be non-empty", event, field.name)
-			}
-		}
-		return nil
-	case EventSessionUpdated:
-		var fields map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &fields); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if len(fields) == 0 {
-			return fmt.Errorf("protocol: %s data must contain at least one field", event)
-		}
-		var data SessionUpdatedData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		for _, field := range []struct {
-			name  string
-			value string
-		}{
-			{name: "model", value: data.Model},
-			{name: "mode", value: data.Mode},
-			{name: "effort", value: data.Effort},
-			{name: "title", value: data.Title},
-		} {
-			if _, present := fields[field.name]; present && field.value == "" {
-				return fmt.Errorf("protocol: %s data.%s must be non-empty", event, field.name)
-			}
-		}
-		return nil
-	case EventSessionEnded:
-		var data SessionEndedData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if data.Reason == "" {
-			return fmt.Errorf("protocol: %s data.reason must be non-empty", event)
-		}
-		return nil
-	case EventTurnStarted:
-		var data TurnStartedData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		for _, field := range []struct {
-			name  string
-			value string
-		}{
-			{name: "input", value: data.Input},
-			{name: "model", value: data.Model},
-			{name: "mode", value: data.Mode},
-			{name: "effort", value: data.Effort},
-		} {
-			if field.value == "" {
-				return fmt.Errorf("protocol: %s data.%s must be non-empty", event, field.name)
-			}
-		}
-		return nil
-	case EventTurnFinished:
-		var fields map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &fields); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		var data TurnFinishedData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if data.Reason == "" {
-			return fmt.Errorf("protocol: %s data.reason must be non-empty", event)
-		}
-		if _, present := fields["raw_reason"]; present && data.RawReason == "" {
-			return fmt.Errorf("protocol: %s data.raw_reason must be non-empty when present", event)
-		}
-		return nil
-	case EventTurnCancelled:
-		var data TurnCancelledData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if data.Reason == "" {
-			return fmt.Errorf("protocol: %s data.reason must be non-empty", event)
-		}
-		return nil
-	case EventProviderLimit:
-		var data ProviderLimitData
-		if err := json.Unmarshal(raw, &data); err != nil {
-			return fmt.Errorf("protocol: %s data: %w", event, err)
-		}
-		if !providerLimitKinds[data.Kind] {
-			return fmt.Errorf("protocol: %s data.kind %q is not a limit kind", event, data.Kind)
-		}
-		if !providerLimitScopes[data.Scope] {
-			return fmt.Errorf("protocol: %s data.scope %q is not a limit scope", event, data.Scope)
-		}
-		if !providerLimitActions[data.Action] {
-			return fmt.Errorf("protocol: %s data.action %q is not a continuity action", event, data.Action)
-		}
-		return nil
-	default:
-		return nil
+func validateProviderLimit(event EventType, raw json.RawMessage) error {
+	var data ProviderLimitData
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
 	}
-	if text == "" {
-		return fmt.Errorf("protocol: %s data.text must be non-empty", event)
+	if !providerLimitKinds[data.Kind] {
+		return fmt.Errorf("protocol: %s data.kind %q is not a limit kind", event, data.Kind)
+	}
+	if !providerLimitScopes[data.Scope] {
+		return fmt.Errorf("protocol: %s data.scope %q is not a limit scope", event, data.Scope)
+	}
+	if !providerLimitActions[data.Action] {
+		return fmt.Errorf("protocol: %s data.action %q is not a continuity action", event, data.Action)
+	}
+	return nil
+}
+
+// eventPayload decodes one event's data into data, which decides how strictly
+// each field is read: a pointer field tells absent from empty.
+func eventPayload(event EventType, raw json.RawMessage, data any) error {
+	if err := json.Unmarshal(raw, data); err != nil {
+		return fmt.Errorf("protocol: %s data: %w", event, err)
+	}
+	return nil
+}
+
+// textField is one string of a payload, under its wire name.
+type textField struct{ name, value string }
+
+// requireText refuses the first field that is absent or empty.
+func requireText(event EventType, fields ...textField) error {
+	for _, field := range fields {
+		if field.value == "" {
+			return fmt.Errorf("protocol: %s data.%s must be non-empty", event, field.name)
+		}
 	}
 	return nil
 }

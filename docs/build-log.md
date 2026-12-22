@@ -9767,3 +9767,30 @@ each fail the new tests. Left as it was, and worth knowing: a plan model that is
 Gates: two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make
 check` exit 0 (5,313 tests; sandbox overhead min 17.8 ms). `run.go` 1,054 lines to 726, `startup.go`
 about 435. No push, published tags untouched. Next: O13.2.
+
+### O13.2 — one validator per event (2026-12-22)
+
+GitHub had nothing new. `validateEventData` was one switch of 463 lines over 26 events. Nothing in
+the suite pinned what a refusal says, only that there is one, so the net came first:
+`TestEveryKnownEventRefusesAnEmptyPayload` holds the exact text each event answers `{}` with, and
+passed on the old function. `TestEveryKnownEventHasAValidator` was red until the table existed.
+
+The table is `eventValidators`, a map literal beside the event list, and every validator sits below
+the payload type it checks. Two departures from the plan's sketch: no `init`, because a literal does
+the same without a second place to look, and a validator receives the event as well as the bytes, so
+the bodies moved unchanged and cannot name the wrong event. Three small helpers took the repetition:
+`eventPayload` (decode), `requireText` (first empty string field), `validateToolOrigin` (the executor
+and task checks that all four tool events end on). The structs each payload is decoded into were kept
+exactly, because Go's decoding errors print them.
+
+Proof of no change: a temporary test held the old function beside the new one and compared their
+answers over every payload made by damaging one or two fields of each golden with some twenty values
+and the schema's own vocabulary. 1,175,550 payloads, 830 distinct answers, no difference, and no
+block of the new code left unreached. Cost per event is the same: equal allocations, timings within
+the noise. Probes: a dropped validator and two swapped ones fail the committed tests; reordering two
+checks inside one validator fails only the comparison, so that order is not pinned from here on.
+
+Gates: shuffled `-race -count=2` of protocol and bus; `GOOS=linux` and `GOOS=windows go vet`; `make
+check` exit 0 (5,315 tests). Sandbox overhead read 28.9 ms with the load average between 50 and 65;
+alone at that load it reads 18.0 to 20.1 ms, against about 6 ms alone on a quieter machine earlier
+today, and nothing here touches the sandbox. No push, published tags untouched. Next: O13.3 `slash`.

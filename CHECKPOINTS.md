@@ -686,6 +686,22 @@ the shared full gate is GREEN.
   (5,313 tests; sandbox overhead min 17.8 ms). No push, published
   tags untouched; verification was the author's own run. Next:
   O13.2 `validateEventData`.
+- O13.2 (2026-12-22): `validateEventData` is a table of one validator
+  per event, no behaviour change: 463 lines to 7, longest validator
+  34. Two tests added to `event_catalog_test.go`: every known event
+  has a validator (RED first), and the exact refusal of an empty
+  payload for all 26 events (passed on the old code first). A
+  temporary copy of the old function was compared with the new one
+  over 1,175,550 damaged payloads, 830 distinct answers, no
+  difference, every block of the new code reached; it is not in the
+  tree. Three probes each fail the comparison; the committed tests
+  catch a dropped and a swapped validator, not two reordered checks
+  inside one. Gates: shuffled -race x2 of protocol and bus, linux and
+  windows vet, full make check exit 0 (5,315 tests; sandbox overhead
+  min 28.9 ms at load 50-65, 18.0-20.1 ms alone at that load, against
+  6 ms on a quieter machine earlier today). No push, published tags
+  untouched; verification was the author's own run. Next: O13.3
+  `slash`.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

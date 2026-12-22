@@ -14,20 +14,20 @@ type RecoveryFailedData struct {
 	Durable bool   `json:"durable"`
 }
 
-func validateRecoveryFailed(raw json.RawMessage) error {
+func validateRecoveryFailed(event EventType, raw json.RawMessage) error {
 	var data struct {
 		RecoveryFailedData
 		Durable *bool `json:"durable"`
 	}
-	if err := json.Unmarshal(raw, &data); err != nil {
-		return fmt.Errorf("protocol: recovery.failed data: %w", err)
+	if err := eventPayload(event, raw, &data); err != nil {
+		return err
 	}
 	if data.Code != "recovery_save_failed" || data.Message == "" || data.Durable == nil {
-		return fmt.Errorf("protocol: recovery.failed requires code, message and durable")
+		return fmt.Errorf("protocol: %s requires code, message and durable", event)
 	}
 	switch data.Reason {
 	case "pause", "limit", "error", "resume":
 		return nil
 	}
-	return fmt.Errorf("protocol: recovery.failed reason is not defined")
+	return fmt.Errorf("protocol: %s reason is not defined", event)
 }

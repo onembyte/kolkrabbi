@@ -56,6 +56,68 @@ func TestEventVocabularyIsClosedAcrossCodeSchemasAndGoldens(t *testing.T) {
 	}
 }
 
+// An event without a validator would be accepted whatever it carried, which is
+// how unknown events are treated and never how a known one should be.
+func TestEveryKnownEventHasAValidator(t *testing.T) {
+	t.Parallel()
+	validated := make([]EventType, 0, len(eventValidators))
+	for event, validate := range eventValidators {
+		if validate == nil {
+			t.Errorf("%s has a nil validator", event)
+		}
+		validated = append(validated, event)
+	}
+	assertSameEventSet(t, "known event catalog", KnownEventTypes(), "event validators", validated)
+}
+
+// An empty payload is refused by every event, in that event's own name and for
+// the first thing it is missing. The text is what a client's author reads when
+// a frame is wrong, so which check speaks first is part of the contract.
+func TestEveryKnownEventRefusesAnEmptyPayload(t *testing.T) {
+	t.Parallel()
+	want := map[EventType]string{
+		EventHello:               `data.protocol must be "0"`,
+		EventMessageDelta:        `data.text must be non-empty`,
+		EventMessageCompleted:    `data.text must be present and string-valued`,
+		EventReasoningDelta:      `data.text must be non-empty`,
+		EventToolRequested:       `data.id must be non-empty`,
+		EventToolStarted:         `data.id must be non-empty`,
+		EventToolOutput:          `data.id must be non-empty`,
+		EventToolFinished:        `data.id must be non-empty`,
+		EventPermissionRequested: `data.id must be non-empty`,
+		EventPermissionResolved:  `data.id must be non-empty`,
+		EventSubagentStarted:     `data.id must be a canonical k_ ULID`,
+		EventSubagentFinished:    `data.id must be a canonical k_ ULID`,
+		EventWorkUpdated:         `data.role is not defined`,
+		EventUsageReported:       `data: protocol: usage entity model must be non-empty`,
+		EventScoreRecorded:       `data: protocol: score entity id must be non-empty`,
+		EventCheckpointCreated:   `data.id must be non-empty`,
+		EventError:               `data: protocol: error entity code is missing or not defined`,
+		EventLog:                 `data.level is not defined`,
+		EventSessionStarted:      `data.model must be non-empty`,
+		EventSessionUpdated:      `data must contain at least one field`,
+		EventSessionEnded:        `data.reason must be non-empty`,
+		EventTurnStarted:         `data.input must be non-empty`,
+		EventTurnFinished:        `data.reason must be non-empty`,
+		EventTurnCancelled:       `data.reason must be non-empty`,
+		EventProviderLimit:       `data.kind "" is not a limit kind`,
+		EventRecoveryFailed:      `requires code, message and durable`,
+	}
+	for _, event := range KnownEventTypes() {
+		err := validateEventData(event, json.RawMessage(`{}`))
+		if err == nil {
+			t.Errorf("%s accepted an empty payload", event)
+			continue
+		}
+		if got, want := err.Error(), "protocol: "+string(event)+" "+want[event]; got != want {
+			t.Errorf("an empty %s was refused with\n %q, want\n %q", event, got, want)
+		}
+	}
+	if len(want) != len(KnownEventTypes()) {
+		t.Errorf("%d refusals are pinned for %d events", len(want), len(KnownEventTypes()))
+	}
+}
+
 func TestClosedEventVocabularyKeepsUnknownEventsForwardCompatible(t *testing.T) {
 	t.Parallel()
 	unknown := []byte(`{"seq":999,"ts":"2026-08-23T22:50:05Z","session":"` + goldenSession +

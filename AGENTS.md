@@ -497,6 +497,15 @@ step goes in the stage it belongs to; the order is held by
 published tags untouched. **Next: O13.2** `validateEventData` (463 lines), then
 O13.3 `slash`, O13.4 `runConfig`, O14, O18, O16.
 
+**O13.2, 2026-12-22 (same session): event payloads are checked from a table.**
+`eventValidators` in `protocol/events.go` holds one validator per event, each
+below its payload type. A new event needs its constant, its catalog entry and a
+validator; `event_catalog_test.go` fails without one. Pure refactor, refusal
+texts unchanged. Full `make check` GREEN (5,315 tests). The sandbox budget read
+28.9 ms of its 30 ms hard line on a busy machine: do not raise it, measure it
+alone. No push, published tags untouched. **Next: O13.3** `slash` (461 lines),
+then O13.4 `runConfig`, O14, O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:
