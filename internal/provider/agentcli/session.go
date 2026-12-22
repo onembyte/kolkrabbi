@@ -52,6 +52,12 @@ type ClaudeSession struct {
 	// before dying usually means the vendor no longer keeps the handle, which
 	// the caller wants to know before retrying with the same dead one.
 	resumed bool
+	// namesPrompts records that this process names the prompt a turn answers,
+	// so a turn that names none is one it started by itself. See ownTurn.
+	namesPrompts bool
+	// untold is what Claude said in turns of its own that nobody has been shown
+	// yet. See tellOwnTurn.
+	untold []Event
 	// The provider reports usage for the whole session, so the running totals
 	// already charged are kept to turn each report into one turn's own cost.
 	spentCost          float64
@@ -152,6 +158,7 @@ const resyncGrace = 5 * time.Second
 type claudeInput struct {
 	Type    string           `json:"type"`
 	Message provider.Message `json:"message"`
+	UUID    string           `json:"uuid,omitempty"`
 }
 
 // Turn sends one request through the existing process and waits for its result.
@@ -161,6 +168,12 @@ func (s *ClaudeSession) Turn(ctx context.Context, messages []provider.Message, m
 
 // TurnObserved is Turn with an optional typed provider-boundary observer.
 func (s *ClaudeSession) TurnObserved(ctx context.Context, messages []provider.Message, model string, onToken func(string), observe func(provider.ProgressEvent)) (provider.Message, provider.Meta, error) {
+	return s.turn(ctx, messages, model, onToken, onToken, observe)
+}
+
+// turn is TurnObserved with a place of its own for what is not the answer: what
+// Claude said in a turn it started by itself goes to aside.
+func (s *ClaudeSession) turn(ctx context.Context, messages []provider.Message, model string, onToken, aside func(string), observe func(provider.ProgressEvent)) (provider.Message, provider.Meta, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// Every turn starts with nothing proven, a refused one included: its
@@ -177,7 +190,9 @@ func (s *ClaudeSession) TurnObserved(ctx context.Context, messages []provider.Me
 	if err != nil {
 		return provider.Message{}, provider.Meta{Model: model}, err
 	}
-	request, err := json.Marshal(claudeInput{Type: "user", Message: provider.Message{Role: "user", Content: prompt}})
+	mine := &ownTurn{prompt: NewVendorHandle(), names: s.namesPrompts}
+	defer func() { s.namesPrompts = mine.names }()
+	request, err := json.Marshal(claudeInput{Type: "user", Message: provider.Message{Role: "user", Content: prompt}, UUID: mine.prompt})
 	if err != nil {
 		return provider.Message{}, provider.Meta{Model: model}, err
 	}
@@ -203,18 +218,19 @@ func (s *ClaudeSession) TurnObserved(ctx context.Context, messages []provider.Me
 	for {
 		line, err := s.process.Next(ctx)
 		if err != nil {
-			meta, cause := s.abandonTurn(ctx, explainEarlyExit(err), observe, progressPending)
+			meta, cause := s.abandonTurn(ctx, explainEarlyExit(err), mine, observe, progressPending)
 			return provider.Message{}, abandonedMeta(meta, model, start), cause
 		}
 		s.received, s.everReceived = true, true
-		translated, err := Translate(line)
+		arrived, tag, err := translateTagged(line)
 		if err != nil {
-			meta, cause := s.abandonTurn(ctx, err, observe, progressPending)
+			meta, cause := s.abandonTurn(ctx, err, mine, observe, progressPending)
 			return provider.Message{}, abandonedMeta(meta, model, start), cause
 		}
-		for _, event := range translated {
-			s.observeTurnEvent(event)
-		}
+		s.noteHandle(arrived)
+		translated, others := mine.take(arrived, tag)
+		s.tellOwnTurn(others, aside, observe, provider.ToolProgressOnly(ctx))
+		s.turnClosed = s.turnClosed || endsTurn(translated)
 		// The whole frame is consumed before collecting: a result frame carries
 		// its usage *after* the completion event, so returning on sight of the
 		// completion threw every turn's cost away.
@@ -438,7 +454,7 @@ func abandonedMeta(meta provider.Meta, model string, start time.Time) provider.M
 // The provider keeps emitting the frames it had already produced for that turn,
 // and handing them to the next turn would answer the previous question. The
 // caller still holds s.mu, so no other turn can interleave with the drain.
-func (s *ClaudeSession) abandonTurn(ctx context.Context, cause error, observe func(provider.ProgressEvent), progressPending map[string]string) (provider.Meta, error) {
+func (s *ClaudeSession) abandonTurn(ctx context.Context, cause error, mine *ownTurn, observe func(provider.ProgressEvent), progressPending map[string]string) (provider.Meta, error) {
 	// The turn's context is usually already cancelled — that is why the turn is
 	// being abandoned — so the drain detaches from its cancellation while
 	// keeping its values.
@@ -455,19 +471,27 @@ func (s *ClaudeSession) abandonTurn(ctx context.Context, cause error, observe fu
 			// The rest of the interrupted turn never arrived, so where the next
 			// turn's frames begin is unknowable. Refuse to guess.
 			s.unusable = true
+			// What still waited to be told apart has happened, whoever's it was.
+			_, others := mine.release()
+			s.tellOwnTurn(others, nil, observe, true)
 			return provider.Meta{}, cause
 		}
 		s.received, s.everReceived = true, true
-		events, translateErr := Translate(line)
+		arrived, tag, translateErr := translateTagged(line)
 		if translateErr != nil {
 			continue
 		}
+		s.noteHandle(arrived)
+		// A turn Claude started by itself does not end this one. What it said
+		// waits: the person has just stopped listening.
+		events, others := mine.take(arrived, tag)
+		s.tellOwnTurn(others, nil, observe, true)
+		s.turnClosed = s.turnClosed || endsTurn(events)
 		drained = append(drained, events...)
 		for _, event := range events {
 			// What the drain consumes is still this turn's: the conversation it
 			// names, the tools the vendor ran and its closing of the turn are
 			// all kept, so none of it can pass for a turn that never acted.
-			s.observeTurnEvent(event)
 			observeProviderEvent(observe, event, progressPending)
 			if event.Kind == EventMessageCompleted {
 				// Collect's own error is discarded: this turn already failed and
@@ -522,13 +546,13 @@ func (s *ClaudeSession) EverReceived() bool {
 	return s.everReceived
 }
 
-// observeTurnEvent keeps what one frame says about its turn: init and result
-// both carry the conversation handle, the result frame being the latest word
-// and either arriving first still landing; the result frame closes the turn.
-// Called with s.mu held.
-func (s *ClaudeSession) observeTurnEvent(event Event) {
-	if event.SessionID != "" {
-		s.providerID = event.SessionID
+// noteHandle keeps the conversation handle a frame carries. Init and result both
+// do, the result frame being the latest word and either arriving first still
+// landing; whose turn it was makes no difference. Called with s.mu held.
+func (s *ClaudeSession) noteHandle(events []Event) {
+	for _, event := range events {
+		if event.SessionID != "" {
+			s.providerID = event.SessionID
+		}
 	}
-	s.turnClosed = s.turnClosed || event.Kind == EventMessageCompleted
 }

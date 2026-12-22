@@ -785,6 +785,14 @@ decided on 2026-08-28 (dropping the key requirement was rejected), and the site 
 subscription does run without the key, so the two differ; the recommendation is to let the one-line run do the same. Do not change it
 without the owner's yes. **Next:** the rest of S10.1d2, what a Claude process still writes after its answer.
 
+**An answer belongs to the question that was asked, 2026-12-22 (same session).** Claude starts turns of its own when a command it left running
+ends, and their `result` looks like any other: kolk took it for the next answer, and every answer after it was one behind. Each prompt
+carries a `uuid` now, and `ownTurn` in `internal/provider/agentcli/own_turn.go` sorts the frames by it. Read frames of the persistent
+child only through `translateTagged` and `ownTurn.take`; a turn of Claude's own never closes the person's. What it said is shown before
+the answer, or kept for the next one that is shown. Written from the vendor's published reference: no real capture has such a turn yet.
+S10.1d2 is closed with this. Full `make check` GREEN (5,957 tests). No push, published tags untouched. **Next:** the README's list of
+known limitations, which names things that were built since.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

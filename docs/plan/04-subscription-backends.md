@@ -457,6 +457,26 @@ unrelated process on the user's machine.
 | **P10** | **`EventUsage` is N ≥ 1 on every terminal path.** One row per `modelUsage` key — **and exactly one all-nil row when `modelUsage` is `{}`.** | ★ Verified live: an error result carries `"modelUsage": {}`, so "one row per key" alone emits **zero** rows and breaks the invariant that no call is invisible to the dashboard |
 | **P11** | **stderr is drained continuously by L0 into a bounded 64 KiB head+tail ring**, passed through `strings.ToValidUTF8` and `secret.Redact`, never parsed, never classified; attached to `Error.Message` only on an error terminal. | A full stderr pipe **deadlocks the child**, and the vendor is chatty there (`--effort` warnings, `--add-dir` warnings, `[claude-code:unrecognized_model]`) |
 
+**P6 on the child that stays (2026-12-22).** The persistent child is not killed on `result` at all: it goes
+back to waiting for the next prompt, so there is nothing to drain and nothing to cut short. What is left of P6
+there is the opposite question, what the child writes *after* a `result`. Claude starts turns of its own: a
+background command that ends, or one that ran into its time limit and went on in the background, is answered
+with a turn that has replies, tools and a `result` like any other. Until 2026-12-22 kolk took the next `result`
+for the next answer, so such a turn answered the person's prompt and every later answer was one behind.
+
+- Each prompt carries a `uuid`. A frame that names it (`user_message_uuid`, `user_message_uuids`) is the
+  prompt's; the vendor names it on the first reply and on the `result`.
+- A `result` that names another prompt, or names none and has an `origin` other than `human`, ends a turn of
+  Claude's own. It does not close the person's turn, for the answer, for a cancel, or for the watermark (§4.5).
+- Once a process has named a prompt, a frame without a name waits until it is known whose it is. The first
+  reply names it, so an answer is never held back. A Claude too old to name prompts is read as before.
+- A `result` with neither a name nor an origin ends the turn: nothing says another will come.
+- What Claude said by itself is shown before the answer, as what it is, and is not part of the answer. Its tools
+  go on record like any others. A turn that shows nothing, such as the one that names the session, keeps it for
+  the next. Its cost is in the session's running total, so the next turn carries it.
+
+`internal/provider/agentcli/own_turn.go`; written from the vendor's published SDK reference, not from a capture.
+
 #### 2.5 Cancellation — SIGINT first, and why
 
 Vendor semantics from the headless docs, both confirmed:

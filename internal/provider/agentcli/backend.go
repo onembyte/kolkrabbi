@@ -231,7 +231,9 @@ func (b *ClaudeBackend) StreamChatObserved(ctx context.Context, model string, me
 				onToken(token)
 			}
 		}
-		message, meta, turnErr := session.TurnObserved(ctx, send, model, watch, observe)
+		// What Claude says in a turn of its own goes past watch: it is no part
+		// of an answer.
+		message, meta, turnErr := session.turn(ctx, send, model, watch, onToken, observe)
 		b.noteTurn(session)
 		if session.TurnClosed() {
 			b.noteBoundary(len(messages), message.Content)
@@ -259,7 +261,7 @@ func (b *ClaudeBackend) StreamChatObserved(ctx context.Context, model string, me
 			// and cannot repeat anything.
 			if retrying {
 				if replacement, startErr := b.getSession(ctx); startErr == nil {
-					message, meta, turnErr = replacement.TurnObserved(ctx, send, model, watch, observe)
+					message, meta, turnErr = replacement.turn(ctx, send, model, watch, onToken, observe)
 					b.noteTurn(replacement)
 					if replacement.TurnClosed() {
 						b.noteBoundary(len(messages), message.Content)

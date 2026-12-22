@@ -92,6 +92,10 @@ type wireFrame struct {
 	RateLimitType string  `json:"rate_limit_type"`
 	Utilization   float64 `json:"utilization"`
 	ResetsAt      int64   `json:"resets_at"`
+	// Whose turn the frame is part of; see tag.
+	UserMessageUUID  json.RawMessage `json:"user_message_uuid"`
+	UserMessageUUIDs json.RawMessage `json:"user_message_uuids"`
+	Origin           json.RawMessage `json:"origin"`
 }
 
 // wireMessage is the object form of a frame's message. decodeMessage returns
@@ -143,10 +147,21 @@ type wireUsage struct {
 // Translate converts one provider frame to an allow-listed event. Hooks,
 // authentication frames, and unknown frames are intentionally dropped.
 func Translate(line []byte) ([]Event, error) {
+	events, _, err := translateTagged(line)
+	return events, err
+}
+
+// translateTagged is Translate with whose turn the frame is part of.
+func translateTagged(line []byte) ([]Event, frameTag, error) {
 	var frame wireFrame
 	if err := json.Unmarshal(line, &frame); err != nil {
-		return nil, fmt.Errorf("invalid Claude stream frame: %w", err)
+		return nil, frameTag{}, fmt.Errorf("invalid Claude stream frame: %w", err)
 	}
+	events, err := frame.events()
+	return events, frame.tag(), err
+}
+
+func (frame *wireFrame) events() ([]Event, error) {
 	switch frame.Type {
 	case "system":
 		if frame.Subtype != "init" {

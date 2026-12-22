@@ -1184,6 +1184,19 @@ the shared full gate is GREEN.
   so it was built, found to be decided, and taken out again. An open session
   on a subscription has run without the key since 5be0f6a (2026-10-27).
   Next: the rest of S10.1d2, what a Claude process writes after its answer.
+- An answer belongs to the question that was asked (2026-12-22). When a
+  command Claude left running ends, it starts a turn of its own with a
+  `result` like any other. kolk took that for the next answer; in the real
+  program with a stand-in `claude`, question two was answered with the
+  background command's outcome, the session's name got the answer to question
+  two, and all later ones were one behind. Prompts carry an id now and the
+  answer names it, as the vendor's reference describes. RED first. Thirty-two
+  deliberate breaks, all caught, seven after better tests. Gates: two shuffled
+  -race runs of provider and engine and two of cli with no race, linux and
+  windows vet, full make check exit 0 (5,957 tests; sandbox overhead min 6.5
+  ms). No push, published tags untouched; verification was the author's own
+  run, against played frames and not a real capture (S10.1e is the owner's).
+  This closes S10.1d2. Next: the README's list of known limitations.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
@@ -7092,7 +7105,7 @@ Delivery order for this gate, each as its own TDD checkpoint after L0.8:
   the contract the committed captures corrupted. See below.
 - [x] **S10.1d1 the stderr ring** — S2's bounded stderr, and the two defects an unbounded buffer
   was carrying. See below.
-- [~] **S10.1d2 the rest of S2's L0** — re-checked against the tree 2026-08-29, because the previous
+- [x] **S10.1d2 the rest of S2's L0** — closed 2026-12-22. Re-checked against the tree 2026-08-29, because the previous
   wording of this entry was written from intent rather than evidence and got two things wrong.
   **Done:** the process group and group-directed cancel (S10.1d2), the SIGINT-first ladder
   (S10.1d3), the drain that keeps its accounting (S10.1d6), and async `EPIPE`-tolerant stdin
@@ -7123,6 +7136,10 @@ Delivery order for this gate, each as its own TDD checkpoint after L0.8:
     There is therefore no 3-vs-5 timeout question, and no owner decision here — only an unbuilt
     leaf. Recorded this way because "the deadline drifted" and "the feature is missing" send the
     next reader to entirely different places.
+    **Closed 2026-12-22, and the claim above was wrong in one thing.** Nothing is truncated: the
+    persistent child is not killed on `result`, and frames come in order, so all of an answer is
+    there before its `result` is. What was live is what comes after it: a turn Claude starts by itself
+    was taken for the next answer. See `docs/plan/04-subscription-backends.md` §2.4.
 - [x] **S10.1d4 a hard exit retires the vendor conversation** — the dangerous half of §2.5's starred
   rule is closed. See below.
 - [~] **S10.1d5 announcing a retired conversation** — **the user is now told, and told once; the

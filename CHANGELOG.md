@@ -66,6 +66,10 @@ Written by hand, from what was built and tested after 1.3.7.
   free models are rate-limited. 1.1.7 to 1.3.7 could.
 - A Claude Max sign-in stays Claude Max after an answer from Haiku or Sonnet. It
   was recorded as Claude Pro, and Opus was refused from then on.
+- On a Claude subscription, a question gets its own answer. When a command Claude
+  had left running ended between two questions, 1.2.0 to 1.3.7 showed what Claude
+  said about that as the answer to the next question, and every later answer was
+  one behind. It is shown separately now, before the answer.
 - One answered turn no longer hides a provider's other models, and looking a
   provider's models up keeps what was learned while it ran.
 - A Codex or Copilot turn ends when the program has answered. If it left something

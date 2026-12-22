@@ -10738,3 +10738,30 @@ one copy of the tree: 39 seconds instead of three and a half minutes for as many
 
 Gates: two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,931 tests; sandbox overhead
 min 7.6 ms). No push, published tags untouched. Next: the rest of S10.1d2.
+
+### The answer to another question (2026-12-22)
+
+GitHub had nothing new. The last open part of S10.1d2 said that kolk cuts off long answers because it does not go on reading after a `result`.
+Reading the code said otherwise: the Claude process stays, nothing kills it, and an answer is whole before its `result` comes. The
+question worth asking was what the process writes after that, and who reads it. The next prompt does.
+
+The vendor's published reference (code.claude.com/docs/en/agent-sdk/typescript) says what that can be. When a command Claude left running
+ends, a turn is started for it, with replies, tools and a `result` like any other; a command that runs into its time limit goes on in
+the background by itself, so nobody has to have asked for it. kolk read the next `result` as the next answer. In the real program with a
+stand-in `claude` and three questions: question two was answered with "BACKGROUND-TESTS-FAILED", the request that names the session got the answer to
+question two, and question three got the name. The transcript was saved like that, and the turn was recorded as closed while Claude
+was still working on it.
+
+The same reference has the remedy. Each prompt is sent with a `uuid`; the first reply and the `result` of the turn that answers it name
+it, and a turn nobody asked for names none and says where it came from. `ownTurn` sorts by that. An answer is still shown as it comes, since
+its first reply names it; only a frame that names nobody waits. A Claude too old to name prompts is read as before. What Claude said by itself
+is shown before the answer under its own line, and is not part of the answer. When kolk was asking something it does not show, it is
+kept for the next answer that is shown. It is lost in one case: a cancelled turn whose process had to be given up.
+
+Not claimed: that a real Claude was seen doing this. The frames in the tests are played from the reference; a capture needs the owner's
+sign-in (S10.1e).
+
+Thirty-two deliberate breaks. Six were not caught at first and three did not build; one of those then showed a seventh missing test.
+
+Gates: shuffled `-race -count=2` of provider and engine, two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make
+check` exit 0 (5,957 tests; sandbox overhead min 6.5 ms). No push, published tags untouched. Next: the README's list of known limitations.
