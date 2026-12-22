@@ -1,0 +1,183 @@
+package cli
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/onembyte/kolkrabbi/internal/checkpoint"
+	"github.com/onembyte/kolkrabbi/internal/provider"
+)
+
+// onDisk is what each named file of the project holds, "" for one that is not there.
+func onDisk(t *testing.T, project string, want map[string]string) {
+	t.Helper()
+	for name, body := range want {
+		got, err := os.ReadFile(filepath.Join(project, name))
+		if string(got) != body || (body == "") != os.IsNotExist(err) {
+			t.Errorf("%s = %q (%v), want %q", name, got, err, body)
+		}
+	}
+}
+
+func TestUndoAndRewindSayWhatTheyLeft(t *testing.T) {
+	t.Parallel()
+	const left = "left as they are, with what the turn did to them still in them:\n  both.txt: changed after the turn\n"
+	for line, want := range map[string]string{
+		"/undo":       "undid the last turn: 2 messages, 1 file(s) restored:\n  kept.txt\n" + left,
+		"/rewind":     "restored:\n  kept.txt\n" + left,
+		"/undo all":   "undid the last turn: 2 messages, 3 file(s) restored:\n  both.txt\n  gone.txt\n  kept.txt\n",
+		"/rewind all": "restored:\n  both.txt\n  gone.txt\n  kept.txt\n",
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Parallel()
+			run, store, project, ag := repositoryAgent(t)
+			ag.Sess.SetMessages([]provider.Message{{Role: "user", Content: "change them"}, {Role: "assistant", Content: "done"}})
+			put(t, project, "both.txt", "one\n")
+			store.BeginTurn(context.Background())
+			kolkEdits(t, store, project, "kept.txt", "by kolk\n")
+			put(t, project, "both.txt", "by a command\n")
+			store.EndTurn(context.Background())
+			put(t, project, "both.txt", "by a command\nMINE\n")
+			put(t, project, "gone.txt", "MINE\n")
+
+			stdout, stderr, _ := run(line)
+			if !strings.HasPrefix(stdout, want) || stderr != "" {
+				t.Errorf("%s = %q\nwant %q\nstderr %q", line, stdout, want, stderr)
+			}
+			if note := "files only"; strings.Contains(stdout, note) != strings.HasPrefix(line, "/rewind") {
+				t.Errorf("%s = %q: the note about the conversation belongs to /rewind", line, stdout)
+			}
+			if strings.HasSuffix(line, " all") {
+				onDisk(t, project, map[string]string{"kept.txt": "one\n", "both.txt": "one\n", "gone.txt": "last words\n"})
+			} else {
+				onDisk(t, project, map[string]string{"kept.txt": "one\n", "both.txt": "by a command\nMINE\n", "gone.txt": "MINE\n"})
+			}
+		})
+	}
+}
+
+// When every file changed again there is nothing to restore, and still something
+// to say.
+func TestUndoThatRestoresNothingSaysWhatItLeft(t *testing.T) {
+	t.Parallel()
+	for line, want := range map[string]string{
+		"/undo":   "undid the last turn: 0 messages, no files restored.\nleft as they are, with what the turn did to them still in them:\n  kept.txt: changed after the turn\n",
+		"/rewind": "left as they are, with what the turn did to them still in them:\n  kept.txt: changed after the turn\n",
+	} {
+		run, store, project, _ := repositoryAgent(t)
+		store.BeginTurn(context.Background())
+		kolkEdits(t, store, project, "kept.txt", "by kolk\n")
+		store.EndTurn(context.Background())
+		put(t, project, "kept.txt", "MINE\n")
+		if stdout, stderr, _ := run(line); !strings.HasPrefix(stdout, want) || stderr != "" {
+			t.Errorf("%s = %q, want %q; stderr %q", line, stdout, want, stderr)
+		}
+		onDisk(t, project, map[string]string{"kept.txt": "MINE\n"})
+	}
+}
+
+// kolk can be killed in the middle of a turn, and a session from an older version
+// never said where its turns ended.
+func TestUndoAsksBeforeItGuesses(t *testing.T) {
+	t.Parallel()
+	for command, unchanged := range map[string]string{"undo": " The conversation is as it was, too.", "rewind": ""} {
+		t.Run(command, func(t *testing.T) {
+			t.Parallel()
+			run, before, project, ag := repositoryAgent(t)
+			ag.Sess.SetMessages([]provider.Message{{Role: "user", Content: "change them"}, {Role: "assistant", Content: "done"}})
+			before.BeginTurn(context.Background())
+			kolkEdits(t, before, project, "kept.txt", "by kolk\n")
+			put(t, project, "a\x1b[2J.txt", "MINE\n")
+			store, err := checkpoint.Open(storeBeside(project))
+			if err != nil {
+				t.Fatal(err)
+			}
+			store.UseShadow(context.Background(), project)
+			ag.Ckpt = store
+
+			stdout, stderr, _ := run("/" + command)
+			want := "kolk does not know when the last turn ended, so it cannot tell what the turn changed from what you changed. Nothing was touched." + unchanged + "\n" +
+				"not as they were when the turn began:\n  a\\x1b[2J.txt\n  kept.txt\n" +
+				"`/" + command + " all` puts every one of them back, your own changes included.\n"
+			if stdout != "" || stderr != want {
+				t.Errorf("stdout %q, stderr %q\nwant %q", stdout, stderr, want)
+			}
+			onDisk(t, project, map[string]string{"kept.txt": "by kolk\n"})
+			if got := len(ag.Sess.GetMessages()); got != 2 {
+				t.Errorf("the conversation has %d messages, want the 2 it had", got)
+			}
+			if stdout, stderr, _ = run("/" + command + " all"); !strings.Contains(stdout, "  kept.txt\n") || stderr != "" {
+				t.Errorf("all: %q, stderr %q", stdout, stderr)
+			}
+			onDisk(t, project, map[string]string{"kept.txt": "one\n", "a\x1b[2J.txt": ""})
+		})
+	}
+}
+
+// A long list is cut, and says so.
+func TestTheRefusalToGuessListsOnlySoMany(t *testing.T) {
+	t.Parallel()
+	run, _, project, ag := repositoryAgent(t)
+	store := ag.Ckpt.(*checkpoint.Store)
+	store.BeginTurn(context.Background())
+	for i := range changesPerTurn + 7 {
+		put(t, project, "made-"+strings.Repeat("x", i+1)+".txt", "x\n")
+	}
+	_, stderr, _ := run("/undo")
+	if got := strings.Count(stderr, "made-"); got != changesPerTurn || !strings.Contains(stderr, "\n  and 7 more\n") {
+		t.Errorf("%d names in %q", got, stderr)
+	}
+}
+
+func TestUndoTaskAsksBeforeItGuesses(t *testing.T) {
+	t.Parallel()
+	run, before, project, ag := repositoryAgent(t)
+	before.BeginTurn(context.Background())
+	task := before.BeginTask(context.Background(), "one")
+	put(t, project, "kept.txt", "by the task\n")
+	before.EndTask(context.Background(), task)
+	store, err := checkpoint.Open(storeBeside(project))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.UseShadow(context.Background(), project)
+	ag.Ckpt = store
+	stdout, stderr, _ := run("/undo task 1")
+	want := "kolk does not know when the turn of subagent 1 ended, so it cannot tell what the subagent changed from what you changed. Nothing was touched.\n" +
+		"changed by the subagent:\n  kept.txt\n" +
+		"`/undo all` puts back everything since the last turn began, your own changes included.\n"
+	if stdout != "" || stderr != want {
+		t.Errorf("stdout %q, stderr %q\nwant %q", stdout, stderr, want)
+	}
+	onDisk(t, project, map[string]string{"kept.txt": "by the task\n"})
+}
+
+func TestUndoTaskSaysWhatItKept(t *testing.T) {
+	t.Parallel()
+	run, store, project, _ := repositoryAgent(t)
+	store.BeginTurn(context.Background())
+	task := store.BeginTask(context.Background(), "one")
+	put(t, project, "kept.txt", "by the task\n")
+	store.EndTask(context.Background(), task)
+	store.EndTurn(context.Background())
+	put(t, project, "kept.txt", "MINE\n")
+	want := "kept 1 file(s) that changed again later, by another subagent or after the turn — taking them back would erase that too:\n  kept.txt\n"
+	if stdout, stderr, _ := run("/undo task 1"); stdout != want || stderr != "" {
+		t.Errorf("stdout %q, want %q; stderr %q", stdout, want, stderr)
+	}
+	onDisk(t, project, map[string]string{"kept.txt": "MINE\n"})
+}
+
+// The way on that a refusal names can be found without it.
+func TestTheUndoMenuOffersAll(t *testing.T) {
+	t.Parallel()
+	for _, row := range tuiCommandMenu("/undo") {
+		if row.Command == "/undo all" && strings.Contains(row.Name, "your own changes") {
+			return
+		}
+	}
+	t.Error("the /undo menu does not offer `/undo all`, or does not say what it takes with it")
+}

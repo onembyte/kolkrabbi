@@ -235,6 +235,10 @@ func (c *FakeCheckpointer) BeginTurn(context.Context) {
 	c.Turns++
 }
 
+// ResumeTurn and EndTurn do nothing: what they are for is the store's business.
+func (c *FakeCheckpointer) ResumeTurn(context.Context) {}
+func (c *FakeCheckpointer) EndTurn(context.Context)    {}
+
 func (c *FakeCheckpointer) Record(_ context.Context, tool, path string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -257,10 +261,10 @@ func (c *FakeCheckpointer) EndTask(_ context.Context, handle int) {
 	c.Ended = append(c.Ended, handle)
 }
 
-func (c *FakeCheckpointer) RewindLastTurn(context.Context) ([]string, error) {
+func (c *FakeCheckpointer) RewindLastTurn(context.Context, bool) ([]string, map[string]string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.RewoundPaths, nil
+	return c.RewoundPaths, nil, nil
 }
 
 // FakeClock returns a deterministic clock advancing on each call.

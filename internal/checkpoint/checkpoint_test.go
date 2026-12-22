@@ -23,7 +23,7 @@ func TestRewindRestoresEditedFile(t *testing.T) {
 	}
 	os.WriteFile(p, []byte("v2"), 0o644) // the "edit"
 
-	restored, err := s.RewindLastTurn(context.Background())
+	restored, err := endAndRewind(s)
 	if err != nil {
 		t.Fatalf("rewind: %v", err)
 	}
@@ -35,7 +35,7 @@ func TestRewindRestoresEditedFile(t *testing.T) {
 		t.Errorf("file = %q, want v1", string(b))
 	}
 	// second rewind: nothing left
-	restored, err = s.RewindLastTurn(context.Background())
+	restored, err = endAndRewind(s)
 	if err != nil || restored != nil {
 		t.Errorf("second rewind = (%v,%v), want (nil,nil)", restored, err)
 	}
@@ -53,7 +53,7 @@ func TestRewindDeletesCreatedFile(t *testing.T) {
 	}
 	os.WriteFile(p, []byte("hello"), 0o644) // the "write"
 
-	if _, err := s.RewindLastTurn(context.Background()); err != nil {
+	if _, err := endAndRewind(s); err != nil {
 		t.Fatalf("rewind: %v", err)
 	}
 	if _, err := os.Stat(p); !os.IsNotExist(err) {
@@ -80,7 +80,7 @@ func TestRewindIsPerTurnAndOrdered(t *testing.T) {
 	os.WriteFile(p, []byte("turn2b"), 0o644)
 
 	// rewinding must undo only turn 2, restoring the pre-turn-2 state
-	if _, err := s.RewindLastTurn(context.Background()); err != nil {
+	if _, err := endAndRewind(s); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(p)
@@ -89,7 +89,7 @@ func TestRewindIsPerTurnAndOrdered(t *testing.T) {
 	}
 
 	// and rewinding again undoes turn 1
-	if _, err := s.RewindLastTurn(context.Background()); err != nil {
+	if _, err := endAndRewind(s); err != nil {
 		t.Fatal(err)
 	}
 	b, _ = os.ReadFile(p)
@@ -108,6 +108,7 @@ func TestStorePersistsAcrossReopen(t *testing.T) {
 	s1.BeginTurn(context.Background())
 	s1.Record(context.Background(), "edit_file", p)
 	os.WriteFile(p, []byte("v2"), 0o644)
+	s1.EndTurn(context.Background())
 
 	// reopen (simulates kolk restart + --resume) and rewind from the new store
 	s2, err := Open(store)
@@ -117,7 +118,7 @@ func TestStorePersistsAcrossReopen(t *testing.T) {
 	if len(s2.entries) != 1 {
 		t.Fatalf("reopened store has %d entries, want 1", len(s2.entries))
 	}
-	if _, err := s2.RewindLastTurn(context.Background()); err != nil {
+	if _, err := endAndRewind(s2); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(p)

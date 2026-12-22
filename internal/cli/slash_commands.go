@@ -2,7 +2,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -290,17 +293,23 @@ func (a *app) slashDiff(ctx context.Context, ag *engine.Agent, arg string) {
 
 func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 	// `/undo task <n>` takes back one writing subagent and leaves the rest
-	// of the turn standing (A33.8). The bare form is unchanged: the whole
-	// turn, files and conversation together.
-	if words := strings.Fields(arg); len(words) > 0 {
-		if words[0] != "task" {
-			a.refuseWords("undo", arg)
-			return
-		}
+	// of the turn standing (A33.8). The bare form takes back the whole turn,
+	// files and conversation together, and nothing that is not the turn's; with
+	// `all` everything goes back to where the turn began.
+	words := strings.Fields(arg)
+	if len(words) > 0 && words[0] == "task" {
 		a.undoTask(ctx, ag, strings.Join(words[1:], " "))
 		return
 	}
-	result, err := ag.Undo(ctx)
+	all, understood := saysAll(words)
+	if !understood {
+		a.refuseWords("undo", arg)
+		return
+	}
+	result, err := ag.Undo(ctx, all)
+	if a.unknownEnd(err, "undo", " The conversation is as it was, too.") {
+		return
+	}
 	if err != nil {
 		fmt.Fprintf(a.stderr, "undo failed: %v\n", err)
 		if len(result.Files) > 0 {
@@ -311,36 +320,92 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 		}
 		return
 	}
-	if result.Messages == 0 && len(result.Files) == 0 {
+	if result.Messages == 0 && len(result.Files)+len(result.Kept) == 0 {
 		fmt.Fprintln(a.stdout, "nothing to undo.")
 		return
 	}
 	fmt.Fprintf(a.stdout, "undid the last turn: %d messages", result.Messages)
-	if len(result.Files) == 0 {
+	switch {
+	case len(result.Files) > 0:
+		fmt.Fprintf(a.stdout, ", %d file(s) restored:\n", len(result.Files))
+	case len(result.Kept) > 0:
+		fmt.Fprintln(a.stdout, ", no files restored.")
+	default:
 		fmt.Fprintln(a.stdout, ", no file changes.")
-		return
 	}
-	fmt.Fprintf(a.stdout, ", %d file(s) restored:\n", len(result.Files))
 	for _, p := range result.Files {
 		fmt.Fprintln(a.stdout, "  "+shownName(p))
 	}
+	a.printKept(result.Kept)
 }
 
-func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, _ string) {
-	restored, err := ag.Rewind(ctx)
+func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, arg string) {
+	all, understood := saysAll(strings.Fields(arg))
+	if !understood {
+		a.refuseWords("rewind", arg)
+		return
+	}
+	restored, kept, err := ag.Rewind(ctx, all)
+	if a.unknownEnd(err, "rewind", "") {
+		return
+	}
 	if err != nil {
 		fmt.Fprintf(a.stderr, "rewind failed: %v\n", err)
 		return
 	}
-	if restored == nil {
+	if len(restored)+len(kept) == 0 {
 		fmt.Fprintln(a.stdout, "nothing to rewind.")
 		return
 	}
-	fmt.Fprintln(a.stdout, "restored:")
+	if len(restored) > 0 {
+		fmt.Fprintln(a.stdout, "restored:")
+	}
 	for _, p := range restored {
 		fmt.Fprintln(a.stdout, "  "+shownName(p))
 	}
+	a.printKept(kept)
 	fmt.Fprintln(a.stdout, "\033[2mnote: files only — the conversation still describes these edits. /undo takes back both.\033[0m")
+}
+
+// saysAll reads what may follow /undo and /rewind: nothing, or "all".
+func saysAll(words []string) (all, understood bool) {
+	all = len(words) == 1 && strings.EqualFold(words[0], "all")
+	return all, all || len(words) == 0
+}
+
+// printKept names the files a turn changed that were left alone, and why.
+func (a *app) printKept(kept map[string]string) {
+	if len(kept) == 0 {
+		return
+	}
+	fmt.Fprintln(a.stdout, "left as they are, with what the turn did to them still in them:")
+	for _, name := range slices.Sorted(maps.Keys(kept)) {
+		fmt.Fprintf(a.stdout, "  %s: %s\n", shownName(name), kept[name])
+	}
+}
+
+// unknownEnd answers for a turn that cannot be told from what the person did
+// after it, and reports whether err was that. Taking all of it back is theirs to
+// say, so the answer names what would go and how to say it.
+func (a *app) unknownEnd(err error, command, untouched string) bool {
+	var unknown *checkpoint.UnknownEnd
+	if !errors.As(err, &unknown) {
+		return false
+	}
+	fmt.Fprintf(a.stderr, "kolk does not know when the last turn ended, so it cannot tell what the turn changed from what you changed. Nothing was touched.%s\n", untouched)
+	fmt.Fprintln(a.stderr, "not as they were when the turn began:")
+	a.printInQuestion(unknown.Files)
+	fmt.Fprintf(a.stderr, "`/%s all` puts every one of them back, your own changes included.\n", command)
+	return true
+}
+
+func (a *app) printInQuestion(files []string) {
+	for _, name := range files[:min(len(files), changesPerTurn)] {
+		fmt.Fprintln(a.stderr, "  "+shownName(name))
+	}
+	if left := len(files) - changesPerTurn; left > 0 {
+		fmt.Fprintf(a.stderr, "  and %d more\n", left)
+	}
 }
 
 func (a *app) slashPermissions(_ context.Context, ag *engine.Agent, arg string) {

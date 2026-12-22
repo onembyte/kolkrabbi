@@ -84,7 +84,8 @@ the appearance is worse than the gap.
 ### 4. Two sessions, one repository
 
 The plan asked for this and it is the sharpest question here. Two sessions editing one checkout will
-interleave edits, and each one's `/undo` restores files the other may have changed since.
+interleave edits, and each one's `/undo` takes back what the other changed while its turn ran. (Until
+2026-12-22 it also took back what the other had changed since.)
 
 **Decided: the view shows it, and does not prevent it.** A card names its `cwd`, and two live cards
 sharing one directory are marked as such. Kolkrabbi does not take a second lock on the working tree,

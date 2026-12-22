@@ -43,7 +43,7 @@ func edit(t *testing.T, store *Store, project, name, body string) {
 
 func rewind(t *testing.T, store *Store) []string {
 	t.Helper()
-	restored, err := store.RewindLastTurn(context.Background())
+	restored, err := endAndRewind(store)
 	if err != nil {
 		t.Fatalf("rewind: %v", err)
 	}
@@ -195,6 +195,7 @@ func TestAnIgnoredFileGoesBackTurnByTurnAcrossARestart(t *testing.T) {
 	edit(t, store, project, ".env", "KEY=first\n")
 	store.BeginTurn(context.Background())
 	edit(t, store, project, ".env", "KEY=second\n")
+	store.EndTurn(context.Background())
 
 	again, err := Open(store.dir)
 	if err != nil {
@@ -275,7 +276,7 @@ func TestAnUndoThatWasRefusedCanBeRunAgain(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if _, err := store.RewindLastTurn(context.Background()); err == nil || !strings.Contains(err.Error(), "a.cfg") {
+			if _, err := endAndRewind(store); err == nil || !strings.Contains(err.Error(), "a.cfg") {
 				t.Fatalf("err = %v, want a refusal that names a.cfg", err)
 			}
 			if got := read(t, elsewhere, "theirs.txt"); got != "keep\n" {
@@ -316,7 +317,7 @@ func TestACreatedFileIsNotRemovedThroughALink(t *testing.T) {
 	if err := os.Symlink(elsewhere, filepath.Join(project, "out")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RewindLastTurn(context.Background()); err == nil || !strings.Contains(err.Error(), "made.txt") {
+	if _, err := endAndRewind(store); err == nil || !strings.Contains(err.Error(), "made.txt") {
 		t.Errorf("err = %v, want a refusal that names the file", err)
 	}
 	if got := read(t, elsewhere, "made.txt"); got != "theirs\n" {

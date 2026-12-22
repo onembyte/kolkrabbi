@@ -1546,8 +1546,12 @@ func (a *Agent) RunTurn(ctx context.Context, userInput string) (turnErr error) {
 	}
 	a.lastTurnID = xid.New(xid.Turn)
 	a.resetMainWork()
-	if a.Ckpt != nil && !resumed {
-		a.Ckpt.BeginTurn(ctx)
+	if a.Ckpt != nil {
+		if resumed {
+			a.Ckpt.ResumeTurn(ctx)
+		} else {
+			a.Ckpt.BeginTurn(ctx)
+		}
 	}
 	if a.Sess != nil {
 		a.Sess.SetTitleFromInput(userInput)
@@ -1585,6 +1589,9 @@ func (a *Agent) RunTurn(ctx context.Context, userInput string) (turnErr error) {
 	} else {
 		err = a.runLoop(ctx, userInput)
 	}
+	// The answer is on the screen, so from here on the person may be working. A
+	// name for the session or a question about where to go on can take a while.
+	a.endTurn(ctx)
 
 	// After the turn, never before it: naming is a nicety, and making the user
 	// wait on it to read the answer they asked for gets the priority backwards.
@@ -1945,11 +1952,27 @@ func appendMessage(messages []provider.Message, message provider.Message) []prov
 	return append(copyOfMessages, message)
 }
 
-// Rewind undoes the file changes of the most recent turn (files only; the
-// conversation itself is untouched). Returns the restored paths.
-func (a *Agent) Rewind(ctx context.Context) ([]string, error) {
+// turnEndTimeout bounds the look at the files that a turn ends with. It is long
+// for a tree git has just looked at, and short for somebody who cancelled.
+const turnEndTimeout = 20 * time.Second
+
+// endTurn records how the turn left the files. A turn that was cancelled needs it
+// as much as any other, so it does not end with the turn's own context.
+func (a *Agent) endTurn(ctx context.Context) {
 	if a.Ckpt == nil {
-		return nil, fmt.Errorf("checkpointing is not enabled")
+		return
 	}
-	return a.Ckpt.RewindLastTurn(ctx)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), turnEndTimeout)
+	defer cancel()
+	a.Ckpt.EndTurn(ctx)
+}
+
+// Rewind undoes the file changes of the most recent turn (files only; the
+// conversation itself is untouched). Returns the restored paths, and why each
+// other file the turn changed was left as it is.
+func (a *Agent) Rewind(ctx context.Context, all bool) (restored []string, kept map[string]string, err error) {
+	if a.Ckpt == nil {
+		return nil, nil, fmt.Errorf("checkpointing is not enabled")
+	}
+	return a.Ckpt.RewindLastTurn(ctx, all)
 }

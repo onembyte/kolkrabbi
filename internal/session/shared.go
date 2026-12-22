@@ -12,9 +12,8 @@ type SharedCheckout struct {
 // SharedCheckouts reports the directories where live sessions overlap.
 //
 // Two sessions in one checkout will edit each other's files, and each one's
-// `/undo` restores over the other's work — the shadow store snapshots a whole
-// tree, so a rewind in one session takes back what the other did in the same
-// tree. Item 27 does not refuse the overlap, because two terminals in one
+// `/undo` takes back what the other did while its turn ran — the shadow store
+// snapshots a whole tree, and cannot tell who changed it. Item 27 does not refuse the overlap, because two terminals in one
 // repository is a thing people do on purpose. What it refuses is **silence**
 // about it: this should be something a person is told once, not something
 // discovered when an undo restores someone else's work.

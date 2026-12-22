@@ -385,7 +385,7 @@ func tuiCommandMenu(prompt string) []tui.ModelPickEntry {
 	case "/plan":
 		options = []option{{"on", "enter read-only plan mode", "/plan", ""}, {"off", "leave plan mode", "/plan off", ""}}
 	case "/undo":
-		options = []option{{"last", "undo the last turn", "/undo", ""}, {"task", "enter a task number", "", "/undo task "}}
+		options = []option{{"last", "undo the last turn", "/undo", ""}, {"all", "put everything back to where the turn began, your own changes too", "/undo all", ""}, {"task", "enter a task number", "", "/undo task "}}
 	case "/resume":
 		options = []option{{"resume", "resume saved work", "/resume", ""}, {"discard", "abandon the pending request", "/resume discard", ""}}
 	case "/continue":

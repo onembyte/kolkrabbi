@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -42,6 +43,10 @@ type Entry struct {
 	// a link planted at the path or at one of its directories since would
 	// otherwise turn "put my file back" into a write somewhere else.
 	Real string `json:"real,omitempty"`
+	// After is the file's fingerprint when the turn ended, so a rewind can tell
+	// whether somebody has changed it since. Empty while the turn runs, and in
+	// manifests written before this field existed.
+	After string `json:"after,omitempty"`
 }
 
 type manifest struct {
@@ -54,6 +59,9 @@ type manifest struct {
 	// that gained or lost `git` half-way through still rewinds each turn the way
 	// that turn was recorded.
 	Snapshots map[int]string `json:"snapshots,omitempty"`
+	// Spans say when each of those turns ran. One that has none, or an open one,
+	// did not say where it ended.
+	Spans map[int][]Span `json:"spans,omitempty"`
 	// Tasks are the per-subagent snapshots, so a rewind survives the session
 	// that took them: the commits live in the shadow store either way, and a
 	// list nothing records is a list no rewind can find.
@@ -73,6 +81,8 @@ type Store struct {
 	shadow    *Shadow
 	fellBack  string
 	snapshots map[int]string
+	spans     map[int][]Span
+	running   bool // a turn is running, in this process
 	// tasks are the per-subagent snapshots of this session, in the order the
 	// run took them (A33.8).
 	tasks []TaskSnapshot
@@ -83,7 +93,7 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	s := &Store{dir: dir, snapshots: map[int]string{}}
+	s := &Store{dir: dir, snapshots: map[int]string{}, spans: map[int][]Span{}}
 	b, err := os.ReadFile(s.manifestPath())
 	if os.IsNotExist(err) {
 		return s, nil
@@ -95,9 +105,12 @@ func Open(dir string) (*Store, error) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		return nil, fmt.Errorf("corrupt checkpoint manifest: %w", err)
 	}
-	s.turn, s.seq, s.entries, s.snapshots, s.tasks = m.Turn, m.Seq, m.Entries, m.Snapshots, m.Tasks
-	if s.snapshots == nil {
-		s.snapshots = map[int]string{}
+	s.turn, s.seq, s.entries, s.tasks = m.Turn, m.Seq, m.Entries, m.Tasks
+	if m.Snapshots != nil {
+		s.snapshots = m.Snapshots
+	}
+	if m.Spans != nil {
+		s.spans = m.Spans
 	}
 	return s, nil
 }
@@ -105,24 +118,13 @@ func Open(dir string) (*Store, error) {
 func (s *Store) manifestPath() string { return filepath.Join(s.dir, "manifest.json") }
 
 func (s *Store) saveManifest() error {
-	b, err := json.MarshalIndent(manifest{Turn: s.turn, Seq: s.seq, Entries: s.entries, Snapshots: s.snapshots, Tasks: s.tasks}, "", " ")
+	b, err := json.MarshalIndent(manifest{Turn: s.turn, Seq: s.seq, Entries: s.entries, Snapshots: s.snapshots, Spans: s.spans, Tasks: s.tasks}, "", " ")
 	if err != nil {
 		return err
 	}
 	// The manifest is the index of every backup: lose it half-written and the
 	// backups on disk become unreachable, which is the same as losing them.
 	return atomicfile.Write(s.manifestPath(), b, 0o600)
-}
-
-// BeginTurn marks the start of a new user turn; subsequent Records belong to it.
-// BeginTurn opens a new turn and, when a shadow store is attached, snapshots
-// the whole work tree as it is before anything in this turn runs. Per turn is
-// the cadence item 32 chose: a whole-tree snapshot already contains every path,
-// so re-taking one per tool call would multiply the cost to record states
-// nothing can address.
-func (s *Store) BeginTurn(ctx context.Context) {
-	s.turn++
-	s.snapshotTurn(ctx, s.turn)
 }
 
 // Record snapshots the current state of path before it is modified. Call it
@@ -158,61 +160,60 @@ func (s *Store) Record(ctx context.Context, tool, path string) error {
 	return s.saveManifest()
 }
 
-// RewindLastTurn restores every file changed in the most recent turn that has
-// recorded changes, newest change first, and drops those entries. Returns the
-// restored paths, or (nil, nil) if there is nothing to rewind.
-func (s *Store) RewindLastTurn(ctx context.Context) ([]string, error) {
-	last := -1
-	for _, e := range s.entries {
-		if e.Turn > last {
-			last = e.Turn
-		}
-	}
-	for turn := range s.snapshots {
-		if turn > last {
-			last = turn
-		}
-	}
-	if last == -1 {
-		return nil, nil
-	}
-	if commit, ok := s.snapshots[last]; ok {
-		return s.rewindSnapshot(ctx, last, commit)
-	}
-
-	restored, err := s.restoreEntries(last)
-	if err != nil {
-		return restored, err
-	}
-	return restored, s.forgetEntries(last)
-}
-
 // restoreEntries puts back every file copied in one turn, newest change first,
-// and returns their paths. It forgets nothing: when it is refused half-way, or
-// what comes after it fails, the same rewind can be run again.
-func (s *Store) restoreEntries(turn int) ([]string, error) {
+// and returns their paths, each once. A file that wanted refuses is left alone;
+// it is asked before anything is written to the file, with its newest entry. It
+// forgets nothing: when it is refused half-way, or what comes after it fails, the
+// same rewind can be run again.
+func (s *Store) restoreEntries(turn int, wanted func(Entry) bool) ([]string, error) {
 	var restored []string
+	back := map[string]bool{}
 	for i := len(s.entries) - 1; i >= 0; i-- {
 		e := s.entries[i]
 		if e.Turn != turn {
 			continue
 		}
-		if !e.Existed {
-			if err := removeCreated(e); err != nil {
-				return restored, err
-			}
-		} else {
-			data, err := os.ReadFile(filepath.Join(s.dir, e.Backup))
-			if err != nil {
-				return restored, fmt.Errorf("missing backup for %s: %w", e.Path, err)
-			}
-			if err := s.restore(e, data); err != nil {
-				return restored, err
+		want, asked := back[e.Path]
+		if !asked {
+			want = wanted == nil || s.asItBegan(e) || wanted(e)
+			back[e.Path] = want
+			if want {
+				restored = append(restored, e.Path)
 			}
 		}
-		restored = append(restored, e.Path)
+		if !want {
+			continue
+		}
+		if !e.Existed {
+			if err := removeCreated(e); err != nil {
+				return withoutPath(restored, e.Path), err
+			}
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(s.dir, e.Backup))
+		if err != nil {
+			return withoutPath(restored, e.Path), fmt.Errorf("missing backup for %s: %w", e.Path, err)
+		}
+		if err := s.restore(e, data); err != nil {
+			return withoutPath(restored, e.Path), err
+		}
 	}
 	return restored, nil
+}
+
+// asItBegan reports whether the file is already what it was when the turn first
+// touched it, whoever saw to that.
+func (s *Store) asItBegan(e Entry) bool {
+	for _, first := range s.entries {
+		if first.Turn == e.Turn && first.Path == e.Path {
+			return s.asRecorded(first)
+		}
+	}
+	return false
+}
+
+func withoutPath(paths []string, path string) []string {
+	return slices.DeleteFunc(paths, func(p string) bool { return p == path })
 }
 
 // removeCreated takes away a file the turn created. One that is no longer there

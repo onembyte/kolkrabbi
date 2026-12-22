@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -50,6 +51,14 @@ func (a *app) undoTask(ctx context.Context, ag *engine.Agent, arg string) {
 	}
 
 	result, err := store.RewindTask(ctx, n)
+	var unknown *checkpoint.UnknownEnd
+	if errors.As(err, &unknown) {
+		fmt.Fprintf(a.stderr, "kolk does not know when the turn of subagent %d ended, so it cannot tell what the subagent changed from what you changed. Nothing was touched.\n", n)
+		fmt.Fprintln(a.stderr, "changed by the subagent:")
+		a.printInQuestion(unknown.Files)
+		fmt.Fprintln(a.stderr, "`/undo all` puts back everything since the last turn began, your own changes included.")
+		return
+	}
 	if err != nil {
 		fmt.Fprintf(a.stderr, "undo failed: %v\n", err)
 		return
@@ -64,7 +73,7 @@ func (a *app) undoTask(ctx context.Context, ag *engine.Agent, arg string) {
 		return
 	}
 	if len(result.Kept) > 0 {
-		fmt.Fprintf(a.stdout, "kept %d file(s) a later subagent also changed — taking them back would erase that work too; `/undo` takes back the whole turn:\n", len(result.Kept))
+		fmt.Fprintf(a.stdout, "kept %d file(s) that changed again later, by another subagent or after the turn — taking them back would erase that too:\n", len(result.Kept))
 		for _, path := range result.Kept {
 			fmt.Fprintln(a.stdout, "  "+shownName(path))
 		}

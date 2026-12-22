@@ -818,6 +818,15 @@ zero-terminated, with warnings kept apart, by the new `Stdout` of `shell.Cmd`. R
 tests). No push, published tags untouched. **Next, and urgent:** `/undo` puts the whole tree back, so what the person changed themselves
 after the turn is lost without a copy, and is listed as "restored". Seen in the real program; in every release since v1.2.2.
 
+**`/undo` leaves what the person changed after the turn, 2026-12-22 (same session).** It put the whole tree back, so v1.2.2 to v1.3.7 wiped the
+person's own later edits without a copy. A turn is bracketed now: `Checkpointer.BeginTurn` or `ResumeTurn`, then `EndTurn`, which `RunTurn` calls
+as soon as the work is done, before anything that waits for a model or a person. The spans, and what a rewind may touch, are in
+`internal/checkpoint/turns.go`; single files are written back in `put_back.go`, never with `git reset`. A file changed by both is kept and named.
+A turn with no recorded end is an `*checkpoint.UnknownEnd`: nothing is touched, and `/undo all` is the person's to say. A checkpoint test that
+rewinds must end its turn first (`endAndRewind`). Full `make check` GREEN (6,059 tests). No push, published tags untouched. **Next:** `/changes`
+and `/diff` can leave out what the person changed between turns, now that a turn has an end. After that, taking the turn's half out of a file
+that both changed, which is a merge.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

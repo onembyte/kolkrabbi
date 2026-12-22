@@ -12,20 +12,25 @@ import (
 // fakeCheckpointer stands in for the file half of an undo.
 type fakeCheckpointer struct {
 	restored []string
+	kept     map[string]string
 	err      error
 	calls    int
+	all      bool // what the last rewind was asked
 }
 
 func (f *fakeCheckpointer) BeginTurn(context.Context)                         {}
+func (f *fakeCheckpointer) ResumeTurn(context.Context)                        {}
+func (f *fakeCheckpointer) EndTurn(context.Context)                           {}
 func (f *fakeCheckpointer) Record(_ context.Context, tool, path string) error { return nil }
 
 // Per-task snapshots are orchestration's business; undo takes back whole turns
 // and never consults them.
 func (f *fakeCheckpointer) BeginTask(context.Context, string) int { return -1 }
 func (f *fakeCheckpointer) EndTask(context.Context, int)          {}
-func (f *fakeCheckpointer) RewindLastTurn(context.Context) ([]string, error) {
+func (f *fakeCheckpointer) RewindLastTurn(_ context.Context, all bool) ([]string, map[string]string, error) {
 	f.calls++
-	return f.restored, f.err
+	f.all = all
+	return f.restored, f.kept, f.err
 }
 
 func undoFixture(t *testing.T, ckpt Checkpointer, messages ...provider.Message) *Agent {
@@ -54,7 +59,7 @@ func TestUndoTakesBackBothTheFilesAndTheConversation(t *testing.T) {
 	ckpt := &fakeCheckpointer{restored: []string{"a.go"}}
 	agent := undoFixture(t, ckpt, conversation()...)
 
-	result, err := agent.Undo(context.Background())
+	result, err := agent.Undo(context.Background(), false)
 	if err != nil {
 		t.Fatalf("undo: %v", err)
 	}
@@ -81,7 +86,7 @@ func TestAFailedFileRestoreLeavesTheConversationAlone(t *testing.T) {
 	ckpt := &fakeCheckpointer{err: errors.New("missing backup for a.go")}
 	agent := undoFixture(t, ckpt, conversation()...)
 
-	if _, err := agent.Undo(context.Background()); err == nil {
+	if _, err := agent.Undo(context.Background(), false); err == nil {
 		t.Fatal("a failed restore reported success")
 	}
 
@@ -101,7 +106,7 @@ func TestATurnThatChangedNoFilesIsStillATurn(t *testing.T) {
 		provider.Message{Role: "assistant", Content: "a language"},
 	)
 
-	result, err := agent.Undo(context.Background())
+	result, err := agent.Undo(context.Background(), false)
 	if err != nil {
 		t.Fatalf("undo: %v", err)
 	}
@@ -117,7 +122,7 @@ func TestUndoingWithNothingToUndoSaysSo(t *testing.T) {
 	t.Parallel()
 	agent := undoFixture(t, &fakeCheckpointer{}, provider.Message{Role: "system", Content: "s"})
 
-	result, err := agent.Undo(context.Background())
+	result, err := agent.Undo(context.Background(), false)
 	if err != nil {
 		t.Fatalf("undo: %v", err)
 	}
@@ -130,7 +135,7 @@ func TestUndoNeedsCheckpointing(t *testing.T) {
 	t.Parallel()
 	agent := undoFixture(t, nil, conversation()...)
 
-	if _, err := agent.Undo(context.Background()); err == nil {
+	if _, err := agent.Undo(context.Background(), false); err == nil {
 		t.Fatal("undo ran without a checkpoint store")
 	}
 	// Without the file half there is no undo, only a history edit that would
@@ -145,10 +150,10 @@ func TestUndoOnlyTakesBackOneTurn(t *testing.T) {
 	ckpt := &fakeCheckpointer{}
 	agent := undoFixture(t, ckpt, conversation()...)
 
-	if _, err := agent.Undo(context.Background()); err != nil {
+	if _, err := agent.Undo(context.Background(), false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := agent.Undo(context.Background()); err != nil {
+	if _, err := agent.Undo(context.Background(), false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -159,5 +164,22 @@ func TestUndoOnlyTakesBackOneTurn(t *testing.T) {
 	}
 	if got := len(agent.Sess.GetMessages()); got != 1 {
 		t.Fatalf("left %d messages, want the system prompt", got)
+	}
+}
+
+// What the turn could not take back is said, and "all" reaches the store.
+func TestUndoPassesOnWhatWasLeftAndWhetherAllWasAsked(t *testing.T) {
+	t.Parallel()
+	for _, all := range []bool{false, true} {
+		ckpt := &fakeCheckpointer{restored: []string{"a.go"}, kept: map[string]string{"b.go": "changed"}}
+		agent := undoFixture(t, ckpt, conversation()...)
+		result, err := agent.Undo(context.Background(), all)
+		if err != nil || ckpt.all != all || result.Kept["b.go"] != "changed" {
+			t.Errorf("undo, all=%v: %+v, asked for all: %v, %v", all, result, ckpt.all, err)
+		}
+		restored, kept, err := agent.Rewind(context.Background(), all)
+		if err != nil || ckpt.all != all || len(restored) != 1 || kept["b.go"] != "changed" {
+			t.Errorf("rewind, all=%v: %v %v, asked for all: %v, %v", all, restored, kept, ckpt.all, err)
+		}
 	}
 }

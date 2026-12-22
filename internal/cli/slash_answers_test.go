@@ -123,6 +123,7 @@ func changedFiles(t *testing.T, ag *engine.Agent) (edited, created string) {
 	}
 	write(edited, "after\n")
 	write(created, "made\n")
+	store.EndTurn(context.Background())
 	ag.Ckpt = store
 	ag.Sess.SetMessages([]provider.Message{{Role: "user", Content: "change them"}, {Role: "assistant", Content: "done"}})
 	return edited, created

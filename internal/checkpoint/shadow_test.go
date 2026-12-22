@@ -254,7 +254,7 @@ func TestRewindRestoresWhatBashChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	restored, err := store.RewindLastTurn(context.Background())
+	restored, err := endAndRewind(store)
 	if err != nil {
 		t.Fatalf("RewindLastTurn: %v", err)
 	}
@@ -288,7 +288,7 @@ func TestRewindLeavesTheUsersGitStateAlone(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(project, "kept.txt"), []byte("x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RewindLastTurn(context.Background()); err != nil {
+	if _, err := endAndRewind(store); err != nil {
 		t.Fatalf("RewindLastTurn: %v", err)
 	}
 
@@ -335,7 +335,7 @@ func TestRewindDoesNotDeleteIgnoredFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(project, "kept.txt"), []byte("x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RewindLastTurn(context.Background()); err != nil {
+	if _, err := endAndRewind(store); err != nil {
 		t.Fatalf("RewindLastTurn: %v", err)
 	}
 	if _, err := os.Stat(artefact); err != nil {
@@ -365,7 +365,7 @@ func TestRewindUsesWhicheverStoreCapturedTheTurn(t *testing.T) {
 	if err := os.WriteFile(target, []byte("changed\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	restored, err := store.RewindLastTurn(context.Background())
+	restored, err := endAndRewind(store)
 	if err != nil {
 		t.Fatalf("RewindLastTurn: %v", err)
 	}

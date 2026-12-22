@@ -10,12 +10,20 @@ import (
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/checkpoint"
+	"github.com/onembyte/kolkrabbi/internal/engine"
 )
 
 // repositorySession is a session in a git repository, where a turn is known from
 // a snapshot of the whole tree. In a folder that is none the copies answer, and a
 // test there says nothing about this.
 func repositorySession(t *testing.T) (run func(string) (string, string, bool), store *checkpoint.Store, project string) {
+	t.Helper()
+	run, store, project, _ = repositoryAgent(t)
+	return run, store, project
+}
+
+// repositoryAgent is that session with the agent that runs it.
+func repositoryAgent(t *testing.T) (run func(string) (string, string, bool), store *checkpoint.Store, project string, ag *engine.Agent) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is required for the snapshots")
@@ -40,7 +48,7 @@ func repositorySession(t *testing.T) (run func(string) (string, string, bool), s
 		t.Fatalf("no snapshots here: %s", store.Notice())
 	}
 	ag.Ckpt = store
-	return answersOf(t, a, ag), store, project
+	return answersOf(t, a, ag), store, project, ag
 }
 
 // storeBeside is where that session keeps its snapshots.
@@ -90,6 +98,7 @@ func TestChangesInARepository(t *testing.T) {
 	if stdout != want || stderr != "" {
 		t.Errorf("/changes = %q\nwant       %q\nstderr %q", stdout, want, stderr)
 	}
+	store.EndTurn(context.Background())
 	run("/rewind")
 	if stdout, _, _ := run("/changes"); strings.Contains(stdout, "turn 2") || !strings.Contains(stdout, "turn 1") {
 		t.Errorf("after a rewind: %q", stdout)
@@ -209,6 +218,7 @@ func TestANameCannotDrawOnTheTerminal(t *testing.T) {
 	store.BeginTurn(context.Background())
 	put(t, project, "a\x1b[2Jb\nc.txt", "x\n")
 	put(t, project, "clé.txt", "x\n")
+	store.EndTurn(context.Background())
 	for _, line := range []string{"/changes", "/diff", "/undo"} {
 		stdout, _, _ := run(line)
 		if strings.Contains(stdout, "\x1b") || strings.Contains(stdout, "b\nc.txt") || !strings.Contains(stdout, `a\x1b[2Jb\nc.txt`) || !strings.Contains(stdout, "clé.txt") {

@@ -163,7 +163,8 @@
             stash and reflog are never touched. Outside a repository it falls back to copying files
             before they change. <code>/diff</code> shows what this session changed, <code>/undo</code>
             takes back a turn's files and its conversation together, and <code>/rewind</code>
-            restores the files alone.</p>
+            restores the files alone. Up to 1.3.7 both also put back what you changed yourself
+            after the turn, so commit your own edits first; later versions leave them.</p>
         </article>
         <article class="spec-card" data-status="available">
           <div class="spec-meta"><span class="status-badge">Available now</span><span>LOCAL</span></div>

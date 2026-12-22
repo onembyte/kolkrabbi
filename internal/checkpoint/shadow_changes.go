@@ -79,15 +79,31 @@ func (s *Shadow) since(ctx context.Context, commit string) ([]heldFile, error) {
 	for _, name := range made {
 		name = strings.TrimSuffix(name, "/") // a repository of its own
 		if i, known := at[name]; known {
-			// Gone in the index, which a subagent's snapshot moved on, and there
-			// again since.
+			// Gone in the index, which a later snapshot moved on, and there again
+			// since.
 			files[i].kind = Edited
+			if same, err := s.unchanged(ctx, files[i]); err != nil {
+				return nil, err
+			} else if same {
+				files[i].name = ""
+			}
 			continue
 		}
 		files = append(files, heldFile{name: name, kind: Created})
 	}
+	files = slices.DeleteFunc(files, func(f heldFile) bool { return f.name == "" })
 	slices.SortFunc(files, func(a, b heldFile) int { return strings.Compare(a.name, b.name) })
 	return files, nil
+}
+
+// unchanged reports whether the file in the tree is the one the snapshot holds.
+func (s *Shadow) unchanged(ctx context.Context, f heldFile) (bool, error) {
+	before, err := s.version(ctx, f)
+	if err != nil {
+		return false, err
+	}
+	now, err := onDisk(s.absolute(f.name))
+	return err == nil && before == now && before.Not != tooLarge, err
 }
 
 // heldAs reads one of git's raw lines, ":100644 100755 blob blob M", with the

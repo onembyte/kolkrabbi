@@ -76,11 +76,28 @@ store there were none, so from v1.2.2 to v1.3.7 both said that nothing had chang
   compares the first with the tree. A file the snapshots do not hold comes from its copy, and where both
   know a file the older state wins.
 - A snapshot shows what changed and not who changed it. What a person did between two turns is in the list,
-  as it is in what `/undo` takes back, and both commands say so.
+  and both commands say so.
 - All the comparisons of a session are one git process: 45 ms for 150 turns in this repository. Nothing is
   written by looking: the comparison does not stage, so it cannot get in the way of a running turn.
 - Names are read zero-terminated. Read line by line, git quotes a name that is not plain ASCII, and a quoted
   name is a file that does not exist: `/undo task` reported such a file as restored and left it alone.
+
+**A turn has an end, 2026-12-22.** `/undo` put the whole tree back to where the turn began, so from v1.2.2 to
+v1.3.7 whatever the person had changed since went with it: no copy was kept, and the file was listed as
+restored. "Kolk changed my files, kolk can put them back" is about kolk's changes.
+
+- A turn is bracketed by two snapshots, and by two more for each time it waited for a limit and went on.
+  What changed between them is the turn's. What changed outside them is not touched.
+- A file changed by the turn and again after it is left as it is and named. It holds somebody's work, and
+  taking the turn's half out of it is a merge, which this does not do yet.
+- A change made while the turn runs counts as the turn's, whoever made it.
+- A turn that did not say where it ended, because kolk was killed or the session is older than this, is not
+  guessed at: `/undo` touches nothing, names the files, and says that `/undo all` puts everything back.
+- `/undo all` and `/rewind all` are what `/undo` and `/rewind` did before.
+- Only the files concerned are written, from an index that is thrown away. `git reset --hard` is left to
+  `all`. A file the turn made visible by changing the ignore rules was there before, and stays.
+- A second snapshot per turn costs 55 ms with 5,000 files and 110 to 135 ms with 30,000.
+- Outside a repository each copy carries the fingerprint of the file at the turn's end, for the same rule.
 
 ### 3. What it costs, measured
 
@@ -155,7 +172,7 @@ Two properties were verified rather than assumed, because both are the reason to
 
 ### 6. Migration
 
-There is nothing to migrate and that is deliberate. The copy store's manifest format does not change,
+There is nothing to migrate and that is deliberate. The copy store's manifest format only gains fields,
 existing sessions keep their `NNNNNN.bak` files and keep rewinding from them, and the shadow store
 starts empty for sessions created after it lands. `RewindLastTurn` restores from whichever store
 recorded the turn, which is decided per turn and written in the manifest — so a session that started

@@ -10868,3 +10868,35 @@ Gates: shuffled `-race -count=2` of checkpoint, engine, shell and tools, two shu
 
 Next, and more serious than this one: `/undo` puts the whole tree back to where the turn began. In the trial above `mine.txt` was changed by hand after the
 turn had ended; `/undo` wrote the old text over it, kept no copy, and listed it as restored.
+
+### An undo that took the person's work with it (2026-12-22)
+
+GitHub had nothing new. The trial of the leaf before, in the real program: a command changes `clé.txt` and makes `made.txt`; then `mine.txt` and `made.txt`
+are changed by hand; then `/undo`.
+
+| | mine.txt | made.txt | what it says |
+| --- | --- | --- | --- |
+| before | the old text | deleted | 3 files restored, `mine.txt` among them |
+| after | the person's text | the person's text | 1 file restored, `made.txt` left as it is: changed after the turn |
+
+Plan 32 has the sentence that decides it: "kolk changed my files, kolk can put them back". What was missing was the moment a turn ends. kolk knew where one
+began and compared that with the tree as it was at the `/undo`, a minute or a week later.
+
+- `RunTurn` says when the work is done, before it names the session or asks which model to go on with. Both can take long, and the answer is on the screen.
+- A turn that waited for a limit has two stretches. What the person did in between is theirs.
+- A cancelled turn has an end too, so that snapshot does not use the turn's own context. It has 20 seconds.
+- `git reset --hard` cannot leave a file out. The files concerned are written from a temporary index, after what the turn made has been removed. Nothing is
+  written or removed through a link, and a folder with something in it is not cleared away.
+- A turn can take a rule out of `.gitignore`. What git then sees for the first time looks like something the turn made; the rules of the turn's beginning are
+  asked before anything is removed.
+- When kolk was killed in the turn, or the session comes from an older version, there is no end to go by. Guessing would be the old bug again, so `/undo`
+  names the files, touches nothing, and says that `/undo all` puts everything back.
+
+68 deliberate breaks, all caught. 14 got through at first: twelve needed a better test, and two were conditions that did nothing and are gone.
+
+The second snapshot costs 55 ms per turn with 5,000 files and 110 to 135 ms with 30,000. Measured on the way: the first snapshot of 30,000 files that are not
+in the repository yet takes 20 seconds on this Mac, before the first answer. That is not new, and is written down here.
+
+Gates: shuffled `-race -count=2` of checkpoint, engine, session and dash, two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`;
+`make check` exit 0 (6,059 tests; sandbox overhead min 18.7 ms). No push, published tags untouched. Next: `/changes` and `/diff` without what the person changed
+between turns.

@@ -81,8 +81,8 @@ treatment for the TUI. `palette` = Enter from the palette.
 | plan | `[off]` | enters plan mode; `off` leaves | — | optional `{on, off}` picker — **behavior change to bare, ask owner** | Draft-fill |
 | saga | inline marker | marks the request | — | **excluded** | excluded |
 | devices | `[revoke <id>]` | lists paired devices | typed id | none (revoke is typed+confirmed) | **run** bare |
-| undo | `[task <n>]` | takes back last turn | destructive | none | Draft-fill only |
-| rewind | — | restores files only | destructive | none | Draft-fill only |
+| undo | `[task <n> \| all]` | takes back last turn | destructive | none | Draft-fill only |
+| rewind | `[all]` | restores files only | destructive | none | Draft-fill only |
 | commit | — | drafts message from staged diff, stops | — | none | run |
 | pr | — | drafts title/body, hands over `gh pr create` | — | none | run |
 | doctor | — | checks keys/dirs/terminal/network | — | none | **run** |

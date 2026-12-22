@@ -110,7 +110,7 @@ func renderSharedCheckouts(shared []SharedCheckout) string {
 	var b strings.Builder
 	for _, s := range shared {
 		fmt.Fprintf(&b,
-			`<p class="warn">%d live sessions are working in the same directory (%s): %s — they will edit each other's files, and an /undo in one takes back what the other did.</p>`,
+			`<p class="warn">%d live sessions are working in the same directory (%s): %s — they will edit each other's files, and an /undo in one takes back what the other did while that turn ran.</p>`,
 			len(s.Sessions), escape(s.Dir), escape(strings.Join(s.Sessions, ", ")))
 	}
 	return b.String()

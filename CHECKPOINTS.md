@@ -1241,6 +1241,20 @@ the shared full gate is GREEN.
   cli with no race, linux and windows vet, full make check exit 0 (5,996 tests;
   sandbox overhead min 19.7 ms). No push, published tags untouched. Next: `/undo`
   wipes what the person changed themselves after the turn.
+- `/undo` leaves what the person changed after the turn (2026-12-22). It put the
+  whole tree back to where the turn began. A second snapshot now says where a
+  turn ends, and one more pair each time it waits for a limit and goes on; only
+  what changed in between is taken back, file by file. A file changed again since
+  is kept and named, and `/undo task <n>` follows the same rule. A turn without a
+  known end (kolk was killed, or an older version) is refused with the list of
+  files; `/undo all` and `/rewind all` do what the plain commands did. Outside a
+  repository the copies carry a fingerprint for it. Also fixed: the permission to
+  run a file comes back. RED first; 68 deliberate breaks, all caught, 12 of them
+  after a better test. 55 ms per turn with 5,000 files. Gates: two shuffled
+  -race runs of checkpoint, engine, session and dash and two of cli with no race,
+  linux and windows vet, full make check exit 0 (6,059 tests; sandbox overhead min
+  18.7 ms). No push, published tags untouched. Next: `/changes` and `/diff`
+  without what the person changed between turns.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

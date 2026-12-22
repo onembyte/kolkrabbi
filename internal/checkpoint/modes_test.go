@@ -41,7 +41,7 @@ func TestRewindPreservesARestrictiveModeInTheCopyStore(t *testing.T) {
 	if err := os.Remove(p); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.RewindLastTurn(context.Background()); err != nil {
+	if _, err := endAndRewind(s); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(p)
@@ -79,7 +79,7 @@ func TestRewindPreservesARestrictiveModeInTheShadowStore(t *testing.T) {
 	if err := os.WriteFile(kept, []byte("changed\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.RewindLastTurn(context.Background()); err != nil {
+	if _, err := endAndRewind(store); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(kept)

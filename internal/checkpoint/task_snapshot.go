@@ -29,8 +29,8 @@ type TaskSnapshot struct {
 }
 
 // TaskRewind is what taking one task back did: the paths restored, and the
-// paths kept because a later, still-standing task also changed them -- taking
-// those back would erase that task's work too, which is /undo's job, not this.
+// paths kept because they changed again later, by a task that still stands or
+// after the turn. Taking those back would erase that work too.
 type TaskRewind struct {
 	Restored []string
 	Kept     []string
@@ -109,8 +109,29 @@ func (s *Store) RewindTask(ctx context.Context, n int) (TaskRewind, error) {
 	}
 	// Causality (V34.2c): a path a later task also changed carries that task's
 	// work on top of this one's. Restoring it to before this task would erase
-	// both, so it is kept and named; only still-standing later tasks count.
+	// both, so it is kept and named; only still-standing later tasks count. What
+	// changed after the turn is somebody's work in the same way.
 	later := map[string]bool{}
+	if !s.running {
+		if !s.ended(snapshot.Turn) {
+			return TaskRewind{}, &UnknownEnd{Files: snapshot.Paths}
+		}
+		if spans := s.spans[snapshot.Turn]; len(spans) > 0 {
+			since, err := s.shadow.since(ctx, spans[len(spans)-1].To)
+			if err != nil {
+				return TaskRewind{}, err
+			}
+			for _, f := range since {
+				later[f.name] = true
+			}
+		}
+		// Taking it back is one more thing the turn does, for the undo that may
+		// take back the rest of it.
+		if snapshot.Turn == s.turn {
+			s.ResumeTurn(ctx)
+			defer s.EndTurn(ctx)
+		}
+	}
 	for _, other := range s.tasks[n:] {
 		if other.Consumed {
 			continue

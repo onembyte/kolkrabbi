@@ -474,9 +474,9 @@ func snapshotSize(dir, id string) string {
 // warnAboutSharedCheckouts says once when live sessions overlap.
 //
 // Item 27 does not refuse two terminals in one repository — people do that on
-// purpose. What it refuses is silence: each session's `/undo` restores over the
-// other's work, because a snapshot covers a whole tree, and that is a thing to
-// be told rather than to discover.
+// purpose. What it refuses is silence: a turn's snapshots cover the whole tree,
+// so what the other session did while the turn ran counts as the turn's and goes
+// with its `/undo`, and that is a thing to be told rather than to discover.
 //
 // It is best-effort. A listing that failed because liveness could not be read
 // would trade a useful command for a warning nobody asked for.
@@ -488,7 +488,7 @@ func (a *app) warnAboutSharedCheckouts(dir string) {
 	for _, shared := range session.SharedCheckouts(cards) {
 		fmt.Fprintf(a.stdout, "\n! %d live sessions are working in the same directory (%s): %s\n",
 			len(shared.Sessions), shared.Dir, strings.Join(shared.Sessions, ", "))
-		fmt.Fprintln(a.stdout, "  they will edit each other's files, and an /undo in one takes back what the other did.")
+		fmt.Fprintln(a.stdout, "  they will edit each other's files, and an /undo in one takes back what the other did while that turn ran.")
 	}
 }
 

@@ -247,7 +247,9 @@ aborts that run.
   does to one stays, so a `.env` it deleted stays deleted. Without a repository
   the session says so when it starts. `/changes` lists the changes, `/diff` shows
   them as diffs, `/rewind` restores the last turn's files and `/undo` takes back
-  the files *and* the conversation (repeatable, survives restarts).
+  the files *and* the conversation (repeatable, survives restarts). What you
+  change after a turn ends is left alone; a file the turn changed too is kept as
+  it is and named. `/undo all` puts back everything since the turn began.
 - **Project memory**: `KOLKRABBI.md` or `AGENTS.md` in the working directory
   is added to the system prompt. `/remember` adds one line of personal guidance
   beneath it, without editing a project file.
@@ -360,6 +362,8 @@ The reasoning for each, and the condition that would change it, is in
   model you picked; "send chat turns to my best-rated cheap model" is still ahead.
 - `/undo` does not take back what a `bash` command did to files git ignores, or to
   any file outside a git repository.
+- Up to 1.3.7 `/undo` and `/rewind` also put back what you changed yourself after
+  the turn, in a git repository, and keep no copy. Commit your own edits first.
 - Each subagent that writes gets a git worktree of its own; where git cannot do
   that, writers take turns in the one tree. A dedicated critic is not built yet.
 - Up to 1.3.7 a session expects a gateway key even when a subscription plan will

@@ -71,10 +71,17 @@ type SessionPort interface {
 }
 
 // Checkpointer is the pre-write snapshot port.
+//
+// A turn is bracketed: what changes between BeginTurn or ResumeTurn and EndTurn
+// is its doing, and what changes outside is the person's. EndTurn is safe to call
+// twice. RewindLastTurn returns what is back, and why each other file the turn
+// changed was left; with all it leaves none, the person's own changes included.
 type Checkpointer interface {
 	BeginTurn(context.Context)
+	ResumeTurn(context.Context)
+	EndTurn(context.Context)
 	Record(ctx context.Context, tool, path string) error
-	RewindLastTurn(context.Context) ([]string, error)
+	RewindLastTurn(ctx context.Context, all bool) (restored []string, kept map[string]string, err error)
 	// BeginTask and EndTask bracket one writing subagent, so a task that makes
 	// a mess can be taken back without touching the tasks around it (A33.8).
 	// A store that cannot snapshot the whole tree returns -1 and does nothing,

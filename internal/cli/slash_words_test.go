@@ -19,9 +19,9 @@ import (
 func TestACommandDoesNothingWithWordsItDoesNotKnow(t *testing.T) {
 	t.Parallel()
 	lines := []string{
-		"/undo tasks", "/undo task2", "/undo tsk 2", "/undo 2", "/undo last file",
+		"/undo tasks", "/undo task2", "/undo tsk 2", "/undo all of it", "/undo 2", "/undo last file",
 		"/compact status", "/compact undo it", "/plan fix the login", "/plan of",
-		"/full-auto off", "/rewind edited.txt", "/new fix the login",
+		"/full-auto off", "/rewind edited.txt", "/rewind all edited.txt", "/new fix the login",
 	}
 	// Every command that takes nothing, those added later included. /help is for
 	// someone who does not know the commands yet, so it answers whatever they add.
@@ -41,7 +41,7 @@ func TestACommandDoesNothingWithWordsItDoesNotKnow(t *testing.T) {
 			stdout, stderr, ended := answersOf(t, a, ag)(line)
 
 			name, words, _ := strings.Cut(strings.TrimPrefix(line, "/"), " ")
-			usage := map[string]string{"undo": " [task <n>]", "compact": " [undo]", "plan": " [off]"}[name]
+			usage := map[string]string{"undo": " [task <n> | all]", "rewind": " [all]", "compact": " [undo]", "plan": " [off]"}[name]
 			want := "/" + name + " does not take \"" + words + "\", so nothing was done. usage: /" + name + usage + "\n"
 			if stdout != want || stderr != "" {
 				t.Errorf("stdout %q, want %q\nstderr %q", stdout, want, stderr)
@@ -69,6 +69,8 @@ func TestTheWordsACommandKnowsStillWork(t *testing.T) {
 		"/help undo":    "/undo",
 		"/undo task":    "no subagent in this session has a snapshot to take back.\n",
 		"/undo  task  ": "no subagent in this session has a snapshot to take back.\n",
+		"/undo All":     "2 file(s) restored:\n",
+		"/rewind  all ": "restored:\n",
 		"/compact undo": "no compaction to undo in this session\n",
 		"/plan on":      "plan mode: reading only.",
 		"/plan OFF":     "not in plan mode.\n",

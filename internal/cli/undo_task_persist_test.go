@@ -64,6 +64,7 @@ func TestUndoTaskPersistsTheReconciliationMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	store.EndTask(ctx, handle)
+	store.EndTurn(ctx)
 
 	a.undoTask(ctx, ag, "1")
 	if !strings.Contains(out.String(), "took back subagent 1") {

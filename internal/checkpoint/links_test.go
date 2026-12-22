@@ -48,7 +48,7 @@ func TestRewindRefusesToWriteThroughASymlinkPlantedAtThePath(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = s.RewindLastTurn(context.Background())
+	_, err = endAndRewind(s)
 	if got, _ := os.ReadFile(victim); string(got) != "keep\n" {
 		t.Fatalf("the rewind wrote through the symlink: %s = %q", victim, got)
 	}
@@ -92,7 +92,7 @@ func TestRewindRefusesToWriteThroughASymlinkedParentDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = s.RewindLastTurn(context.Background())
+	_, err = endAndRewind(s)
 	if _, statErr := os.Lstat(filepath.Join(outside, "a.txt")); statErr == nil {
 		t.Fatalf("the rewind created %s outside the project through the symlinked directory", filepath.Join(outside, "a.txt"))
 	}

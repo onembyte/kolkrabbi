@@ -198,11 +198,18 @@ func (s *Store) snapshotTurn(ctx context.Context, turn int) {
 		return
 	}
 	s.snapshots[turn] = commit
+	// A turn that began inside another ends that one, which had no time of its own
+	// to say so.
+	if before := s.spans[turn-1]; s.running && len(before) > 0 && before[len(before)-1].To == "" {
+		before[len(before)-1].To = commit
+	}
+	s.spans[turn] = []Span{{From: commit}}
 	// The commit is worthless without the index that names it: a snapshot the
 	// manifest does not record is one no rewind can ever find.
 	if err := s.saveManifest(); err != nil {
 		s.shadow = nil
 		delete(s.snapshots, turn)
+		delete(s.spans, turn)
 		s.fellBack = "The snapshot index could not be written, so this session will not snapshot " +
 			"the whole tree: " + reasonOf(err) + ". `/undo` still restores kolk's own edits."
 	}
@@ -282,8 +289,8 @@ func (s *Shadow) holds(ctx context.Context, commit, path string) bool {
 }
 
 // rewindSnapshot puts the whole work tree back to the snapshot taken at the
-// start of one turn, which is what makes `/undo` cover a change kolk never made
-// itself.
+// start of one turn, with whatever has changed since: the person's own work as
+// well, which is why it has to be asked for.
 //
 // The files the snapshot does not hold go back first, from their copies. The
 // snapshot has the last word: a file made by a command and then edited was
@@ -292,15 +299,11 @@ func (s *Shadow) holds(ctx context.Context, commit, path string) bool {
 // The paths are read before the restore, not after: afterwards there is by
 // construction nothing left to compare.
 func (s *Store) rewindSnapshot(ctx context.Context, turn int, commit string) ([]string, error) {
-	if s.shadow == nil {
-		return nil, fmt.Errorf("checkpoint: turn %d was captured as a whole-tree snapshot, "+
-			"and this session can no longer read the store that holds it", turn)
-	}
 	changed, err := s.shadow.ChangedSince(ctx, commit)
 	if err != nil {
 		return nil, err
 	}
-	copied, err := s.restoreEntries(turn)
+	copied, err := s.restoreEntries(turn, nil)
 	for _, path := range copied {
 		if name, inside := s.inProject(shell.RealPath(path)); inside {
 			path = name
@@ -317,8 +320,7 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, commit string) ([]
 		return copied, err
 	}
 	s.shadow.reapplyModes(modes)
-	delete(s.snapshots, turn)
-	return changed, s.forgetEntries(turn)
+	return changed, nil
 }
 
 // modesOf reads the permission bits of the regular files among paths, before a
@@ -340,9 +342,20 @@ func (s *Shadow) modesOf(paths []string) map[string]os.FileMode {
 
 // reapplyModes puts the modes read by modesOf back on every path that is still
 // a regular file after the restore. A path the restore removed is left alone.
+// Whether a file can be run is what a snapshot does record, so that is as git
+// just wrote it.
 func (s *Shadow) reapplyModes(modes map[string]os.FileMode) {
 	for abs, perm := range modes {
-		if info, err := os.Lstat(abs); err == nil && info.Mode().IsRegular() && info.Mode().Perm() != perm {
+		info, err := os.Lstat(abs)
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		if info.Mode()&0o100 != 0 {
+			perm |= perm & 0o444 >> 2
+		} else {
+			perm &^= 0o111
+		}
+		if info.Mode().Perm() != perm {
 			_ = os.Chmod(abs, perm)
 		}
 	}
