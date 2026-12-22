@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -235,28 +236,51 @@ func TestACallThePauseGateStoppedWasNeverInFlight(t *testing.T) {
 }
 
 // 4. Partial output grows in linear time: every token must not copy the whole
-// accumulated text under the journal lock the scheduler also needs.
+// accumulated text under the journal lock the scheduler also needs. The memory
+// asked for says so whatever else the machine is doing: about five times the
+// text when a buffer grows, and thousands of times it when each token copies
+// what came before. Not parallel, so that all of it is this test's.
 func TestPartialOutputGrowsInLinearTime(t *testing.T) {
-	t.Parallel()
-	agent := New(Options{Backend: &answeringBackend{}, Model: "parent", Mode: ModeAgent,
-		Sess: enginetest.NewFakeSession("s_linear", "parent"), Root: t.TempDir(), Out: io.Discard})
-	agent.beginExecution("request", "request")
-	agent.setExecutionPlan([]Task{{Title: "child", Model: "child", Effort: EffortMedium}})
-	agent.beginChildProviderCall(0)
-	token := "abcé" // multibyte, so no byte is lost at a boundary either
-	const tokens = 128 << 10
-	start := time.Now()
-	for range tokens {
-		agent.appendChildPartial(0, token)
-	}
-	took := time.Since(start)
-	agent.storeExecution()
-	got := agent.executionTask(0).PartialOutput
-	if got != strings.Repeat(token, tokens) {
-		t.Fatalf("partial output is %d bytes, want %d exactly", len(got), len(token)*tokens)
-	}
-	if took > 500*time.Millisecond {
-		t.Fatalf("appending %d KiB took %v; the copy is not linear", len(got)>>10, took)
+	const token, tokens = "abcé", 16 << 10 // multibyte, so no byte is lost at a boundary either
+	for name, tc := range map[string]struct {
+		begin func(*Agent)
+		add   func(*Agent, string)
+		saved func(*Agent) string
+	}{
+		"a subagent": {
+			func(a *Agent) { a.beginChildProviderCall(0) },
+			func(a *Agent, text string) { a.appendChildPartial(0, text) },
+			func(a *Agent) string { return a.executionTask(0).PartialOutput },
+		},
+		"the main answer": {
+			(*Agent).beginMainProviderCall,
+			(*Agent).appendMainPartial,
+			func(a *Agent) string { return a.execution.Main.PartialOutput },
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			agent := New(Options{Backend: &answeringBackend{}, Model: "parent", Mode: ModeAgent,
+				Sess: enginetest.NewFakeSession("s_linear", "parent"), Root: t.TempDir(), Out: io.Discard})
+			agent.beginExecution("request", "request")
+			agent.setExecutionPlan([]Task{{Title: "child", Model: "child", Effort: EffortMedium}})
+			tc.begin(agent)
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			for range tokens {
+				tc.add(agent, token)
+			}
+			runtime.ReadMemStats(&after)
+			agent.storeExecution()
+			got := tc.saved(agent)
+			if got != strings.Repeat(token, tokens) {
+				t.Fatalf("partial output is %d bytes, want %d exactly", len(got), len(token)*tokens)
+			}
+			if asked := after.TotalAlloc - before.TotalAlloc; asked > 20*uint64(len(got)) {
+				t.Errorf("%d KiB of text asked for %d KiB of memory; the copy is not linear", len(got)>>10, asked>>10)
+			} else {
+				t.Logf("%d KiB of text asked for %d KiB of memory", len(got)>>10, asked>>10)
+			}
+		})
 	}
 }
 

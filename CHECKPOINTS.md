@@ -1061,6 +1061,18 @@ the shared full gate is GREEN.
   and windows vet, full make check exit 0 (5,812 tests; sandbox overhead min
   8.2 ms). No push, published tags untouched; verification was the author's
   own run. Next: a test with a 500 ms limit on the clock.
+- The linear-time test counts memory, not time (2026-12-22).
+  `TestPartialOutputGrowsInLinearTime` took a few milliseconds and failed
+  above 500, so only a stalled machine could fail it for no reason, and it
+  had. It now measures the memory the appends ask for, which is the same on
+  any machine: 4.7 times the text, against a limit of 20. It covers the
+  main answer too, which nothing did. No production code changed. Four
+  deliberate breaks, all caught, one of them a copy only every hundred
+  tokens. Gates: shuffled -race runs, two of engine and two of cli, with no
+  race, linux and windows vet, full make check exit 0 (5,814 tests; sandbox
+  overhead min 9.1 ms). No push, published tags untouched; verification was
+  the author's own run. Next: `KOLK_MODE`, `KOLK_EFFORT` and
+  `KOLK_PROVIDER`, promised or not.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

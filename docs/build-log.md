@@ -10491,3 +10491,21 @@ tests pass in the archive. Nothing in `make check` runs them there, so a new tes
 Gates: two shuffled `-race` runs of cli with different seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check`
 exit 0 (5,812 tests; sandbox overhead min 8.2 ms). No push, published tags untouched. Next: `TestPartialOutputGrowsInLinearTime`,
 which has a 500 ms limit on the clock and can fail on a busy machine.
+
+### The linear-time test counts memory, not time (2026-12-22)
+
+GitHub had nothing new. `TestPartialOutputGrowsInLinearTime` guards against a token being saved by copying all the text before it.
+It timed 131,072 appends and failed above 500 ms. Alone they take a few milliseconds, 40 to 60 with the race detector, and it
+had failed when several race suites ran at once.
+
+It now reads how much memory the appends ask for. A growing buffer asks for 4.7 times the text, the same in every run with and
+without the race detector; copying on every token would ask for some 8,000 times. The limit is 20. The test is no longer
+parallel, so nothing else is counted. The main answer's text goes through its own function, which no test covered, and is held to
+the same limit.
+
+Four deliberate breaks, all caught: a copy on every token in each of the two, a copy every hundred tokens, and a token lost.
+No production code changed.
+
+Gates: two shuffled `-race` runs of engine and two of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0
+(5,814 tests; sandbox overhead min 9.1 ms). No push, published tags untouched. Next: plan 18 names `KOLK_MODE` and `KOLK_EFFORT`,
+and a comment names `KOLK_PROVIDER`; find which are promised and which exist.

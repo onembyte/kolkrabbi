@@ -710,6 +710,13 @@ archive a session rightly says that its snapshots cover less. In a cli test that
 published tags untouched. **Next:** `TestPartialOutputGrowsInLinearTime`, which has a 500 ms limit on the clock and can fail on a
 busy machine.
 
+**The linear-time test counts memory, not time, 2026-12-22 (same session).** `TestPartialOutputGrowsInLinearTime` had a 500 ms
+limit on the clock and could fail on a busy machine. It now holds what the appends ask for to 20 times the text (4.7 measured,
+some 8,000 when each token copies the rest), for the main answer as well as a subagent. To test how work grows, count it; do not
+time it. No production code changed. Full `make check` GREEN (5,814 tests). No push, published tags untouched. **Next:** the
+settings plan 18 names in the environment, `KOLK_MODE` and `KOLK_EFFORT`, and `KOLK_PROVIDER`, which a comment mentions: find
+which are promised and which exist.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:
