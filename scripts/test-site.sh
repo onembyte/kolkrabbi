@@ -105,6 +105,26 @@ kolk_commands_are_real() {
   fi
 }
 
+# A page that says kolk lacks something has to be rewritten the day it is built.
+# Nobody remembers to, so each denial is tied to the line of code that ends it:
+# while that line is there, no public text may still make the denial. When the
+# line itself moves, the check fails instead of quietly passing.
+#
+# stale_denial <source file> <line that proves it exists> <denial, ERE> <name>
+stale_denial() {
+  local source="$1" proof="$2" denial="$3" name="$4" page text found=""
+  if ! grep -Fq -- "$proof" "$ROOT/$source"; then
+    fail "$source no longer shows that kolk has $name; point this check at the code that does"
+    return
+  fi
+  for page in "$ROOT/README.md" "$SITE/llms.txt" "$SITE"/*.html "$SITE"/*/*.html; do
+    # One line of plain text, so a sentence is found across line breaks and tags.
+    text="$(tr '\n' ' ' <"$page" | sed -e 's/<[^>]*>/ /g' -e 's/`//g' | tr -s ' ')"
+    if printf '%s' "$text" | grep -Eiq -- "$denial"; then found="$found ${page#"$ROOT"/}"; fi
+  done
+  if [ -z "$found" ]; then pass; else fail "kolk has $name, and these still deny it:$found"; fi
+}
+
 og_image_present() {
   local file="$1"
   if grep -Fq 'content="https://kolkrabbi.francomichetti.com/og.png"' "$SITE/$file" 2>/dev/null; then
@@ -585,7 +605,7 @@ excludes subscriptions.html 'most efficient|the cheapest way|fewest tokens' "the
 contains sitemap.xml '/subscriptions</loc>' "the sitemap lacks the subscriptions page"
 contains sitemap.xml '/es/suscripciones</loc>' "the sitemap lacks the Spanish subscriptions page"
 contains llms.txt 'More than one subscription at once' "llms.txt must lead with the subscriptions hook"
-contains local-ai-coding-agent.html 'never installs Ollama' "the local guide must keep saying kolk does not install a runtime"
+contains local-ai-coding-agent.html 'installs Ollama only when you ask' "the local guide must say when kolk installs a runtime, and that it is never by itself"
 contains local-ai-coding-agent.html 'It never goes looking on your network' "the local guide must say kolk probes only what it is told to"
 contains local-ai-coding-agent.html '/localia add &lt;name&gt; &lt;host:port&gt;' "the local guide does not show how to add a machine (plan 37)"
 contains local-ai-coding-agent.html 'A machine that is not this one' "the local guide does not cover a LAN or Tailscale endpoint"
@@ -622,7 +642,21 @@ contains llms.txt 'brew install onembyte/tap/kolk' "llms.txt does not offer the 
 if [ -x "$ROOT/scripts/update-homebrew-tap.sh" ]; then pass; else fail "the Homebrew formula generator is missing or not executable"; fi
 contains llms.txt 'gateway (OpenRouter) key' "llms.txt omits the gateway-key requirement"
 contains llms.txt 'What it does not have yet' "llms.txt omits the limitations, which is what makes it trustworthy"
-contains llms.txt 'No MCP, no skills, no LSP. The execution sandbox is opt-in (`/sandbox on`) and off by default.' "llms.txt limitation list drifted from the README"
+contains llms.txt 'No skills, no LSP. The execution sandbox is opt-in (`/sandbox on`) and off by default.' "llms.txt limitation list drifted from the README"
+stale_denial internal/cli/slash.go '{"mcp", "add <name> <command>' \
+  'no mcp|does not mcp|mcp not yet|you need lsp or mcp' "MCP tool servers over stdio"
+stale_denial internal/checkpoint/shadow.go 'OpenShadow(ctx, filepath.Join(s.dir, "shadow.git"), workTree)' \
+  'bash (tool )?(changes )?(are not|aren.{1,3}t) (tracked|checkpointed)|shell commands not checkpointed' "snapshots of what bash changes in a git repository"
+stale_denial internal/cli/run.go 'shell.NewWorktreeIsolator(d.Worktrees())' \
+  'shar(e|ing) (the|one) working tree|no worktree isolation|worktree isolation and a dedicated critic' "a git worktree for each writing subagent"
+stale_denial internal/serve/client.go 'action="/v1/client/turn"' \
+  'cannot yet send a turn|watch a session and answer its' "a page a paired device sends turns from"
+stale_denial internal/cli/slash.go '{"localia", "[setup |' \
+  'never installs (one|ollama)|does not install ollama' "a command that installs Ollama"
+stale_denial internal/paths/paths.go 'filepath.Join(d.Data, "stats.jsonl")' \
+  '\.config/kolk/(stats|sessions)' "its records in the data directory"
+stale_denial internal/cli/cli.go 'every planned task stays in the run' \
+  'how wide the agent|wider agent' "an effort dial that leaves the plan's width alone"
 contains capabilities.html 'OS-level execution sandbox, opt-in' "capabilities page lost the sandbox row"
 contains capabilities.html 'Landlock on Linux' "capabilities sandbox row does not name the Linux enforcer"
 not_contains llms.txt 'no general execution sandbox' "llms.txt still denies the sandbox that shipped 2026-09-05"

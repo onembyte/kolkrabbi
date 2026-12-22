@@ -22,7 +22,8 @@ pauses and resumes by itself, recommends the equivalent model on another plan, a
   arrive this way.
 - Anthropic — Claude Free, Pro and Max, through your own installed `claude` CLI.
 - OpenAI — ChatGPT Plus and Pro, through your own installed Codex CLI.
-- Ollama — local models, found automatically. kolk never installs one.
+- Ollama — local models, found automatically. If there is none, kolk installs the official release
+  when you ask for it: `/localia setup`, a pull you approve, or choosing a local model.
 - vLLM — self-hosted, over an OpenAI-compatible URL.
 - LiteLLM — any proxy over an OpenAI-compatible URL.
 
@@ -35,11 +36,14 @@ Most of those models are already reachable through the OpenRouter gateway.
 
 ## What makes it different
 
-- One effort dial — low, medium, high, max, ultra — selects *which model* runs the turn and how wide the
-  agent work goes, rather than only how many thinking tokens are spent.
+- One effort dial — low, medium, high, max, ultra — selects *which model* runs the turn and how many tool
+  rounds it gets, rather than only how many thinking tokens are spent.
 - Three modes: chat (no tools), code (the read/write/edit loop), agent (work planned as
   dependency-ordered tasks, each routed to a model slot).
-- Checkpoints are taken before every write, with /diff, /changes, /rewind and /undo.
+- Checkpoints, with /diff, /changes, /rewind and /undo. In a git repository they cover what `bash`
+  changed as well, except in files git ignores; elsewhere only what kolk's own file tools changed.
+- In agent mode each subagent that writes gets a git worktree of its own.
+- MCP tool servers over stdio, added with `/mcp add <name> <command>`.
 - Every model call is appended to a local JSONL file you own. `/stats` inside the session shows
   calls, tokens, cost, latency and your own 1–5 ratings per model, so you can see which models
   earn their price. `/dash` opens the same numbers as a loopback-only page.
@@ -51,12 +55,14 @@ Most of those models are already reachable through the OpenRouter gateway.
 
 ## What it does not have yet
 
-- No MCP, no skills, no LSP. The execution sandbox is opt-in (`/sandbox on`) and off by default.
+- No skills, no LSP. The execution sandbox is opt-in (`/sandbox on`) and off by default.
 - Starting a session still expects a gateway (OpenRouter) key, even when a Claude or
   ChatGPT subscription is what answers the turns.
 - Windows is cross-built in CI but not supported. macOS and Linux are.
-- Changes made by the `bash` tool are not checkpointed.
-- Subagents share one working tree; there is no worktree isolation.
+- MCP servers reached over HTTP, or that need a sign-in, do not work yet.
+- `/undo` does not take back what a `bash` command did to files git ignores, or to any file outside
+  a git repository.
+- A paired browser can watch a session and send it turns; its page cannot answer a permission prompt.
 - Markdown slash commands and post-edit, post-write and session-end hooks do exist.
 
 ## Guides

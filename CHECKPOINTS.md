@@ -1197,6 +1197,19 @@ the shared full gate is GREEN.
   ms). No push, published tags untouched; verification was the author's own
   run, against played frames and not a real capture (S10.1e is the owner's).
   This closes S10.1d2. Next: the README's list of known limitations.
+- The README and the site say what kolk does today (2026-12-22). Read against
+  the code and tried in the real program: MCP over stdio, a worktree per
+  writing subagent, snapshots that cover `bash` in a git repository and turns
+  from a paired browser had all shipped by v1.3.7, and up to five public texts
+  denied each. Five promised that kolk never installs Ollama, which a check
+  even required; it does since v1.3.5, when asked. The README named folders
+  kolk left long ago, and five pages said effort sets an agent run's width.
+  Limits found on the way are stated: files git ignores, HTTP and signed-in
+  MCP servers, no permission button on the browser page. Seven checks tie
+  each old sentence to the code that ended it; RED first, and twenty-eight
+  deliberate breaks, all caught. Gates: full make check exit 0 (5,957 tests;
+  sandbox overhead min 6.9 ms). No Go code changed. No push, published tags
+  untouched. Next: say in the session that `/undo` leaves ignored files.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

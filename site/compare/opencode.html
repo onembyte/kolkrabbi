@@ -70,7 +70,7 @@
           chooses models rather than thinking tokens, and a local record of what every model cost
           and how good you judged it.</p>
         <p class="verified">Every claim below was checked against primary documentation on
-          <time datetime="2026-09-03">2026-09-03</time>. Both projects move quickly. If something
+          <time datetime="2026-09-03">2026-09-03</time>. What Kolkrabbi does about MCP and subagents was checked again on 2026-12-22. Both projects move quickly. If something
           here is out of date, it is a bug —
           <a href="https://github.com/onembyte/kolkrabbi/issues">say so</a>.</p>
       </div>
@@ -90,10 +90,10 @@
           <h3>No LSP</h3>
           <p>OpenCode configures language servers. Kolkrabbi does not, and the plan says so bluntly: it is a module-sized piece of work and the budget is spent.</p>
         </article>
-        <article class="spec-card" data-status="planned">
-          <div class="spec-meta"><span class="status-badge">Kolkrabbi does not</span><span>MCP</span></div>
-          <h3>No MCP servers</h3>
-          <p>OpenCode has them. Kolkrabbi does not yet.</p>
+        <article class="spec-card" data-status="available">
+          <div class="spec-meta"><span class="status-badge">Kolkrabbi has part of it</span><span>MCP</span></div>
+          <h3>Both speak MCP; Kolkrabbi only over stdio</h3>
+          <p>OpenCode has them. Kolkrabbi starts a server on your machine with <code>/mcp add &lt;name&gt; &lt;command&gt;</code>, and each call asks unless a rule allows it or you run in <code>full-auto</code>. A server reached over HTTP, or one that needs a sign-in, does not work yet.</p>
         </article>
         <article class="spec-card" data-status="planned">
           <div class="spec-meta"><span class="status-badge">Kolkrabbi does not</span><span>REACH</span></div>
@@ -130,7 +130,7 @@
         <article class="spec-card" data-status="available">
           <div class="spec-meta"><span class="status-badge">Kolkrabbi has it</span><span>EFFORT</span></div>
           <h3>The dial picks the model</h3>
-          <p>One control — low, medium, high, max — decides which model runs the turn and how wide the agent work goes. Everywhere else, choosing a cheaper model for cheap work is a separate decision you have to remember to make.</p>
+          <p>One control — low, medium, high, max — decides which model runs the turn and how many tool rounds it gets. Everywhere else, choosing a cheaper model for cheap work is a separate decision you have to remember to make.</p>
         </article>
         <article class="spec-card" data-status="available">
           <div class="spec-meta"><span class="status-badge">Kolkrabbi has it</span><span>MEASUREMENT</span></div>
@@ -211,7 +211,7 @@
             </tr>
             <tr>
               <th scope="row">MCP</th>
-              <td>Not yet</td>
+              <td>Servers over stdio, added with <code>/mcp add</code>. None over HTTP or with a sign-in yet</td>
               <td>Yes</td>
             </tr>
             <tr>
@@ -221,7 +221,7 @@
             </tr>
             <tr>
               <th scope="row">Subagents</th>
-              <td>Dependency-ordered tasks sharing one working tree</td>
+              <td>Dependency-ordered tasks, up to three running together; each one that writes has its own git worktree</td>
               <td>A build agent and a read-only plan agent on Tab, plus an <code>@general</code> subagent</td>
             </tr>
             <tr>
@@ -252,8 +252,8 @@
         <article class="spec-card" data-status="planned">
           <div class="spec-meta"><span class="status-badge">Use OpenCode</span><span>BREADTH</span></div>
           <h3>When you want the ecosystem</h3>
-          <p>You need LSP or MCP, you want an IDE extension or a desktop app, you want to share a
-            session, or you simply want the project with more people fixing it.</p>
+          <p>You need LSP, or MCP servers over HTTP, you want an IDE extension or a desktop app, you
+            want to share a session, or you simply want the project with more people fixing it.</p>
         </article>
         <article class="spec-card" data-status="available">
           <div class="spec-meta"><span class="status-badge">Use Kolkrabbi</span><span>MEASURE</span></div>

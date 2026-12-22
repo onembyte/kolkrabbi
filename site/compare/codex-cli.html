@@ -70,7 +70,7 @@
           models — the differences are narrower than the marketing on either side suggests, and
           worth stating precisely.</p>
         <p class="verified">Every claim below was checked against primary documentation on
-          <time datetime="2026-09-03">2026-09-03</time>. Both projects move quickly. If something
+          <time datetime="2026-09-03">2026-09-03</time>. What Kolkrabbi does about MCP and the Ollama setup was checked again on 2026-12-22. Both projects move quickly. If something
           here is out of date, it is a bug —
           <a href="https://github.com/onembyte/kolkrabbi/issues">say so</a>.</p>
       </div>
@@ -90,10 +90,10 @@
           <h3>Codex sandboxes by default; Kolkrabbi on request</h3>
           <p>Codex has <code>sandbox_mode</code> — read-only, workspace-write, or danger-full-access — with a matching approval policy, always on. Kolkrabbi's sandbox is one mode and opt-in: <code>/sandbox on</code> confines the <code>bash</code> tool with Seatbelt on macOS or Landlock on Linux, writes limited to the project and temp, credential paths denied, network deny optional. The gap is now the default and the number of modes, not the capability.</p>
         </article>
-        <article class="spec-card" data-status="planned">
-          <div class="spec-meta"><span class="status-badge">Kolkrabbi does not</span><span>MCP</span></div>
-          <h3>No MCP servers</h3>
-          <p>Codex's MCP support is deep: OAuth and bearer auth, per-tool approval modes, timeouts. Kolkrabbi has none yet.</p>
+        <article class="spec-card" data-status="available">
+          <div class="spec-meta"><span class="status-badge">Kolkrabbi has part of it</span><span>MCP</span></div>
+          <h3>Both speak MCP; Kolkrabbi only over stdio</h3>
+          <p>Codex's MCP support is deep: OAuth and bearer auth, per-tool approval modes, timeouts. Kolkrabbi starts a server on your machine with <code>/mcp add &lt;name&gt; &lt;command&gt;</code>, and each call asks unless a rule allows it or you run in <code>full-auto</code>. A server reached over HTTP, or one that needs a sign-in, does not work yet.</p>
         </article>
         <article class="spec-card" data-status="planned">
           <div class="spec-meta"><span class="status-badge">Kolkrabbi does not</span><span>WINDOWS</span></div>
@@ -130,7 +130,7 @@
         <article class="spec-card" data-status="available">
           <div class="spec-meta"><span class="status-badge">Kolkrabbi has it</span><span>EFFORT</span></div>
           <h3>The dial picks the model</h3>
-          <p>Low, medium, high and max select which model runs the turn and how wide the agent work goes, rather than only how much thinking one model does.</p>
+          <p>Low, medium, high and max select which model runs the turn and how many tool rounds it gets, rather than only how much thinking one model does.</p>
         </article>
         <article class="spec-card" data-status="available">
           <div class="spec-meta"><span class="status-badge">Kolkrabbi has it</span><span>MEASUREMENT</span></div>
@@ -211,7 +211,7 @@
             </tr>
             <tr>
               <th scope="row">MCP</th>
-              <td>Not yet</td>
+              <td>Servers over stdio, added with <code>/mcp add</code>. None over HTTP or with a sign-in yet</td>
               <td>Yes, and thoroughly: <code>mcp_servers.&lt;id&gt;</code> with OAuth or bearer auth, per-tool approval and timeouts</td>
             </tr>
             <tr>
@@ -250,7 +250,7 @@
         <article class="spec-card" data-status="available">
           <div class="spec-meta"><span class="status-badge">Kolkrabbi</span><span>LOCAL</span></div>
           <h3>Ollama is found, not configured</h3>
-          <p>Kolkrabbi uses the Ollama you already have and never installs one. A pulled model
+          <p>Kolkrabbi uses the Ollama you already have, and installs one only when you ask. A pulled model
             appears in <code>/model</code> even while Ollama is idle, and choosing it starts the
             server for the session. vLLM and LiteLLM connect over an OpenAI-compatible URL.</p>
         </article>

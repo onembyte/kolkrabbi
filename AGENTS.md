@@ -793,6 +793,14 @@ the answer, or kept for the next one that is shown. Written from the vendor's pu
 S10.1d2 is closed with this. Full `make check` GREEN (5,957 tests). No push, published tags untouched. **Next:** the README's list of
 known limitations, which names things that were built since.
 
+**The README and the site say what kolk does today, 2026-12-22 (same session).** They still denied MCP, worktrees, snapshots of what `bash`
+changes and turns from a paired browser, promised that kolk never installs Ollama (`/localia setup` does, since v1.3.5), gave the wrong
+folders for sessions and usage, and said that effort sets how wide an agent run is. When you build something a public page says is
+missing, add a `stale_denial` line in `scripts/test-site.sh`: it ties the denial to the line of code that ends it. The gateway-key
+sentence on the comparison pages stays until the release. Full `make check` GREEN (5,957 tests). No push, published tags
+untouched; the site changes when `main` is pushed. **Next:** `/undo` does not bring back a file git ignores, and the session does
+not say so; the pages do now.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

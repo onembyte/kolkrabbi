@@ -10765,3 +10765,33 @@ Thirty-two deliberate breaks. Six were not caught at first and three did not bui
 
 Gates: shuffled `-race -count=2` of provider and engine, two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make
 check` exit 0 (5,957 tests; sandbox overhead min 6.5 ms). No push, published tags untouched. Next: the README's list of known limitations.
+
+### Pages that still said no (2026-12-22)
+
+GitHub had nothing new. The README's list of known limitations was to be checked for things built since. Most of it was wrong, and so were
+`llms.txt` and the three comparison pages, while the capabilities page had been right all along.
+
+| The text said | What kolk does | Since |
+| --- | --- | --- |
+| No MCP | tool servers over stdio, `/mcp add` | v1.3.1 |
+| Subagents share one working tree | a git worktree for each one that writes | v1.3.1 |
+| What `bash` changes is not tracked | `/undo` takes it back in a git repository | v1.2.2 |
+| A remote device cannot send a turn | the paired page has a box for it | by v1.3.7 |
+| kolk never installs Ollama | `/localia setup`, an approved pull or a chosen local model does | v1.3.5 |
+| Sessions and usage are in `~/.config/kolk` | `~/.local/share/kolk` | long before |
+| Effort sets how wide the agent work goes | it sets the model, tool rounds and time limits | always |
+
+Each was tried or read in the code before a word was changed, and that changed the words. In the real program `/undo` put back a file that
+`bash` had overwritten and one it had deleted, but not a deleted file that git ignores: the snapshot never holds those. The paired page sends
+turns, but has no button for a permission prompt, so the old sentence was wrong in both halves. An MCP call asks, except in `full-auto`.
+All of that is on the pages now.
+
+The Ollama promise was not only stale. A check required it, so the pages could not have been put right without failing. The new checks work
+the other way: `stale_denial` names the line of code that ends a denial and fails while any public text still makes it, or when that
+line moves. Seven of them; twenty-eight deliberate breaks, all caught.
+
+The comparison pages said that every claim was checked on 2026-09-03. They name now which of kolk's own entries were checked again. What they say
+about the other tools was not checked. They keep the sentence about the gateway key, since it is true of the version people can install.
+
+Gates: full `make check` exit 0 (5,957 tests; sandbox overhead min 6.9 ms). No Go code changed. No push, published tags untouched. Next: say in the session that
+`/undo` leaves files git ignores.

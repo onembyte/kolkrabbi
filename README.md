@@ -83,7 +83,7 @@ and retired vendor rows are not offered; signed-out choices explain how to log i
 
 ## The local dashboard
 
-Every model call is appended to `~/.config/kolk/stats.jsonl` — plain JSONL,
+Every model call is appended to `~/.local/share/kolk/stats.jsonl` — plain JSONL,
 no database, no telemetry, nothing ever leaves your machine. Rate turns as
 you go with `/rate 1-5`, then:
 
@@ -228,7 +228,7 @@ aborts that run.
 ## Sessions, checkpoints, project memory
 
 - **Sessions** auto-save at every step that matters (atomic writes) to
-  `~/.config/kolk/sessions/`: the end of a turn, either side of a tool that
+  `~/.local/share/kolk/sessions/`: the end of a turn, either side of a tool that
   changes your files, before a permission prompt, and on pause, `/undo` and
   `/compact`. Chat between those is coalesced and written at most every two
   seconds, so a long tool run costs a handful of writes rather than one per
@@ -240,10 +240,14 @@ aborts that run.
   line. A filling session compacts at a turn boundary and says what it gave up;
   `/compact` forces it, `/compact undo` puts the conversation back, and a turn
   refused for length is recovered rather than lost.
-- **Checkpoints** snapshot files before every `write_file`/`edit_file`;
-  `/changes` lists them, `/diff` shows them as diffs, `/rewind` restores the last
-  turn's files and `/undo` takes back the files *and* the conversation
-  (repeatable, survives restarts). `bash` changes aren't tracked.
+- **Checkpoints**: in a git repository every turn starts with a snapshot of the
+  working tree, kept outside it, so what `bash` changed can be taken back too,
+  except in files git ignores: a deleted `.env` stays deleted. Elsewhere kolk
+  copies each file before its own `write_file`/`edit_file`, what `bash` changes
+  stays, and the session says so when it starts. `/changes` lists the changes,
+  `/diff` shows them as diffs, `/rewind` restores the last turn's files and
+  `/undo` takes back the files *and* the conversation (repeatable, survives
+  restarts).
 - **Project memory**: `KOLKRABBI.md` or `AGENTS.md` in the working directory
   is added to the system prompt. `/remember` adds one line of personal guidance
   beneath it, without editing a project file.
@@ -264,11 +268,16 @@ kolk --base-url <url> --permission full-auto "create the hello file"
 
 | Tool | Purpose | Confirmed? | Checkpointed? |
 |---|---|---|---|
-| `bash` | run a shell command (30s–600s, set by effort) | yes | no |
+| `bash` | run a shell command (30s–900s, set by effort) | yes | in a git repository, except ignored files |
 | `read_file` | read a file with line numbers | no | — |
 | `write_file` | create/overwrite a file | yes | yes |
 | `edit_file` | unique exact find/replace | yes | yes |
 | `list_dir` | list a directory | no | — |
+| `ask_user` | ask you a question and wait for the answer | no | — |
+
+`/mcp add <name> <command>` adds the tools of an MCP server beside these, as
+`<name>__<tool>`. Each call asks, unless a rule such as `allow mcp(<name>__*)`
+covers it or the session is in `full-auto`.
 
 Chat mode carries no tools at all. Code mode and agent subagents share the same
 gates.
@@ -303,6 +312,7 @@ internal/provider      streaming SSE client, tool-call reassembly, usage/cost
 internal/engine        chat/code/agent modes, effort tiers, orchestration, saga
 internal/tools         tool schemas + execution, confirm gating, ckpt hook
 internal/session       persistent conversations (atomic JSON), compaction
+internal/mcp           tool servers over stdio, started when a turn needs them
 internal/checkpoint    pre-change snapshots, per-turn rewind
 internal/stats         local JSONL store + aggregation (the dashboard)
 internal/dash          server-rendered, loopback-only usage dashboard
@@ -345,14 +355,15 @@ The reasoning for each, and the condition that would change it, is in
 
 ## Known limitations / next steps
 
-- Ratings inform *you* via the dashboard; auto-routing by rating ("send
-  chat turns to my best-rated cheap model") is still ahead.
-- `bash` changes aren't checkpointed; a git-stash snapshot per turn would
-  cover repos.
-- Subagents run concurrently but share the working tree: worktree isolation and
-  a dedicated critic are not built yet.
-- A session still expects a gateway key even when a subscription plan will
-  answer the turns.
+- Your ratings count where kolk chooses a model itself: in agent mode, three or
+  more ratings of a model move it up or down. A chat or code turn stays on the
+  model you picked; "send chat turns to my best-rated cheap model" is still ahead.
+- `/undo` does not take back what a `bash` command did to files git ignores, or to
+  any file outside a git repository.
+- Each subagent that writes gets a git worktree of its own; where git cannot do
+  that, writers take turns in the one tree. A dedicated critic is not built yet.
+- Up to 1.3.7 a session expects a gateway key even when a subscription plan will
+  answer the turns. After it only a one-line run (`kolk "..."`) does.
 - Local models can be on this machine, on a box on the LAN, or at one exact
   address such as a Tailscale host: `/localia add rig 100.64.0.7:11434` probes
   it, says what runs there, and its models become `rig/<model>`. kolk tells an
@@ -365,7 +376,9 @@ The reasoning for each, and the condition that would change it, is in
   Project `local.ephemeral` defaults on: its runtime stops at session close and weights stay
   cached. Off retains a project runtime for later sessions. See [Localia](docs/localia.md)
   for platform scope, explicit model downloads and setup commands.
-- No MCP or skills yet. The execution sandbox is opt-in and off by default:
+- MCP servers work over stdio (`/mcp add`); one you reach over HTTP or have to
+  sign in to does not yet. There are no skills and no LSP.
+- The execution sandbox is opt-in and off by default:
   `/sandbox on` (or `/config set sandbox on` to persist) confines kolk's own
   `bash` tool with Seatbelt on macOS and Landlock on Linux 5.13 or newer.
   Writes are limited to the project, its temp directory and the toolchain
@@ -374,7 +387,7 @@ The reasoning for each, and the condition that would change it, is in
   where the kernel cannot enforce it (Linux before 6.7). Off, commands keep
   their normal network access. Markdown slash commands and post-edit,
   post-write, and session-end hooks are available.
-- A remote device can watch a session and answer its permission prompts; it
-  cannot yet send a turn.
+- A browser you pair with `kolk serve` can watch a session and send it turns. Its
+  page has no button for a permission prompt yet; the server's API can answer one.
 - Unix-only in practice (bash tool, ANSI colors); Windows is cross-built and
   advisory in CI, not supported.

@@ -157,7 +157,8 @@
           <h3>Take a turn back</h3>
           <p>In a git repository every turn snapshots the whole working tree into a store outside
             it, so <code>/undo</code> takes back a formatter, a codegen step or an <code>rm</code>
-            that ran through <code>bash</code> — not only Kolkrabbi's own edits. Your index, HEAD,
+            that ran through <code>bash</code> — not only Kolkrabbi's own edits. Files git ignores,
+            such as a local <code>.env</code>, are not in the snapshot. Your index, HEAD,
             stash and reflog are never touched. Outside a repository it falls back to copying files
             before they change. <code>/diff</code> shows what this session changed, <code>/undo</code>
             takes back a turn's files and its conversation together, and <code>/rewind</code>
@@ -440,7 +441,8 @@
           <p><code>/localia</code> reports what this machine can actually run — accelerators, RAM,
             free disk — and shows every number behind a fit decision, refusing what does not fit
             instead of degrading into swap. A pull asks first, then goes through the Ollama you already
-            have; kolk never installs one.</p>
+            have. If there is none, <code>/localia setup</code>, that pull or choosing a local model
+            installs the official release, with its SHA-256 checked and without <code>sudo</code>.</p>
         </article>
         <article class="spec-card" data-status="available">
           <div class="spec-meta"><span class="status-badge">Available now</span><span>COMMANDS</span></div>
@@ -467,7 +469,7 @@
             the first turn that needs tools, lists what it offers, and loads the tools that fit under
             the schema budget every request pays — the rest are named with their cost. Its tools appear
             as <code>name__tool</code>, and <code>allow mcp(name__*)</code> governs one server and
-            nothing else; without a rule, each call asks. The stdio transport is here; HTTP and the
+            nothing else; without a rule, each call asks unless you run in <code>full-auto</code>. The stdio transport is here; HTTP and the
             search-and-load bridge for large servers are still to come.</p>
         </article>
       </div>

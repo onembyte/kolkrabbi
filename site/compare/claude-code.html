@@ -70,7 +70,7 @@
           vendor's models: it runs anything on OpenRouter, a local model on Ollama or vLLM, or the
           Claude and ChatGPT subscriptions you already pay for, by driving each vendor's own CLI.</p>
         <p class="verified">Every claim below was checked against primary documentation on
-          <time datetime="2026-09-03">2026-09-03</time>. Both projects move quickly. If something
+          <time datetime="2026-09-03">2026-09-03</time>. What Kolkrabbi does about MCP, shell changes, subagents and the browser page was checked again on 2026-12-22. Both projects move quickly. If something
           here is out of date, it is a bug —
           <a href="https://github.com/onembyte/kolkrabbi/issues">say so</a>.</p>
       </div>
@@ -85,15 +85,15 @@
         </div>
       </div>
       <div class="spec-grid">
-        <article class="spec-card" data-status="planned">
-          <div class="spec-meta"><span class="status-badge">Kolkrabbi does not</span><span>MCP</span></div>
-          <h3>No MCP servers</h3>
-          <p>Claude Code speaks MCP, so it reaches Jira, Slack, Drive and anything else with a server. Kolkrabbi does not yet. If your workflow depends on MCP, this is the difference that matters most.</p>
+        <article class="spec-card" data-status="available">
+          <div class="spec-meta"><span class="status-badge">Kolkrabbi has part of it</span><span>MCP</span></div>
+          <h3>Both speak MCP; Kolkrabbi only over stdio</h3>
+          <p>Claude Code reaches Jira, Slack, Drive and anything else with a server. Kolkrabbi starts a server on your machine with <code>/mcp add &lt;name&gt; &lt;command&gt;</code>, and each call asks unless a rule allows it or you run in <code>full-auto</code>. A server reached over HTTP, or one that needs a sign-in, does not work yet.</p>
         </article>
         <article class="spec-card" data-status="planned">
           <div class="spec-meta"><span class="status-badge">Kolkrabbi does not</span><span>SURFACES</span></div>
-          <h3>The terminal, and only the terminal</h3>
-          <p>Claude Code runs in your IDE, a desktop app, a browser and a phone, and a session moves between them. Kolkrabbi is a terminal program; a remote device can watch a session and answer its permission prompts, but it cannot start one.</p>
+          <h3>The terminal, and one page in a browser</h3>
+          <p>Claude Code runs in your IDE, a desktop app, a browser and a phone, and a session moves between them. Kolkrabbi is a terminal program. A browser you pair can watch a session and send it turns, but it cannot start one, and it has no button for a permission prompt yet.</p>
         </article>
         <article class="spec-card" data-status="available">
           <div class="spec-meta"><span class="status-badge">Kolkrabbi has it</span><span>SANDBOX</span></div>
@@ -135,7 +135,7 @@
         <article class="spec-card" data-status="available">
           <div class="spec-meta"><span class="status-badge">Kolkrabbi has it</span><span>EFFORT</span></div>
           <h3>The dial picks the model</h3>
-          <p>Elsewhere, effort means thinking tokens on one model. In Kolkrabbi, low, medium, high and max select which model runs the turn and how wide the agent work goes — so cheap work can go to a cheap model without you retyping anything.</p>
+          <p>Elsewhere, effort means thinking tokens on one model. In Kolkrabbi, low, medium, high and max select which model runs the turn and how many tool rounds it gets — so cheap work can go to a cheap model without you retyping anything.</p>
         </article>
         <article class="spec-card" data-status="available">
           <div class="spec-meta"><span class="status-badge">Kolkrabbi has it</span><span>MEASUREMENT</span></div>
@@ -206,8 +206,8 @@
             </tr>
             <tr>
               <th scope="row">Changes made by shell commands</th>
-              <td>Not checkpointed</td>
-              <td>Not checkpointed either — their docs say so plainly.</td>
+              <td><code>/undo</code> takes them back in a git repository, except in files git ignores. Not outside one</td>
+              <td>Not checkpointed — their docs say so plainly.</td>
             </tr>
             <tr>
               <th scope="row">Cost and quality data</th>
@@ -221,7 +221,7 @@
             </tr>
             <tr>
               <th scope="row">MCP</th>
-              <td>Not yet</td>
+              <td>Servers over stdio, added with <code>/mcp add</code>. None over HTTP or with a sign-in yet</td>
               <td>Yes</td>
             </tr>
             <tr>
@@ -231,7 +231,7 @@
             </tr>
             <tr>
               <th scope="row">Subagents</th>
-              <td>Dependency-ordered tasks sharing one working tree</td>
+              <td>Dependency-ordered tasks, up to three running together; each one that writes has its own git worktree</td>
               <td>Parallel subagents, coordinated by a lead agent</td>
             </tr>
             <tr>
@@ -246,7 +246,7 @@
             </tr>
             <tr>
               <th scope="row">Where it runs</th>
-              <td>The terminal. A remote device can watch a session and answer its prompts</td>
+              <td>The terminal. A paired browser can watch a session and send it turns</td>
               <td>Terminal, VS&nbsp;Code, JetBrains, desktop app, web and mobile</td>
             </tr>
           </tbody>
