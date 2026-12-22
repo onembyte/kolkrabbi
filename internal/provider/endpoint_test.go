@@ -31,6 +31,18 @@ func TestABaseURLWithAPasswordIsRefusedHoweverItIsWritten(t *testing.T) {
 		"https://hunt?er2@host.invalid/v1",
 		"https://hunt#er2@host.invalid/v1",
 		"https://user:12/er2@localhost:8080/v1",
+		// The username may have a dot in it, as a host does. What follows the @
+		// is a host too then, and that is what gives it away.
+		"https://first.last:12/er2@host.invalid/v1",
+		"https://first.last:12?er2@host.invalid/v1",
+		"https://first.last:12#er2@host.invalid",
+		"https://first.last:/er2@host.invalid/v1",
+		"https://first.last:12/er2@hunt/er2@host.invalid/v1",
+		"https://first.last:12/er2@host.invalid:8443/v1",
+		"https://first.last:12/er2@192.0.2.7/v1",
+		"https://first.last:12/er2@[::1]:8080/v1",
+		"https://first.last:12/er2@localhost/v1",
+		"https://first.last:12/er2@nas:4000/v1",
 	} {
 		err := RefuseCredentialedEndpoint(endpoint)
 		if err == nil {
@@ -52,7 +64,10 @@ func TestABaseURLWithoutAPasswordIsNotRefused(t *testing.T) {
 		"", DefaultBaseURL, "http://localhost:11434/v1", "localhost:11434/v1", "host.invalid", "https://[::1]:8080/v1",
 		// An @ after the host is part of the address, not a login.
 		"https://gateway.invalid/v1/@cf/meta", "https://gateway.invalid/v1?owner=a@b", "https://gateway.invalid:8443/v1/@cf/meta",
-		"http://localhost:4000/v1/@cf/meta", "http://LocalHost:4000/v1/@cf/meta", "http://192.0.2.7:4000/v1/@cf/meta", "https://[::1]:8080/v1/@cf/meta",
+		"http://localhost:4000/v1/@cf/meta", "http://LocalHost:4000/v1/@cf/meta", "http://192.0.2.7:4000/v1/@cf/meta", "https://[::1]:8080/v1/@cf/meta", "http://[fe80::1%25en0]:4000/v1/@cf/meta",
+		// Behind a port too, unless a host follows the @.
+		"https://gateway.invalid:8443/npm/pkg@1.2.3/v1", "https://gateway.invalid:8443/v1/@cf:8b/meta", "https://gateway.invalid:8443/v1/pkg@latest",
+		"https://gateway.invalid:8443/v1/@", "https://gateway.invalid:8443/v1/pkg@:80", "https://gateway.invalid/v1/me@mail.invalid", "http://192.0.2.7:4000/v1/me@mail.invalid",
 		// A name without a dot is a host on the network at home, until an @ follows.
 		"http://nas:4000/v1", "http://nas:4000/v1/%40cf/meta", "http://nas:4000/v1?owner=a%40b",
 		// Broken, and someone else's to report.
@@ -86,6 +101,7 @@ func TestAnAddressIsShownWithoutItsPassword(t *testing.T) {
 		"https://user:12?er2@host.invalid/v1":   "(hidden)",
 		"https://user:12#er2@host.invalid/v1":   "(hidden)",
 		"https://hunt/er2@host.invalid/v1":      "(hidden)",
+		"https://a.b:12/er2@host.invalid/v1":    "(hidden)",
 		// Nothing to hide.
 		"":                                    "",
 		DefaultBaseURL:                        DefaultBaseURL,

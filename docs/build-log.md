@@ -10596,3 +10596,25 @@ with `-trimpath` now, which lets them share what did not change. The breaks that
 Gates: two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,874 tests; sandbox
 overhead min 8.5 ms). No push, published tags untouched. Next: a username with a dot in it, followed by a password of digits and a
 slash, is not seen in an address.
+
+### A login in an address is seen when the username has a dot in it (2026-12-22)
+
+GitHub had nothing new. This was left when passwords that read as a port were first seen: `https://first.last:12/34@host` is, to
+anyone who parses it, the server `first.last` on port 12, with an `@` in its path. A gateway may look the same, so it was let through:
+accepted as a base URL, and shown by `/config` and `/doctor`.
+
+What follows the `@` tells them apart. In a login it is the real server; in `/v1/@cf/meta`, `/npm/pkg@1.2.3` or `/pkg@latest` it is
+not one. So the `@` counts when the first name has a port and a host follows the last `@`: an IP address, `localhost`, any name with a
+port, or a name with a dot that ends in a letter. A gateway with a port and a mail address in its path is refused too, and told to
+write the `@` as `%40`.
+
+- Found while writing it: an IPv6 address with a zone (`fe80::1%en0`) would have been taken for a username. It is read as an address.
+- Not seen still: such a login whose real server is a bare name without a port, as in `first.last:12/34@nas`. `/pkg@latest` has
+  the same shape.
+
+Fifteen deliberate breaks, all caught; one needed a password with an `@` and a slash of its own. Two more had shown that a step
+did nothing, and it was removed.
+
+Gates: two shuffled `-race` runs of cli and two of provider, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0
+(5,874 tests; sandbox overhead min 7.1 ms). No push, published tags untouched. Next: what the next release changes, written down for
+the owner.

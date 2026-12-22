@@ -742,6 +742,12 @@ throwaway copies, build with `-trimpath`: without it each copy compiles everythi
 asking; the recommendation is that it clears this folder's, with `--all` for every folder. **Next:** a username with a dot in it,
 followed by a password of digits and a slash, is not seen in an address.
 
+**A login in an address is seen when the username has a dot in it, 2026-12-22 (same session).** `https://first.last:12/34@host` reads
+as a server called `first.last` on port 12, so it was accepted and shown. `provider.CarriesCredential` now counts the `@` behind a
+name with a port when what follows it is a host too. A mail address in the path of a gateway that has a port is refused as well, and
+told to write `%40`. Full `make check` GREEN (5,874 tests). No push, published tags untouched. **Next:** what the next release
+changes, written down for the owner, and `docs/october-release-checklist.md`, which still calls the start without a key open.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

@@ -1118,6 +1118,16 @@ the shared full gate is GREEN.
   published tags untouched; verification was the author's own run. Owner to
   decide: `sessions clear` reaches every folder and does not ask. Next: a
   username with a dot in an address.
+- A login in an address is seen when the username has a dot in it
+  (2026-12-22). `https://first.last:12/34@host` reads as a server and a
+  port, so the address was accepted, saved and shown. The `@` counts now
+  when a host follows it; gateway paths such as `/v1/@cf/meta` and
+  `/pkg@1.2.3` stay accepted. RED first, ten addresses. Fifteen deliberate
+  breaks, all caught, one after a better test. Gates: shuffled -race runs
+  of provider and two of cli with no race, linux and windows vet, full make
+  check exit 0 (5,874 tests; sandbox overhead min 7.1 ms); real program
+  tried. No push, published tags untouched; verification was the author's
+  own run. Next: the release notes for what is unreleased.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
