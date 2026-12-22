@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/saga"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
 
@@ -116,9 +117,9 @@ func TestADoomLoopStopReadsLikeTheSagasOwn(t *testing.T) {
 // rewrites either line, this fails and they have to change both on purpose.
 func TestBothDoomLoopStopsShareOnePhrase(t *testing.T) {
 	t.Parallel()
-	saga := sagaStopMessage(engine.StopDoomLoop, &engine.SagaState{Goal: "g"})
-	if !strings.Contains(saga, doomLoopPhrase) {
-		t.Errorf("the saga's stop no longer uses the shared phrase %q: %q", doomLoopPhrase, saga)
+	stop := sagaStopMessage(saga.StopDoomLoop, &saga.SagaState{Goal: "g"})
+	if !strings.Contains(stop, doomLoopPhrase) {
+		t.Errorf("the saga's stop no longer uses the shared phrase %q: %q", doomLoopPhrase, stop)
 	}
 }
 

@@ -1,9 +1,11 @@
-package engine
+package saga
 
 import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/onembyte/kolkrabbi/internal/engine"
 )
 
 // donePhrase is what a planner says when the goal is met.
@@ -20,7 +22,7 @@ const donePhrase = "DONE"
 // the coding model for it once per chapter is how a saga's cost drifts away
 // from the work it is actually doing.
 type AgentPlanner struct {
-	Agent *Agent
+	Agent *engine.Agent
 	// Note is what the user said at this wake when it was not the goal —
 	// "focus on the tests", "skip the migration" — shown to the planner
 	// alongside the goal it must not replace.

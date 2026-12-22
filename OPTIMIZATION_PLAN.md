@@ -1101,7 +1101,18 @@ leaf, with `make arch` updated to name each new package's layer:
 Stop when `agent.go` is under 800 lines and no package has more than 30 non-test files. Do this
 **after** O13.1, which is what makes the `cli` split possible.
 
-- [ ] O14.1 saga · [ ] O14.2 subagent · [ ] O14.3 cli/cmd
+- [x] O14.1 saga · [ ] O14.2 subagent · [ ] O14.3 cli/cmd
+
+**O14.1 done 2026-12-22.** `internal/engine/saga` holds the saga: 13 non-test files, 1,898 lines, with
+the quality-gate and git ports that only it used. It imports the engine through `RunTurn`,
+`FastLaneChat` and `SessionCostUSD`; the engine cannot import it back. `internal/engine` goes from 64
+non-test files to 52. Names are unchanged (`saga.SagaState`): dropping the prefix would collide,
+since `StatusBlocked` is a chapter's status and `SagaStatusBlocked` the saga's.
+
+**O14.2, measured the same day: not a move.** The six files are 2,178 lines with 42 methods on `Agent`.
+They use 78 methods and 50 fields declared in the rest of the engine, and eleven other files use
+theirs. A sub-package needs the state separated first, inside `engine`, before anything moves.
+`agent.go` is 1,966 lines, so the 800-line goal needs the same kind of work.
 
 ### O18 — TUI duplicate blocks  ·  P3
 

@@ -9902,3 +9902,33 @@ each caught. Gates: two shuffled `-race` runs of cli and `-count=2` of provider 
 
 Not done: a settings file that already holds a password still shows it in `/config`, and the refusal
 at the next start does not say the address came from that file.
+
+### O14.1 — saga in its own package (2026-12-22)
+
+GitHub had nothing new. The plan said the saga files were "self-contained already". A small program over
+`go/types` listed every package-level name, field and method used across that line, in both
+directions. Saga uses `Agent` through three calls. Back the other way there was one name, `ChapterMark`,
+in `port.go`'s `GitCheckpointer`; that port and the quality-gate ones had no user outside saga, so
+they moved with it and nothing points back. `chapter_verify.go`, `gates.go` and five test files
+belonged to saga without the prefix in their names.
+
+A script did the move: `git mv`, then only package clauses, qualifiers and imports. Then the check that it
+was only that: with qualifiers and spacing undone, the code before and after is the same line for
+line, except comments. The comments are a package description and a corrected note: `gates.go`
+said `FileGateDetector` was unreachable and that `DetectQualityGates` was the live path. The first is
+what `SagaRunner` uses when it is given no detector, and the second no longer exists.
+
+One test compared a private name from each side: the engine's posture directive must not be repeated in
+saga's chapter prompt. It is now in saga and reads the directive as what the posture adds to the
+engine's system message.
+
+Names keep their prefix. `saga.SagaState` repeats itself, but `SagaStatusBlocked` without it is
+`StatusBlocked`, which is already a chapter's status, and a rename would have hidden the move.
+
+Gates: shuffled `-race -count=2` of engine and saga, two shuffled `-race` runs of cli, no race;
+`GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,431 tests; sandbox overhead min
+10.5 ms). Three deliberate breaks, each caught. No push, published tags untouched.
+
+O14.2 was measured with the same program: the subagent files use 78 methods and 50 fields of the rest of
+the engine, and 42 of their functions are methods on `Agent`. Go cannot declare those in another
+package, so that leaf starts by separating state, not by moving files.

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/atomicfile"
-	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/saga"
 )
 
 // sagaArtifactPath resolves SAGA.md for the project the user is working on,
@@ -89,7 +89,7 @@ type sagaOpening struct {
 	// just read and parsed SAGA.md to decide all of the above, so the wake
 	// takes that parse rather than reading the same file again: two reads and
 	// two parses per wake, for a file that cannot have changed in between.
-	state *engine.SagaState
+	state *saga.SagaState
 	path  string
 }
 
@@ -117,7 +117,7 @@ func (a *app) openSaga(text string) (sagaOpening, error) {
 	body, readErr := os.ReadFile(path)
 	switch {
 	case readErr == nil:
-		existing, parseErr := engine.ParseSagaMarkdown(string(body))
+		existing, parseErr := saga.ParseSagaMarkdown(string(body))
 		if parseErr != nil {
 			return sagaOpening{}, fmt.Errorf("saga: parse SAGA.md: %w", parseErr)
 		}
@@ -139,16 +139,16 @@ func (a *app) openSaga(text string) (sagaOpening, error) {
 		return sagaOpening{}, fmt.Errorf("saga: read SAGA.md: %w", readErr)
 	}
 
-	state := &engine.SagaState{
+	state := &saga.SagaState{
 		Goal:          text,
 		Started:       time.Now(),
-		Status:        engine.SagaStatusInProgress,
+		Status:        saga.SagaStatusInProgress,
 		ActiveChapter: 1,
-		MaxChapters:   engine.DefaultMaxChapters,
-		CostLimit:     engine.DefaultCostLimit,
-		MaxStrikes:    engine.DefaultMaxStrikes,
+		MaxChapters:   saga.DefaultMaxChapters,
+		CostLimit:     saga.DefaultCostLimit,
+		MaxStrikes:    saga.DefaultMaxStrikes,
 	}
-	if err := atomicfile.Write(path, []byte(engine.FormatSagaMarkdown(state)), 0o600); err != nil {
+	if err := atomicfile.Write(path, []byte(saga.FormatSagaMarkdown(state)), 0o600); err != nil {
 		return sagaOpening{}, err
 	}
 	return sagaOpening{goal: text, notice: notice, state: state, path: path}, nil
@@ -157,15 +157,15 @@ func (a *app) openSaga(text string) (sagaOpening, error) {
 // sagaFinished reports whether the artifact is at a terminal status. The
 // executor treats these as authoritative and will not reopen them; a wake
 // that lands on one therefore has to start something new or do nothing.
-func sagaFinished(state *engine.SagaState) bool {
-	return state.Status == engine.SagaStatusCompleted || state.Status == engine.SagaStatusBlocked
+func sagaFinished(state *saga.SagaState) bool {
+	return state.Status == saga.SagaStatusCompleted || state.Status == saga.SagaStatusBlocked
 }
 
 // archiveSaga moves a finished SAGA.md aside, named by when that saga started
 // so the archives sort in the order the work happened. Nothing is deleted: the
 // chapter log is the only record of what the saga tried, and a new saga in the
 // same repository is exactly when someone wants to read it.
-func archiveSaga(path string, state *engine.SagaState, now time.Time) (string, error) {
+func archiveSaga(path string, state *saga.SagaState, now time.Time) (string, error) {
 	stamp := state.Started
 	if stamp.IsZero() {
 		stamp = now

@@ -1,10 +1,10 @@
-package engine_test
+package saga_test
 
 import (
 	"context"
 	"testing"
 
-	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/saga"
 )
 
 // recordingRunner answers commands from a table and remembers the order.
@@ -12,38 +12,38 @@ import (
 // verification path was replaced by the ports design.
 type recordingRunner struct {
 	commands []string
-	results  map[string]engine.CommandResult
+	results  map[string]saga.CommandResult
 	errs     map[string]error
 }
 
-func (r *recordingRunner) Run(_ context.Context, command, _ string) (engine.CommandResult, error) {
+func (r *recordingRunner) Run(_ context.Context, command, _ string) (saga.CommandResult, error) {
 	r.commands = append(r.commands, command)
 	if err := r.errs[command]; err != nil {
-		return engine.CommandResult{}, err
+		return saga.CommandResult{}, err
 	}
 	return r.results[command], nil
 }
 
 // fixedGates is the detector a lifecycle test injects so the gates under test
 // are the ones it named, not whatever markers a temp directory happens to have.
-type fixedGates []engine.QualityGate
+type fixedGates []saga.QualityGate
 
-func (g fixedGates) Detect(string) []engine.QualityGate { return []engine.QualityGate(g) }
+func (g fixedGates) Detect(string) []saga.QualityGate { return []saga.QualityGate(g) }
 
 // verifierOver assembles the ports a lifecycle test needs around one runner.
-func verifierOver(runner engine.CommandRunner, gates fixedGates) *engine.ChapterVerifier {
+func verifierOver(runner saga.CommandRunner, gates fixedGates) *saga.ChapterVerifier {
 	ctx := context.Background()
-	return &engine.ChapterVerifier{
+	return &saga.ChapterVerifier{
 		Detector:     gates,
-		Runner:       engine.NewCommandGateRunner(ctx, runner),
-		Checkpointer: engine.NewCommandCheckpointer(ctx, runner),
+		Runner:       saga.NewCommandGateRunner(ctx, runner),
+		Checkpointer: saga.NewCommandCheckpointer(ctx, runner),
 	}
 }
 
 func TestVerifyChapterCompletesAndResetsStrikes(t *testing.T) {
 	t.Parallel()
 	runner := &recordingRunner{
-		results: map[string]engine.CommandResult{
+		results: map[string]saga.CommandResult{
 			"git status --porcelain": {Output: " M main.go\n"},
 			"go test ./...":          {},
 			"git add -A && git commit -m 'saga(chapter 1): first chapter'": {},
@@ -51,15 +51,15 @@ func TestVerifyChapterCompletesAndResetsStrikes(t *testing.T) {
 		},
 		errs: map[string]error{},
 	}
-	state := &engine.SagaState{
+	state := &saga.SagaState{
 		Strikes:  2,
-		Chapters: []engine.Chapter{{Number: 1, Title: "first chapter", Status: engine.StatusExecuting}},
+		Chapters: []saga.Chapter{{Number: 1, Title: "first chapter", Status: saga.StatusExecuting}},
 	}
-	if err := engine.VerifyChapter(context.Background(), verifierOver(runner, fixedGates{{Name: "test", Command: "go test ./..."}}), t.TempDir(), state, 0); err != nil {
+	if err := saga.VerifyChapter(context.Background(), verifierOver(runner, fixedGates{{Name: "test", Command: "go test ./..."}}), t.TempDir(), state, 0); err != nil {
 		t.Fatalf("VerifyChapter() error = %v", err)
 	}
 	chapter := state.Chapters[0]
-	if chapter.Status != engine.StatusDone || state.Strikes != 0 {
+	if chapter.Status != saga.StatusDone || state.Strikes != 0 {
 		t.Fatalf("chapter/state = %q/%d, want completed/0", chapter.Status, state.Strikes)
 	}
 	if chapter.Verification != "quality gates passed" {
@@ -73,33 +73,33 @@ func TestVerifyChapterCompletesAndResetsStrikes(t *testing.T) {
 func TestVerifyChapterMarksFailureAndBlocksAtLimit(t *testing.T) {
 	t.Parallel()
 	runner := &recordingRunner{
-		results: map[string]engine.CommandResult{
+		results: map[string]saga.CommandResult{
 			"git status --porcelain": {Output: " M main.go\n"},
 			"go test ./...":          {ExitCode: 1, Failure: "tests failed"},
 			"git checkout -- .":      {},
 		},
 		errs: map[string]error{},
 	}
-	state := &engine.SagaState{
+	state := &saga.SagaState{
 		Strikes:    2,
 		MaxStrikes: 3,
-		Chapters:   []engine.Chapter{{Number: 1, Title: "broken chapter", Status: engine.StatusVerifying}},
+		Chapters:   []saga.Chapter{{Number: 1, Title: "broken chapter", Status: saga.StatusVerifying}},
 	}
-	if err := engine.VerifyChapter(context.Background(), verifierOver(runner, fixedGates{{Name: "test", Command: "go test ./..."}}), t.TempDir(), state, 0); err == nil {
+	if err := saga.VerifyChapter(context.Background(), verifierOver(runner, fixedGates{{Name: "test", Command: "go test ./..."}}), t.TempDir(), state, 0); err == nil {
 		t.Fatal("VerifyChapter() error = nil, want gate failure")
 	}
-	if state.Chapters[0].Status != engine.StatusFailed || state.Status != "blocked" || state.Strikes != 3 {
+	if state.Chapters[0].Status != saga.StatusFailed || state.Status != "blocked" || state.Strikes != 3 {
 		t.Fatalf("state = %+v, want failed chapter and blocked saga at strike 3", state)
 	}
 }
 
 func TestVerifyChapterRejectsInvalidChapter(t *testing.T) {
 	t.Parallel()
-	state := &engine.SagaState{
-		Chapters: []engine.Chapter{{Number: 1, Status: engine.StatusDone}},
+	state := &saga.SagaState{
+		Chapters: []saga.Chapter{{Number: 1, Status: saga.StatusDone}},
 	}
 
-	err := engine.VerifyChapter(context.Background(), verifierOver(&recordingRunner{}, fixedGates{}), t.TempDir(), state, 0)
+	err := saga.VerifyChapter(context.Background(), verifierOver(&recordingRunner{}, fixedGates{}), t.TempDir(), state, 0)
 	if err == nil {
 		t.Fatal("VerifyChapter() error = nil, want invalid-status error")
 	}

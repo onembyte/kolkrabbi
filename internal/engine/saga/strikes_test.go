@@ -1,16 +1,16 @@
-package engine_test
+package saga_test
 
 import (
 	"testing"
 
-	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/saga"
 )
 
 func TestRecordGateFailureBlocksAtDefaultLimit(t *testing.T) {
 	t.Parallel()
-	state := &engine.SagaState{}
-	for i := 1; i <= engine.DefaultMaxStrikes; i++ {
-		if err := engine.RecordGateFailure(state); err != nil {
+	state := &saga.SagaState{}
+	for i := 1; i <= saga.DefaultMaxStrikes; i++ {
+		if err := saga.RecordGateFailure(state); err != nil {
 			t.Fatalf("failure %d: %v", i, err)
 		}
 		if state.Strikes != i {
@@ -24,8 +24,8 @@ func TestRecordGateFailureBlocksAtDefaultLimit(t *testing.T) {
 
 func TestRecordChapterSuccessResetsConsecutiveFailures(t *testing.T) {
 	t.Parallel()
-	state := &engine.SagaState{Strikes: 2, MaxStrikes: 3, Status: "in-progress"}
-	if err := engine.RecordChapterSuccess(state); err != nil {
+	state := &saga.SagaState{Strikes: 2, MaxStrikes: 3, Status: "in-progress"}
+	if err := saga.RecordChapterSuccess(state); err != nil {
 		t.Fatal(err)
 	}
 	if state.Strikes != 0 {
@@ -38,14 +38,14 @@ func TestRecordChapterSuccessResetsConsecutiveFailures(t *testing.T) {
 
 func TestRecordGateFailureHonorsConfiguredLimit(t *testing.T) {
 	t.Parallel()
-	state := &engine.SagaState{MaxStrikes: 2}
-	if err := engine.RecordGateFailure(state); err != nil {
+	state := &saga.SagaState{MaxStrikes: 2}
+	if err := saga.RecordGateFailure(state); err != nil {
 		t.Fatal(err)
 	}
 	if state.Status == "blocked" {
 		t.Fatal("status blocked before configured limit")
 	}
-	if err := engine.RecordGateFailure(state); err != nil {
+	if err := saga.RecordGateFailure(state); err != nil {
 		t.Fatal(err)
 	}
 	if state.Status != "blocked" {

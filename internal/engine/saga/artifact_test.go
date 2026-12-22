@@ -1,16 +1,16 @@
-package engine_test
+package saga_test
 
 import (
 	"testing"
 	"time"
 
-	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/saga"
 )
 
 func TestSagaMarkdownRoundTrip(t *testing.T) {
 	t.Parallel()
 	started, _ := time.Parse("2006-01-02 15:04:05", "2026-08-26 00:40:12")
-	original := &engine.SagaState{
+	original := &saga.SagaState{
 		Goal:           "Replace cgo sqlite driver with pure-Go modernc.org/sqlite and ensure zero cgo build",
 		Started:        started,
 		Status:         "in-progress",
@@ -20,17 +20,17 @@ func TestSagaMarkdownRoundTrip(t *testing.T) {
 		CostLimit:      5.00,
 		Strikes:        1,
 		MaxStrikes:     3,
-		Criteria: []engine.AcceptanceCriterion{
+		Criteria: []saga.AcceptanceCriterion{
 			{Description: "internal/store compiles without CGO_ENABLED=1", Done: true},
 			{Description: "All unit and integration store tests pass", Done: true},
 			{Description: "./scripts/test.sh passes with 0 failures", Done: false},
 			{Description: "make platforms compiles clean on all 5 targets", Done: false},
 		},
-		Chapters: []engine.Chapter{
+		Chapters: []saga.Chapter{
 			{
 				Number:       1,
 				Title:        "Dependency audit and schema inspection",
-				Status:       engine.StatusDone,
+				Status:       saga.StatusDone,
 				Changes:      []string{"Read internal/store/db.go and go.mod. No edits."},
 				Verification: "Clean.",
 				CostUSD:      0.02,
@@ -39,7 +39,7 @@ func TestSagaMarkdownRoundTrip(t *testing.T) {
 			{
 				Number:       2,
 				Title:        "Switch driver to modernc.org/sqlite",
-				Status:       engine.StatusDone,
+				Status:       saga.StatusDone,
 				Changes:      []string{"internal/store/db.go", "go.mod", "go.sum"},
 				Verification: "go test -v ./internal/store passed (14 tests).",
 				Commit:       "a3f912c",
@@ -52,8 +52,8 @@ func TestSagaMarkdownRoundTrip(t *testing.T) {
 		},
 	}
 
-	markdown := engine.FormatSagaMarkdown(original)
-	parsed, err := engine.ParseSagaMarkdown(markdown)
+	markdown := saga.FormatSagaMarkdown(original)
+	parsed, err := saga.ParseSagaMarkdown(markdown)
 	if err != nil {
 		t.Fatalf("ParseSagaMarkdown failed: %v", err)
 	}
@@ -93,35 +93,35 @@ func TestValidateChapterTransition(t *testing.T) {
 	t.Parallel()
 	// Legal happy path
 	validSteps := []struct {
-		from, to engine.ChapterStatus
+		from, to saga.ChapterStatus
 	}{
-		{engine.StatusPending, engine.StatusPlanning},
-		{engine.StatusPlanning, engine.StatusExecuting},
-		{engine.StatusExecuting, engine.StatusVerifying},
-		{engine.StatusVerifying, engine.StatusDone},
+		{saga.StatusPending, saga.StatusPlanning},
+		{saga.StatusPlanning, saga.StatusExecuting},
+		{saga.StatusExecuting, saga.StatusVerifying},
+		{saga.StatusVerifying, saga.StatusDone},
 		// Repair loop
-		{engine.StatusVerifying, engine.StatusFailed},
-		{engine.StatusFailed, engine.StatusPlanning},
+		{saga.StatusVerifying, saga.StatusFailed},
+		{saga.StatusFailed, saga.StatusPlanning},
 	}
 
 	for _, step := range validSteps {
-		if err := engine.ValidateTransition(step.from, step.to); err != nil {
+		if err := saga.ValidateTransition(step.from, step.to); err != nil {
 			t.Errorf("expected transition %q -> %q to be valid, got: %v", step.from, step.to, err)
 		}
 	}
 
 	// Illegal steps
 	invalidSteps := []struct {
-		from, to engine.ChapterStatus
+		from, to saga.ChapterStatus
 	}{
-		{engine.StatusPending, engine.StatusDone},      // cannot skip execution and verification
-		{engine.StatusExecuting, engine.StatusDone},    // cannot skip verification
-		{engine.StatusDone, engine.StatusPlanning},     // terminal cannot transition
-		{engine.StatusAborted, engine.StatusExecuting}, // terminal cannot transition
+		{saga.StatusPending, saga.StatusDone},      // cannot skip execution and verification
+		{saga.StatusExecuting, saga.StatusDone},    // cannot skip verification
+		{saga.StatusDone, saga.StatusPlanning},     // terminal cannot transition
+		{saga.StatusAborted, saga.StatusExecuting}, // terminal cannot transition
 	}
 
 	for _, step := range invalidSteps {
-		if err := engine.ValidateTransition(step.from, step.to); err == nil {
+		if err := saga.ValidateTransition(step.from, step.to); err == nil {
 			t.Errorf("expected transition %q -> %q to fail", step.from, step.to)
 		}
 	}

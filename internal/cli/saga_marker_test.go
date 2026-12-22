@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/saga"
 )
 
 func TestInlineSagaPromptRemovesOnlyStandaloneMarkers(t *testing.T) {
@@ -69,7 +69,7 @@ func TestBareSagaExplainsTheInlineForm(t *testing.T) {
 func TestSagaWakeMessagesPointToTheInlineMarker(t *testing.T) {
 	t.Parallel()
 	for _, message := range []string{
-		sagaStopMessage(engine.StopWake, &engine.SagaState{Goal: "build it", ActiveChapter: 4}),
+		sagaStopMessage(saga.StopWake, &saga.SagaState{Goal: "build it", ActiveChapter: 4}),
 		sagaWakeRetryMessage("build it"),
 	} {
 		if !strings.Contains(message, "/saga") || strings.Contains(message, "resume") || strings.Contains(message, "kolk saga") {

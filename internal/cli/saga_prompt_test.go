@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/saga"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/session"
@@ -251,16 +252,16 @@ func TestASecondWakeAsksThePlannerWhenEveryChapterIsDone(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(root)
-	afterChapterOne := &engine.SagaState{
+	afterChapterOne := &saga.SagaState{
 		Goal:          "build the app",
-		Status:        engine.SagaStatusInProgress,
+		Status:        saga.SagaStatusInProgress,
 		ActiveChapter: 1,
-		MaxChapters:   engine.DefaultMaxChapters,
-		CostLimit:     engine.DefaultCostLimit,
-		MaxStrikes:    engine.DefaultMaxStrikes,
-		Chapters:      []engine.Chapter{{Number: 1, Title: "scaffold the project", Status: engine.StatusDone, Commit: "abc1234"}},
+		MaxChapters:   saga.DefaultMaxChapters,
+		CostLimit:     saga.DefaultCostLimit,
+		MaxStrikes:    saga.DefaultMaxStrikes,
+		Chapters:      []saga.Chapter{{Number: 1, Title: "scaffold the project", Status: saga.StatusDone, Commit: "abc1234"}},
 	}
-	if err := os.WriteFile(filepath.Join(root, "SAGA.md"), []byte(engine.FormatSagaMarkdown(afterChapterOne)), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "SAGA.md"), []byte(saga.FormatSagaMarkdown(afterChapterOne)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 

@@ -8,6 +8,7 @@ import (
 
 	"github.com/onembyte/kolkrabbi/internal/atomicfile"
 	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/saga"
 	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
@@ -48,12 +49,12 @@ func (a *app) runSagaLoop(ctx context.Context, agent *engine.Agent, opening saga
 		return err
 	}
 
-	runner := &engine.SagaRunner{
-		Planner:  engine.AgentPlanner{Agent: agent, Note: note},
-		Worker:   engine.AgentWorker{Agent: agent, Note: note},
-		Repairer: engine.AgentRepairer{Agent: agent},
+	runner := &saga.SagaRunner{
+		Planner:  saga.AgentPlanner{Agent: agent, Note: note},
+		Worker:   saga.AgentWorker{Agent: agent, Note: note},
+		Repairer: saga.AgentRepairer{Agent: agent},
 		Runner:   sagaCommandRunner{shell: shell.New()},
-		Detector: engine.FileGateDetector{},
+		Detector: saga.FileGateDetector{},
 		Budget:   sagaWakeBudget(state),
 		Write:    atomicfile.Write,
 		Out:      a.stdout,
@@ -80,8 +81,8 @@ func sagaWakeRetryMessage(goal string) string {
 // them: a budget built from three of the four lines left the doom threshold
 // at its default, so a saga allowed five strikes in its own artifact was
 // blocked at three.
-func sagaWakeBudget(state *engine.SagaState) engine.SagaBudget {
-	return engine.SagaBudget{
+func sagaWakeBudget(state *saga.SagaState) saga.SagaBudget {
+	return saga.SagaBudget{
 		MaxChapters:   state.MaxChapters,
 		CostLimit:     state.CostLimit,
 		DoomThreshold: state.MaxStrikes,
@@ -106,21 +107,21 @@ func requireGitRepo(dir string) error {
 //
 // "goal-complete" and "no-work" are different endings and a run that conflated
 // them would report success for a plan that simply ran out.
-func sagaStopMessage(reason engine.StopReason, state *engine.SagaState) string {
+func sagaStopMessage(reason saga.StopReason, state *saga.SagaState) string {
 	switch reason {
-	case engine.StopGoalComplete:
+	case saga.StopGoalComplete:
 		return fmt.Sprintf("saga %q: every acceptance criterion is met. SAGA.md is finished; the next /saga request archives it and starts a new saga.", state.Goal)
-	case engine.StopNoWork:
+	case saga.StopNoWork:
 		return fmt.Sprintf("saga %q: no chapter left to work. Add chapters to SAGA.md to continue.", state.Goal)
-	case engine.StopWake:
+	case saga.StopWake:
 		return fmt.Sprintf("saga %q: wake complete at chapter %d. Include /saga in your next request for the next chapter.", state.Goal, state.ActiveChapter)
-	case engine.StopMaxChapters:
+	case saga.StopMaxChapters:
 		return fmt.Sprintf("saga %q: stopped at the chapter limit (%d).", state.Goal, state.MaxChapters)
-	case engine.StopCostLimit:
+	case saga.StopCostLimit:
 		return fmt.Sprintf("saga %q: stopped at the cost limit ($%.2f spent).", state.Goal, state.CumulativeCost)
-	case engine.StopTimeout:
+	case saga.StopTimeout:
 		return fmt.Sprintf("saga %q: stopped at the time limit.", state.Goal)
-	case engine.StopDoomLoop:
+	case saga.StopDoomLoop:
 		return fmt.Sprintf("saga %q: %s failures without progress. The last chapter's verification says why. SAGA.md is blocked; the next /saga request archives it and starts a new saga.",
 			state.Goal, doomLoopPhrase)
 	default:

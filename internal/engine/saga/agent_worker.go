@@ -1,9 +1,11 @@
-package engine
+package saga
 
 import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/onembyte/kolkrabbi/internal/engine"
 )
 
 // AgentWorker does a chapter's work by running one agent turn.
@@ -13,7 +15,7 @@ import (
 // provider, and what would let a chapter later be worked by a subagent or a
 // different model without touching the loop.
 type AgentWorker struct {
-	Agent *Agent
+	Agent *engine.Agent
 	// Note is what the user said at this wake when it was not the goal; the
 	// chapter is worked with it in view.
 	Note string

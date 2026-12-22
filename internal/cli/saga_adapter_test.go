@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/saga"
 	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
@@ -34,7 +34,7 @@ func (f *fakeSagaShell) Run(_ context.Context, command shell.Cmd) (shell.Result,
 // command port to the platform shell.
 //
 // The verification behaviour it used to test — a clean tree completing without
-// a commit, gates failing and rolling back — moved to internal/engine, which is
+// a commit, gates failing and rolling back — is in internal/engine/saga, which is
 // where the live path is since `kolk saga run` drives SagaRunner directly.
 func TestTheSagaRunnerReachesTheRealShell(t *testing.T) {
 	t.Parallel()
@@ -51,7 +51,7 @@ func TestTheSagaRunnerReachesTheRealShell(t *testing.T) {
 	if len(sh.commands) != 1 || sh.commands[0].Dir != "/repo" {
 		t.Fatalf("commands = %#v, want the directory carried through", sh.commands)
 	}
-	var _ engine.CommandRunner = runner
+	var _ saga.CommandRunner = runner
 }
 
 func TestAShellFailureIsCarriedNotSwallowed(t *testing.T) {

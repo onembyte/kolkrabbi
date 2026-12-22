@@ -1,4 +1,4 @@
-package engine
+package saga
 
 import (
 	"context"
@@ -17,7 +17,7 @@ func TestTheAgentWorkerChargesOnlyItsOwnTurn(t *testing.T) {
 	)
 	defer srv.Close()
 
-	agent, _, _, _ := newTestAgentInternal(t, srv, ModeCode)
+	agent := newTestAgent(srv)
 	worker := AgentWorker{Agent: agent}
 
 	first, err := worker.Work(context.Background(), Chapter{Number: 1, Title: "one"}, "the goal")
@@ -45,7 +45,7 @@ func TestTheAgentWorkerTellsTheModelTheGoalAndTheChapter(t *testing.T) {
 	srv := enginetest.New(enginetest.Step{Text: "done"})
 	defer srv.Close()
 
-	agent, _, _, _ := newTestAgentInternal(t, srv, ModeCode)
+	agent := newTestAgent(srv)
 	if _, err := (AgentWorker{Agent: agent}).Work(context.Background(),
 		Chapter{Number: 2, Title: "wire the parser"}, "ship the compiler"); err != nil {
 		t.Fatal(err)
@@ -69,7 +69,7 @@ func TestAFailedTurnIsAFailedChapter(t *testing.T) {
 	srv := enginetest.New(enginetest.Step{StatusCode: 400, ErrorBody: `{"error":{"message":"nope"}}`})
 	defer srv.Close()
 
-	agent, _, _, _ := newTestAgentInternal(t, srv, ModeCode)
+	agent := newTestAgent(srv)
 	if _, err := (AgentWorker{Agent: agent}).Work(context.Background(), Chapter{Number: 1, Title: "c"}, "g"); err == nil {
 		t.Fatal("a failed turn reported success")
 	}

@@ -1,4 +1,4 @@
-package engine
+package saga
 
 import (
 	"context"
@@ -13,7 +13,7 @@ func TestThePlannerAsksForOneChapterAndGetsATitle(t *testing.T) {
 	srv := enginetest.New(enginetest.Step{Text: "  audit the database package  \n"})
 	defer srv.Close()
 
-	agent, _, _, _ := newTestAgentInternal(t, srv, ModeCode)
+	agent := newTestAgent(srv)
 	title, err := (AgentPlanner{Agent: agent}).Next(context.Background(), "migrate the store", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +36,7 @@ func TestThePlannerIsToldWhatIsAlreadyDone(t *testing.T) {
 	srv := enginetest.New(enginetest.Step{Text: "next thing"})
 	defer srv.Close()
 
-	agent, _, _, _ := newTestAgentInternal(t, srv, ModeCode)
+	agent := newTestAgent(srv)
 	done := []Chapter{
 		{Number: 1, Title: "audit", Status: StatusDone, Commit: "abc1234"},
 		{Number: 2, Title: "swap the driver", Status: StatusFailed, Verification: "tests failed"},
@@ -62,7 +62,7 @@ func TestAPlannerSayingDoneEndsTheSaga(t *testing.T) {
 	t.Parallel()
 	for _, reply := range []string{"DONE", "done", "  Done  "} {
 		srv := enginetest.New(enginetest.Step{Text: reply})
-		agent, _, _, _ := newTestAgentInternal(t, srv, ModeCode)
+		agent := newTestAgent(srv)
 
 		title, err := (AgentPlanner{Agent: agent}).Next(context.Background(), "g", nil)
 		srv.Close()
@@ -82,7 +82,7 @@ func TestAChapterTitleIsCutDownToOneLine(t *testing.T) {
 	srv := enginetest.New(enginetest.Step{Text: "swap the driver\nthen run the tests\nand tidy up"})
 	defer srv.Close()
 
-	agent, _, _, _ := newTestAgentInternal(t, srv, ModeCode)
+	agent := newTestAgent(srv)
 	title, err := (AgentPlanner{Agent: agent}).Next(context.Background(), "g", nil)
 	if err != nil {
 		t.Fatal(err)

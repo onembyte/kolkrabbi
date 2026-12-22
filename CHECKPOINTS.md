@@ -753,6 +753,24 @@ the shared full gate is GREEN.
   windows vet, full make check exit 0 (5,430 tests; sandbox overhead
   min 15.3 ms). No push, published tags untouched; verification was
   the author's own run. Next: O14.1.
+- O14.1 (2026-12-22): saga is its own package, `internal/engine/saga`
+  (13 non-test files, 1,898 lines; `internal/engine` 64 files to 52),
+  no behaviour change. RED first: the layer table named a package that
+  did not exist. The boundary was read off the type checker, not the
+  file names: one type pointed back, `ChapterMark`, in ports only saga
+  used, so those ports moved too. Proof it is a move: with qualifiers
+  undone, every non-comment line of code is the same; 695 test names
+  before, the same 695 after and one new. That one holds an assertion
+  that compared a private name from each side; the rest of the test it
+  came from stays in the engine. A note calling `FileGateDetector`
+  unreachable was false and is gone. Three deliberate breaks, each
+  caught: the posture repeated in a chapter prompt, saga importing an
+  adapter, the engine importing saga. Gates: shuffled -race
+  `-count=2` of engine and saga and two runs of cli with no race,
+  linux and windows vet, full make check exit 0 (5,431 tests; sandbox
+  overhead min 10.5 ms). No push, published tags untouched;
+  verification was the author's own run. Next: O14.2, which was
+  measured and is not a move.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

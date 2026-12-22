@@ -1,8 +1,10 @@
-package engine
+package saga
 
 import (
 	"context"
 	"fmt"
+
+	"github.com/onembyte/kolkrabbi/internal/engine"
 )
 
 // AgentRepairer gives a chapter one turn to fix what its gates rejected.
@@ -12,7 +14,7 @@ import (
 // make a failing check pass without going further. A repair that quietly
 // expands scope is how a bounded chapter stops being bounded.
 type AgentRepairer struct {
-	Agent *Agent
+	Agent *engine.Agent
 }
 
 // Repair runs the fix-it turn.

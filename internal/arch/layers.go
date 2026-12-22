@@ -106,6 +106,9 @@ var packageLayer = map[string]Layer{
 
 	// L4 — engine. orchestrator is still inside engine/ until step 9.
 	"internal/engine": L4Engine,
+	// A saga drives the engine one chapter at a time, so it imports the engine
+	// and the engine cannot import it back.
+	"internal/engine/saga": L4Engine,
 
 	// L5 — adapters: they implement the engine's ports.
 	"internal/provider/agentcli": L5Adapter,

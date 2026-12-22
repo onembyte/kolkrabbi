@@ -1,4 +1,4 @@
-package engine_test
+package saga_test
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/saga"
 )
 
 // --- FileGateDetector tests ---
@@ -18,7 +18,7 @@ func TestDetectGoProject(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	gates := engine.FileGateDetector{}.Detect(dir)
+	gates := saga.FileGateDetector{}.Detect(dir)
 	if len(gates) != 1 {
 		t.Fatalf("got %d gates, want 1", len(gates))
 	}
@@ -37,7 +37,7 @@ func TestDetectNodeProject(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	gates := engine.FileGateDetector{}.Detect(dir)
+	gates := saga.FileGateDetector{}.Detect(dir)
 	if len(gates) != 1 {
 		t.Fatalf("got %d gates, want 1", len(gates))
 	}
@@ -53,7 +53,7 @@ func TestDetectRustProject(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	gates := engine.FileGateDetector{}.Detect(dir)
+	gates := saga.FileGateDetector{}.Detect(dir)
 	if len(gates) != 1 {
 		t.Fatalf("got %d gates, want 1", len(gates))
 	}
@@ -69,7 +69,7 @@ func TestDetectMakefileProject(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	gates := engine.FileGateDetector{}.Detect(dir)
+	gates := saga.FileGateDetector{}.Detect(dir)
 	if len(gates) != 1 {
 		t.Fatalf("got %d gates, want 1", len(gates))
 	}
@@ -85,7 +85,7 @@ func TestDetectMultiProjectOrder(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module x"), 0644)
 	os.WriteFile(filepath.Join(dir, "Makefile"), []byte("test:"), 0644)
 
-	gates := engine.FileGateDetector{}.Detect(dir)
+	gates := saga.FileGateDetector{}.Detect(dir)
 	if len(gates) != 2 {
 		t.Fatalf("got %d gates, want 2", len(gates))
 	}
@@ -101,7 +101,7 @@ func TestDetectMultiProjectOrder(t *testing.T) {
 func TestDetectEmptyDir(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	gates := engine.FileGateDetector{}.Detect(dir)
+	gates := saga.FileGateDetector{}.Detect(dir)
 	if len(gates) != 0 {
 		t.Errorf("got %d gates from empty dir, want 0", len(gates))
 	}
@@ -113,10 +113,10 @@ type fakeRunner struct {
 	allPass bool
 }
 
-func (f *fakeRunner) RunGates(_ string, gates []engine.QualityGate) []engine.GateResult {
-	results := make([]engine.GateResult, len(gates))
+func (f *fakeRunner) RunGates(_ string, gates []saga.QualityGate) []saga.GateResult {
+	results := make([]saga.GateResult, len(gates))
 	for i, g := range gates {
-		results[i] = engine.GateResult{
+		results[i] = saga.GateResult{
 			Gate:   g,
 			Passed: f.allPass,
 			Output: "test output",
@@ -132,29 +132,29 @@ type fakeCheckpointer struct {
 	rolledBack bool
 }
 
-func (f *fakeCheckpointer) CommitChapter(_ string, _ int, _ string, _ *engine.ChapterMark) (string, error) {
+func (f *fakeCheckpointer) CommitChapter(_ string, _ int, _ string, _ *saga.ChapterMark) (string, error) {
 	f.committed = true
 	return f.commitHash, nil
 }
 
-func (f *fakeCheckpointer) MarkChapter(_ string) (engine.ChapterMark, error) {
-	return engine.ChapterMark{}, nil
+func (f *fakeCheckpointer) MarkChapter(_ string) (saga.ChapterMark, error) {
+	return saga.ChapterMark{}, nil
 }
 
-func (f *fakeCheckpointer) RollbackChapter(_ string, _ *engine.ChapterMark) error {
+func (f *fakeCheckpointer) RollbackChapter(_ string, _ *saga.ChapterMark) error {
 	f.rolledBack = true
 	return nil
 }
 
-func (f *fakeCheckpointer) HasChanges(_ string, _ *engine.ChapterMark) (bool, error) {
+func (f *fakeCheckpointer) HasChanges(_ string, _ *saga.ChapterMark) (bool, error) {
 	return f.hasChanges, nil
 }
 
 type fakeDetector struct {
-	gates []engine.QualityGate
+	gates []saga.QualityGate
 }
 
-func (f *fakeDetector) Detect(_ string) []engine.QualityGate {
+func (f *fakeDetector) Detect(_ string) []saga.QualityGate {
 	return f.gates
 }
 
@@ -163,13 +163,13 @@ func (f *fakeDetector) Detect(_ string) []engine.QualityGate {
 func TestVerifyCommitsOnGreen(t *testing.T) {
 	t.Parallel()
 	cp := &fakeCheckpointer{hasChanges: true, commitHash: "abc1234"}
-	cv := &engine.ChapterVerifier{
-		Detector:     &fakeDetector{gates: []engine.QualityGate{{Name: "go", Command: "go test ./..."}}},
+	cv := &saga.ChapterVerifier{
+		Detector:     &fakeDetector{gates: []saga.QualityGate{{Name: "go", Command: "go test ./..."}}},
 		Runner:       &fakeRunner{allPass: true},
 		Checkpointer: cp,
 	}
 
-	ch := engine.Chapter{Number: 1, Title: "add feature"}
+	ch := saga.Chapter{Number: 1, Title: "add feature"}
 	result, err := cv.Verify(context.Background(), "/repo", ch)
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
@@ -191,13 +191,13 @@ func TestVerifyCommitsOnGreen(t *testing.T) {
 func TestVerifyRollsBackOnFail(t *testing.T) {
 	t.Parallel()
 	cp := &fakeCheckpointer{hasChanges: true, commitHash: "abc1234"}
-	cv := &engine.ChapterVerifier{
-		Detector:     &fakeDetector{gates: []engine.QualityGate{{Name: "go", Command: "go test ./..."}}},
+	cv := &saga.ChapterVerifier{
+		Detector:     &fakeDetector{gates: []saga.QualityGate{{Name: "go", Command: "go test ./..."}}},
 		Runner:       &fakeRunner{allPass: false},
 		Checkpointer: cp,
 	}
 
-	ch := engine.Chapter{Number: 2, Title: "break things"}
+	ch := saga.Chapter{Number: 2, Title: "break things"}
 	result, err := cv.Verify(context.Background(), "/repo", ch)
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
@@ -219,13 +219,13 @@ func TestVerifyRollsBackOnFail(t *testing.T) {
 func TestVerifyNoChangesSkips(t *testing.T) {
 	t.Parallel()
 	cp := &fakeCheckpointer{hasChanges: false}
-	cv := &engine.ChapterVerifier{
-		Detector:     &fakeDetector{gates: []engine.QualityGate{{Name: "go", Command: "go test ./..."}}},
+	cv := &saga.ChapterVerifier{
+		Detector:     &fakeDetector{gates: []saga.QualityGate{{Name: "go", Command: "go test ./..."}}},
 		Runner:       &fakeRunner{allPass: false}, // runner should not be called
 		Checkpointer: cp,
 	}
 
-	ch := engine.Chapter{Number: 3, Title: "read-only audit"}
+	ch := saga.Chapter{Number: 3, Title: "read-only audit"}
 	result, err := cv.Verify(context.Background(), "/repo", ch)
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
@@ -241,13 +241,13 @@ func TestVerifyNoChangesSkips(t *testing.T) {
 func TestVerifyNoGatesCommitsUnconditionally(t *testing.T) {
 	t.Parallel()
 	cp := &fakeCheckpointer{hasChanges: true, commitHash: "def5678"}
-	cv := &engine.ChapterVerifier{
+	cv := &saga.ChapterVerifier{
 		Detector:     &fakeDetector{gates: nil}, // no gates
 		Runner:       &fakeRunner{allPass: false},
 		Checkpointer: cp,
 	}
 
-	ch := engine.Chapter{Number: 4, Title: "add docs"}
+	ch := saga.Chapter{Number: 4, Title: "add docs"}
 	result, err := cv.Verify(context.Background(), "/repo", ch)
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
@@ -263,4 +263,4 @@ func TestVerifyNoGatesCommitsUnconditionally(t *testing.T) {
 	}
 }
 
-func (f *fakeCheckpointer) HeadMoved(string, *engine.ChapterMark) (bool, error) { return false, nil }
+func (f *fakeCheckpointer) HeadMoved(string, *saga.ChapterMark) (bool, error) { return false, nil }

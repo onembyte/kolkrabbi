@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/saga"
 )
 
 // A shared scratch directory is not a project root. Without this boundary a
@@ -141,17 +141,17 @@ func TestAWakeNoteDoesNotReplaceTheGoal(t *testing.T) {
 // later /saga with "every acceptance criterion is met", and the only way out
 // was deleting the file by hand.
 func TestANewGoalAfterAFinishedSagaArchivesAndStartsFresh(t *testing.T) {
-	for _, status := range []string{engine.SagaStatusCompleted, engine.SagaStatusBlocked} {
+	for _, status := range []string{saga.SagaStatusCompleted, saga.SagaStatusBlocked} {
 		t.Run(status, func(t *testing.T) {
 			root, _ := projectTree(t)
-			old := &engine.SagaState{
+			old := &saga.SagaState{
 				Goal:          "old goal",
 				Started:       time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC),
 				Status:        status,
 				ActiveChapter: 1,
-				Chapters:      []engine.Chapter{{Number: 1, Title: "done thing", Status: engine.StatusDone}},
+				Chapters:      []saga.Chapter{{Number: 1, Title: "done thing", Status: saga.StatusDone}},
 			}
-			if err := os.WriteFile(filepath.Join(root, "SAGA.md"), []byte(engine.FormatSagaMarkdown(old)), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(root, "SAGA.md"), []byte(saga.FormatSagaMarkdown(old)), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			a := &app{stdout: &strings.Builder{}, stderr: &strings.Builder{}}
@@ -204,7 +204,7 @@ func TestArchivingTwiceInTheSameSecondKeepsBoth(t *testing.T) {
 		if err := os.WriteFile(path, []byte(goal), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := archiveSaga(path, &engine.SagaState{Started: at}, at); err != nil {
+		if _, err := archiveSaga(path, &saga.SagaState{Started: at}, at); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -218,15 +218,15 @@ func TestArchivingTwiceInTheSameSecondKeepsBoth(t *testing.T) {
 // the doom threshold blocked a five-strike saga at the default three.
 func TestWakeBudgetCarriesMaxStrikesFromSagaFile(t *testing.T) {
 	t.Parallel()
-	state := &engine.SagaState{MaxChapters: 7, CostLimit: 2.5, MaxStrikes: 5, Strikes: 3}
+	state := &saga.SagaState{MaxChapters: 7, CostLimit: 2.5, MaxStrikes: 5, Strikes: 3}
 	budget := sagaWakeBudget(state)
 	if budget.MaxChapters != 7 || budget.CostLimit != 2.5 || budget.DoomThreshold != 5 {
 		t.Fatalf("budget = %+v, want every SAGA.md limit carried", budget)
 	}
-	if reason := budget.Check(state, state.Strikes, 0); reason != engine.StopNone {
+	if reason := budget.Check(state, state.Strikes, 0); reason != saga.StopNone {
 		t.Fatalf("three strikes under a five-strike allowance stopped the wake: %q", reason)
 	}
-	if reason := budget.Check(state, 5, 0); reason != engine.StopDoomLoop {
+	if reason := budget.Check(state, 5, 0); reason != saga.StopDoomLoop {
 		t.Fatalf("five strikes under a five-strike allowance = %q, want doom-loop", reason)
 	}
 }

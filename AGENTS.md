@@ -536,6 +536,15 @@ Full `make check` GREEN (5,430 tests). No push, published tags untouched.
 **Next: O14.1**, moving saga out of `internal/engine`, then O14.2, O14.3, O18,
 O16.
 
+**O14.1, 2026-12-22 (same session): saga is its own package,
+`internal/engine/saga`.** It imports the engine; the engine cannot import it.
+The quality-gate and git ports live there too (`saga/port.go`), since nothing
+else used them. The saga posture's system directive stays in
+`internal/engine/agent.go`. A pure move, names unchanged. Full `make check` GREEN
+(5,431 tests). No push, published tags untouched. **Next: O14.2**, measured and
+not a move: the subagent files are 42 methods on `Agent`, so their state has to be
+separated inside `engine` first. Then O14.3, O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:
