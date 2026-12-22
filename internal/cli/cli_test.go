@@ -11,6 +11,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/onembyte/kolkrabbi/internal/cli/startmodel"
 	"github.com/onembyte/kolkrabbi/internal/keystore"
 	"github.com/onembyte/kolkrabbi/internal/local"
 	"github.com/onembyte/kolkrabbi/internal/provider"
@@ -31,8 +32,8 @@ func newTestApp(t *testing.T, stdin string) (*app, *bytes.Buffer, *bytes.Buffer)
 	t.Helper()
 	var out, errOut bytes.Buffer
 	a := isolateApp(t, newApp())
-	a.chooseDefault = func([]provider.ModelInfo) defaultModelChoice {
-		return defaultModelChoice{Model: defaultModel, Free: true}
+	a.chooseDefault = func([]provider.ModelInfo) startmodel.Choice {
+		return startmodel.Choice{Model: defaultModel, Free: true}
 	}
 	a.stdout = &out
 	a.stderr = &errOut

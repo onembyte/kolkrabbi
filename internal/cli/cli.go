@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/buildinfo"
+	"github.com/onembyte/kolkrabbi/internal/cli/startmodel"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/keystore"
 	"github.com/onembyte/kolkrabbi/internal/local"
@@ -123,7 +124,7 @@ type app struct {
 	now              func() time.Time
 	canAnimate       func() bool
 	newActivity      func(io.Writer) engine.ActivityIndicator
-	chooseDefault    func([]provider.ModelInfo) defaultModelChoice
+	chooseDefault    func([]provider.ModelInfo) startmodel.Choice
 	// discoverHost finds the user's own Ollama. Injected so a test never
 	// probes the real loopback port, which on the owner's machine has one.
 	discoverHost func(context.Context) local.Host
@@ -251,7 +252,7 @@ func newApp() *app {
 	a.newActivity = func(out io.Writer) engine.ActivityIndicator {
 		return newOctopusActivity(out, term.Color())
 	}
-	a.chooseDefault = chooseDefaultModel
+	a.chooseDefault = startmodel.FromCatalog
 	a.enterRaw = term.EnterRaw
 	a.terminalSize = term.Size
 	a.resizeNotifier = term.ResizeNotifier

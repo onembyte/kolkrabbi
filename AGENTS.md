@@ -577,6 +577,17 @@ plan's `internal/cli/cmd` is not a move and is dropped, with the numbers in
 No push, published tags untouched. **Next: O14.3b**, `default_model.go`, which needs
 one name from the rest of `cli`. Then O18, O16.
 
+**O14.3b, 2026-12-22 (same session): which model a session starts on when nobody named
+one is its own package, `internal/cli/startmodel`.** `FromCatalog`, then
+`ApplyFreeExhausted`, then `PreferSubscription`; the order is held in `pickModel` in
+`internal/cli/startup.go`. It is handed the catalog, the policy and the connectors, and
+loads, saves and prints nothing. Its `modelIsFree` is stricter than
+`provider.ModelIsFree` on purpose: do not merge them. Behaviour unchanged. Full `make
+check` GREEN (5,453 tests). No push, published tags untouched. **Next: O14.3c**, a bug:
+`provider.ModelIsFree` calls `openrouter/auto` free and it is billed, so a rate-limited
+free run can rotate onto it. Then O14.3d (model names OpenRouter no longer lists, and the
+plan a subscription start names), O18, O16.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

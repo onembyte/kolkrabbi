@@ -1101,7 +1101,7 @@ leaf, with `make arch` updated to name each new package's layer:
 Stop when `agent.go` is under 800 lines and no package has more than 30 non-test files. Do this
 **after** O13.1, which is what makes the `cli` split possible.
 
-- [x] O14.1 saga · [x] O14.2a subagent state · [x] O14.2b status and board in a package · [ ] O14.2c orchestrator (owner to decide) · [x] O14.3a settings (cli/cmd measured and dropped) · [ ] O14.3b default model
+- [x] O14.1 saga · [x] O14.2a subagent state · [x] O14.2b status and board in a package · [ ] O14.2c orchestrator (owner to decide) · [x] O14.3a settings (cli/cmd measured and dropped) · [x] O14.3b starting model · [ ] O14.3c `openrouter/auto` is not free · [ ] O14.3d retired model names, and the plan a start names
 
 **O14.1 done 2026-12-22.** `internal/engine/saga` holds the saga: 13 non-test files, 1,898 lines, with
 the quality-gate and git ports that only it used. It imports the engine through `RunTurn`,
@@ -1142,6 +1142,24 @@ per setting. It needed five names from the rest and gives eight. Its errors are 
 `octopus.go`, 129 lines, needs none and is too small to be worth a package. `internal/cli` has 66
 non-test files, so the goal of 30 is not reachable this way: it would take splitting `app` itself, which
 is worth doing only where a command needs it.
+
+**O14.3b done 2026-12-22.** `internal/cli/startmodel`, two files, 334 lines: the best free model in the
+catalog, what to do when there is none, and a subscription ahead of both. `internal/cli` has 64 non-test
+files. Reading who else asks "is it free" found the next two.
+
+**O14.3c, a bug that can bill.** `provider.ModelIsFree` answers yes for `openrouter/auto`. OpenRouter lists it
+at -1, which means the price of whatever model it routes to. In the shipped command line that puts it in
+the free rotation (8th of 17 on the list of 2026-12-22, 2nd of 2 in the offline seed), so a run whose free
+models return 429 can move on to it under the `free` policy, saying "free model rate-limited; rotating".
+The model picker shows it as free. -1 is also read as a price: `kolk models` prints "$-1000000.00", and
+`promptPrice` in `slotrank.go` ranks a router as the cheapest model there is. Subagents of a session are
+not affected today: the roster holds a gateway session's children to its own model.
+
+**O14.3d, two smaller ones.** (1) The offline seed and `defaultPaidFastLaneModel` name models that are not on
+OpenRouter's list any more: `google/gemini-2.5-flash`, `meta-llama/llama-3.3-70b-instruct:free`,
+`anthropic/claude-3-7-sonnet`. (2) A subscription start takes the first row of the connector, whatever the
+plan: with no discovered catalog, somebody on Claude Max starts on `claude-haiku` and reads "your Claude Pro
+subscription". The name is a bug. Which model a subscription should start on is the owner's to decide.
 
 ### O18 — TUI duplicate blocks  ·  P3
 

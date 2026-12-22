@@ -13,96 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/onembyte/kolkrabbi/internal/cli/startmodel"
 	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
-
-func catalogModel(id, name, description, prompt, completion string, tools bool) provider.ModelInfo {
-	model := provider.ModelInfo{ID: id, Name: name, Description: description, ContextLength: 128_000}
-	model.Pricing.Prompt = prompt
-	model.Pricing.Completion = completion
-	if tools {
-		model.SupportedParameters = []string{"tools"}
-	}
-	return model
-}
-
-func TestChooseBestDefaultModelPrefersFreeCodingAndToolCapability(t *testing.T) {
-	t.Parallel()
-	models := []provider.ModelInfo{
-		catalogModel(legacyFreePreset, "Former Free Alias", "best coding software engineering terminal coder", "0", "0", true),
-		catalogModel("paid/frontier-code", "Frontier Code", "agentic software engineering", "0.000001", "0.000003", true),
-		catalogModel("free/general:free", "General Free", "general reasoning assistant", "0", "0", true),
-		catalogModel("free/no-tools-code:free", "Coder", "coding and terminal work", "0", "0", false),
-		catalogModel("free/code:free", "North Code", "agentic coding and software engineering for terminal tasks", "0", "0", true),
-	}
-
-	choice, ok := chooseBestDefaultModel(models)
-	if !ok {
-		t.Fatal("catalog produced no default model")
-	}
-	if choice.Model != "free/code:free" || !choice.Free {
-		t.Fatalf("default choice = %#v, want free/code:free", choice)
-	}
-}
-
-func TestChooseBestDefaultModelFallsBackInSafeOrder(t *testing.T) {
-	t.Parallel()
-	t.Run("unknown tool metadata on free model still beats verified paid model", func(t *testing.T) {
-		models := []provider.ModelInfo{
-			catalogModel("paid/code", "Paid Coder", "coding specialist", "0.000001", "0.000002", true),
-			catalogModel("free/unknown-tools:free", "Free Coder", "coding specialist", "0", "0", false),
-		}
-		models[1].SupportedParameters = nil
-		choice, ok := chooseBestDefaultModel(models)
-		if !ok || choice.Model != "free/unknown-tools:free" || !choice.Free {
-			t.Fatalf("default choice = %#v, %v", choice, ok)
-		}
-	})
-
-	t.Run("free tool model before paid coding", func(t *testing.T) {
-		models := []provider.ModelInfo{
-			catalogModel("paid/code", "Paid Coder", "coding specialist", "0.000001", "0.000002", true),
-			catalogModel("free/general:free", "Free General", "general assistant", "0", "0", true),
-		}
-		choice, ok := chooseBestDefaultModel(models)
-		if !ok || choice.Model != "free/general:free" || !choice.Free {
-			t.Fatalf("default choice = %#v, %v", choice, ok)
-		}
-	})
-
-	t.Run("cheapest paid tool model only when no free model exists", func(t *testing.T) {
-		models := []provider.ModelInfo{
-			catalogModel("paid/expensive", "Expensive Coder", "coding specialist", "0.00001", "0.00003", true),
-			catalogModel("paid/cheap", "Cheap Coder", "coding specialist", "0.0000001", "0.0000002", true),
-		}
-		choice, ok := chooseBestDefaultModel(models)
-		if !ok || choice.Model != "paid/cheap" || choice.Free {
-			t.Fatalf("default choice = %#v, %v", choice, ok)
-		}
-	})
-}
-
-func TestChooseDefaultModelIsPureAndFallsBackToTheFreeRouter(t *testing.T) {
-	t.Parallel()
-	t.Run("free coding model from the catalog, no request made", func(t *testing.T) {
-		catalog := []provider.ModelInfo{
-			catalogModel("cohere/north-code:free", "North Code", "agentic coding and terminal tasks", "0", "0", true),
-		}
-		choice := chooseDefaultModel(catalog)
-		if choice.Model != "cohere/north-code:free" || !choice.Free || choice.Warning != "" {
-			t.Fatalf("choice = %#v", choice)
-		}
-	})
-
-	t.Run("empty catalog stays free", func(t *testing.T) {
-		choice := chooseDefaultModel(nil)
-		if choice.Model != defaultModel || !choice.Free || !strings.Contains(choice.Warning, "free router") {
-			t.Fatalf("outage fallback = %#v", choice)
-		}
-	})
-}
 
 // TestNewAgentNeverWaitsOnTheNetworkWhenACatalogCacheExists pins the fix for
 // the ten-second blank prompt: with any catalog on disk, even an expired one,
@@ -114,7 +29,8 @@ func TestNewAgentNeverWaitsOnTheNetworkWhenACatalogCacheExists(t *testing.T) {
 		Version:  1,
 		CachedAt: time.Now().Add(-48 * time.Hour),
 		Models: []provider.ModelInfo{
-			catalogModel("cached/coder:free", "Cached Coder", "agentic coding for terminal tasks", "0", "0", true),
+			{ID: "cached/coder:free", Name: "Cached Coder", Description: "agentic coding for terminal tasks",
+				ContextLength: 128_000, SupportedParameters: []string{"tools"}},
 		},
 	}
 	body, err := json.Marshal(stale)
@@ -147,7 +63,7 @@ func TestNewAgentNeverWaitsOnTheNetworkWhenACatalogCacheExists(t *testing.T) {
 
 	a, _, _ := newTestApp(t, "")
 	t.Cleanup(a.joinBackground)
-	a.chooseDefault = chooseDefaultModel
+	a.chooseDefault = startmodel.FromCatalog
 	// Expire before the catalog's own timeout: a synchronous request that
 	// silently falls back to cache after timing out must also fail this test.
 	ctx, cancel := context.WithTimeout(context.Background(), firstRunCatalogTimeout/2)
@@ -170,9 +86,9 @@ func TestNewAgentDiscoversOnlyWhenNoUserOrSessionModelExists(t *testing.T) {
 		storeFirstRunKey(t)
 		a, _, errOut := newTestApp(t, "")
 		calls := 0
-		a.chooseDefault = func([]provider.ModelInfo) defaultModelChoice {
+		a.chooseDefault = func([]provider.ModelInfo) startmodel.Choice {
 			calls++
-			return defaultModelChoice{Model: "free/best-code", Free: true}
+			return startmodel.Choice{Model: "free/best-code", Free: true}
 		}
 		agent, err := a.newAgent(context.Background(), &options{})
 		if err != nil {
@@ -190,9 +106,9 @@ func TestNewAgentDiscoversOnlyWhenNoUserOrSessionModelExists(t *testing.T) {
 		}
 		a, _, _ := newTestApp(t, "")
 		calls := 0
-		a.chooseDefault = func([]provider.ModelInfo) defaultModelChoice {
+		a.chooseDefault = func([]provider.ModelInfo) startmodel.Choice {
 			calls++
-			return defaultModelChoice{Model: "free/ignored", Free: true}
+			return startmodel.Choice{Model: "free/ignored", Free: true}
 		}
 		agent, err := a.newAgent(context.Background(), &options{})
 		if err != nil {
@@ -209,8 +125,8 @@ func TestNewAgentDiscoversOnlyWhenNoUserOrSessionModelExists(t *testing.T) {
 	t.Run("no free model does not mean a billed one by default", func(t *testing.T) {
 		storeFirstRunKey(t)
 		a, _, errOut := newTestApp(t, "")
-		a.chooseDefault = func([]provider.ModelInfo) defaultModelChoice {
-			return defaultModelChoice{Model: "paid/cheap", Warning: "no free model; charges may apply"}
+		a.chooseDefault = func([]provider.ModelInfo) startmodel.Choice {
+			return startmodel.Choice{Model: "paid/cheap", Warning: "no free model; charges may apply"}
 		}
 		agent, err := a.newAgent(context.Background(), &options{})
 		if err != nil {
@@ -232,8 +148,8 @@ func TestNewAgentDiscoversOnlyWhenNoUserOrSessionModelExists(t *testing.T) {
 			t.Fatal(err)
 		}
 		a, _, errOut := newTestApp(t, "")
-		a.chooseDefault = func([]provider.ModelInfo) defaultModelChoice {
-			return defaultModelChoice{Model: "paid/cheap", Warning: "no free model; charges may apply"}
+		a.chooseDefault = func([]provider.ModelInfo) startmodel.Choice {
+			return startmodel.Choice{Model: "paid/cheap", Warning: "no free model; charges may apply"}
 		}
 		agent, err := a.newAgent(context.Background(), &options{})
 		if err != nil {
@@ -250,15 +166,15 @@ func TestNewAgentDiscoversOnlyWhenNoUserOrSessionModelExists(t *testing.T) {
 	t.Run("old documented free preset migrates but mixed custom tiers do not", func(t *testing.T) {
 		dirs := storeFirstRunKey(t)
 		legacyTiers := map[string]string{
-			"quick": legacyFreePreset, "standard": legacyFreePreset,
-			"deep": legacyFreePreset, "ultra": legacyFreePreset,
+			"quick": startmodel.LegacyPreset, "standard": startmodel.LegacyPreset,
+			"deep": startmodel.LegacyPreset, "ultra": startmodel.LegacyPreset,
 		}
-		if err := config.Save(dirs.ConfigFile(), &config.Config{Model: legacyFreePreset, Tiers: legacyTiers}); err != nil {
+		if err := config.Save(dirs.ConfigFile(), &config.Config{Model: startmodel.LegacyPreset, Tiers: legacyTiers}); err != nil {
 			t.Fatal(err)
 		}
 		a, _, errOut := newTestApp(t, "")
-		a.chooseDefault = func([]provider.ModelInfo) defaultModelChoice {
-			return defaultModelChoice{Model: "free/current-code", Free: true}
+		a.chooseDefault = func([]provider.ModelInfo) startmodel.Choice {
+			return startmodel.Choice{Model: "free/current-code", Free: true}
 		}
 		agent, err := a.newAgent(context.Background(), &options{})
 		if err != nil {
@@ -279,19 +195,14 @@ func TestNewAgentDiscoversOnlyWhenNoUserOrSessionModelExists(t *testing.T) {
 			t.Fatalf("migrated config was not saved: %#v", saved)
 		}
 		again, _, againErr := newTestApp(t, "")
-		again.chooseDefault = func([]provider.ModelInfo) defaultModelChoice {
-			return defaultModelChoice{Model: "free/current-code", Free: true}
+		again.chooseDefault = func([]provider.ModelInfo) startmodel.Choice {
+			return startmodel.Choice{Model: "free/current-code", Free: true}
 		}
 		if _, err := again.newAgent(context.Background(), &options{}); err != nil {
 			t.Fatal(err)
 		}
 		if strings.Contains(againErr.String(), "no longer guaranteed free") {
 			t.Fatalf("the migration warning repeated on the second run: %q", againErr.String())
-		}
-
-		mixed := &config.Config{Model: legacyFreePreset, Tiers: map[string]string{"quick": "user/custom"}}
-		if retireLegacyFreeConfig(mixed) || mixed.Model != legacyFreePreset || mixed.Tiers["quick"] != "user/custom" {
-			t.Fatalf("mixed custom routing was changed: %#v", mixed)
 		}
 	})
 }

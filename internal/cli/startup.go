@@ -9,6 +9,7 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/bus"
 	"github.com/onembyte/kolkrabbi/internal/checkpoint"
 	"github.com/onembyte/kolkrabbi/internal/cli/settings"
+	"github.com/onembyte/kolkrabbi/internal/cli/startmodel"
 	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/continuity"
 	"github.com/onembyte/kolkrabbi/internal/engine"
@@ -79,10 +80,10 @@ func (a *app) loadStartupConfig(s *startup) (err error) {
 		return err
 	}
 	a.bindLocalRuntime(s.cfg, s.dirs, s.root)
-	if retireLegacyFreeConfig(s.cfg) {
+	if startmodel.RetireLegacyPreset(s.cfg) {
 		fmt.Fprintf(a.stderr,
 			"warning: %s is no longer guaranteed free; replacing the old free preset with live free-model discovery\n",
-			legacyFreePreset,
+			startmodel.LegacyPreset,
 		)
 		// Persisted, so the migration and its warning happen once. Rewriting the
 		// config only in memory made this line the first thing every session said.
@@ -199,14 +200,14 @@ func (a *app) pickModel(ctx context.Context, s *startup) error {
 		s.model = s.cfg.Model
 	}
 	if s.model == "" {
-		choice := defaultModelChoice{Model: defaultModel, Free: true}
+		choice := startmodel.Choice{Model: defaultModel, Free: true}
 		if a.chooseDefault != nil {
 			choice = a.chooseDefault(s.catalog)
 		}
 		// A first run must not start on a billed model because the catalogue
 		// happened to list no free coding one (B12.13). The policy governs the
 		// substitution, never the preference: free is preferred either way.
-		choice = applyFreeExhausted(choice, s.cfg.Routing.OnFreeExhausted)
+		choice = startmodel.ApplyFreeExhausted(choice, s.cfg.Routing.OnFreeExhausted)
 		// A subscription that is signed in and has answered before outranks any
 		// gateway model: it is already paid for, and billing metered credit
 		// while it sits idle is the plainest waste there is (A33.6). Only a
@@ -218,7 +219,7 @@ func (a *app) pickModel(ctx context.Context, s *startup) error {
 		a.refreshOllamaConnector(ctx, s.dirs.ConnectorsFile(), s.host)
 		if connectors, err := provider.LoadConnectors(s.dirs.ConnectorsFile()); err == nil {
 			gateway := choice.Model
-			choice = chooseSessionModel(a.planModels(""), choice, connectors)
+			choice = startmodel.PreferSubscription(a.planModels(""), choice, connectors)
 			// Remember what the gateway would have answered with. When the
 			// subscription runs out mid-run, that is the model there is to fall
 			// back to — and it is only a fallback if a subscription was

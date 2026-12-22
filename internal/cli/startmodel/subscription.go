@@ -1,4 +1,4 @@
-package cli
+package startmodel
 
 import (
 	"fmt"
@@ -7,7 +7,7 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
 
-// chooseSessionModel picks the session's model, reaching for a subscription
+// PreferSubscription picks the session's model, reaching for a subscription
 // before the gateway.
 //
 // A subscription is already paid for. Spending API credit while it sits idle is
@@ -24,9 +24,9 @@ import (
 // It takes the choice already made rather than re-deriving it: startup injects
 // its own chooser, and calling the real one again from here would ignore that
 // seam — which is exactly how this first broke two existing tests.
-func chooseSessionModel(catalog []provider.PlanModel, fallback defaultModelChoice, manifest provider.ConnectorManifest) defaultModelChoice {
+func PreferSubscription(catalog []provider.PlanModel, fallback Choice, manifest provider.ConnectorManifest) Choice {
 	if plan, ok := verifiedPlanModel(catalog, manifest); ok {
-		return defaultModelChoice{
+		return Choice{
 			Model: plan.Model,
 			Free:  true, // to the user: already paid for, so this turn costs nothing new
 			Warning: fmt.Sprintf("using your %s subscription (%s); `/model` picks a gateway model instead",

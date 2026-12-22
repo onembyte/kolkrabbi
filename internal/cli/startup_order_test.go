@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/onembyte/kolkrabbi/internal/cli/startmodel"
 	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/local"
@@ -38,7 +39,7 @@ func TestStartupSpeaksAndOpensThingsInOrder(t *testing.T) {
 	// Outside a repository, so the snapshot stage has something to say.
 	t.Chdir(t.TempDir())
 	if err := config.Save(dirs.ConfigFile(), &config.Config{
-		Model: legacyFreePreset,
+		Model: startmodel.LegacyPreset,
 		Slots: map[string]string{"plannr": "vendor/model"},
 	}); err != nil {
 		t.Fatal(err)
@@ -50,7 +51,7 @@ func TestStartupSpeaksAndOpensThingsInOrder(t *testing.T) {
 		stages = append(stages, "host")
 		return local.Host{State: local.HostAbsent}
 	}
-	a.chooseDefault = func(catalog []provider.ModelInfo) defaultModelChoice {
+	a.chooseDefault = func(catalog []provider.ModelInfo) startmodel.Choice {
 		stages = append(stages, "model")
 		if len(catalog) == 0 {
 			t.Error("the model was chosen before the catalog was loaded")
@@ -61,7 +62,7 @@ func TestStartupSpeaksAndOpensThingsInOrder(t *testing.T) {
 		if got := sessionFiles(t, dirs.Sessions()); got != "" {
 			t.Errorf("startup opened %q before it had a model", got)
 		}
-		return defaultModelChoice{Model: "free/model", Free: true, Warning: "about the model"}
+		return startmodel.Choice{Model: "free/model", Free: true, Warning: "about the model"}
 	}
 
 	ag, err := a.newAgent(context.Background(), &options{debug: true})
@@ -77,7 +78,7 @@ func TestStartupSpeaksAndOpensThingsInOrder(t *testing.T) {
 	said := errOut.String()
 	at := 0
 	for _, want := range []string{
-		"warning: " + legacyFreePreset + " is no longer guaranteed free",
+		"warning: " + startmodel.LegacyPreset + " is no longer guaranteed free",
 		"warning: about the model",
 		"is not a git repository",
 		"config: unknown model slot plannr",
@@ -120,11 +121,11 @@ func TestARefusedStartOpensNothing(t *testing.T) {
 				t.Fatal(err)
 			}
 			a, _, _ := newTestApp(t, "")
-			a.chooseDefault = func([]provider.ModelInfo) defaultModelChoice {
+			a.chooseDefault = func([]provider.ModelInfo) startmodel.Choice {
 				if !tc.refuse {
 					t.Error("a refused start went on to choose a model")
 				}
-				return defaultModelChoice{Model: "vendor/paid"}
+				return startmodel.Choice{Model: "vendor/paid"}
 			}
 			if _, err := a.newAgent(context.Background(), &tc.options); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("newAgent = %v, want a refusal naming %q", err, tc.want)

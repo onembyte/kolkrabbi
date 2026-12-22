@@ -1,4 +1,4 @@
-package cli
+package startmodel
 
 import (
 	"strings"
@@ -18,7 +18,7 @@ func verifiedManifest() provider.ConnectorManifest {
 // should reach for it first.
 func TestAVerifiedSubscriptionIsPreferredOverTheGateway(t *testing.T) {
 	t.Parallel()
-	choice := chooseSessionModel(provider.PlanModelsFrom(provider.VendorCatalogs{}, ""), chooseDefaultModel(sampleCatalog()), verifiedManifest())
+	choice := PreferSubscription(provider.PlanModelsFrom(provider.VendorCatalogs{}, ""), FromCatalog(sampleCatalog()), verifiedManifest())
 	if !strings.Contains(strings.ToLower(choice.Model), "claude") {
 		t.Errorf("session chose %q with a verified Claude subscription available", choice.Model)
 	}
@@ -38,7 +38,7 @@ func TestAnUnverifiedConnectorIsNotUsed(t *testing.T) {
 		{Provider: "anthropic", Plan: "Claude Pro", Name: "claude"},
 	} {
 		manifest := provider.ConnectorManifest{Version: 1, Connectors: []provider.Connector{connector}}
-		choice := chooseSessionModel(provider.PlanModelsFrom(provider.VendorCatalogs{}, ""), chooseDefaultModel(sampleCatalog()), manifest)
+		choice := PreferSubscription(provider.PlanModelsFrom(provider.VendorCatalogs{}, ""), FromCatalog(sampleCatalog()), manifest)
 		if strings.Contains(strings.ToLower(choice.Model), "claude") {
 			t.Errorf("a connector that is enabled=%v verified=%v was used anyway",
 				connector.Enabled, connector.Verified)
@@ -50,8 +50,8 @@ func TestAnUnverifiedConnectorIsNotUsed(t *testing.T) {
 // already exists is still the right answer.
 func TestNoSubscriptionLeavesTheChoiceAlone(t *testing.T) {
 	t.Parallel()
-	withNone := chooseSessionModel(provider.PlanModelsFrom(provider.VendorCatalogs{}, ""), chooseDefaultModel(sampleCatalog()), provider.ConnectorManifest{Version: 1})
-	direct := chooseDefaultModel(sampleCatalog())
+	withNone := PreferSubscription(provider.PlanModelsFrom(provider.VendorCatalogs{}, ""), FromCatalog(sampleCatalog()), provider.ConnectorManifest{Version: 1})
+	direct := FromCatalog(sampleCatalog())
 	if withNone.Model != direct.Model {
 		t.Errorf("with no connector the session chose %q, want the usual default %q",
 			withNone.Model, direct.Model)

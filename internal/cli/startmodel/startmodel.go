@@ -1,4 +1,10 @@
-package cli
+// Package startmodel is which model a session starts on when nobody named one:
+// the best free model in the catalog, what to do when there is none, and a
+// subscription that is already paid for ahead of both.
+//
+// It decides from what it is handed. Loading the catalog, saving the config and
+// printing the warning are the command line's.
+package startmodel
 
 import (
 	"fmt"
@@ -11,12 +17,14 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
 
-const legacyFreePreset = "stealth/ox-alpha"
+// LegacyPreset is the model the README once told people to configure as free.
+const LegacyPreset = "stealth/ox-alpha"
 
-// defaultModelChoice records enough policy for startup to be transparent when
-// a provider exposes no zero-cost model. The official free router remains the
-// fallback whenever the catalog cannot say better.
-type defaultModelChoice struct {
+// Choice is the model a session starts on and why. It records enough policy for
+// startup to be transparent when a provider exposes no zero-cost model. The
+// official free router remains the fallback whenever the catalog cannot say
+// better.
+type Choice struct {
 	Model string
 	Free  bool
 	// Refused means no model was chosen and none should be substituted — the
@@ -27,22 +35,22 @@ type defaultModelChoice struct {
 	Warning string
 }
 
-// chooseDefaultModel picks the session's model from the catalog startup already
+// FromCatalog picks the session's model from the catalog startup already
 // loaded. It is pure: the catalog comes from the one startup snapshot (cache
 // first, network only when no cache exists), so choosing a model never adds a
 // request of its own. Until 1.2.2 this function made a second, uncached
 // catalog fetch, and the prompt waited on it.
-func chooseDefaultModel(catalog []provider.ModelInfo) defaultModelChoice {
+func FromCatalog(catalog []provider.ModelInfo) Choice {
 	if len(catalog) == 0 {
-		return defaultModelChoice{
-			Model: defaultModel, Free: true,
+		return Choice{
+			Model: provider.DefaultModel, Free: true,
 			Warning: "could not load the model catalog; using OpenRouter's free router",
 		}
 	}
-	choice, ok := chooseBestDefaultModel(catalog)
+	choice, ok := bestListed(catalog)
 	if !ok {
-		return defaultModelChoice{
-			Model: defaultModel, Free: true,
+		return Choice{
+			Model: provider.DefaultModel, Free: true,
 			Warning: "the catalog listed no usable model; using OpenRouter's free router",
 		}
 	}
@@ -55,7 +63,7 @@ func chooseDefaultModel(catalog []provider.ModelInfo) defaultModelChoice {
 	return choice
 }
 
-// applyFreeExhausted governs chooseDefaultModel's paid fallthrough (B12.13).
+// ApplyFreeExhausted governs FromCatalog's paid fallthrough (B12.13).
 //
 // The order never changes — free is always preferred — and the policy decides
 // only what happens when there is no free tool-capable model to prefer. It takes
@@ -67,7 +75,7 @@ func chooseDefaultModel(catalog []provider.ModelInfo) defaultModelChoice {
 // catalogue with no free coding model quietly started billing, with a warning
 // nobody reads before the first turn. A first run is exactly when someone has
 // no idea what anything costs.
-func applyFreeExhausted(choice defaultModelChoice, policy string) defaultModelChoice {
+func ApplyFreeExhausted(choice Choice, policy string) Choice {
 	if choice.Free {
 		return choice
 	}
@@ -75,7 +83,7 @@ func applyFreeExhausted(choice defaultModelChoice, policy string) defaultModelCh
 	case engine.OnFreeExhaustedPaid:
 		return choice
 	case engine.OnFreeExhaustedStop:
-		return defaultModelChoice{
+		return Choice{
 			Refused: true,
 			Warning: "the provider listed no free tool-capable model and routing.on_free_exhausted is `stop`; " +
 				"name a model with `-m`, or set routing.on_free_exhausted to free or paid",
@@ -85,24 +93,24 @@ func applyFreeExhausted(choice defaultModelChoice, policy string) defaultModelCh
 		// than a bill. Naming the model that was passed over matters — the
 		// difference between the two is the whole reason someone would change
 		// this setting.
-		return defaultModelChoice{
-			Model: defaultModel, Free: true,
+		return Choice{
+			Model: provider.DefaultModel, Free: true,
 			Warning: fmt.Sprintf("the provider listed no free tool-capable model; staying free on %s rather than billing for %s "+
-				"(`/config set routing.on_free_exhausted paid` allows the swap)", defaultModel, choice.Model),
+				"(`/config set routing.on_free_exhausted paid` allows the swap)", provider.DefaultModel, choice.Model),
 		}
 	}
 }
 
-// retireLegacyFreeConfig recognizes only the exact preset previously printed
+// RetireLegacyPreset recognizes only the exact preset previously printed
 // in the README: stealth/ox-alpha as the base model and as every configured
 // effort tier. That model is no longer guaranteed free. Mixed/custom tier maps
 // are deliberate user routing and remain untouched.
-func retireLegacyFreeConfig(cfg *config.Config) bool {
-	if cfg == nil || cfg.Model != legacyFreePreset {
+func RetireLegacyPreset(cfg *config.Config) bool {
+	if cfg == nil || cfg.Model != LegacyPreset {
 		return false
 	}
 	for _, model := range cfg.Tiers {
-		if model != legacyFreePreset {
+		if model != LegacyPreset {
 			return false
 		}
 	}
@@ -113,7 +121,7 @@ func retireLegacyFreeConfig(cfg *config.Config) bool {
 	return true
 }
 
-type defaultCandidate struct {
+type ranked struct {
 	model       provider.ModelInfo
 	free        bool
 	codingScore int
@@ -121,15 +129,15 @@ type defaultCandidate struct {
 	costKnown   bool
 }
 
-func chooseBestDefaultModel(models []provider.ModelInfo) (defaultModelChoice, bool) {
-	verifiedTools := make([]defaultCandidate, 0, len(models))
-	unknownTools := make([]defaultCandidate, 0, len(models))
+func bestListed(models []provider.ModelInfo) (Choice, bool) {
+	verifiedTools := make([]ranked, 0, len(models))
+	unknownTools := make([]ranked, 0, len(models))
 	for _, model := range models {
-		if strings.TrimSpace(model.ID) == "" || model.ID == legacyFreePreset {
+		if strings.TrimSpace(model.ID) == "" || model.ID == LegacyPreset {
 			continue
 		}
-		candidate := defaultCandidate{
-			model: model, free: modelIsFree(model), codingScore: codingSuitability(model),
+		candidate := ranked{
+			model: model, free: modelIsFree(model), codingScore: provider.CodingSuitability(model),
 		}
 		candidate.cost, candidate.costKnown = estimatedModelCost(model)
 		switch toolCapability(model) {
@@ -144,21 +152,21 @@ func chooseBestDefaultModel(models []provider.ModelInfo) (defaultModelChoice, bo
 	// still safer than a paid model that advertises tools. Explicitly non-tool
 	// models were discarded above, so the four buckets are ordered by free,
 	// then capability confidence.
-	for _, candidates := range [][]defaultCandidate{verifiedTools, unknownTools} {
+	for _, candidates := range [][]ranked{verifiedTools, unknownTools} {
 		if best, ok := bestFreeCandidate(candidates); ok {
-			return defaultModelChoice{Model: best.model.ID, Free: true}, true
+			return Choice{Model: best.model.ID, Free: true}, true
 		}
 	}
-	for _, candidates := range [][]defaultCandidate{verifiedTools, unknownTools} {
+	for _, candidates := range [][]ranked{verifiedTools, unknownTools} {
 		if best, ok := bestPaidCandidate(candidates); ok {
-			return defaultModelChoice{Model: best.model.ID}, true
+			return Choice{Model: best.model.ID}, true
 		}
 	}
-	return defaultModelChoice{}, false
+	return Choice{}, false
 }
 
-func bestFreeCandidate(candidates []defaultCandidate) (defaultCandidate, bool) {
-	var best defaultCandidate
+func bestFreeCandidate(candidates []ranked) (ranked, bool) {
+	var best ranked
 	found := false
 	for _, candidate := range candidates {
 		if !candidate.free {
@@ -171,8 +179,8 @@ func bestFreeCandidate(candidates []defaultCandidate) (defaultCandidate, bool) {
 	return best, found
 }
 
-func bestPaidCandidate(candidates []defaultCandidate) (defaultCandidate, bool) {
-	var best defaultCandidate
+func bestPaidCandidate(candidates []ranked) (ranked, bool) {
+	var best ranked
 	found := false
 	for _, candidate := range candidates {
 		if candidate.free {
@@ -185,7 +193,7 @@ func bestPaidCandidate(candidates []defaultCandidate) (defaultCandidate, bool) {
 	return best, found
 }
 
-func betterFreeCandidate(left, right defaultCandidate) bool {
+func betterFreeCandidate(left, right ranked) bool {
 	if left.codingScore != right.codingScore {
 		return left.codingScore > right.codingScore
 	}
@@ -197,7 +205,7 @@ func betterFreeCandidate(left, right defaultCandidate) bool {
 	return left.model.ID < right.model.ID
 }
 
-func betterPaidCandidate(left, right defaultCandidate) bool {
+func betterPaidCandidate(left, right ranked) bool {
 	if left.costKnown != right.costKnown {
 		return left.costKnown
 	}
@@ -214,7 +222,7 @@ func betterPaidCandidate(left, right defaultCandidate) bool {
 }
 
 func toolCapability(model provider.ModelInfo) int {
-	if model.ID == defaultModel {
+	if model.ID == provider.DefaultModel {
 		return 2
 	}
 	if len(model.SupportedParameters) == 0 {
@@ -232,7 +240,7 @@ func modelIsFree(model provider.ModelInfo) bool {
 	// OpenRouter documents :free as the explicit zero-cost variant. Do not
 	// infer the same guarantee from a temporary zero in catalog pricing: the
 	// retired stealth alias demonstrated that an alias can resolve elsewhere.
-	return model.ID == defaultModel || strings.HasSuffix(model.ID, ":free")
+	return model.ID == provider.DefaultModel || strings.HasSuffix(model.ID, ":free")
 }
 
 func estimatedModelCost(model provider.ModelInfo) (float64, bool) {
@@ -262,31 +270,4 @@ func optionalPrice(value string) (float64, bool) {
 		return 0, true
 	}
 	return nonNegativePrice(value)
-}
-
-func codingSuitability(model provider.ModelInfo) int {
-	identity := strings.ToLower(model.ID + " " + model.Name)
-	description := strings.ToLower(model.Description)
-	score := 0
-	for _, signal := range []struct {
-		text   string
-		weight int
-	}{
-		{"software engineering", 8},
-		{"programming", 7},
-		{"coding", 7},
-		{"coder", 7},
-		{"code", 5},
-		{"terminal", 4},
-		{"swe-bench", 4},
-		{"agentic", 2},
-	} {
-		if strings.Contains(identity, signal.text) {
-			score += signal.weight * 2
-		}
-		if strings.Contains(description, signal.text) {
-			score += signal.weight
-		}
-	}
-	return score
 }

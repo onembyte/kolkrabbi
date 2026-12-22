@@ -127,9 +127,12 @@ var packageLayer = map[string]Layer{
 	// What /config can read, change and remove. The command line imports it, and
 	// it knows nothing of the command line.
 	"internal/cli/settings": L6Surface,
-	"internal/tui":          L6Surface,
-	"internal/serve":        L6Surface,
-	"internal/dash":         L6Surface,
+	// Which model a session starts on when nobody named one. It reads the catalog,
+	// the config and the connectors it is handed, and nothing of the command line.
+	"internal/cli/startmodel": L6Surface,
+	"internal/tui":            L6Surface,
+	"internal/serve":          L6Surface,
+	"internal/dash":           L6Surface,
 
 	// Test kit — fakes, fixtures and the rules themselves.
 	"internal/enginetest": LTestKit,

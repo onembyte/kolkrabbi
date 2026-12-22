@@ -822,6 +822,22 @@ the shared full gate is GREEN.
   vet, full make check exit 0 (5,448 tests; sandbox overhead min
   9.3 ms). No push, published tags untouched; verification was the
   author's own run. Next: O14.3b, `default_model.go`.
+- O14.3b (2026-12-22): which model a session starts on when nobody named
+  one is the package `internal/cli/startmodel`, no behaviour change.
+  `subscription_first.go` moved with `default_model.go`: it takes and
+  returns the same choice. `codingSuitability` was a copy of
+  `provider.CodingSuitability` and is gone. RED first: the package's
+  tests, before it existed. Proof: old and new gave the same choice on
+  205,000 catalogs, 5,000 of them cut from OpenRouter's list of that day,
+  each under five policies and with random connectors. Ten deliberate
+  breaks: two were not caught at first (the README's old preset could be
+  chosen from the catalog; startup could ignore a signed-in subscription)
+  and are pinned now. Gates: shuffled -race `-count=2` of startmodel,
+  provider and arch and two runs of cli with no race, linux and windows
+  vet, full make check exit 0 (5,453 tests; sandbox overhead min
+  15.9 ms). Found, not fixed: `openrouter/auto` counted as free, and two
+  smaller ones, now O14.3c and O14.3d. No push, published tags untouched;
+  verification was the author's own run. Next: O14.3c.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

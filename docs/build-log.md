@@ -10033,3 +10033,33 @@ test now says a person is typing.
 Gates: shuffled `-race -count=2` of settings, provider and arch, two shuffled `-race` runs of cli, no race;
 `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,448 tests; sandbox overhead min 9.3 ms). No
 push, published tags untouched. Next: O14.3b.
+
+### O14.3b — which model a session starts on, in its own package (2026-12-22)
+
+GitHub had nothing new. `default_model.go` needed one name from the rest of `cli`. `subscription_first.go`
+takes and returns the same choice and never reaches `app` either, so both moved, as
+`internal/cli/startmodel`: `FromCatalog`, `ApplyFreeExhausted`, `PreferSubscription` and
+`RetireLegacyPreset`. `pickModel` still calls them in order, and still does the loading, saving and printing.
+
+`codingSuitability` was a line-for-line copy of `provider.CodingSuitability` and is gone. `modelIsFree` looks
+like another copy and is not: it takes only the free router and a `:free` name, never a price of zero. No
+test held that, so there is one now, and one that a price of -1 is not the cheapest.
+
+The pure tests moved first and failed for want of the package. For the comparison the old two files were
+given a package of their own in a copy of the tree, beside the new one: 200,000 random catalogs and 5,000
+cut from OpenRouter's public list of the day, each under five policies and with random connectors. Same
+answer every time, 201 distinct ones. The copy is temporary.
+
+Ten deliberate breaks. The first run proved less than it seemed: the copies had no `.git`, so startup
+printed a note about snapshots and one test failed with or without the break. With a repository in each
+copy, two breaks were not caught. The old preset could be chosen from the catalog, and startup could
+ignore a signed-in subscription. Both have a test now, and all ten are caught.
+
+Found and not changed, because this leaf moves code: `provider.ModelIsFree` calls `openrouter/auto` free, and
+it is billed at the routed model's price. A first check at the engine alone said reading subagents would
+be sent there. The shipped command line passes a roster that holds them to the session's model, so they
+are not. The rate-limit rotation is the way in. That is O14.3c. O14.3d holds two smaller ones.
+
+Gates: shuffled `-race -count=2` of startmodel, provider and arch, two shuffled `-race` runs of cli, no race;
+`GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,453 tests; sandbox overhead min 15.9 ms). No
+push, published tags untouched. Next: O14.3c.
