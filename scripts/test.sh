@@ -50,9 +50,18 @@ while IFS= read -r gomod; do
   if [ "$rc" -ne 0 ]; then
     fail=1
     # -v output for a whole module is megabytes, so only the failures are
-    # lifted out of the log; the log itself is the temp file above.
+    # lifted out of the log; the log itself is the temp file above. On a CI
+    # machine that file is gone afterwards, so what each failed test said comes
+    # along: without it a failure that happens once cannot be explained.
     echo "   FAILED (exit $rc) — failures from $log:"
-    grep -E '^(\s*--- FAIL|FAIL|panic:|\s*--- SKIP: .*build)' "$log" | head -40 | sed 's/^/   /'
+    awk '
+      /^=== (RUN|NAME|CONT|PAUSE) / { test = $3; next }
+      /^ *--- (PASS|SKIP): / { delete said[$3]; delete lines[$3]; test = ""; next }
+      /^ *--- FAIL: / { print; printf "%s", said[$3]; delete said[$3]; test = $3; next }
+      /^(FAIL|panic:|fatal error:)/ { print; test = ""; next }
+      /^(ok|PASS|\?) *\t?/ { test = ""; next }
+      test != "" && ++lines[test] <= 30 { said[test] = said[test] "    " $0 "\n" }
+    ' "$log" | head -120 | sed 's/^/   /'
   fi
 # bench/tasks/*/repo are benchmark fixtures. Most of them fail on purpose --
 # that is the whole point of a task -- so they are not this repository's tests.

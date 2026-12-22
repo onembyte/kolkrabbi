@@ -17,6 +17,7 @@ import (
 
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 	"github.com/onembyte/kolkrabbi/internal/provider/agentcli"
 )
 
@@ -59,9 +60,7 @@ func round5Decorated(t *testing.T, startup *enginetest.FakeSession, agent **engi
 func round5Setup(t *testing.T) (argv, requests, side string) {
 	bin := t.TempDir()
 	argv, requests, side = filepath.Join(bin, "argv.log"), filepath.Join(bin, "requests.log"), filepath.Join(bin, "side.log")
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(round5Script(argv, requests, side)), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "claude"), round5Script(argv, requests, side))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return
 }

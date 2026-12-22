@@ -5,10 +5,11 @@ package shell
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 )
 
 // "Never started" is the one proof that a prompt never reached a vendor, so
@@ -20,13 +21,9 @@ func TestRunLinesSaysWhenAProcessNeverRan(t *testing.T) {
 	dir := t.TempDir()
 	unrunnable := filepath.Join(dir, "unrunnable")
 	// Executable, but not a program: no interpreter line, no binary format.
-	if err := os.WriteFile(unrunnable, []byte("not a program\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, unrunnable, "not a program\n")
 	failing := filepath.Join(dir, "failing")
-	if err := os.WriteFile(failing, []byte("#!/bin/sh\nexit 3\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, failing, "#!/bin/sh\nexit 3\n")
 	for _, tc := range []struct {
 		name, executable string
 		neverRan         bool

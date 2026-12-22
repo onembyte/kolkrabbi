@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 )
 
 // The login window's script is the only thing between the user and the
@@ -49,9 +51,7 @@ func TestLoginScriptQuotesItsWords(t *testing.T) {
 func TestTerminalEmulatorPrefersTheEnvironment(t *testing.T) {
 	dir := t.TempDir()
 	fake := filepath.Join(dir, "myterm")
-	if err := os.WriteFile(fake, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, fake, "#!/bin/sh\n")
 	t.Setenv("PATH", dir)
 	t.Setenv("TERMINAL", "myterm --hold")
 	t.Setenv("TERM_PROGRAM", "")
@@ -89,9 +89,7 @@ func TestTerminalEmulatorIgnoresAnUninstalledEnvironmentValue(t *testing.T) {
 func TestLoginWindowNeverInheritsASentinelSecret(t *testing.T) {
 	dir := t.TempDir()
 	fake := filepath.Join(dir, "myterm")
-	if err := os.WriteFile(fake, []byte("#!/bin/sh\n[ \"$1\" = -e ] && shift\nexec \"$@\"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, fake, "#!/bin/sh\n[ \"$1\" = -e ] && shift\nexec \"$@\"\n")
 	out := filepath.Join(dir, "env.txt")
 	sentinels := []string{"OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "AWS_SECRET_ACCESS_KEY", "GITHUB_PAT", "REGISTRY_AUTHTOKEN"}
 	var probe strings.Builder
@@ -100,9 +98,7 @@ func TestLoginWindowNeverInheritsASentinelSecret(t *testing.T) {
 		fmt.Fprintf(&probe, "printf '|%%s' \"$%s\" >> \"$KOLK_TEST_WINDOW_OUT\"\n", name)
 	}
 	login := filepath.Join(dir, "vendor-login")
-	if err := os.WriteFile(login, []byte(probe.String()), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, login, probe.String())
 	for _, name := range sentinels {
 		t.Setenv(name, name+"-canary")
 	}

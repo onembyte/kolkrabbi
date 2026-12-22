@@ -1255,6 +1255,16 @@ the shared full gate is GREEN.
   linux and windows vet, full make check exit 0 (6,059 tests; sandbox overhead min
   18.7 ms). No push, published tags untouched. Next: `/changes` and `/diff`
   without what the person changed between turns.
+- The tests no longer fail now and then on Linux (2026-12-22). Two CI jobs were
+  red for the commit above. A script that a test writes and runs was "busy",
+  because a child of another test still held it open: 1,060 times in 41,734 starts
+  in a trial, none in 40,740 with the lock that starting a child takes. All 33
+  places write through `internal/exectest` now and a rule in `internal/arch` holds
+  it. The other job gave a `go build` 30 seconds with nothing in the cache; the
+  build has no limit of its own any more. `scripts/test.sh` prints what a failed
+  test said. No production code changed. Gates on Linux: `-race` of everything
+  outside a git checkout with no race, windows and darwin vet, full make check
+  exit 0 (6,058 tests; sandbox overhead min 7.2 ms). Published tags untouched.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

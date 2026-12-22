@@ -10900,3 +10900,28 @@ in the repository yet takes 20 seconds on this Mac, before the first answer. Tha
 Gates: shuffled `-race -count=2` of checkpoint, engine, session and dash, two shuffled `-race` runs of cli, no race; `GOOS=linux` and `GOOS=windows go vet`;
 `make check` exit 0 (6,059 tests; sandbox overhead min 18.7 ms). No push, published tags untouched. Next: `/changes` and `/diff` without what the person changed
 between turns.
+
+## 2026-12-22 — two red CI jobs that were not about the code
+
+The push of `836d5b2` was green on macOS and in one Linux job, and red in two others that run the same tests. The log of the first said only `--- FAIL:
+TestRound4SecondTurnOnTheSameProcessIsNotClosedByTheFirst (0.00s)`: `scripts/test.sh` leaves out what the test said, and the full log was gone with the machine. The test
+did not fail again in some 10,000 repetitions on a Linux machine, nor in 24 runs of its whole package.
+
+0.00 seconds means that the stand-in program never ran. The likely reason is known for Go on Linux: a file cannot be run while anybody has it open for writing, and a child
+has all the open files of its parent from the moment it exists until it becomes the other program. A trial of its own, sixteen at once writing a script and running it:
+
+| written | starts | "text file busy" |
+| --- | --- | --- |
+| with `os.WriteFile` | 41,734 | 1,060 |
+| with `syscall.ForkLock` held for reading | 40,740 | 0 |
+
+That it was this in CI is a conclusion and not something the log shows. The tests have run in parallel since October, which is what makes it possible.
+
+- `exectest.Write` is the one way for a test to write a program. The rule in `internal/arch` found a place that the search by hand had missed.
+- The other job said it plainly: `build: signal: killed` after 30.04 s. The limit was for the program under test and covered `go build` as well.
+- `scripts/test.sh` prints up to 30 lines of what each failed test said, with subtests under their own names.
+
+Breaks tried: `exectest` without the lock (40 failures in five runs), and an `os.WriteFile` of a program put into another package (the rule names the line).
+
+Gates, on Linux: `-race` of everything outside a git checkout, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,058 tests; sandbox overhead min
+7.2 ms). Published tags untouched. Next: `/changes` and `/diff` without what the person changed between turns.

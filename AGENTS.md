@@ -827,6 +827,13 @@ rewinds must end its turn first (`endAndRewind`). Full `make check` GREEN (6,059
 and `/diff` can leave out what the person changed between turns, now that a turn has an end. After that, taking the turn's half out of a file
 that both changed, which is a merge.
 
+**A test writes a program with `exectest.Write`, 2026-12-22 (same session).** CI was red for `836d5b2` in two Linux jobs, and neither was the code. Linux
+refuses to run a file that is open for writing, and a child that another test is starting at that moment holds it open. `internal/exectest` writes it under the
+lock that starting a child takes; `TestTestsWriteProgramsSafely` fails on an `os.WriteFile` of a program in a test. The builds in the tests of `kolk-mock`
+and `kolkd` no longer count against the 30 seconds of what they build. `scripts/test.sh` prints what a failed test said, so CI's log is enough to explain it. No
+production code changed. Full `make check` GREEN on Linux (6,058 tests). Published tags untouched. **Next:** `/changes` and `/diff` without what the person
+changed between turns.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

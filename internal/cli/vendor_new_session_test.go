@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 	"github.com/onembyte/kolkrabbi/internal/session"
 )
 
@@ -36,9 +37,7 @@ echo "$sid" >> "` + side + `"
 printf '%s\n' "{\"type\":\"result\",\"result\":\"ok\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
 done
 `
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "claude"), script)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	stored := session.New(dirs.Sessions(), "claude-opus")
 	stored.SetConnector("claude")

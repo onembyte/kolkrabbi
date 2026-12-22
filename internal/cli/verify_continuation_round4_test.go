@@ -17,6 +17,7 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/continuity"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 )
 
 func round4Lines(path string) []string {
@@ -57,9 +58,7 @@ printf '%s\n' '{"type":"assistant","message":{"model":"opus","content":[{"type":
 printf '%s\n' "{\"type\":\"result\",\"result\":\"continued\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
 cat > /dev/null
 `
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "claude"), script)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	sess := enginetest.NewFakeSession("s_r4_kill_wait", "claude-opus")
 	sess.SetProviderStateName("H-saved")
@@ -131,9 +130,7 @@ fi
 printf '%s\n' "{\"type\":\"result\",\"result\":\"continued\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
 cat > /dev/null
 `
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "claude"), script)
 	withClaude := bin + string(os.PathListSeparator) + os.Getenv("PATH")
 	t.Setenv("PATH", withClaude)
 	sess := enginetest.NewFakeSession("s_r4_missing", "claude-opus")
@@ -185,9 +182,7 @@ printf '%s\n' "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"opus\",\"se
 printf '%s\n' "{\"type\":\"result\",\"result\":\"done\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
 done
 `
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "claude"), script)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	sess := enginetest.NewFakeSession("s_r4_fresh", "claude-opus")
 	agent := engine.New(engine.Options{Backend: probeDecorated(t, sess)(), Model: "claude-opus", Mode: engine.ModeCode, Effort: engine.EffortHigh,
@@ -268,9 +263,7 @@ func TestRound4KilledContinuationOnTheRetryProcessIsRetired(t *testing.T) {
 			argv := filepath.Join(bin, "argv.log")
 			side := filepath.Join(bin, "side.log")
 			resets := time.Now().Add(-time.Minute).Unix()
-			if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(claudeScriptC4(requests, argv, side, resets, c.exitDuringWait)), 0o700); err != nil {
-				t.Fatal(err)
-			}
+			exectest.Write(t, filepath.Join(bin, "claude"), claudeScriptC4(requests, argv, side, resets, c.exitDuringWait))
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 			sess := enginetest.NewFakeSession("s_r4_c4", "claude-opus")
 			sess.SetProviderStateName("H-saved")
@@ -342,9 +335,7 @@ echo "request $n in $sid" >> "` + side + `"
 printf '%s\n' "{\"type\":\"result\",\"result\":\"ok\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
 done
 `
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "claude"), script)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	sess := enginetest.NewFakeSession("s_r4_c5", "claude-opus")
 	opts := engine.Options{Backend: probeDecorated(t, sess)(), Model: "claude-opus", Mode: engine.ModeCode, Effort: engine.EffortHigh,
@@ -396,9 +387,7 @@ case "$line" in *"session B work"*) echo "session B's request ran in $sid" >> "`
 printf '%s\n' "{\"type\":\"result\",\"result\":\"ok\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
 done
 `
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "claude"), script)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	sessA := enginetest.NewFakeSession("s_r4_A", "claude-opus")
 	sessA.SetProviderStateName("H-A")

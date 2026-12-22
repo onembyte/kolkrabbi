@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 	"github.com/onembyte/kolkrabbi/internal/local"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/session"
@@ -243,9 +244,7 @@ func TestAResumedSessionIsNotReorientated(t *testing.T) {
 func TestTUIModelRowsUnifySharedSubscriptionModels(t *testing.T) {
 	bin := t.TempDir()
 	codex := filepath.Join(bin, "codex")
-	if err := os.WriteFile(codex, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, codex, "#!/bin/sh\nexit 0\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	dirs := isolateConnectorState(t)
 	signInAs(t, dirs, "openai", "ChatGPT Plus", "codex")
@@ -300,9 +299,7 @@ func TestTUIModelRowsUnifySharedSubscriptionModels(t *testing.T) {
 func TestTUISubscriptionModelGroupsCollapseOnlySelectableSharedModels(t *testing.T) {
 	bin := t.TempDir()
 	for _, name := range []string{"claude", "codex", "gemini"} {
-		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		exectest.Write(t, filepath.Join(bin, name), "#!/bin/sh\nexit 0\n")
 	}
 	t.Setenv("PATH", bin)
 

@@ -411,6 +411,36 @@ func TestNoInventedContexts(t *testing.T) {
 	}
 }
 
+// A program that a test writes and runs has to be written by exectest.Write.
+// With os.WriteFile it works on macOS and fails now and then on Linux, where
+// another test that starts a program at that moment makes the file busy.
+func TestTestsWriteProgramsSafely(t *testing.T) {
+	t.Parallel()
+	for _, f := range parseTree(t) {
+		if !f.isTest() {
+			continue
+		}
+		ast.Inspect(f.ast, func(n ast.Node) bool {
+			call, ok := n.(*ast.CallExpr)
+			if !ok || len(call.Args) != 3 {
+				return true
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok || sel.Sel.Name != "WriteFile" {
+				return true
+			}
+			mode, ok := call.Args[2].(*ast.BasicLit)
+			if !ok {
+				return true
+			}
+			if bits, err := strconv.ParseUint(mode.Value, 0, 32); err == nil && bits&0o111 != 0 {
+				t.Errorf("%s writes a program with os.WriteFile at %s — use exectest.Write", f.rel, f.fset.Position(call.Pos()))
+			}
+			return true
+		})
+	}
+}
+
 // A filename suffix the go command does not interpret is a trap: shell_unix.go
 // with no //go:build line compiles on Windows too, silently. Suffixes it DOES
 // interpret are included anyway, because "every OS-divergent file states its

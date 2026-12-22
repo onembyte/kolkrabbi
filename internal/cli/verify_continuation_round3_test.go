@@ -17,6 +17,7 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/continuity"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 )
 
 // R3-3, end to end on the real composition, in one kolk process: the session
@@ -49,9 +50,7 @@ printf '%s\n' '{"type":"assistant","message":{"model":"opus","content":[{"type":
 printf '%s\n' "{\"type\":\"result\",\"result\":\"continued\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
 cat > /dev/null
 `
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "claude"), script)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	sess := enginetest.NewFakeSession("s_r3_inprocess", "claude-opus")
 	sess.SetProviderStateName("H-saved")
@@ -119,9 +118,7 @@ printf '%s\n' '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"
 printf '%s\n' "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":true,\"result\":\"You've hit your limit\",\"session_id\":\"$sid\"}"
 exit 0
 `
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "claude"), script)
 	withClaude := bin + string(os.PathListSeparator) + os.Getenv("PATH")
 	t.Setenv("PATH", withClaude)
 	sess := enginetest.NewFakeSession("s_r3_never_arrived", "claude-opus")

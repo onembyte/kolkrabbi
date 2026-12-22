@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/atomicfile"
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 )
 
 func releaseServer(t *testing.T, latest string, archive []byte, manifest func(string, []byte) string) (*httptest.Server, *[]string) {
@@ -178,9 +179,7 @@ func TestUpdaterFailuresPreserveExecutable(t *testing.T) {
 			defer srv.Close()
 			dir := t.TempDir()
 			path := filepath.Join(dir, "kolk")
-			if err := os.WriteFile(path, []byte("old executable"), 0o700); err != nil {
-				t.Fatal(err)
-			}
+			exectest.Write(t, path, "old executable")
 			execPath := path
 			if tc.execPath != nil {
 				execPath = tc.execPath(dir)
@@ -230,9 +229,7 @@ func TestUpdaterNetworkStageFailuresPreserveExecutable(t *testing.T) {
 			defer srv.Close()
 			base = srv.URL
 			path := filepath.Join(t.TempDir(), "kolk")
-			if err := os.WriteFile(path, []byte("old executable"), 0o700); err != nil {
-				t.Fatal(err)
-			}
+			exectest.Write(t, path, "old executable")
 			u := testUpdater(srv, "1.0.0", "darwin", "arm64", func() (string, error) { return path, nil })
 
 			if _, err := u.run(context.Background()); err == nil {
@@ -255,9 +252,7 @@ func TestUpdaterTreatsCommittedDurabilityErrorAsUpdatedWarning(t *testing.T) {
 	srv, _ := releaseServer(t, "1.2.3", archive, validManifest)
 	defer srv.Close()
 	path := filepath.Join(t.TempDir(), "kolk")
-	if err := os.WriteFile(path, []byte("old"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, path, "old")
 	u := testUpdater(srv, "1.0.0", "darwin", "arm64", func() (string, error) { return path, nil })
 	u.replace = func(path string, body []byte, perm os.FileMode) error {
 		if err := os.WriteFile(path, body, perm); err != nil {
@@ -276,9 +271,7 @@ func TestResolveExecutableRejectsNonRegularAndResolvesSymlink(t *testing.T) {
 	dir := t.TempDir()
 	target := filepath.Join(dir, "real")
 	link := filepath.Join(dir, "link")
-	if err := os.WriteFile(target, []byte("x"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, target, "x")
 	if err := os.Symlink(filepath.Base(target), link); err != nil {
 		t.Fatal(err)
 	}
@@ -303,9 +296,7 @@ func TestProductionUpdaterHasBoundedOfficialDependencies(t *testing.T) {
 
 func TestUpdaterCancellationPreservesExecutable(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "kolk")
-	if err := os.WriteFile(path, []byte("old"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, path, "old")
 	u := updater{
 		client: &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 			return nil, req.Context().Err()

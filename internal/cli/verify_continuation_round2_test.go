@@ -17,6 +17,7 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/continuity"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 	"github.com/onembyte/kolkrabbi/internal/provider/agentcli"
 )
 
@@ -70,9 +71,7 @@ printf '%s\n' '{"type":"assistant","message":{"model":"opus","content":[{"type":
 printf '%s\n' "{\"type\":\"result\",\"result\":\"deployed\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
 cat > /dev/null
 `
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "claude"), script)
 	orig := os.Getenv("PATH")
 	withClaude := bin + string(os.PathListSeparator) + orig
 	t.Setenv("PATH", withClaude)
@@ -152,9 +151,7 @@ printf '%s\n' '{"type":"assistant","message":{"model":"opus","content":[{"type":
 printf '%s\n' "{\"type\":\"result\",\"result\":\"continued\",\"subtype\":\"success\",\"session_id\":\"$sid\"}"
 cat > /dev/null
 `
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "claude"), script)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	sess := enginetest.NewFakeSession("s_probe_plan_limit", "claude-opus")
 	root := t.TempDir()

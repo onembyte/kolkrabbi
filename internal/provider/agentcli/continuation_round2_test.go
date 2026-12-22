@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/shell"
 )
@@ -54,9 +55,7 @@ func fakeClaudeScript(t *testing.T, body string) (string, string) {
 		"n=$(( $(cat \"" + count + "\" 2>/dev/null || echo 0) + 1 ))\n" +
 		"echo $n > \"" + count + "\"\n" + body
 	path := filepath.Join(dir, "claude")
-	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, path, script)
 	return path, argv
 }
 

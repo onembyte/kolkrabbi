@@ -13,12 +13,14 @@ import (
 )
 
 func TestMockExecutableServesScriptedTurn(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
+	// The build has no limit of its own: with nothing in the cache, on a machine
+	// that is compiling the other tests, it can take longer than all of the rest.
 	binary := filepath.Join(t.TempDir(), "kolk-mock")
-	if out, err := exec.CommandContext(ctx, "go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
+	if out, err := exec.CommandContext(t.Context(), "go", "build", "-o", binary, ".").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 	cmd := exec.CommandContext(ctx, binary)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

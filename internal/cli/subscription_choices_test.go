@@ -2,12 +2,12 @@ package cli
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/provider/agentcli"
 	"github.com/onembyte/kolkrabbi/internal/session"
@@ -20,9 +20,7 @@ func TestModelChoicesIncludeDiscoveredVersionsAndNewCodexModelsBeforeATurn(t *te
 			dirs := isolateConnectorState(t)
 			bin := t.TempDir()
 			for _, vendor := range []string{"claude", "codex"} {
-				if err := os.WriteFile(filepath.Join(bin, vendor), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
-					t.Fatal(err)
-				}
+				exectest.Write(t, filepath.Join(bin, vendor), "#!/bin/sh\nexit 0\n")
 			}
 			t.Setenv("PATH", bin)
 			if loggedIn {

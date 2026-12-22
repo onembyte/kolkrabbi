@@ -17,6 +17,7 @@ import (
 
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/provider/agentcli"
 )
@@ -51,9 +52,7 @@ esac
 printf '%s\n' "{\"type\":\"result\",\"subtype\":\"success\",\"result\":\"all done\",\"session_id\":\"$sid\"}"
 done
 `
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "claude"), script)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	sess := enginetest.NewFakeSession("s_r5_agent_plan", "claude-opus")
 	sess.SetProviderStateName("H-saved")

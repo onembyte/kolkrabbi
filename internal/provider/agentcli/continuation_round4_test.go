@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/onembyte/kolkrabbi/internal/exectest"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
 
@@ -155,9 +156,7 @@ func TestRound4CodexCannotStart(t *testing.T) {
 // delivered (NotStartedError must not leak from a process that ran).
 func TestRound4CodexStartedAndFailedIsDelivered(t *testing.T) {
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "codex"), []byte("#!/bin/sh\ncat >/dev/null\nexit 127\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	exectest.Write(t, filepath.Join(bin, "codex"), "#!/bin/sh\ncat >/dev/null\nexit 127\n")
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	backend, err := NewCodexBackendFromHandleWithOptions("gpt-5.6-sol", "code", "", "th-saved", true, ExecutionOptions{})
 	if err != nil {
@@ -182,9 +181,7 @@ func TestRound4ClaudeOneShotProofs(t *testing.T) {
 	})
 	t.Run("ran", func(t *testing.T) {
 		bin := t.TempDir()
-		if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\ncat >/dev/null\nexit 2\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		exectest.Write(t, filepath.Join(bin, "claude"), "#!/bin/sh\ncat >/dev/null\nexit 2\n")
 		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 		backend := &ClaudeBackend{}
 		_, err := oneTurn(t, backend, "hi")
@@ -195,9 +192,7 @@ func TestRound4ClaudeOneShotProofs(t *testing.T) {
 	t.Run("cancelled-before-start", func(t *testing.T) {
 		bin := t.TempDir()
 		marker := filepath.Join(bin, "ran")
-		if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\ntouch "+marker+"\ncat >/dev/null\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		exectest.Write(t, filepath.Join(bin, "claude"), "#!/bin/sh\ntouch "+marker+"\ncat >/dev/null\n")
 		t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 		backend := &ClaudeBackend{}
 		ctx, cancel := context.WithCancel(context.Background())
@@ -325,11 +320,9 @@ cat > /dev/null
 // so a prompt error reports the previous turn's closure.
 func TestRound4CopilotPromptErrorReportsStaleClosure2(t *testing.T) {
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "copilot"), []byte(`#!/bin/sh
+	exectest.Write(t, filepath.Join(bin, "copilot"), `#!/bin/sh
 printf '%s\n' '{"type":"result","sessionId":"cp-1","exitCode":0}'
-`), 0o700); err != nil {
-		t.Fatal(err)
-	}
+`)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	backend, err := NewCopilotBackendWithOptions("auto", "code", "", "", ExecutionOptions{})
 	if err != nil {
