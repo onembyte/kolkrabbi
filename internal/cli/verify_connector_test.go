@@ -255,3 +255,44 @@ func TestTheFirstPromptVerifiesTheModelInTheVendorCatalog(t *testing.T) {
 		t.Fatalf("a network failure changed a verified row: %+v", opus)
 	}
 }
+
+// Seen before this was written: a Claude Max sign-in, one answer on haiku, and
+// the record said Claude Pro, so opus was refused from then on. Haiku is
+// advertised on Pro, and the answer was recorded under the row's plan.
+func TestAnsweringOnASmallerModelKeepsThePlan(t *testing.T) {
+	t.Parallel()
+	a, _ := unverifiedClaude(t)
+	dirs, err := a.resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, model := range []string{"claude-haiku", "claude-sonnet"} {
+		// The row as the catalog advertises it, whatever resolving makes of it.
+		row := provider.PlanModel{Provider: "anthropic", Plan: "Claude Pro", Connector: "claude", Model: model}
+		if _, _, err := a.verifyingBackend(stubBackend{}, row, "code", "low", nil).StreamChat(context.Background(), model, nil, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		manifest, err := provider.LoadConnectors(dirs.ConnectorsFile())
+		if err != nil || len(manifest.Connectors) != 1 {
+			t.Fatalf("manifest = %+v, err = %v", manifest, err)
+		}
+		if got := manifest.Connectors[0]; got.Plan != "Claude Max" || !got.Verified {
+			t.Errorf("after an answer on %s the record is %q, verified %t", model, got.Plan, got.Verified)
+		}
+		if _, err := provider.ResolvePlanModelFrom(provider.VendorCatalogs{}, "claude-opus", manifest); err != nil {
+			t.Errorf("after an answer on %s opus is refused: %v", model, err)
+		}
+	}
+}
+
+// An effort level belongs to a model. Claude Max has max effort; haiku does not.
+func TestAnEffortStepDownNamesTheModel(t *testing.T) {
+	t.Parallel()
+	a, _ := unverifiedClaude(t)
+	var said strings.Builder
+	a.stderr = &said
+	got := a.planEffort("max", provider.PlanModel{Plan: "Claude Max", Model: "claude-haiku", Efforts: []string{"low", "medium", "high"}})
+	if got != "high" || !strings.HasPrefix(said.String(), "claude-haiku does not offer max effort; using high") {
+		t.Errorf("effort %q, and it said %q", got, said.String())
+	}
+}

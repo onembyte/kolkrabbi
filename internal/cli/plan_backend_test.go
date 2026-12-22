@@ -387,8 +387,8 @@ func TestSlashModelRefusesAnUnusablePlanModelWithoutChangingTheSession(t *testin
 	}
 }
 
-// Effort levels are per plan: Claude Pro stops at high. Passing max straight
-// through would let the provider decide what the user meant.
+// Effort levels belong to a model: Sonnet's row stops at high. Passing max
+// straight through would let the provider decide what the user meant.
 func TestSessionStepsEffortDownToWhatThePlanOffers(t *testing.T) {
 	t.Parallel()
 	dirs := storeFirstRunKey(t)
@@ -409,10 +409,12 @@ func TestSessionStepsEffortDownToWhatThePlanOffers(t *testing.T) {
 		t.Fatalf("wrapped backend = %T", wrapped.inner)
 	}
 	if claude.Effort != "high" {
-		t.Fatalf("provider effort = %q, want the highest level Claude Pro offers", claude.Effort)
+		t.Fatalf("provider effort = %q, want the highest level the row offers", claude.Effort)
 	}
-	if !strings.Contains(errOut.String(), "Claude Pro") || !strings.Contains(errOut.String(), "high") {
-		t.Fatalf("stderr = %q, want the substitution named", errOut.String())
+	// The sign-in is Claude Max, which has max effort; blaming the plan, or
+	// naming one the person is not on, would be wrong both ways.
+	if said := errOut.String(); !strings.Contains(said, "claude-sonnet does not offer max effort; using high") || strings.Contains(said, "Claude Pro") {
+		t.Fatalf("stderr = %q, want the substitution named", said)
 	}
 }
 

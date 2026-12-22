@@ -604,3 +604,55 @@ func TestUltraClampsToWhatThePlanOffers(t *testing.T) {
 		t.Fatalf("max on an xhigh plan = %q, want xhigh", got)
 	}
 }
+
+// A row says which plan a model is advertised on; the person is on the plan
+// they signed in to. What is resolved is shown to them and recorded, so it
+// names theirs.
+func TestAResolvedModelNamesThePlanSignedInTo(t *testing.T) {
+	t.Parallel()
+	on := func(providerName, name string, plans ...string) ConnectorManifest {
+		var manifest ConnectorManifest
+		for _, plan := range plans {
+			manifest.Connectors = append(manifest.Connectors, Connector{Provider: providerName, Plan: plan, Name: name, Enabled: true})
+		}
+		return manifest
+	}
+	for _, test := range []struct {
+		ref      string
+		manifest ConnectorManifest
+		want     string
+	}{
+		{"claude-haiku", on("anthropic", "claude", "Claude Max"), "Claude Max"},
+		{"claude-sonnet", on("anthropic", "claude", "Claude Max"), "Claude Max"},
+		{"claude-opus", on("anthropic", "claude", "Claude Max"), "Claude Max"},
+		{"claude-haiku", on("anthropic", "claude", "Claude Pro"), "Claude Pro"},
+		{"Claude Pro/claude-haiku", on("anthropic", "claude", "Claude Max"), "Claude Max"},
+		{"ChatGPT Plus/gpt-5.6-sol", on("openai", "codex", "ChatGPT Pro"), "ChatGPT Pro"},
+		{"ChatGPT Plus/gpt-5.6-sol", on("openai", "codex", "ChatGPT Pro", "ChatGPT Plus"), "ChatGPT Plus"},
+		{"claude-haiku", on("anthropic", "claude", "Claude Pro", "Claude Max"), "Claude Pro"},
+	} {
+		got, err := ResolvePlanModelFrom(VendorCatalogs{}, test.ref, test.manifest)
+		if err != nil || got.Plan != test.want {
+			t.Errorf("%s on %+v resolved to %q (%v), want %q", test.ref, test.manifest.Connectors, got.Plan, err, test.want)
+		}
+	}
+}
+
+// Rows for models only a turn has proved come from a map of vendors. Startup
+// takes the first usable row, so their order decides what a session runs on.
+func TestPlanRowsComeInOneOrder(t *testing.T) {
+	t.Parallel()
+	store := VendorCatalogs{Vendors: map[string]VendorCatalog{}}
+	for _, vendor := range []string{"claude", "codex", "copilot"} {
+		store.Vendors[vendor] = VendorCatalog{Vendor: vendor, Models: []DiscoveredModel{{ID: vendor + "-next", Status: StatusVerified}}}
+	}
+	first := DerivePlanModels(store)
+	for range 30 {
+		again := DerivePlanModels(store)
+		for i := range first {
+			if again[i].Model != first[i].Model || again[i].Plan != first[i].Plan {
+				t.Fatalf("row %d is %s on %s, and was %s on %s", i, again[i].Model, again[i].Plan, first[i].Model, first[i].Plan)
+			}
+		}
+	}
+}

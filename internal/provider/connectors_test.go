@@ -116,3 +116,38 @@ func TestSaveConnectorPreservesAnExplicitUpdatedAt(t *testing.T) {
 		t.Fatalf("updated_at = %s, want %s", got, want)
 	}
 }
+
+// An answered turn proves a sign-in. It says nothing about which plan it is, so
+// the record keeps the plan the person signed in to.
+func TestConfirmingAConnectorKeepsWhatWasRecorded(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "connectors.json")
+	recorded := Connector{Provider: "anthropic", Plan: "Claude Max", Name: "claude", Sandbox: true, LoginOwner: "provider-cli", Enabled: true,
+		UpdatedAt: time.Date(2026, 8, 26, 5, 30, 0, 0, time.UTC)}
+	if err := SaveConnector(context.Background(), path, recorded); err != nil {
+		t.Fatal(err)
+	}
+	answered := Connector{Provider: "anthropic", Plan: "Claude Pro", Name: "claude", LoginOwner: "provider-cli"}
+	if err := ConfirmConnector(context.Background(), path, answered); err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := LoadConnectors(path)
+	if err != nil || len(manifest.Connectors) != 1 {
+		t.Fatalf("manifest = %+v, %v", manifest, err)
+	}
+	if got := manifest.Connectors[0]; got.Plan != "Claude Max" || !got.Sandbox || !got.Enabled || !got.Verified || !got.UpdatedAt.After(recorded.UpdatedAt) {
+		t.Errorf("one answer turned the record into %+v", got)
+	}
+	// Nothing recorded yet: the plan that answered is all there is to say.
+	answered.Provider, answered.Name, answered.Plan = "openai", "codex", "ChatGPT Plus"
+	if err := ConfirmConnector(context.Background(), path, answered); err != nil {
+		t.Fatal(err)
+	}
+	manifest, err = LoadConnectors(path)
+	if err != nil || len(manifest.Connectors) != 2 {
+		t.Fatalf("manifest = %+v, %v", manifest, err)
+	}
+	if got := manifest.Connectors[1]; got.Plan != "ChatGPT Plus" || !got.Enabled || !got.Verified || got.UpdatedAt.IsZero() {
+		t.Errorf("a first confirmation recorded %+v", got)
+	}
+}

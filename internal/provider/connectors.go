@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/atomicfile"
@@ -59,18 +60,31 @@ func LoadConnectors(path string) (ConnectorManifest, error) {
 }
 
 // SaveConnector atomically upserts one non-secret connector record and locks
-// the read-modify-write sequence for concurrent kolk processes.
+// the read-modify-write sequence for concurrent kolk processes. It is the
+// person's own word about a sign-in, so it replaces what was recorded.
 func SaveConnector(ctx context.Context, path string, connector Connector) error {
+	return upsertConnector(ctx, path, connector, func(Connector) Connector { return connector })
+}
+
+// ConfirmConnector records that a connector answered. An answer proves the
+// sign-in and nothing about which plan it is, so a record already there keeps
+// its plan: the person said that when they signed in. Writing the answering
+// model's plan over it turned Claude Max into Claude Pro after one turn on
+// haiku, and refused opus from then on.
+func ConfirmConnector(ctx context.Context, path string, connector Connector) error {
+	connector.Enabled, connector.Verified = true, true
+	return upsertConnector(ctx, path, connector, func(recorded Connector) Connector {
+		recorded.Enabled, recorded.Verified = true, true
+		recorded.UpdatedAt = time.Time{}
+		return recorded
+	})
+}
+
+// upsertConnector writes connector when its vendor has no record, and what
+// merge makes of the record when it has one.
+func upsertConnector(ctx context.Context, path string, connector Connector, merge func(recorded Connector) Connector) error {
 	if err := validateConnector(connector); err != nil {
 		return err
-	}
-	// The manifest promises when each connector was last written. Callers that
-	// do not care get the current instant; callers replaying a known write keep
-	// theirs, so the field is never silently zero.
-	if connector.UpdatedAt.IsZero() {
-		connector.UpdatedAt = time.Now().UTC()
-	} else {
-		connector.UpdatedAt = connector.UpdatedAt.UTC()
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return fmt.Errorf("creating connector directory: %w", err)
@@ -85,18 +99,24 @@ func SaveConnector(ctx context.Context, path string, connector Connector) error 
 	if err != nil {
 		return err
 	}
-	replaced := false
-	for i := range manifest.Connectors {
-		if manifest.Connectors[i].Provider == connector.Provider &&
-			manifest.Connectors[i].Name == connector.Name {
-			manifest.Connectors[i] = connector
-			replaced = true
-			break
-		}
-	}
-	if !replaced {
+	at := slices.IndexFunc(manifest.Connectors, func(recorded Connector) bool {
+		return recorded.Provider == connector.Provider && recorded.Name == connector.Name
+	})
+	if at < 0 {
+		at = len(manifest.Connectors)
 		manifest.Connectors = append(manifest.Connectors, connector)
+	} else {
+		manifest.Connectors[at] = merge(manifest.Connectors[at])
 	}
+	// The manifest promises when each connector was last written. Callers that
+	// do not care get the current instant; callers replaying a known write keep
+	// theirs, so the field is never silently zero.
+	written := &manifest.Connectors[at]
+	if written.UpdatedAt.IsZero() {
+		written.UpdatedAt = time.Now()
+	}
+	written.UpdatedAt = written.UpdatedAt.UTC()
+
 	manifest.Version = connectorManifestVersion
 	data, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {

@@ -380,7 +380,7 @@ func (a *app) planEffort(effort string, plan provider.PlanModel) string {
 	}
 	resolved, changed := provider.EffortForPlan(effort, plan.Efforts)
 	if changed {
-		fmt.Fprintf(a.stderr, "%s does not offer %s effort; using %s\n", plan.Plan, effort, resolved)
+		fmt.Fprintf(a.stderr, "%s does not offer %s effort; using %s\n", plan.Model, effort, resolved)
 	}
 	return resolved
 }

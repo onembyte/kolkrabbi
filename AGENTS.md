@@ -618,6 +618,16 @@ the weekly smoke run uses that too. `make model-names` covers the offline list. 
 GREEN (5,478 tests). No push, published tags untouched. **Next: O14.3f**, the plan name a
 subscription start prints. Then O18, O16.
 
+**O14.3f, 2026-12-22 (same session): one answer on a smaller model no longer changes which plan
+is recorded.** A Claude Max sign-in became "Claude Pro" after one turn on haiku or sonnet, and opus
+and fable were refused from then on. A row's `Plan` is where a model is advertised; the person's is in
+the connector record. Record an answer with `provider.ConfirmConnector`, which keeps the recorded
+plan, and a sign-in with `SaveConnector`, which replaces it. A resolved `PlanModel` now names the
+signed-in plan. Startup passes over a model the vendor retired instead of refusing the session. Full
+`make check` GREEN (5,486 tests). No push, published tags untouched. **Next: O14.3g**, a bug: one
+answered turn on a vendor that was never asked for its models marks all its others retired. Then O18,
+O16. Which model a subscription starts on is still the owner's to decide.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

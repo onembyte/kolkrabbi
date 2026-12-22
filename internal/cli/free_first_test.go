@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/cli/startmodel"
 	"github.com/onembyte/kolkrabbi/internal/config"
@@ -71,11 +72,37 @@ func TestTheStartingOrderHoldsEndToEnd(t *testing.T) {
 		if !strings.Contains(agent.Model, "claude") {
 			t.Fatalf("with a verified subscription the session chose %q", agent.Model)
 		}
-		if !strings.Contains(errOut.String(), "subscription ("+agent.Model+")") {
+		if !strings.Contains(errOut.String(), "your Claude Max subscription ("+agent.Model+")") {
 			t.Errorf("the session did not say it is on the subscription: %q", errOut.String())
 		}
 		if got := agent.MeteredModel(); got != "vendor/free:free" {
 			t.Errorf("when the subscription runs out the run falls back to %q, want the gateway's choice", got)
+		}
+	})
+
+	t.Run("a subscription whose models were all retired does not stop the session", func(t *testing.T) {
+		dirs := storeFirstRunKey(t)
+		if err := provider.SaveConnector(context.Background(), dirs.ConnectorsFile(), provider.Connector{
+			Provider: "openai", Plan: "ChatGPT Plus", Name: "codex",
+			LoginOwner: "provider-cli", Enabled: true, Verified: true,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := provider.SaveVendorCatalogs(dirs.VendorCatalogFile(), provider.VendorCatalogs{Vendors: map[string]provider.VendorCatalog{
+			"codex": {Vendor: "codex", FetchedAt: time.Now(), Models: []provider.DiscoveredModel{{ID: "gpt-6.1-sol", Status: provider.StatusListed}}},
+		}}); err != nil {
+			t.Fatal(err)
+		}
+		a, _, _ := newTestApp(t, "")
+		a.chooseDefault = func([]provider.ModelInfo) startmodel.Choice {
+			return startmodel.Choice{Model: "vendor/free:free", Free: true}
+		}
+		agent, err := a.newAgent(context.Background(), &options{})
+		if err != nil {
+			t.Fatalf("the session was refused: %v", err)
+		}
+		if agent.Model != "vendor/free:free" {
+			t.Errorf("the session is on %q, want the gateway's choice", agent.Model)
 		}
 	})
 

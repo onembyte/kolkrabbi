@@ -884,6 +884,23 @@ the shared full gate is GREEN.
   make check exit 0 (5,478 tests; sandbox overhead min 10.4 ms). No push,
   published tags untouched; verification was the author's own run. Next:
   O14.3f.
+- O14.3f (2026-12-22): the plan a subscription start names is the one the
+  person signed in to. Behind the wrong name was a worse bug: the first
+  answer saved the answering row's plan over the sign-in, so Claude Max
+  became Claude Pro after one turn on haiku, the model it starts on, and
+  opus was refused until the person signed in again. An answer now
+  confirms the record and changes nothing else in it. Startup also took
+  the first row in the table even when the vendor had retired it, which
+  refused the session; it takes the next one the plan can open, or the
+  gateway's choice, and says so. RED first. Eighteen deliberate breaks:
+  sixteen caught at once, one not (the time of the last write) and pinned
+  now, one that did not compile, rewritten and caught. One old test had
+  pinned "Claude Pro" on a Max sign-in and was corrected. Gates: shuffled
+  -race `-count=2` of provider and startmodel and two runs of cli with no
+  race, linux and windows vet, full make check exit 0 (5,486 tests; sandbox
+  overhead min 11.8 ms). Which model a subscription starts on did not
+  change and is the owner's. No push, published tags untouched;
+  verification was the author's own run. Next: O14.3g.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

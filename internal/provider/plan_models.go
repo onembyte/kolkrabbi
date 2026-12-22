@@ -3,6 +3,8 @@ package provider
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -158,7 +160,10 @@ func resolvePlanModel(catalog []PlanModel, ref string, manifest ConnectorManifes
 		return PlanModel{}, fmt.Errorf("%s on %s is %s, so Kolkrabbi cannot use it",
 			selected.Model, selected.Plan, selected.Access)
 	}
-	if connectorEnabledFor(selected, manifest) {
+	if plan, ok := signedInPlanFor(selected, manifest); ok {
+		// The row's plan is where the model is advertised. What is shown and
+		// recorded from here on is the plan the person has.
+		selected.Plan = plan
 		return selected, nil
 	}
 	return PlanModel{}, fmt.Errorf("%s needs the %s connector; sign in with: /plans login %s %q",
@@ -195,14 +200,34 @@ func highestKnownSubscriptionTier(candidates []PlanModel) (PlanModel, bool) {
 	return selected, true
 }
 
+// Runs reports whether this connector's sign-in can open a row: kolk has a way
+// in, the vendor still lists the model, and the plan covers the row's tier.
+func (c Connector) Runs(row PlanModel) bool {
+	return c.covers(row) && row.Access == "provider CLI" && row.Status != StatusGone
+}
+
+func (c Connector) covers(row PlanModel) bool {
+	return c.Enabled && c.Provider == row.Provider && c.Name == row.Connector &&
+		planSupportsModel(c.Plan, row.Plan, row.Provider)
+}
+
 func connectorEnabledFor(model PlanModel, manifest ConnectorManifest) bool {
+	_, ok := signedInPlanFor(model, manifest)
+	return ok
+}
+
+// signedInPlanFor names the signed-in plan that serves a row: the row's own
+// when the person has it, otherwise the first that covers it.
+func signedInPlanFor(model PlanModel, manifest ConnectorManifest) (string, bool) {
+	if connectorExactFor(model, manifest) {
+		return model.Plan, true
+	}
 	for _, connector := range manifest.Connectors {
-		if connector.Provider == model.Provider && connector.Name == model.Connector &&
-			connector.Enabled && planSupportsModel(connector.Plan, model.Plan, model.Provider) {
-			return true
+		if connector.covers(model) {
+			return connector.Plan, true
 		}
 	}
-	return false
+	return "", false
 }
 
 func connectorExactFor(model PlanModel, manifest ConnectorManifest) bool {
@@ -372,8 +397,10 @@ func DerivePlanModels(store VendorCatalogs) []PlanModel {
 		}
 		out = append(out, row)
 	}
-	for connector, catalog := range store.Vendors {
-		plans := tiers[connector]
+	// Sorted, because startup takes the first row a plan can open: map order
+	// would start the same machine on a different vendor from run to run.
+	for _, connector := range slices.Sorted(maps.Keys(store.Vendors)) {
+		catalog, plans := store.Vendors[connector], tiers[connector]
 		if len(plans) == 0 {
 			continue
 		}

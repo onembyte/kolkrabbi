@@ -67,9 +67,9 @@ func (a *app) verifyingBackend(inner engine.ChatBackend, plan provider.PlanModel
 			}
 			// Best effort: a session that works must never fail because a note
 			// about it could not be written.
-			_ = provider.SaveConnector(ctx, dirs.ConnectorsFile(), provider.Connector{
+			_ = provider.ConfirmConnector(ctx, dirs.ConnectorsFile(), provider.Connector{
 				Provider: plan.Provider, Plan: plan.Plan, Name: plan.Connector,
-				LoginOwner: "provider-cli", Enabled: true, Verified: true,
+				LoginOwner: "provider-cli",
 			})
 		},
 		// The first failure names its actual error before offering the

@@ -10157,3 +10157,39 @@ list, and a failed model's first words kept in front of the next one's answer. E
 Gates: shuffled `-race -count=2` of engine, provider and startmodel, two shuffled `-race` runs of cli, no race;
 `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,478 tests; sandbox overhead min 10.4 ms). No
 push, published tags untouched. Next: O14.3f.
+
+### O14.3f — an answer confirms a sign-in, it does not rewrite it (2026-12-22)
+
+GitHub had nothing new. The leaf was a wrong word: somebody on Claude Max starts on `claude-haiku` and reads "your
+Claude Pro subscription". Six of the nine plans had it, ChatGPT Pro and four Copilot plans among them, because
+startup took the connector's first row and said that row's plan.
+
+The same plan name was being saved. The first turn that answers confirms the connector, and the record it
+wrote was the answering row's: provider, connector and plan. There is one record per vendor, so it replaced the
+sign-in. Haiku and sonnet are advertised on Claude Pro. A Max sign-in and one turn on either left "Claude Pro" on
+disk, and from then on opus and fable were refused with an instruction to sign in to Claude Max. Haiku is the model
+a verified Claude sign-in starts on, so this was the ordinary path and not a corner. The code reads the same
+in every release from v1.2.28 to v1.3.7. A record already changed cannot be told from a real Claude Pro one, so
+nothing repairs it on its own: signing in again does.
+
+An answer proves the sign-in and says nothing about the plan. `ConfirmConnector` keeps what was recorded and
+marks it verified; `SaveConnector` still replaces, because that is the person's own word. Resolving a model
+names the signed-in plan too, so the `/model` line is right. The note about an effort level names the
+model: Claude Max has max effort, haiku does not.
+
+Two more in the same few lines. When a vendor retired the first row's model, startup chose it anyway and then
+refused the session; a ChatGPT subscriber would have been locked out of a plain `kolk` the day Codex stopped listing
+gpt-5.6-sol. It takes the next row the plan can open, or the gateway's choice with a sentence saying the
+subscription was passed over. And rows that only a turn has proved came out in map order, so one machine
+could start on a different vendor from run to run.
+
+One old test expected "Claude Pro" from a fixture signed in to Claude Max. It was pinning the bug and says what
+is true now. Eighteen deliberate breaks: one was not caught, the time of the last write, and has its check; one did
+not compile and was rewritten.
+
+Found and written down as O14.3g: one answer on a vendor that was never asked for its list makes every other
+model of that vendor read as retired.
+
+Gates: shuffled `-race -count=2` of provider and startmodel, two shuffled `-race` runs of cli with different
+seeds, no race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,486 tests; sandbox overhead min 11.8
+ms). No push, published tags untouched. Next: O14.3g.
