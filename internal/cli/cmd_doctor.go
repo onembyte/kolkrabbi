@@ -259,13 +259,14 @@ func (a *app) doctorEndpoints(ctx context.Context) {
 		return
 	}
 	for _, endpoint := range cfg.Local.Endpoints {
-		runtime, err := a.identifyEndpoint(ctx, endpoint.Addr)
-		if err != nil {
-			fmt.Fprintf(a.stdout, "  ✗ %s at %s does not answer: %v\n", endpoint.Name, endpoint.Addr, err)
-			continue
+		addr := endpointAddr(endpoint)
+		if runtime, err := a.identifyEndpoint(ctx, addr); err != nil {
+			fmt.Fprintf(a.stdout, "  ✗ %s at %s does not answer: %v\n", endpoint.Name, addr, err)
+		} else {
+			fmt.Fprintf(a.stdout, "  ✓ %s at %s (%s, %d model(s)) — models are %s/<model>\n",
+				endpoint.Name, addr, runtime.Kind, len(runtime.Models), endpoint.Name)
 		}
-		fmt.Fprintf(a.stdout, "  ✓ %s at %s (%s, %d model(s)) — models are %s/<model>\n",
-			endpoint.Name, endpoint.Addr, runtime.Kind, len(runtime.Models), endpoint.Name)
+		a.printSavedLogin(endpoint)
 	}
 }
 

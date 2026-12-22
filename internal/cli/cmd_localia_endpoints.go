@@ -12,6 +12,7 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/local"
+	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
@@ -36,6 +37,9 @@ func (a *app) addEndpoint(ctx context.Context, name, addr string) error {
 	if _, taken := cfg.FindEndpoint(name); taken {
 		return usagef("%q is already an endpoint; `/localia rm %s` first, or pick another name", name, name)
 	}
+	if provider.CarriesCredential(addr) {
+		return usagef("that address has a username or password in it. kolk sends neither to a local endpoint and would only keep them in its settings; give it as host:port")
+	}
 	runtime, err := a.identifyEndpoint(ctx, addr)
 	if err != nil {
 		return err
@@ -59,6 +63,24 @@ func (a *app) addEndpoint(ctx context.Context, name, addr string) error {
 	fmt.Fprintf(a.stdout, ") at %s\n", runtime.Base)
 	printEndpointModels(a, name, runtime.Models)
 	return nil
+}
+
+// endpointAddr is where a saved endpoint is asked and how it is shown. Versions
+// up to v1.3.7 saved an address with the username and password typed in it; the
+// base is the same place without them.
+func endpointAddr(endpoint config.Endpoint) string {
+	if provider.CarriesCredential(endpoint.Addr) {
+		return endpoint.Base
+	}
+	return endpoint.Addr
+}
+
+// printSavedLogin says how to be rid of a login saved with an endpoint.
+func (a *app) printSavedLogin(endpoint config.Endpoint) {
+	if provider.CarriesCredential(endpoint.Addr) {
+		fmt.Fprintf(a.stdout, "  · a username or password is saved with %[1]s, and kolk never sends it; to remove it: /localia rm %[1]s, then /localia add %[1]s %[2]s\n",
+			endpoint.Name, endpoint.Base)
+	}
 }
 
 // printEndpointModels shows what an endpoint serves, as the ids to use.
@@ -111,7 +133,8 @@ func (a *app) listEndpoints() error {
 	}
 	fmt.Fprintln(a.stdout, "NAME         ADDRESS                        RUNTIME")
 	for _, endpoint := range cfg.Local.Endpoints {
-		fmt.Fprintf(a.stdout, "%-12s %-30s %s\n", endpoint.Name, endpoint.Addr, endpoint.Kind)
+		fmt.Fprintf(a.stdout, "%-12s %-30s %s\n", endpoint.Name, endpointAddr(endpoint), endpoint.Kind)
+		a.printSavedLogin(endpoint)
 	}
 	return nil
 }
@@ -135,7 +158,7 @@ func (a *app) useEndpoint(ctx context.Context, ag *engine.Agent, name, model str
 		return usagef("there is no endpoint called %q; `/localia list` shows them, `/localia add` makes one", name)
 	}
 	if model == "" {
-		runtime, err := a.identifyEndpoint(ctx, endpoint.Addr)
+		runtime, err := a.identifyEndpoint(ctx, endpointAddr(endpoint))
 		if err != nil {
 			return err
 		}

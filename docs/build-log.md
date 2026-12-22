@@ -10346,3 +10346,22 @@ Gates: shuffled `-race` of config, provider and settings, two shuffled `-race` r
 `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,743 tests; sandbox overhead min 17.9 ms). No push, published
 tags untouched. Next: `/localia add` saves a password written in the address, and `/doctor` checks the network at an address
 the session may not be using.
+
+### A password in a local endpoint's address (2026-12-22)
+
+GitHub had nothing new. Tried first on the real program with a small fake model server and a throwaway home folder. The
+server was asked seven times during the session, never with a login. After `/localia add box
+http://user:hunter2@127.0.0.1:45811` the settings file had the password, and the answer, the list and `/doctor` showed it.
+
+- `/localia add` refuses an address with a login in it, before asking anything there, and says to give host:port. An address
+  the password broke used to be repeated whole in the error.
+- One saved by an older version keeps working. It is asked and shown by its base, which the probe builds without the login. The
+  list and `/doctor` add how to remove it. The file is left alone until the person does: it is their password.
+- `provider.CarriesCredential` is the question the refusal of a base URL already asked, on its own, with its exceptions.
+
+A guard the change leans on is new too: the base a probe finds, asked for again, finds the same runtime, for Ollama and the
+three places others serve at. Fifteen deliberate breaks, all caught.
+
+Gates: shuffled `-race` of provider and local, two shuffled `-race` runs of cli with different seeds, no race; `GOOS=linux`
+and `GOOS=windows go vet`; `make check` exit 0 (5,750 tests; sandbox overhead min 10.6 ms). No push, published tags
+untouched. Next: `/doctor` checks the network at `OPENROUTER_BASE_URL` or OpenRouter, whatever address the session uses.

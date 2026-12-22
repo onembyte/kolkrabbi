@@ -666,6 +666,12 @@ address is set and how to remove it.** Show a saved address only through `Config
 tests). No push, published tags untouched. **Next:** `/localia add <name> http://user:pass@host` saves and prints the
 password; then `/doctor`, whose network check looks only at `OPENROUTER_BASE_URL` and not at the address the session uses.
 
+**A password in a local endpoint's address, 2026-12-22 (same session): `/localia add` refuses it, and one already saved
+is never shown.** kolk never sent it; it was only saved and printed. Ask and show a saved endpoint through
+`endpointAddr` in `internal/cli/cmd_localia_endpoints.go`, not `endpoint.Addr`. `provider.CarriesCredential` is the one
+test for a login in an address. Full `make check` GREEN (5,750 tests). No push, published tags untouched. **Next:**
+`/doctor`, whose network check looks only at `OPENROUTER_BASE_URL` and not at the address the session uses.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

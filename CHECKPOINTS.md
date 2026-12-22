@@ -973,6 +973,18 @@ the shared full gate is GREEN.
   sandbox overhead min 17.9 ms). No push, published tags untouched;
   verification was the author's own run. Next: `/localia add` saves a
   password written in the address.
+- A password in a local endpoint's address (2026-12-22). `/localia add box
+  http://user:pass@host` never sent the login, but saved it in clear and
+  printed it, as `/localia list` and `/doctor` did afterwards. It is
+  refused now, before anything is asked. One already saved is asked and
+  shown by its base, the same address without the login, with the two
+  commands that remove it; both were followed on the real program against
+  a small fake server. RED first. Fifteen deliberate breaks, all caught.
+  Gates: shuffled -race of provider and local and two runs of cli with no
+  race, linux and windows vet, full make check exit 0 (5,750 tests;
+  sandbox overhead min 10.6 ms). No push, published tags untouched;
+  verification was the author's own run. Next: `/doctor` checks the
+  network at an address the session may not be using.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -95,6 +95,80 @@ func TestLocaliaSaysWhatLeavesTheMachine(t *testing.T) {
 	}
 }
 
+// kolk sends no login to a local endpoint, so one written in the address would
+// only be kept, in clear, and shown. It is refused before anything is asked.
+func TestLocaliaAddRefusesAPassword(t *testing.T) {
+	t.Parallel()
+	for _, addr := range []string{
+		"http://user:hunter2@192.168.1.50:11434",
+		"https://hunter2@192.168.1.50:11434/v1",
+		"user:hunter2@192.168.1.50:11434",
+		"http://user:hunt%er2@192.168.1.50:11434",
+	} {
+		a, out, _ := newTestApp(t, "")
+		a.identify = func(context.Context, string) (local.Runtime, error) {
+			t.Errorf("%s was asked for", addr)
+			return local.Runtime{Kind: local.KindOllama, Base: "http://192.168.1.50:11434/v1"}, nil
+		}
+		err := a.runLocalia(context.Background(), []string{"add", "shop", addr})
+		if err == nil || !strings.Contains(err.Error(), "username or password") || !strings.Contains(err.Error(), "host:port") {
+			t.Errorf("%s: err = %v, want a refusal that says what to give instead", addr, err)
+		} else if said := err.Error() + out.String(); strings.Contains(said, "hunt") || strings.Contains(said, "er2") {
+			t.Errorf("the refusal of %s repeats the password: %s", addr, said)
+		}
+		if saved := endpointsOf(t, a); len(saved) != 0 {
+			t.Errorf("a refused address was saved: %+v", saved)
+		}
+	}
+}
+
+// Versions up to v1.3.7 saved the address as it was typed. What they saved is
+// used and shown by its base, which never had the login, with how to be rid of it.
+func TestAPasswordSavedWithAnEndpointIsNeverShown(t *testing.T) {
+	t.Parallel()
+	const base = "http://192.168.1.50:11434/v1"
+	answers := map[string]local.Runtime{base: {Kind: local.KindOllama, Base: base, Models: []string{"qwen3"}}}
+	const fix = "/localia rm shop, then /localia add shop " + base
+	for name, tc := range map[string]struct {
+		found map[string]local.Runtime
+		run   func(*app) error
+		want  []string
+	}{
+		"list":              {answers, func(a *app) error { return a.listEndpoints() }, []string{base, fix}},
+		"use":               {answers, func(a *app) error { return a.useEndpoint(context.Background(), nil, "shop", "") }, []string{"shop/qwen3"}},
+		"doctor":            {answers, func(a *app) error { a.doctorEndpoints(context.Background()); return nil }, []string{"1 model", base, fix}},
+		"doctor, no answer": {nil, func(a *app) error { a.doctorEndpoints(context.Background()); return nil }, []string{"does not answer", base, fix}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, out, _ := newTestApp(t, "")
+			stubIdentify(a, tc.found)
+			for _, endpoint := range []config.Endpoint{
+				{Name: "shop", Addr: "http://user:hunter2@192.168.1.50:11434", Kind: local.KindOllama, Base: base},
+				{Name: "rig", Addr: "10.0.0.9:11434", Kind: local.KindOllama, Base: "http://10.0.0.9:11434/v1"},
+			} {
+				if err := a.saveEndpoint(endpoint); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := tc.run(a); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(out.String(), "hunter2") {
+				t.Errorf("the password is on the screen:\n%s", out)
+			}
+			for _, want := range tc.want {
+				if !strings.Contains(out.String(), want) {
+					t.Errorf("it does not say %q:\n%s", want, out)
+				}
+			}
+			if strings.Contains(out.String(), "rm rig") {
+				t.Errorf("an endpoint with no login is to be removed:\n%s", out)
+			}
+		})
+	}
+}
+
 // The endpoints are listed with what is at each, and one can be forgotten.
 func TestLocaliaListsAndForgetsEndpoints(t *testing.T) {
 	t.Parallel()

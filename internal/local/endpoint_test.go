@@ -125,6 +125,24 @@ func TestIdentifyRefusesAnEndpointThatWantsAKey(t *testing.T) {
 	}
 }
 
+// The base a probe finds is an address too: asked for again, it finds the same
+// runtime. An endpoint saved with a login is used by its base.
+func TestABaseIsAnAddressForTheSameRuntime(t *testing.T) {
+	t.Parallel()
+	for _, server := range []*httptest.Server{
+		ollamaLike(t, "0.5.7"), modelList(t, "", "qwen3"), modelList(t, "/v1", "qwen3"), modelList(t, "/engines/v1", "qwen3"),
+	} {
+		first, err := Identify(context.Background(), server.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := Identify(context.Background(), first.Base)
+		if err != nil || again.Kind != first.Kind || again.Base != first.Base {
+			t.Errorf("%s was %+v, and its base %+v, %v", server.URL, first, again, err)
+		}
+	}
+}
+
 // A slow endpoint does not hold the session: the probe has a deadline, and
 // a cancelled context stops it at once.
 func TestIdentifyKeepsItsDeadline(t *testing.T) {
