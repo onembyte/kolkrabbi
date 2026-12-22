@@ -281,6 +281,24 @@ func TestKeyMakesTheOpenSessionReady(t *testing.T) {
 	}
 }
 
+// A session opened on a vendor's own address waits for that vendor's key, and is
+// connected to that vendor when it arrives.
+func TestAKeyConnectsTheSessionToTheAddressItOpenedOn(t *testing.T) {
+	t.Parallel()
+	setEnv(t, "OPENROUTER_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/")
+	a, _, _ := newTestApp(t, "")
+	a.isStdinPiped = func() bool { return false }
+	ag, err := a.newAgent(context.Background(), &options{})
+	if err != nil || ag.SessionBackend() != nil {
+		t.Fatalf("the session did not open waiting for a key: %v, %v", ag, err)
+	}
+	setEnv(t, "GEMINI_API_KEY", "AIzaConnectsTheSessionThatIsOpen01234")
+	a.reconnectAfterKey(context.Background(), ag)
+	if client, ok := ag.SessionBackend().(*provider.Client); !ok || client.Origin != "google" {
+		t.Errorf("the session is connected to %#v", ag.SessionBackend())
+	}
+}
+
 // Esc at the hidden prompt cancels without storing: no key report, no
 // readiness, and the session stays in setup so /key can run again.
 func TestEscOnTheHiddenPromptKeepsTheSessionInSetup(t *testing.T) {

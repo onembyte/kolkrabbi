@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/local"
 	"github.com/onembyte/kolkrabbi/internal/provider"
@@ -33,7 +34,7 @@ func TestSlashModelsRefreshDiscoversBeforeListingWithoutChangingTheSession(t *te
 		_, _ = io.WriteString(w, `{"data":[{"id":"vendorless/model","context_length":1000}]}`)
 	}))
 	defer gateway.Close()
-	a.sessionEndpoint = gateway.URL
+	a.sessionEndpoint = config.ResolvedURL{URL: gateway.URL}
 	a.discoverHost = func(context.Context) local.Host { return local.Host{State: local.HostAbsent} }
 	var store provider.VendorCatalogs
 	store.Replace(provider.VendorCatalog{Vendor: "codex", FetchedAt: time.Now(),

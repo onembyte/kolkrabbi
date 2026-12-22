@@ -22,6 +22,7 @@ import (
 
 	"github.com/onembyte/kolkrabbi/internal/buildinfo"
 	"github.com/onembyte/kolkrabbi/internal/cli/startmodel"
+	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/keystore"
 	"github.com/onembyte/kolkrabbi/internal/local"
@@ -141,7 +142,7 @@ type app struct {
 	// run on a machine with a GPU sees none.
 	localHardware fs.FS
 	// Preserve an explicit --base-url even when startup selected a keyless local model.
-	sessionEndpoint string
+	sessionEndpoint config.ResolvedURL
 	// identify probes a local endpoint's address, injected so the endpoint
 	// commands can be tested without a network.
 	identify func(context.Context, string) (local.Runtime, error)

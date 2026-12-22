@@ -197,14 +197,14 @@ func (a *app) runKey(ctx context.Context, ag *engine.Agent, args []string) error
 // provider, and every outside-session caller (ag nil) are left alone; the
 // store itself already succeeded, so none of those is an error.
 func (a *app) reconnectAfterKey(ctx context.Context, ag *engine.Agent) {
-	if ag == nil || ag.SessionBackend() != nil || a.sessionEndpoint == "" {
+	if ag == nil || ag.SessionBackend() != nil || a.sessionEndpoint.URL == "" {
 		return
 	}
 	dirs, err := a.resolve()
 	if err != nil {
 		return
 	}
-	client, err := providerClientForEndpoint(ctx, a.sessionEndpoint, dirs.CredentialsFile(), a.env)
+	client, err := a.endpointClient(ctx, a.sessionEndpoint, dirs)
 	if err != nil {
 		// Still nothing this endpoint can use — the session stays not-ready,
 		// and /key --why says why.

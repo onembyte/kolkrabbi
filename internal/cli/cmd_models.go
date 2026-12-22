@@ -23,11 +23,7 @@ func (a *app) runModels(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	endpoint := config.ResolveBaseURL(a.env, "", cfg)
-	if a.sessionEndpoint != "" {
-		endpoint = a.sessionEndpoint
-	}
-	client, err := providerClientForEndpoint(ctx, endpoint, d.CredentialsFile(), a.env)
+	client, err := a.endpointClient(ctx, a.endpoint(cfg), d)
 	if err != nil {
 		var guided *GuidedError
 		if !errors.As(err, &guided) {

@@ -55,7 +55,7 @@ func TestProviderClientConstructionFollowsEndpointPrecedence(t *testing.T) {
 			d := storeFirstRunKey(t)
 			setEnv(t, "OPENROUTER_BASE_URL", tt.env)
 			cfg := &config.Config{BaseURL: tt.saved}
-			endpoint := config.ResolveBaseURL(getenvOf(t), tt.flag, cfg)
+			endpoint := config.ResolveBaseURL(getenvOf(t), tt.flag, cfg).URL
 
 			client, err := providerClientForEndpoint(context.Background(), endpoint, d.CredentialsFile(), getenvOf(t))
 			if err != nil {

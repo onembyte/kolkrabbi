@@ -102,7 +102,7 @@ func (a *app) resolveEndpointAndKey(ctx context.Context, s *startup) (err error)
 		return err
 	}
 	if !s.localOnly {
-		s.client, err = providerClientForEndpoint(ctx, endpoint, s.dirs.CredentialsFile(), a.env)
+		s.client, err = a.endpointClient(ctx, endpoint, s.dirs)
 		if err != nil {
 			// The one refusal an interactive session can resolve from inside
 			// itself: a first run with no key yet. The session opens

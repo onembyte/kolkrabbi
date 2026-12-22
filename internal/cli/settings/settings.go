@@ -165,7 +165,7 @@ func ParseEffort(word string) (string, error) {
 
 var baseURLKey = Key{
 	Get: func(cfg *config.Config, _ string) (string, error) {
-		return orInherited(cfg.BaseURL, "inherits "+provider.DefaultBaseURL), nil
+		return orInherited(cfg.ShownBaseURL(), "inherits "+provider.DefaultBaseURL), nil
 	},
 	Set: func(cfg *config.Config, _, val string) (string, error) {
 		if err := SetBaseURL(cfg, val); err != nil {

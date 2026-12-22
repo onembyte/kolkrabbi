@@ -659,6 +659,13 @@ The navigation groups the October notes above call open (`/rate`, `/localia`, `/
 `/plan`) are built: see `tuiCommandMenu`. **Next:** defects written down along the way, one per leaf, first a
 password already saved in `base_url`, which `/config` still prints.
 
+**A password already saved in `base_url`, 2026-12-22 (same session): it is never shown, and the refusal says where the
+address is set and how to remove it.** Show a saved address only through `Config.ShownBaseURL`, and any other through
+`provider.ShownEndpoint`. `config.ResolveBaseURL` returns the address with its source; open a session's client with
+`a.endpointClient(ctx, a.endpoint(cfg), dirs)`, which names that source when it refuses. Full `make check` GREEN (5,743
+tests). No push, published tags untouched. **Next:** `/localia add <name> http://user:pass@host` saves and prints the
+password; then `/doctor`, whose network check looks only at `OPENROUTER_BASE_URL` and not at the address the session uses.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

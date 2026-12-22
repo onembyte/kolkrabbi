@@ -957,6 +957,22 @@ the shared full gate is GREEN.
   push, published tags untouched; verification was the author's own run.
   The optimization queue is complete but for O14.2c, the owner's. Next:
   a password already saved in `base_url` is still printed by `/config`.
+- A password already saved in `base_url` (2026-12-22). Versions up to v1.3.7
+  could save one. `/config`, `/config get`, the settings picker and the
+  search showed it, and the search found the setting by it. Worse, kolk
+  then refused to start without saying that the address came from the
+  settings, and `/config` needs a session. The address is shown as
+  `https://…@host/v1` with what to do, and the refusal names the flag, the
+  variable or the file, with two steps that remove it; both were followed
+  on the real program. A second `@` hides the whole address, because the
+  host may then be part of the password. RED first. Eighteen deliberate
+  breaks: sixteen caught at once, two after a test was added (the source
+  when switching model, and which address a new `/key` connects to). Gates:
+  shuffled -race of config, provider and settings and two runs of cli with
+  no race, linux and windows vet, full make check exit 0 (5,743 tests;
+  sandbox overhead min 17.9 ms). No push, published tags untouched;
+  verification was the author's own run. Next: `/localia add` saves a
+  password written in the address.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

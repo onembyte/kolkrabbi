@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/onembyte/kolkrabbi/internal/config"
+	"github.com/onembyte/kolkrabbi/internal/paths"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
 
@@ -31,6 +33,34 @@ func credentialMissingBanner(err error) (string, bool) {
 		return missing.banner, true
 	}
 	return "", false
+}
+
+// endpoint is the address this session talks to: the one it opened on, or before
+// that the one a session would open on.
+func (a *app) endpoint(cfg *config.Config) config.ResolvedURL {
+	if a.sessionEndpoint.URL != "" {
+		return a.sessionEndpoint
+	}
+	return config.ResolveBaseURL(a.env, "", cfg)
+}
+
+// endpointClient is the client for a session's address. An address with a
+// password in it is refused with where it was set, because the person reading
+// that may not be the one who set it, or not remember.
+func (a *app) endpointClient(ctx context.Context, endpoint config.ResolvedURL, dirs paths.Dirs) (*provider.Client, error) {
+	if err := provider.RefuseCredentialedEndpoint(endpoint.URL); err != nil {
+		switch endpoint.From {
+		case config.FromFlag:
+			return nil, fmt.Errorf("%w.\nIt comes from --base-url", err)
+		case config.FromEnv:
+			return nil, fmt.Errorf("%w.\nIt comes from OPENROUTER_BASE_URL", err)
+		default:
+			// /config needs a session, and no session opens on this address.
+			return nil, fmt.Errorf("%w.\nIt comes from base_url in %s. To remove it, open a session with\n"+
+				"  kolk --base-url %s\nand run /config unset base_url there", err, dirs.ConfigFile(), provider.DefaultBaseURL)
+		}
+	}
+	return providerClientForEndpoint(ctx, endpoint.URL, dirs.CredentialsFile(), a.env)
 }
 
 // providerClientForEndpoint resolves credential requirements from the endpoint

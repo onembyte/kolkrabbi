@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/onembyte/kolkrabbi/internal/provider"
 )
 
 // Setting is one row of `kolk config`: the key a person types, the value in
@@ -21,6 +23,17 @@ type Setting struct {
 	Summary string
 }
 
+// ShownBaseURL is the saved address as the settings show it. One with a password
+// in it can still be in a file an older version wrote; it is shown without the
+// password, and with what to do about it.
+func (c *Config) ShownBaseURL() string {
+	shown := provider.ShownEndpoint(c.BaseURL)
+	if shown != c.BaseURL {
+		shown += "  (refused: it carries a username or password; /config unset base_url removes it)"
+	}
+	return shown
+}
+
 // settingRows are the fixed settings, in display order. Map-valued sections
 // (tiers, slots) expand after these, because their keys depend on the file.
 func (c *Config) settingRows(defaultModel, defaultBaseURL string) []Setting {
@@ -35,7 +48,7 @@ func (c *Config) settingRows(defaultModel, defaultBaseURL string) []Setting {
 	}
 
 	model, modelDefault := text(c.Model, defaultModel)
-	baseURL, baseURLDefault := text(c.BaseURL, defaultBaseURL)
+	baseURL, baseURLDefault := text(c.ShownBaseURL(), defaultBaseURL)
 	mode, modeDefault := text(c.Mode, "code")
 	onLimit, onLimitDefault := text(c.Routing.OnSubscriptionLimit, "ask")
 	onFree, onFreeDefault := text(c.Routing.OnFreeExhausted, "free")

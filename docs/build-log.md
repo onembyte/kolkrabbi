@@ -10321,3 +10321,28 @@ That was the last leaf of the optimization queue, except O14.2c, which waits for
 Gates: shuffled `-race` of bus, protocol, redact and tui, two shuffled `-race` runs of cli with different seeds, no
 race; `GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,728 tests; sandbox overhead min 9.0 ms). No push,
 published tags untouched. Next: a password already saved in `base_url` is still printed by `/config`.
+
+### A password already saved in the address (2026-12-22)
+
+GitHub had nothing new. O13.5 stopped `/config set base_url` from saving an address with a password in it. This leaf is for
+the people who already have one, because v1.3.7 and older could save it.
+
+Tried first on the real program, in a throwaway home folder. `/config` and `/config get base_url` printed the password, the
+picker showed it, and `/config hunter2` found the setting by it. It was also a trap. kolk refuses to start on such an
+address and did not say where it had read it, and the command that removes it works only inside a session.
+
+- What is shown is `https://…@host.invalid/v1`, that kolk refuses it, and `/config unset base_url`. An address that the
+  password broke, or that has a second `@`, is `(hidden)`: what looks like the host may be the rest of the password. The
+  refusal named that host too, and does not now.
+- The refusal ends with where the address comes from: `--base-url`, `OPENROUTER_BASE_URL`, or `base_url in` the file, with
+  the two steps that remove it. A test follows them, and so did a run of the real program.
+- `config.ResolveBaseURL` returns the address and its source. Three places looked up the session's address and built the
+  client each in its own way; they share `endpoint` and `endpointClient`.
+
+Eighteen deliberate breaks. Two passed at first and have tests: switching model without the source, and `/key` connecting an
+open session to the default address instead of its own. The second is older than this change.
+
+Gates: shuffled `-race` of config, provider and settings, two shuffled `-race` runs of cli with different seeds, no race;
+`GOOS=linux` and `GOOS=windows go vet`; `make check` exit 0 (5,743 tests; sandbox overhead min 17.9 ms). No push, published
+tags untouched. Next: `/localia add` saves a password written in the address, and `/doctor` checks the network at an address
+the session may not be using.

@@ -479,11 +479,7 @@ func (a *app) switchModel(ctx context.Context, ag *engine.Agent, ref string) (st
 		if err != nil {
 			return "", err
 		}
-		endpoint := a.sessionEndpoint
-		if endpoint == "" {
-			endpoint = config.ResolveBaseURL(a.env, "", cfg)
-		}
-		remote, err = providerClientForEndpoint(ctx, endpoint, dirs.CredentialsFile(), a.env)
+		remote, err = a.endpointClient(ctx, a.endpoint(cfg), dirs)
 		if err != nil {
 			return "", err
 		}
