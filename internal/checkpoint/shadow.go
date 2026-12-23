@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/shell"
 )
@@ -121,6 +123,7 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 // already contains every path, so re-taking one per write would multiply the
 // cost to record states nothing can address.
 func (s *Shadow) Snapshot(ctx context.Context, turn int) (string, error) {
+	message := snapshotMessage(turn, time.Now())
 	result, err := s.git(ctx, "git add -A")
 	if err == nil && !result.OK() && s.linkRepositories(ctx) {
 		result, err = s.git(ctx, "git add -A")
@@ -128,7 +131,6 @@ func (s *Shadow) Snapshot(ctx context.Context, turn int) (string, error) {
 	if err != nil || !result.OK() {
 		return "", fmt.Errorf("checkpoint: staging the snapshot: %s", failure(result, err))
 	}
-	message := fmt.Sprintf("kolk snapshot: turn %d", turn)
 	result, err = s.git(ctx, "git commit --quiet --allow-empty -m "+shell.Quote(message))
 	if err != nil || !result.OK() {
 		return "", fmt.Errorf("checkpoint: recording the snapshot: %s", failure(result, err))
@@ -268,22 +270,34 @@ func reasonOf(err error) string {
 	return strings.TrimSpace(text)
 }
 
-// sinceButRevealed is since without the files that the project ignored when the
-// snapshot was taken, and those by themselves. The rules can be the same again: a
-// snapshot between the two holds these files all the same.
+// sinceButRevealed is since by the ignore rules that the snapshot has: without the
+// files that the project ignored then, which are returned by themselves, and with the
+// new ones that it ignores only now. The rules can be the same again: a snapshot
+// between the two holds the first all the same.
 func (s *Shadow) sinceButRevealed(ctx context.Context, commit string) (files []heldFile, revealed map[string]bool, err error) {
 	files, err = s.since(ctx, commit)
-	var made []string
+	var made, hidden []string
+	known := map[string]bool{}
 	for _, f := range files {
+		known[f.name] = true
 		if f.kind == Created {
 			made = append(made, f.name)
 		}
+		if path.Base(f.name) == ".gitignore" && hidden == nil && err == nil {
+			hidden, err = s.fields(ctx, listAllIgnored, nil)
+		}
 	}
-	if err != nil || len(made) == 0 {
+	if err != nil || len(made)+len(hidden) == 0 {
 		return files, nil, err
 	}
-	revealed, err = s.ignoredAt(ctx, commit, made)
-	return slices.DeleteFunc(files, func(f heldFile) bool { return revealed[f.name] }), revealed, err
+	revealed, err = s.ignoredAt(ctx, commit, append(made, hidden...))
+	files = slices.DeleteFunc(files, func(f heldFile) bool { return revealed[f.name] })
+	for _, name := range hidden {
+		if !revealed[name] && !known[name] {
+			files = append(files, heldFile{name: name, kind: Created, left: "there"})
+		}
+	}
+	return files, revealed, err
 }
 
 // ChangedSince lists what differs between the work tree and one snapshot.
@@ -311,23 +325,30 @@ func (s *Shadow) ChangedSince(ctx context.Context, commit string) ([]string, err
 //
 // Git has to be told of those among them that a later snapshot holds, because the
 // ignore rules were others for a while: it removes what it knows and the snapshot does
-// not have. They are in leave, with the files that stay because they were moved; these
-// and their folders are in stays.
+// not have. They are in leave. In stays are the files that are not the snapshot's and
+// stay all the same; git leaves them because its index has them while it removes the
+// others. There can be too many for a command line.
 func (s *Shadow) RestoreTo(ctx context.Context, commit string, leave, stays []string) error {
-	if len(leave) > 0 {
-		names := strings.Join(leave, "\x00") + "\x00"
-		if _, err := s.fields(ctx, "git update-index --force-remove -z --stdin", strings.NewReader(names)); err != nil {
-			return fmt.Errorf("checkpoint: leaving out the files git ignores: %w", err)
+	index := func(how string, names []string) error {
+		if len(names) == 0 {
+			return nil
 		}
+		_, err := s.fields(ctx, "git update-index "+how+" -z --stdin", strings.NewReader(strings.Join(names, "\x00")+"\x00"))
+		if err != nil {
+			return fmt.Errorf("checkpoint: leaving out the files that stay: %w", err)
+		}
+		return nil
 	}
-	clean := "git clean -fdq"
-	for _, name := range stays {
-		clean += " -e " + shell.Quote(asPattern(name))
+	if err := index("--force-remove", append(leave, stays...)); err != nil {
+		return err
 	}
 	if result, err := s.git(ctx, "git reset --hard --quiet "+shell.Quote(commit)); err != nil || !result.OK() {
 		return fmt.Errorf("checkpoint: restoring the snapshot: %s", failure(result, err))
 	}
-	if result, err := s.git(ctx, clean); err != nil || !result.OK() {
+	if err := index("--add", stays); err != nil {
+		return err
+	}
+	if result, err := s.git(ctx, "git clean -fdq"); err != nil || !result.OK() {
 		return fmt.Errorf("checkpoint: removing files created since the snapshot: %s", failure(result, err))
 	}
 	return nil
@@ -379,20 +400,30 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, copies []Entry, mo
 	moved = append(moved, s.shadow.movedSince(ctx, s.ignored, commit)...)
 	back, kept, replaced := s.bringBack(turn, moved, true, nil)
 	defer s.shadow.reapplyModes(replaced)
-	stays := slices.Sorted(maps.Keys(kept))
+	moves := slices.Sorted(maps.Keys(kept))
 	since, revealed, err := s.shadow.sinceButRevealed(ctx, commit)
 	if err != nil {
 		return back, nil, err
 	}
+	elsewhere, err := s.shadow.fromElsewhere(ctx, commit, since)
+	if err != nil {
+		return back, nil, err
+	}
+	var stays []string
 	changed = slices.Clone(back)
 	leave := slices.Sorted(maps.Keys(revealed))
 	for _, f := range since {
-		if isOrIn(f.name, stays) {
-			leave = append(leave, f.name)
+		moved := isOrIn(f.name, moves)
+		if (moved || elsewhere[f.name] != "") && f.kind == Created && !inTheWayOf(since, f.name) {
+			stays = append(stays, f.name)
+			if !moved {
+				kept[f.name] = Elsewhere
+			}
 		} else if f.mode == "160000" || isRepository(s.shadow.absolute(f.name)) {
 			kept[f.name] = RepositoryInside
 		} else {
 			changed = append(changed, f.name)
+			maps.DeleteFunc(kept, func(name, _ string) bool { return isOrIn(f.name, []string{name}) })
 		}
 	}
 	copied, err := s.restoreEntries(copies, func(e Entry) bool { return !slices.Contains(back, s.nameOf(e.Path)) })

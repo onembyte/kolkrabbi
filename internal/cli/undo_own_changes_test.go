@@ -326,6 +326,43 @@ func TestUndoNamesTheIgnoredFilesItCannotPutBack(t *testing.T) {
 	}
 }
 
+// What a command brought into the project is not removed, and is named: one by one, or
+// by the folder when there are many.
+func TestUndoNamesWhatCameFromElsewhere(t *testing.T) {
+	t.Parallel()
+	const why = "last written before that work began, so it may be the only copy\n"
+	const all = "\033[2mnote: `/undo all` puts everything back to where the turn began, your own changes too.\033[0m\n"
+	const left = "left as they are, with what the turn did to them still in them:\n"
+	for name, c := range map[string]struct{ during, command, want string }{
+		"one":                  {"mv ../down/1.txt one.txt; echo two > kept.txt", "/undo", "undid the last turn: 2 messages, 1 file(s) restored:\n  kept.txt\n" + left + "  one.txt: " + why},
+		"all":                  {"mv ../down/1.txt one.txt; echo two > kept.txt", "/undo all", "undid the last turn: 2 messages, 1 file(s) restored:\n  kept.txt\nleft as they are:\n  one.txt: " + why},
+		"over one":             {"mv ../down/1.txt kept.txt", "/undo", "undid the last turn: 2 messages, no files restored.\n" + left + "  kept.txt: what is there now was " + why + all},
+		"ten":                  {"mkdir in; for i in 0 1 2 3 4 5 6 7 8 9; do mv ../down/$i.txt in; done", "/undo", "undid the last turn: 2 messages, no files restored.\n" + left + "  in/0.txt: " + why + "  in/1.txt: " + why + "  in/2.txt: " + why + "  in/3.txt: " + why + "  in/4.txt: " + why + "  in/5.txt: " + why + "  in/6.txt: " + why + "  in/7.txt: " + why + "  in/8.txt: " + why + "  in/9.txt: " + why},
+		"ten and a repository": {"mkdir in; for i in 0 1 2 3 4 5 6 7 8 9; do mv ../down/$i.txt in; done; git init -q in/repo; echo x > in/repo/x", "/undo", "undid the last turn: 2 messages, no files restored.\n" + left + "  in/0.txt: " + why + "  in/1.txt: " + why + "  in/2.txt: " + why + "  in/3.txt: " + why + "  in/4.txt: " + why + "  in/5.txt: " + why + "  in/6.txt: " + why + "  in/7.txt: " + why + "  in/8.txt: " + why + "  in/9.txt: " + why + "  in/repo: a folder with a repository of its own\n"},
+		"many":                 {"mkdir in; mv ../down in/deep; cp -p in/deep/1.txt in; cp -p in/deep/2.txt .; echo x > in/made", "/undo", "undid the last turn: 2 messages, 1 file(s) restored:\n  in/made\n" + left + "  2.txt: " + why + "  in/ (13 files): " + why},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run, store, project, ag := repositoryAgent(t)
+			ag.Sess.SetMessages(twoTurns())
+			sh := func(command string) {
+				cmd := exec.Command("sh", "-c", command)
+				cmd.Dir = project
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("%v: %s", err, out)
+				}
+			}
+			sh("mkdir ../down; for i in 0 1 2 3 4 5 6 7 8 9 a b; do echo number $i > ../down/$i.txt; done")
+			store.BeginTurn(context.Background())
+			sh(c.during)
+			store.EndTurn(context.Background())
+			if stdout, stderr, _ := run(c.command); stdout != c.want || stderr != "" {
+				t.Errorf("%s = %q\nwant %q; stderr %q", c.command, stdout, c.want, stderr)
+			}
+		})
+	}
+}
+
 // What /rewind says to do next is about the same turn.
 func TestUndoAfterRewindTakesTheSameTurnOut(t *testing.T) {
 	t.Parallel()

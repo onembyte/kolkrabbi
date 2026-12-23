@@ -34,7 +34,10 @@ type ignoredFile struct {
 	inside []os.FileInfo
 }
 
-const listIgnored = "git ls-files -z --others --ignored --exclude-standard --directory"
+const (
+	listAllIgnored = "git ls-files -z --others --ignored --exclude-standard"
+	listIgnored    = listAllIgnored + " --directory" // a folder is one name
+)
 
 // ignored is how the files that git ignores are now, by name. A folder it ignores is
 // one of them, with a slash at the end; it is not looked into. What was read before

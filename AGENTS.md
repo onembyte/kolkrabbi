@@ -940,6 +940,10 @@ has 15,728 bytes left. Published tags untouched. **Next:** a file the turn moved
 **Tables are written with `writeColumns`, 2026-12-23 (same session).** Package `text/tabwriter` was 13 KB for three tables, and the leaf after this one had gone 656 bytes over the README's 11 MiB on an Intel Mac. `writeColumns` is in `internal/cli/columns.go`; `costlyImports` refuses the package. What kolk prints is the same. Full `make check` GREEN on Linux with the next leaf
 (7,000 tests). Published tags untouched. What else could go is in the note on `fmt.Sscanf` above: the gzip writer, which should stay, and HTTP/2, which is the owner's to decide.
 
+**An undo leaves what a command brought into the project, 2026-12-23 (same session).** After `mv ~/Downloads/logo.png .`, or `mv out/a .` with `out/` ignored, every undo since 1.2.2 deleted the file, because the turn seemed to have made it, and that was the only copy. `fromElsewhere` in `internal/checkpoint/elsewhere.go` finds what is older than the snapshot and has a text that is
+nowhere in it, nor in a file here that git ignores; it is asked when the undo runs, before anything is removed. A snapshot's message says when it began, in nanoseconds: keep that before `git add`. One moved over a file of the project stays until `/undo all`. `sinceButRevealed` also has the new files that git ignores only since the turn: `/undo all` had removed them without a word. `RestoreTo` keeps
+what stays by adding it to the index before `git clean`, because a command line has a limit. Full `make check` GREEN on Linux (7,000 tests). An Intel Mac's binary has 11,856 bytes left. Published tags untouched. **Next:** the same in a subagent's own tree (read, not yet run): what it moves in is written anew when its work is brought over, so it has today's date, and an undo deletes it.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

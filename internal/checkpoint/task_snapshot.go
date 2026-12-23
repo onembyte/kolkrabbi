@@ -213,6 +213,12 @@ func (s *Store) taskBack(ctx context.Context, task TaskSnapshot, later map[strin
 			removed[name] = f.kind == Deleted
 		}
 	}
+	elsewhere, err := s.shadow.fromElsewhere(ctx, task.Commit, differ)
+	if err != nil {
+		return result, err
+	}
+	maps.Copy(result.Kept, elsewhere)
+	differ = slices.DeleteFunc(differ, func(f heldFile) bool { return elsewhere[f.name] != "" })
 	if len(differ) > 0 {
 		done, blocked, failed := s.shadow.putBack(ctx, task.Commit, differ, removed)
 		result.Restored, err = append(result.Restored, done...), failed

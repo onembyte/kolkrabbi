@@ -1464,6 +1464,14 @@ the shared full gate is GREEN.
   that compares each table with what the package writes; the help and the device list of
   the built program, the same before and after; `make check` exit 0 with the next leaf
   (7,000 tests). Published tags untouched.
+- [x] **An undo leaves what a command brought into the project, 2026-12-23.** `mv
+  ~/Downloads/logo.png .`, then `/undo`: the only copy was deleted, in every release since
+  1.2.2. A file that is older than the turn, with a text that the project did not have,
+  stays and is named, for `/undo`, `/undo all`, `/rewind` and `/undo task`. Evidence:
+  tests red first; the source of 1.3.7 run with four of the cases; the built program
+  before and after; 36 deliberate breaks of this and 50 of the leaf before it, all caught in the end; two shuffled `-race` runs; both vets;
+  `make check` exit 0 (7,000 tests). Published tags untouched. Next: the same for what a
+  subagent moves into its own tree.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

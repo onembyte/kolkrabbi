@@ -463,13 +463,30 @@ func (a *app) printLost(lost []string) {
 	}
 }
 
-// printKept names the files an undo left alone, and why.
+// printKept names the files an undo left alone, and why. When more than ten in a folder
+// came from elsewhere, the folder stands for them.
 func (a *app) printKept(heading string, kept map[string]string) {
 	if len(kept) > 0 {
 		fmt.Fprintln(a.stdout, heading)
 	}
+	many := map[string]int{}
+	for name, why := range kept {
+		if folder, _, _ := strings.Cut(name, "/"); why == checkpoint.Elsewhere {
+			many[folder]++
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(kept)) {
-		fmt.Fprintf(a.stdout, "  %s: %s\n", shownName(name), kept[name])
+		shown := shownName(name)
+		if folder, _, _ := strings.Cut(name, "/"); kept[name] == checkpoint.Elsewhere && many[folder] != 0 {
+			if many[folder] < 0 { // said already
+				continue
+			}
+			if many[folder] > 10 {
+				shown = fmt.Sprintf("%s (%d files)", shownName(folder+"/"), many[folder])
+				many[folder] = -1
+			}
+		}
+		fmt.Fprintf(a.stdout, "  %s: %s\n", shown, kept[name])
 	}
 }
 

@@ -267,6 +267,22 @@ func (s *Store) takeBack(ctx context.Context, turn int) (restored, parted []stri
 			differ = append(differ, f)
 		}
 	}
+	elsewhere := map[string]string{}
+	for i, span := range s.spans[turn] {
+		var last []heldFile
+		for _, f := range differ {
+			if changes.last[f.name] == i {
+				last = append(last, f)
+			}
+		}
+		found, err := s.shadow.fromElsewhere(ctx, span.From, last)
+		if err != nil {
+			return restored, parted, kept, err
+		}
+		maps.Copy(elsewhere, found)
+	}
+	maps.Copy(kept, elsewhere)
+	differ = slices.DeleteFunc(differ, func(f heldFile) bool { return elsewhere[f.name] != "" })
 	if len(differ) > 0 {
 		done, blocked, err := s.shadow.putBack(ctx, s.spans[turn][0].From, differ, changes.removed)
 		restored = append(restored, done...)
@@ -312,6 +328,7 @@ func isThere(path string) bool {
 type turnChanges struct {
 	files   map[string]heldFile   // what it changed, as it was before
 	steps   map[string][]heldFile // the same, for each time it ran
+	last    map[string]int        // the last of those times that did
 	removed map[string]bool       // of those, what it left deleted
 	later   map[string]bool       // what changed when the turn was not running
 	differs map[string]bool       // what is not now as it was when the turn began
@@ -337,7 +354,7 @@ func (c turnChanges) names() []string {
 }
 
 func (s *Store) changesOf(ctx context.Context, spans []Span) (turnChanges, error) {
-	c := turnChanges{files: map[string]heldFile{}, steps: map[string][]heldFile{}, removed: map[string]bool{}, later: map[string]bool{}, differs: map[string]bool{}}
+	c := turnChanges{files: map[string]heldFile{}, steps: map[string][]heldFile{}, last: map[string]int{}, removed: map[string]bool{}, later: map[string]bool{}, differs: map[string]bool{}}
 	if len(spans) == 0 {
 		return c, nil
 	}
@@ -365,6 +382,7 @@ func (s *Store) changesOf(ctx context.Context, spans []Span) (turnChanges, error
 				continue
 			}
 			c.steps[f.name] = append(c.steps[f.name], f)
+			c.last[f.name] = i / 2
 			if _, known := c.files[f.name]; !known {
 				c.files[f.name] = f
 				if f.kind == Created {

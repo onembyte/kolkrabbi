@@ -148,6 +148,17 @@ func (g indexed) run(ctx context.Context, command, stdin string) error {
 	return nil
 }
 
+// fields is run for a command that ends each field of its answer with a zero byte.
+func (g indexed) fields(ctx context.Context, command string) ([]string, error) {
+	var out strings.Builder
+	cmd := g.command(command, "")
+	cmd.Stdout = &out
+	if result, err := g.shadow.sh.Run(ctx, cmd); err != nil || !result.OK() {
+		return nil, errors.New(failure(result, err))
+	}
+	return strings.Split(strings.TrimSuffix(out.String(), "\x00"), "\x00"), nil
+}
+
 // fromSnapshot reads one snapshot into an index that is thrown away afterwards,
 // so that the store's own goes on describing the tree as it was last seen.
 func (s *Shadow) fromSnapshot(ctx context.Context, commit string, use func(indexed) error) error {
@@ -173,18 +184,16 @@ func (s *Shadow) ignoredAt(ctx context.Context, commit string, names []string) (
 		if err := os.Mkdir(rules, 0o700); err != nil {
 			return err
 		}
-		var held strings.Builder
-		cmd := git.command("git ls-files -z -- "+shell.Quote(":(glob)**/.gitignore"), "")
-		cmd.Stdout = &held
-		if result, err := s.sh.Run(ctx, cmd); err != nil || !result.OK() {
-			return errors.New(failure(result, err))
+		held, err := git.fields(ctx, "git ls-files -z -- "+shell.Quote(":(glob)**/.gitignore"))
+		if err != nil {
+			return err
 		}
-		if err := git.run(ctx, "git checkout-index -z --stdin --prefix="+shell.Quote(filepath.ToSlash(rules)+"/"), held.String()); err != nil {
+		if err := git.run(ctx, "git checkout-index -z --stdin --prefix="+shell.Quote(filepath.ToSlash(rules)+"/"), strings.Join(held, "\x00")); err != nil {
 			return err
 		}
 		git.tree = rules
 		var found strings.Builder
-		cmd = git.command("git check-ignore --no-index -z --stdin", strings.Join(names, "\x00")+"\x00")
+		cmd := git.command("git check-ignore --no-index -z --stdin", strings.Join(names, "\x00")+"\x00")
 		cmd.Stdout = &found
 		// It ends with 1 when it ignores none of them, which is an answer.
 		if result, err := s.sh.Run(ctx, cmd); err != nil || !result.OK() && result.ExitCode != 1 {

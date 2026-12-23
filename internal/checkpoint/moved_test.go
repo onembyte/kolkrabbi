@@ -330,7 +330,7 @@ func TestWhatIsNotAMovedFileIsRemoved(t *testing.T) {
 		"another text":                           {during: "rm .env; echo KEY=originaL > made", left: map[string]string{".env": IgnoredDeleted}},
 		"another folder":                         {before: "mkdir out; echo x > out/a", during: "rm -r out; mkdir made; echo x > made/a", left: map[string]string{"out/": IgnoredDeleted}},
 		"large":                                  {before: largeFile, during: "rm big.cfg; head -c 200000 /dev/urandom > made", left: map[string]string{"big.cfg": IgnoredDeleted}},
-		"another size":                           {before: "mkdir out; echo x > out/a; touch -t 202001010000 out/a", during: "rm -r out; mkdir made; echo longer > made/a; touch -t 202001010000 made/a", left: map[string]string{"out/": IgnoredDeleted}},
+		"another size":                           {before: "mkdir out; echo x > out/a; touch -t 202001010000 out/a", during: "rm -r out; mkdir made; echo longer > made/a; touch -t 202001010000 made/a", left: map[string]string{"out/": IgnoredDeleted, "made/a": Elsewhere}},
 		"nothing of it":                          {before: "mkdir out; echo x > out/a", during: "mv out made; rm made/a; echo y > made/b", left: map[string]string{"out/": IgnoredDeleted}},
 		"still there":                            {during: "cp .env made"},
 		"a copy of a folder that is still there": {before: "mkdir out; echo x > out/a", during: "cp -pR out made"},
@@ -347,8 +347,8 @@ func TestWhatIsNotAMovedFileIsRemoved(t *testing.T) {
 				if _, kept := (session{t, store, project}).takesAny(command); !maps.Equal(kept, c.left) {
 					t.Errorf("%q are left, want %q", kept, c.left)
 				}
-				if exists(project, "made") {
-					t.Error("made is still there")
+				if exists(project, "made") != (c.left["made/a"] != "") {
+					t.Error("made is there, or is not")
 				}
 			})
 		}

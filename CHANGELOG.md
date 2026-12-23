@@ -87,6 +87,10 @@ Written by hand, from what was built and tested after 1.3.7.
   moved, renamed or replaced it: after `mv .env .env.old`, or a renamed `node_modules`.
   1.2.2 to 1.3.7 deleted what the turn seemed to have made, and that was the only copy.
   When something else has the old name by then, the moved one stays and is named.
+- `/undo` and `/rewind` leave a file that a command brought into the project from
+  somewhere else, as `mv ~/Downloads/logo.png .` does, or `mv build/report.html .` out of
+  a folder that git ignores, and name it. 1.2.2 to 1.3.7 deleted it, and there was no
+  other copy. What was unpacked from an archive or copied with its old date stays as well.
 - `kolk serve --help` lists every option, `--session` and `--new` too, and is no
   error any more. A wrong option is answered in one line. An option without a value,
   such as `--pair`, takes none: `--pair=true` is refused before anything starts.

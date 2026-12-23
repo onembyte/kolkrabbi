@@ -367,8 +367,9 @@ The reasoning for each, and the condition that would change it, is in
   in another repository inside your project, or to any file outside a git
   repository. Versions after 1.3.7 name the ignored files that were changed or
   deleted, except for what changed inside a folder git ignores, and give one that was
-  only moved or renamed its old name back. Up to 1.3.7 such a file is deleted under its
-  new name, and it is the only copy. Up to 1.3.7 an inner
+  only moved or renamed its old name back. A file that a command brought into the
+  project, such as `mv ~/Downloads/logo.png .`, stays there and is named. Up to 1.3.7
+  `/undo` deletes both, and that can be the only copy. Up to 1.3.7 an inner
   repository without a commit, such as after `git init` in a new folder, stops the
   snapshots; the session says so.
 - Up to 1.3.7 `/undo` and `/rewind` also put back what you changed yourself after

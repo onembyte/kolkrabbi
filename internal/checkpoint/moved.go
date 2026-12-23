@@ -25,7 +25,7 @@ type movedFile struct {
 const nameTaken = ", and there is another one now"
 
 // Settled reports whether an undo of all can do no more about a file that was left.
-func Settled(why string) bool { return strings.HasSuffix(why, nameTaken) }
+func Settled(why string) bool { return why == Elsewhere || strings.HasSuffix(why, nameTaken) }
 
 // movedSince finds, among what differs from a snapshot and what differs from before, the
 // files and folders that git ignored then under another name, where they are not as they
@@ -220,16 +220,4 @@ func isOrIn(name string, these []string) bool {
 		}
 	}
 	return false
-}
-
-// asPattern is a name as the ignore rules write it, for that one file or folder.
-func asPattern(name string) string {
-	pattern := "/"
-	for _, c := range []byte(name) {
-		if strings.IndexByte(`\*?[ `, c) >= 0 {
-			pattern += `\`
-		}
-		pattern += string([]byte{c})
-	}
-	return pattern
 }

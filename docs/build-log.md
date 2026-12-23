@@ -11451,3 +11451,30 @@ Fifty-four deliberate breaks. In the first runs some had no effect: they showed 
 The next leaf did not fit either: 656 bytes over the 11 MiB on an Intel Mac. The list of commands, the list of flags and the list of paired devices were the only tables written with `text/tabwriter`. A function of twenty lines writes them now, and its test compares it with the package. The binary was 12,624 bytes smaller.
 
 `kolk help`, `kolk help serve`, `kolk help devices`, `kolk devices` and `kolk --help` were run before and after. Only the line with the version differs, because the two were built from different folders.
+
+## 2026-12-23: the file that came from somewhere else
+
+Two subagents, in the shared tree, each moved a picture and a folder of twenty files from beside the project into it, and a file out of the ignored `out/`. In the built program:
+
+| command | before | now |
+| --- | --- | --- |
+| `/undo` | all 44 gone, listed as restored | all 44 there and named |
+| `/undo all` | the same | the same |
+| `/rewind` | the same | the same |
+
+The turn seemed to have made them. What tells them apart is the date: a move keeps the time of the last write, and that is before the turn. So an undo leaves a file that is older than the snapshot when its text is nowhere in the snapshot. When the text is in it, the turn moved or copied a file of the project, and that one is back. When a file that git ignores has the same text, there is another copy, and this one goes.
+
+A snapshot says in its message when it was begun, in nanoseconds, because git keeps only the second. It is asked when the undo runs. So it also works for a turn in which kolk was killed, and for what the person brought in after the turn when they say `/undo all`. A snapshot from an earlier version does not say when, and then an undo does what it did.
+
+What was unpacked from an archive has old dates too, and stays. When more than ten such files are in one folder, `/undo` names the folder and their number. A file that was moved over one of the project stays as well, until `/undo all`: only one of the two can have the name.
+
+Found on the way:
+
+- When the turn had ignored `*.png` and moved a picture in, `/undo all` put the rules back and `git clean` removed the picture, which nothing had named. New files that only the turn's rules hide are looked at now.
+- An undo of all said of `.env`, moved over a tracked file and edited after that, that it stays, and wrote over it. That was in the commit before, never released.
+- `git clean` was told what to leave on its command line. The names of 2,500 files can be longer than Linux lets one argument be, so they are in the index instead. That was worked out and not seen to fail; the test has so many files.
+- With 300 files brought in and 20,000 ignored ones an undo took 2.6 s, because each text was read once for each comparison. It takes 0.3 s.
+
+What an undo still deletes although it can be the only copy: a file brought in and then changed in the same turn; one whose date was made new, as `cp` without `-p` does when the original is deleted after it; what a subagent moves into its own tree. On a network disk whose clock is behind this machine's, a file that the turn made can seem older than it is; then it stays and is named.
+
+Thirty-six deliberate breaks, and the fifty of the leaf before this one that still apply. In the first run some had no effect: two conditions were not needed and are gone, and three cases had no test. One of those was an ignored link that leads to the file: it counted as another copy of it. Taking out one check too many was caught by an older test, in the full gate. Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, and of the undo, changes, help and device tests of cli, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (7,000 tests; sandbox overhead min 5.4 ms; Intel Mac 11,856 bytes left, Linux 212,830).
