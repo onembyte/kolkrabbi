@@ -1447,10 +1447,18 @@ the shared full gate is GREEN.
   Published tags untouched. Next: an ignored file that a command moved is still lost.
 - [x] **`kolk serve` reads its options like the rest of kolk, 2026-12-23.** Package
   `flag` went, and 17 KB with it, because the next leaf did not fit under the size the
-  README promises. The help lists all options and is no error. Evidence: tests red
-  first; the built program with sixteen command lines before and after; five deliberate
-  breaks; `make check` exit 0 with the next leaf (6,924 tests). Published tags
+  README promises. The help lists all options and is no error. Evidence: the built
+  program with sixteen command lines before and after; tests, written before the table
+  but not seen failing without it; five deliberate breaks; `make check` exit 0 with the next leaf (6,924 tests). Published tags
   untouched.
+- [x] **An undo gives a moved ignored file its name back, 2026-12-23.** `mv .env
+  .env.old`, then `/undo`: the only copy was deleted, in every release since 1.2.2. What
+  a turn or a subagent moved, copied or replaced is found when it ends and renamed back;
+  when the old name is taken it stays and is named. Evidence: tests red first; the source
+  of 1.3.7 run with two of the cases; the built program before and after;
+  fifty-four deliberate breaks, all caught in the end; two shuffled `-race` runs; both vets; `make
+  check` exit 0 (6,924 tests). Published tags untouched. Next: a file moved in from
+  outside the project, or out of an ignored folder, is still deleted.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -91,6 +91,7 @@ type Store struct {
 	running   bool // a turn is running, in this process
 	// ignored is how the files that git ignores were when it began, or went on.
 	ignored map[string]ignoredFile
+	atTask  map[string]ignoredFile // the same for the subagent that works now
 	// tasks are the per-subagent snapshots of this session, in the order the
 	// run took them (A33.8).
 	tasks    []TaskSnapshot

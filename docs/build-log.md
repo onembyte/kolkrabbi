@@ -11412,3 +11412,36 @@ Sixteen command lines were run with the built program before and after. What is 
 `-addr` and the others with a single dash still work.
 
 Seen on the way and left: `kolk serve --addr 0.0.0.0:4096` is refused with the advice to use `--token`, and `--token` is refused as well. The one to set is `KOLK_AUTH_TOKEN`. The text is shared with `kolkd`, where it is right.
+
+## 2026-12-23: the ignored file that a command moved
+
+A turn runs `mv .env env-old.txt; mv local.cfg cfg-old.txt`. In the built program:
+
+| command | before | now |
+| --- | --- | --- |
+| `/undo` | both files gone, "deleted" said of both | both back under their old names |
+| `/undo all` | the same | the same |
+| `/rewind` | the same | the same |
+
+The two new names were not in the snapshot from before the turn, so they were taken for the turn's work and deleted. They were all there was. The source of 1.3.7 does it as well, for a file and for a folder.
+
+When a turn ends, kolk now looks for what became of each ignored file that is gone or changed. Among what is new it finds a file with the same text; for one above 64 KB, or past the first 500, one with the same size and time of last write; for a folder, one that still has something the old one had. An undo renames that before it does anything else. So a file that was moved over a tracked one goes back, and the tracked one is then restored. The permissions of the original come back too, because a copy can have others.
+
+If something else has the old name, the moved file stays where it is and is named:
+
+```
+left as they are, with what the turn did to them still in them:
+  kept-out/: what out/ was before the turn, and there is another one now
+```
+
+`/undo all` puts a file back over the one that has its name, as it does with everything else. A folder is never put over another.
+
+Found on the way:
+
+- `/rewind` passed over a turn that had moved only ignored files, because its snapshots are alike.
+- Two files of one size, written within the same tick of the clock, were taken for one another. The system's own number for the file is compared now as well.
+- With 20,000 ignored files changed and 3,000 new ones, the end of the turn took 4.3 s, because each was compared with each. Looked up by size it takes 1.2 to 1.5 s. With a hundred, and two of them changed, a turn ends in 30 ms.
+
+What an undo still deletes although it is the only copy: a file moved in from outside the project; one moved out of a folder that git ignores, because kolk does not look into those; a copy of a large file or a folder made without `-p`, when the original is deleted after it; a moved file whose text was changed in the same turn. A turn that moved a file, waited for a limit and then moved it again is not followed either, nor one in which kolk was killed. The text of most of these is still in the snapshot from the end of the turn, in the folder of the session, but kolk has no command that gets it out.
+
+Fifty-four deliberate breaks. In the first runs some had no effect: they showed conditions that were not needed, which are gone, and cases without a test, which have one now. Those that did not build were tried again. The size gate failed once, by 5,664 bytes, and the entry above is what made room. Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, and of the undo, serve and flag tests of cli, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,924 tests; sandbox overhead min 4.0 ms; Intel Mac 15,728 bytes left, Linux 221,022).

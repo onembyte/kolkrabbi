@@ -29,14 +29,19 @@ const (
 type ignoredFile struct {
 	stat string // missing when it is not there; an empty folder is no loss either
 	hash string // empty when its text was not read
+	info os.FileInfo
+	// inside are some of the things in a folder, to know the folder by.
+	inside []os.FileInfo
 }
+
+const listIgnored = "git ls-files -z --others --ignored --exclude-standard --directory"
 
 // ignored is how the files that git ignores are now, by name. A folder it ignores is
 // one of them, with a slash at the end; it is not looked into. What was read before
 // and has not been written since is not read again. When git cannot say there are
 // none, and an undo names none.
 func (s *Shadow) ignored(ctx context.Context, before map[string]ignoredFile) map[string]ignoredFile {
-	names, _ := s.fields(ctx, "git ls-files -z --others --ignored --exclude-standard --directory", nil)
+	names, _ := s.fields(ctx, listIgnored, nil)
 	now := map[string]ignoredFile{}
 	read := 0
 	for _, name := range names {
@@ -49,7 +54,13 @@ func (s *Shadow) ignored(ctx context.Context, before map[string]ignoredFile) map
 		if was := before[name]; was.stat == stat {
 			f = was
 		}
-		if f.hash == "" && size <= maxHashedSize && read < maxHashed {
+		f.info, _ = os.Stat(path)
+		if f.info == nil { // gone in between
+			continue
+		}
+		if f.info.IsDir() {
+			f.inside = someIn(path, 16)
+		} else if f.hash == "" && size <= maxHashedSize && read < maxHashed {
 			f.hash = fingerprint(path)
 			read++
 		}
@@ -66,21 +77,34 @@ func statOf(path string) (stat string, size int64) {
 	if !info.IsDir() {
 		return fmt.Sprint(info.Size(), " ", info.ModTime().UnixNano()), info.Size()
 	}
-	if folder, err := os.Open(path); err == nil {
-		defer func() { _ = folder.Close() }()
-		if inside, _ := folder.Readdirnames(1); len(inside) == 0 {
-			return missing, 0
-		}
+	if len(someIn(path, 1)) == 0 {
+		return missing, 0
 	}
-	return "folder", 0
+	return folder, 0
+}
+
+// folder is what statOf says of a folder with something in it.
+const folder = "folder"
+
+// someIn are so many of the things in a folder, or none when it is empty or cannot be
+// looked into.
+func someIn(path string, many int) []os.FileInfo {
+	dir, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = dir.Close() }()
+	inside, _ := dir.Readdir(many)
+	return inside
 }
 
 // became is what happened to the file at path since it was f: one of the words above,
 // or nothing.
 func (f ignoredFile) became(path string) string {
 	stat, _ := statOf(path)
+	now, _ := os.Stat(path)
 	switch {
-	case stat == f.stat:
+	case stat == f.stat && (f.hash == "" || os.SameFile(f.info, now)): // two can be written at the same time
 		return ""
 	case stat == missing:
 		return IgnoredDeleted
@@ -170,7 +194,10 @@ func (s *Store) lost(turn int) map[string]string {
 		}
 	}
 	for name, how := range lost {
-		if stat, _ := statOf(s.shadow.absolute(name)); how == IgnoredDeleted && stat != missing { // somebody put it back
+		stat, _ := statOf(s.shadow.absolute(name))
+		if stat == missing {
+			lost[name] = IgnoredDeleted
+		} else if how == IgnoredDeleted { // somebody put it back
 			delete(lost, name)
 		}
 	}

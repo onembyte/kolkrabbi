@@ -83,6 +83,10 @@ Written by hand, from what was built and tested after 1.3.7.
   command changed or deleted them: nothing has a copy of those, and up to 1.3.7 not a
   word was said. What changed inside a folder that git ignores is not named, unless the
   whole folder is gone.
+- `/undo` and `/rewind` give a file that git ignores its old name back when a command
+  moved, renamed or replaced it: after `mv .env .env.old`, or a renamed `node_modules`.
+  1.2.2 to 1.3.7 deleted what the turn seemed to have made, and that was the only copy.
+  When something else has the old name by then, the moved one stays and is named.
 - `kolk serve --help` lists every option, `--session` and `--new` too, and is no
   error any more. A wrong option is answered in one line. An option without a value,
   such as `--pair`, takes none: `--pair=true` is refused before anything starts.

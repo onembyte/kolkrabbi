@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -24,6 +25,8 @@ type Span struct {
 	// Ignored are the files that git ignores and something else than kolk's own edit
 	// changed in that time, with one of the three words there are for it.
 	Ignored map[string]string `json:"ignored,omitempty"`
+	// Moved are those that a command gave another name.
+	Moved []movedFile `json:"moved,omitempty"`
 }
 
 // What Entry.After says instead of a fingerprint, for a file whose state at the
@@ -72,6 +75,7 @@ func (s *Store) EndTurn(ctx context.Context) {
 		s.noteIgnored(&spans[len(spans)-1])
 		if commit, err := s.shadow.Snapshot(ctx, s.turn); err == nil {
 			spans[len(spans)-1].To = commit
+			spans[len(spans)-1].Moved = s.shadow.movedSince(ctx, s.ignored, spans[len(spans)-1].From)
 		}
 	}
 	// Without the record the turn has no known end, and a rewind says so.
@@ -217,11 +221,21 @@ func (s *Store) takeBack(ctx context.Context, turn int) (restored, parted []stri
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	kept = map[string]string{}
-	restored, err = s.restoreEntries(s.copiesOf(turn), func(e Entry) bool {
+	back, kept, modes := s.bringBack(turn, s.movedIn(turn), false, changes.later)
+	defer s.shadow.reapplyModes(modes)
+	stays := slices.Sorted(maps.Keys(kept))
+	if len(back) > 0 {
+		if changes, err = s.changesOf(ctx, s.spans[turn]); err != nil {
+			return back, nil, kept, err
+		}
+	}
+	copied, err := s.restoreEntries(s.copiesOf(turn), func(e Entry) bool {
 		name := s.nameOf(e.Path)
-		if changes.covers(name) {
+		if changes.covers(name) || slices.Contains(back, name) {
 			return false
+		}
+		if isOrIn(name, back) { // it had another name when the turn ended
+			return true
 		}
 		// A file that is not there holds nobody's work, and its copy may be all
 		// that is left of it. One that changed while the turn waited has no
@@ -232,28 +246,29 @@ func (s *Store) takeBack(ctx context.Context, turn int) (restored, parted []stri
 		}
 		return true
 	})
-	for i, path := range restored {
-		restored[i] = s.shownAs(turn, path)
+	restored = back
+	for _, path := range copied {
+		restored = append(restored, s.shownAs(turn, path))
 	}
 	if err != nil {
 		return restored, parted, kept, err
 	}
-	var back []heldFile
+	var differ []heldFile
 	var both []string
 	for _, name := range changes.names() {
 		f := changes.files[name]
 		switch {
-		case changes.hidden[name], !changes.differs[name]:
+		case changes.hidden[name], !changes.differs[name], isOrIn(name, stays):
 		case f.mode == "160000" || isRepository(s.shadow.absolute(name)):
 			kept[name] = repository
 		case changes.later[name] && s.shadow.reachable(name) && isThere(s.shadow.absolute(name)):
 			both = append(both, name)
 		default:
-			back = append(back, f)
+			differ = append(differ, f)
 		}
 	}
-	if len(back) > 0 {
-		done, blocked, err := s.shadow.putBack(ctx, s.spans[turn][0].From, back, changes.removed)
+	if len(differ) > 0 {
+		done, blocked, err := s.shadow.putBack(ctx, s.spans[turn][0].From, differ, changes.removed)
 		restored = append(restored, done...)
 		for _, name := range blocked {
 			kept[name] = inTheWay

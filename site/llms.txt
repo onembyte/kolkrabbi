@@ -61,7 +61,8 @@ Most of those models are already reachable through the OpenRouter gateway.
 - Windows is cross-built in CI but not supported. macOS and Linux are.
 - MCP servers reached over HTTP, or that need a sign-in, do not work yet.
 - `/undo` does not take back what a `bash` command did to files git ignores, or to any file outside
-  a git repository.
+  a git repository. Up to 1.3.7 it deletes an ignored file, such as `.env`, that the turn gave a name
+  git does not ignore; later versions give it its old name back.
 - Up to 1.3.7 `/undo` and `/rewind` also put back what you changed yourself after the turn, in a git
   repository, and keep no copy. Commit your own edits first.
 - A paired browser can watch a session and send it turns; its page cannot answer a permission prompt.

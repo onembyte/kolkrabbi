@@ -437,7 +437,7 @@ func (a *app) printLeft(result engine.UndoResult, command string, all bool) {
 	a.printKept("left as they are, with what the turn did to them still in them:", kept)
 	helps := false
 	for _, why := range kept {
-		helps = helps || why != checkpoint.RepositoryInside
+		helps = helps || why != checkpoint.RepositoryInside && !checkpoint.Settled(why)
 	}
 	if helps {
 		fmt.Fprintf(a.stdout, "\033[2mnote: `/%s all` puts everything back to where the turn began, your own changes too.\033[0m\n", command)

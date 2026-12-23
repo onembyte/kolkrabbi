@@ -933,6 +933,10 @@ left. Published tags untouched. **Next, and still urgent:** after `mv .env .env.
 **`kolk serve` reads its options like the rest of kolk, 2026-12-23 (same session).** It was the one user of package `flag`, which cost 17 KB, and the leaf after this one had gone over the README's 11 MiB on an Intel Mac. `serveFlags` in `internal/cli/cmd_serve.go` is its table; `readFlags` in `flags.go` reads any table of `flagDef`. Do not import `flag`: `costlyImports` in
 `internal/arch/layers.go` refuses it, but for `kolkd`, which no release has. Full `make check` GREEN on Linux with the next leaf (6,924 tests). Published tags untouched. **Known, not fixed:** an address that other machines can reach is refused with "use --token", which `kolk serve` refuses as well; `internal/serve/serve.go` says it for `kolkd` too.
 
+**An undo gives a moved ignored file its name back, 2026-12-23 (same session).** After `mv .env .env.old` every undo since 1.2.2 deleted `.env.old`, because the turn seemed to have made it, and that was the only copy. `movedSince` in `internal/checkpoint/moved.go` finds, when a turn or a subagent ends, what has the text of an ignored file that is gone or changed (for a large one the size and time, for
+a folder something that was in it), and `bringBack` renames it before anything else is put back. Run that before you compare the tree with a snapshot. When the old name is taken the file stays and is named, and `RestoreTo` is told to leave it (`stays`). `checkpoint.Settled` tells a reason that `/undo all` cannot help with. Full `make check` GREEN on Linux (6,924 tests). An Intel Mac's binary
+has 15,728 bytes left. Published tags untouched. **Next:** a file the turn moved in from outside the project (`mv ~/Downloads/logo.png .`), or out of a folder that git ignores (`mv out/a .`), is still deleted by an undo, and is the only copy too. Its last write is older than the turn. Copies made without `-p` of a large file or a folder, whose original was then deleted, are not known either.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

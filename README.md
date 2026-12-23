@@ -366,7 +366,9 @@ The reasoning for each, and the condition that would change it, is in
 - `/undo` does not take back what a `bash` command did to files git ignores, to files
   in another repository inside your project, or to any file outside a git
   repository. Versions after 1.3.7 name the ignored files that were changed or
-  deleted, except for what changed inside a folder git ignores. Up to 1.3.7 an inner
+  deleted, except for what changed inside a folder git ignores, and give one that was
+  only moved or renamed its old name back. Up to 1.3.7 such a file is deleted under its
+  new name, and it is the only copy. Up to 1.3.7 an inner
   repository without a commit, such as after `git init` in a new folder, stops the
   snapshots; the session says so.
 - Up to 1.3.7 `/undo` and `/rewind` also put back what you changed yourself after

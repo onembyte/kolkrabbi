@@ -3,6 +3,7 @@ package checkpoint
 import (
 	"context"
 	"fmt"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -24,6 +25,8 @@ type TaskSnapshot struct {
 	// listed so the numbering stays stable, refused if asked again, and no
 	// longer counts as later work when an earlier task is taken back.
 	Consumed bool `json:"consumed,omitempty"`
+	// Moved are the files that git ignores which it gave another name.
+	Moved []movedFile `json:"moved,omitempty"`
 }
 
 // TaskRewind is what taking one task back did: the paths restored, and those
@@ -57,6 +60,7 @@ func (s *Store) BeginTask(ctx context.Context, title string) int {
 		return -1
 	}
 	s.tasks = append(s.tasks, TaskSnapshot{Title: title, Turn: s.turn, Commit: commit})
+	s.atTask = s.shadow.ignored(ctx, s.ignored)
 	// The unfinished task may outlive this process while allowance resets.
 	// Its handle must refer to the same snapshot after reopening the session.
 	_ = s.saveManifest()
@@ -75,6 +79,7 @@ func (s *Store) EndTask(ctx context.Context, handle int) {
 		return
 	}
 	s.tasks[handle].Paths = paths
+	s.tasks[handle].Moved = s.shadow.movedSince(ctx, s.atTask, s.tasks[handle].Commit)
 	// A task that changed nothing is still worth keeping in the list: it is an
 	// answer to "which subagent touched my file", and the answer is "not that
 	// one".
@@ -160,7 +165,10 @@ func (s *Store) RewindTask(ctx context.Context, n int) (TaskRewind, error) {
 
 // taskBack puts back what the task changed, but for what is in later.
 func (s *Store) taskBack(ctx context.Context, task TaskSnapshot, later map[string]bool) (TaskRewind, error) {
-	result := TaskRewind{Kept: map[string]string{}}
+	back, kept, modes := s.bringBack(task.Turn, task.Moved, false, later)
+	defer s.shadow.reapplyModes(modes)
+	stays := slices.Sorted(maps.Keys(kept))
+	result := TaskRewind{Restored: back, Kept: kept}
 	since, err := s.shadow.since(ctx, task.Commit)
 	if err != nil {
 		return result, err
@@ -184,12 +192,12 @@ func (s *Store) taskBack(ctx context.Context, task TaskSnapshot, later map[strin
 			return result, err
 		}
 	}
-	var back []heldFile
+	var differ []heldFile
 	removed := map[string]bool{}
 	for _, name := range task.Paths {
 		f, changed := differs[name]
 		switch {
-		case revealed[name]:
+		case revealed[name], isOrIn(name, stays):
 		case !changed:
 			// It is as it was before the task, unless git does not look at it any
 			// more. Then what is there may be somebody's work.
@@ -201,13 +209,13 @@ func (s *Store) taskBack(ctx context.Context, task TaskSnapshot, later map[strin
 		case f.mode == "160000" || isRepository(s.shadow.absolute(name)):
 			result.Kept[name] = repository
 		default:
-			back = append(back, f)
+			differ = append(differ, f)
 			removed[name] = f.kind == Deleted
 		}
 	}
-	if len(back) > 0 {
-		var blocked []string
-		result.Restored, blocked, err = s.shadow.putBack(ctx, task.Commit, back, removed)
+	if len(differ) > 0 {
+		done, blocked, failed := s.shadow.putBack(ctx, task.Commit, differ, removed)
+		result.Restored, err = append(result.Restored, done...), failed
 		for _, name := range blocked {
 			result.Kept[name] = inTheWay
 		}

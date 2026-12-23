@@ -311,18 +311,23 @@ func (s *Shadow) ChangedSince(ctx context.Context, commit string) ([]string, err
 //
 // Git has to be told of those among them that a later snapshot holds, because the
 // ignore rules were others for a while: it removes what it knows and the snapshot does
-// not have. They are in revealed.
-func (s *Shadow) RestoreTo(ctx context.Context, commit string, revealed map[string]bool) error {
-	if len(revealed) > 0 {
-		names := strings.Join(slices.Sorted(maps.Keys(revealed)), "\x00") + "\x00"
+// not have. They are in leave, with the files that stay because they were moved; these
+// and their folders are in stays.
+func (s *Shadow) RestoreTo(ctx context.Context, commit string, leave, stays []string) error {
+	if len(leave) > 0 {
+		names := strings.Join(leave, "\x00") + "\x00"
 		if _, err := s.fields(ctx, "git update-index --force-remove -z --stdin", strings.NewReader(names)); err != nil {
 			return fmt.Errorf("checkpoint: leaving out the files git ignores: %w", err)
 		}
 	}
+	clean := "git clean -fdq"
+	for _, name := range stays {
+		clean += " -e " + shell.Quote(asPattern(name))
+	}
 	if result, err := s.git(ctx, "git reset --hard --quiet "+shell.Quote(commit)); err != nil || !result.OK() {
 		return fmt.Errorf("checkpoint: restoring the snapshot: %s", failure(result, err))
 	}
-	if result, err := s.git(ctx, "git clean -fdq"); err != nil || !result.OK() {
+	if result, err := s.git(ctx, clean); err != nil || !result.OK() {
 		return fmt.Errorf("checkpoint: removing files created since the snapshot: %s", failure(result, err))
 	}
 	return nil
@@ -369,20 +374,28 @@ func (s *Shadow) holds(ctx context.Context, commit, path string) bool {
 //
 // The paths are read before the restore, not after: afterwards there is by
 // construction nothing left to compare.
-func (s *Store) rewindSnapshot(ctx context.Context, copies []Entry, commit string) (changed []string, kept map[string]string, err error) {
+func (s *Store) rewindSnapshot(ctx context.Context, turn int, copies []Entry, moved []movedFile, commit string) (changed []string, kept map[string]string, err error) {
+	// What the person moved since is lost by it just the same.
+	moved = append(moved, s.shadow.movedSince(ctx, s.ignored, commit)...)
+	back, kept, replaced := s.bringBack(turn, moved, true, nil)
+	defer s.shadow.reapplyModes(replaced)
+	stays := slices.Sorted(maps.Keys(kept))
 	since, revealed, err := s.shadow.sinceButRevealed(ctx, commit)
 	if err != nil {
-		return nil, nil, err
+		return back, nil, err
 	}
-	kept = map[string]string{}
+	changed = slices.Clone(back)
+	leave := slices.Sorted(maps.Keys(revealed))
 	for _, f := range since {
-		if f.mode == "160000" || isRepository(s.shadow.absolute(f.name)) {
+		if isOrIn(f.name, stays) {
+			leave = append(leave, f.name)
+		} else if f.mode == "160000" || isRepository(s.shadow.absolute(f.name)) {
 			kept[f.name] = RepositoryInside
 		} else {
 			changed = append(changed, f.name)
 		}
 	}
-	copied, err := s.restoreEntries(copies, nil)
+	copied, err := s.restoreEntries(copies, func(e Entry) bool { return !slices.Contains(back, s.nameOf(e.Path)) })
 	for _, path := range copied {
 		if name, inside := s.inProject(shell.RealPath(path)); inside {
 			path = name
@@ -395,7 +408,7 @@ func (s *Store) rewindSnapshot(ctx context.Context, copies []Entry, commit strin
 		return copied, nil, err
 	}
 	modes := s.shadow.modesOf(changed)
-	if err := s.shadow.RestoreTo(ctx, commit, revealed); err != nil {
+	if err := s.shadow.RestoreTo(ctx, commit, leave, stays); err != nil {
 		return copied, nil, err
 	}
 	s.shadow.reapplyModes(modes)

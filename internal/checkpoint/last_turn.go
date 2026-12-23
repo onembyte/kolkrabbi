@@ -12,9 +12,10 @@ import (
 // leftover is what is still on record of a turn that was taken back, because some
 // of its files were left as they were. Only a rewind of all has a use for it.
 type leftover struct {
-	Turn    int     `json:"turn"`
-	Commit  string  `json:"commit,omitempty"` // where the turn began; empty when it has copies alone
-	Entries []Entry `json:"entries,omitempty"`
+	Turn    int         `json:"turn"`
+	Commit  string      `json:"commit,omitempty"` // where the turn began; empty when it has copies alone
+	Entries []Entry     `json:"entries,omitempty"`
+	Moved   []movedFile `json:"moved,omitempty"`
 }
 
 // RewindLastTurn puts back what a turn changed and drops its record: the last one
@@ -139,14 +140,18 @@ func (s *Store) lastChanged(ctx context.Context) int {
 	return turn
 }
 
-// onlyTalked reports whether it is certain that a turn changed nothing: it has an
-// end, no file of it was copied, and its snapshots are alike each time it ran.
+// onlyTalked reports whether it is certain that a turn changed nothing that can be put
+// back: it has an end, no file of it was copied, it moved none that git ignores, and
+// its snapshots are alike each time it ran.
 func (s *Store) onlyTalked(ctx context.Context, turn int) bool {
 	if _, snapshot := s.snapshots[turn]; !snapshot || s.shadow == nil || !s.ended(turn) || len(s.copiesOf(turn)) > 0 {
 		return false
 	}
 	var commits []string
 	for _, span := range s.spans[turn] {
+		if len(span.Moved) > 0 {
+			return false
+		}
 		commits = append(commits, span.From, span.To)
 	}
 	steps, err := s.shadow.between(ctx, commits)
@@ -177,7 +182,7 @@ func (s *Store) rewindTurn(ctx context.Context, turn int, all bool) (restored, p
 	case snapshot && s.shadow == nil:
 		return nil, nil, nil, unreadable(turn)
 	case all && snapshot:
-		restored, kept, err = s.rewindSnapshot(ctx, copies, commit)
+		restored, kept, err = s.rewindSnapshot(ctx, turn, copies, s.movedIn(turn), commit)
 	case all:
 		restored, err = s.restoreEntries(copies, nil)
 	case !s.ended(turn):
@@ -188,7 +193,10 @@ func (s *Store) rewindTurn(ctx context.Context, turn int, all bool) (restored, p
 	if err != nil {
 		return restored, parted, kept, err
 	}
-	left := !all && len(kept) > 0
+	left := false
+	for _, why := range kept {
+		left = left || !all && !Settled(why)
+	}
 	if snapshot {
 		for name, how := range s.lost(turn) {
 			if _, said := kept[name]; !said {
@@ -216,9 +224,12 @@ func (s *Store) forget(turn int, left bool) error {
 	copies := s.copiesOf(turn)
 	if left || s.left != nil {
 		aside := &leftover{Turn: turn, Commit: s.snapshots[turn], Entries: copies}
+		moved := s.movedIn(turn)
 		if s.left != nil {
+			moved = append(s.left.Moved, moved...)
 			aside.Entries = append(aside.Entries, s.left.Entries...)
 		}
+		aside.Moved = moved
 		s.left, copies = aside, nil
 	}
 	maps.DeleteFunc(s.snapshots, func(t int, _ string) bool { return t >= turn })
@@ -242,7 +253,7 @@ func (s *Store) finish(ctx context.Context) (restored []string, kept map[string]
 	case s.shadow == nil:
 		err = unreadable(left.Turn)
 	default:
-		restored, kept, err = s.rewindSnapshot(ctx, left.Entries, left.Commit)
+		restored, kept, err = s.rewindSnapshot(ctx, left.Turn, left.Entries, left.Moved, left.Commit)
 	}
 	if err != nil {
 		return restored, nil, err
