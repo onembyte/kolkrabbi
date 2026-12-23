@@ -21,6 +21,9 @@ import (
 type Span struct {
 	From string `json:"from"`
 	To   string `json:"to,omitempty"` // empty until the turn ends
+	// Ignored are the files that git ignores and something else than kolk's own edit
+	// changed in that time, with one of the three words there are for it.
+	Ignored map[string]string `json:"ignored,omitempty"`
 }
 
 // What Entry.After says instead of a fingerprint, for a file whose state at the
@@ -66,6 +69,7 @@ func (s *Store) EndTurn(ctx context.Context) {
 	s.running = false
 	s.markCopies()
 	if spans := s.spans[s.turn]; s.shadow != nil && len(spans) > 0 {
+		s.noteIgnored(&spans[len(spans)-1])
 		if commit, err := s.shadow.Snapshot(ctx, s.turn); err == nil {
 			spans[len(spans)-1].To = commit
 		}
@@ -110,6 +114,7 @@ func (s *Store) ResumeTurn(ctx context.Context) {
 			s.snapshots[s.turn] = commit
 		}
 		s.spans[s.turn] = append(s.spans[s.turn], Span{From: commit})
+		s.ignored = s.shadow.ignored(ctx, s.ignored)
 	}
 	_ = s.saveManifest()
 }

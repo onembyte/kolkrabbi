@@ -89,6 +89,8 @@ type Store struct {
 	snapshots map[int]string
 	spans     map[int][]Span
 	running   bool // a turn is running, in this process
+	// ignored is how the files that git ignores were when it began, or went on.
+	ignored map[string]ignoredFile
 	// tasks are the per-subagent snapshots of this session, in the order the
 	// run took them (A33.8).
 	tasks    []TaskSnapshot
@@ -146,6 +148,7 @@ func (s *Store) Record(ctx context.Context, tool, path string) error {
 	if s.shadow != nil && !s.needsCopy(ctx, abs) {
 		return nil
 	}
+	s.noteEarlier(abs)
 	content, err := os.ReadFile(abs)
 	existed := err == nil
 	if err != nil && !os.IsNotExist(err) {

@@ -922,6 +922,10 @@ An Intel Mac's binary has 52,256 bytes left. Published tags untouched. **Next:**
 join `.git` and a name, unless `.git` is known to be a folder. The question from the leaf above has its answer: a repository inside the project does a subagent's tree no harm, and a file git cannot read makes the writers share the one tree, or leaves the work in its tree and names it. Full `make check` GREEN on Linux (6,602 tests). An Intel Mac's
 binary has 48,160 bytes left. Published tags untouched. **Next:** `/undo` should say which files that git ignores a command changed or deleted, because it cannot bring those back.
 
+**An undo names the ignored files it cannot put back, 2026-12-23 (same session).** A command can change or delete `.env`, and no snapshot has it. `internal/checkpoint/ignored.go` notes how the files that git ignores are when a turn begins or goes on (sizes and times; the text of small ones), and what became of them when it ends: at most `MaxIgnored` names for each time it ran, deleted ones
+first. They come back in `kept` with one of the words `IgnoredDeleted`, `IgnoredChanged` or `IgnoredEarlier`, and leave nothing to finish. A file that kolk edited has a copy and is not named; ask `hasCopy`, which goes by where the file was then. Full `make check` GREEN on Linux (6,695 tests). An Intel Mac's binary has 35,680 bytes left. Published tags
+untouched. **Next, and urgent:** after `mv .env .env.old`, `/undo` deletes `.env.old`, because the turn made it, and `.env` does not come back: the only copy is gone. Seen in a test, in every release since 1.2.2 by its source.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

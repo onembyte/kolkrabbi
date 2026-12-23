@@ -284,6 +284,45 @@ func TestUndoSaysWhatItLeavesOfARepositoryInside(t *testing.T) {
 	}
 }
 
+// Nothing has a copy of a file that git ignores and a command changed. "all" would not
+// bring it back either, so it is not recommended for that.
+func TestUndoNamesTheIgnoredFilesItCannotPutBack(t *testing.T) {
+	t.Parallel()
+	const lost = "not put back, because git ignores them and kolk has no copy:\n"
+	const files = "\033[2mnote: files only — the conversation still describes these edits. /undo takes the turn out of it too.\033[0m\n"
+	for name, c := range map[string]struct{ before, during, command, want string }{
+		"alone":         {"", "rm .env", "/undo", "undid the last turn: 2 messages, no files restored.\n" + lost + "  .env: deleted\n"},
+		"with another":  {"", "rm .env; echo two > kept.txt", "/undo", "undid the last turn: 2 messages, 1 file(s) restored:\n  kept.txt\n" + lost + "  .env: deleted\n"},
+		"all":           {"", "echo x > .env; echo two > kept.txt", "/undo all", "undid the last turn: 2 messages, 1 file(s) restored:\n  kept.txt\n" + lost + "  .env: changed\n"},
+		"rewind":        {"", "rm .env; echo two > kept.txt", "/rewind", "restored:\n  kept.txt\n" + lost + "  .env: deleted\n" + files},
+		"many":          {"for i in 0 1 2 3 4 5 6 7 8 9 a b; do echo x > .env.$i; done", "rm .env*", "/undo", "undid the last turn: 2 messages, no files restored.\n" + lost + "  .env: deleted\n  .env.0: deleted\n  .env.1: deleted\n  .env.2: deleted\n  .env.3: deleted\n  .env.4: deleted\n  .env.5: deleted\n  .env.6: deleted\n  .env.7: deleted\n  .env.8: deleted\n  and 3 more\n"},
+		"very many":     {"for i in $(seq 100 250); do echo x > .env.$i; done", "rm .env*", "/undo", "undid the last turn: 2 messages, no files restored.\n" + lost + "  .env: deleted\n  .env.100: deleted\n  .env.101: deleted\n  .env.102: deleted\n  .env.103: deleted\n  .env.104: deleted\n  .env.105: deleted\n  .env.106: deleted\n  .env.107: deleted\n  .env.108: deleted\n  and many more\n"},
+		"deleted first": {"for i in 0 1 2 3 4 5 6 7 8 9; do echo x > .env.$i; echo x > z.env; done", "for i in 0 1 2 3 4 5 6 7 8 9; do echo y > .env.$i; done; rm z.env", "/undo", "undid the last turn: 2 messages, no files restored.\n" + lost + "  z.env: deleted\n  .env.0: changed\n  .env.1: changed\n  .env.2: changed\n  .env.3: changed\n  .env.4: changed\n  .env.5: changed\n  .env.6: changed\n  .env.7: changed\n  .env.8: changed\n  .env.9: changed\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run, store, project, ag := repositoryAgent(t)
+			ag.Sess.SetMessages(twoTurns())
+			put(t, project, ".gitignore", ".env*\nz.env\n")
+			put(t, project, ".env", "KEY=original\n")
+			sh := func(command string) {
+				cmd := exec.Command("sh", "-c", command)
+				cmd.Dir = project
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("%v: %s", err, out)
+				}
+			}
+			sh(c.before)
+			store.BeginTurn(context.Background())
+			sh(c.during)
+			store.EndTurn(context.Background())
+			if stdout, stderr, _ := run(c.command); stdout != c.want || stderr != "" {
+				t.Errorf("%s = %q\nwant %q; stderr %q", c.command, stdout, c.want, stderr)
+			}
+		})
+	}
+}
+
 // What /rewind says to do next is about the same turn.
 func TestUndoAfterRewindTakesTheSameTurnOut(t *testing.T) {
 	t.Parallel()

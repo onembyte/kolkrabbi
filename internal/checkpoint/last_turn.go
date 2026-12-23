@@ -21,7 +21,8 @@ type leftover struct {
 // that changed a file, whatever the conversation still says about it. The record of
 // the turns after it goes as well: they only talked. It returns the files
 // it put back; those that changed again after the turn, which have that change still
-// and the turn's no more; and why each other one was left as it is. A file that was
+// and the turn's no more; and why each other one was left as it is, those among them
+// that git ignores and nothing has a copy of. A file that was
 // as the turn found it already is none of these.
 //
 // Only a rewind of all puts everything back, but for a repository inside the project.
@@ -187,7 +188,15 @@ func (s *Store) rewindTurn(ctx context.Context, turn int, all bool) (restored, p
 	if err != nil {
 		return restored, parted, kept, err
 	}
-	return restored, parted, kept, s.forget(turn, !all && len(kept) > 0)
+	left := !all && len(kept) > 0
+	if snapshot {
+		for name, how := range s.lost(turn) {
+			if _, said := kept[name]; !said {
+				kept[name] = how
+			}
+		}
+	}
+	return restored, parted, kept, s.forget(turn, left)
 }
 
 func unreadable(turn int) error {

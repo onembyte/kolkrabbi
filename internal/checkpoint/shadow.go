@@ -244,6 +244,7 @@ func (s *Store) snapshotTurn(ctx context.Context, turn int) {
 		before[len(before)-1].To = commit
 	}
 	s.spans[turn] = []Span{{From: commit}}
+	s.ignored = s.shadow.ignored(ctx, s.ignored)
 	// The commit is worthless without the index that names it: a snapshot the
 	// manifest does not record is one no rewind can ever find.
 	if err := s.saveManifest(); err != nil {

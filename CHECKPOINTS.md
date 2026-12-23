@@ -1431,6 +1431,13 @@ the shared full gate is GREEN.
   to 320 KB with 3,000 files; six deliberate breaks, one of them without effect; two
   shuffled `-race` runs; both vets; `make check` exit 0 (6,602 tests). Published tags
   untouched. Next: what `/undo` says of files git ignores.
+- [x] **An undo names the ignored files it cannot put back, 2026-12-23.** A command that
+  changed or deleted `.env` left no trace in what `/undo` said. The turn notes these
+  files when it begins and when it ends: 2 to 5 ms in a project with a hundred, some
+  130 ms with 20,000. Evidence: tests red first; the built program before and after;
+  twenty-six deliberate breaks, two passing until a test asked for them; two shuffled
+  `-race` runs; both vets; `make check` exit 0 (6,695 tests). Published tags
+  untouched. Next: an ignored file that a command moved is lost by `/undo`.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

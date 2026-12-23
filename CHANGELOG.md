@@ -79,6 +79,10 @@ Written by hand, from what was built and tested after 1.3.7.
 - In a linked git worktree, a submodule or a clone with its git folder elsewhere, a
   session no longer keeps a full copy of the project for `/undo`, and its first turn
   starts sooner. 1.2.2 to 1.3.7 made that copy in every session.
+- `/undo` and `/rewind` name the files that git ignores, such as `.env`, when a
+  command changed or deleted them: nothing has a copy of those, and up to 1.3.7 not a
+  word was said. What changed inside a folder that git ignores is not named, unless the
+  whole folder is gone.
 - `/rewind` is for the last turn that changed files. In a git repository, up to 1.3.7,
   it said "nothing to rewind." after a question, and took back the edits when it was
   typed again. It also says when the conversation has turns after those edits.

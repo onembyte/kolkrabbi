@@ -17,7 +17,8 @@ type UndoResult struct {
 	// out of them, and the later change is still there.
 	Parted []string
 	// Kept are the files the turn changed that were left as they are, and why:
-	// they hold work that is not the turn's and could not be told from it.
+	// they hold work that is not the turn's and could not be told from it, or git
+	// ignores them and there is no copy.
 	Kept map[string]string
 	// Messages removed from the conversation.
 	Messages int

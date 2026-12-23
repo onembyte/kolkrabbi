@@ -419,17 +419,47 @@ func (a *app) printLeft(result engine.UndoResult, command string, all bool) {
 	for _, name := range result.Parted {
 		fmt.Fprintln(a.stdout, "  "+shownName(name))
 	}
+	kept := maps.Clone(result.Kept)
+	var lost []string
+	for _, how := range []string{checkpoint.IgnoredDeleted, checkpoint.IgnoredChanged, checkpoint.IgnoredEarlier} {
+		for _, name := range slices.Sorted(maps.Keys(result.Kept)) {
+			if result.Kept[name] == how {
+				lost = append(lost, shownName(name)+": "+how)
+				delete(kept, name)
+			}
+		}
+	}
+	defer a.printLost(lost)
 	if all {
-		a.printKept("left as they are:", result.Kept)
+		a.printKept("left as they are:", kept)
 		return
 	}
-	a.printKept("left as they are, with what the turn did to them still in them:", result.Kept)
+	a.printKept("left as they are, with what the turn did to them still in them:", kept)
 	helps := false
-	for _, why := range result.Kept {
+	for _, why := range kept {
 		helps = helps || why != checkpoint.RepositoryInside
 	}
 	if helps {
 		fmt.Fprintf(a.stdout, "\033[2mnote: `/%s all` puts everything back to where the turn began, your own changes too.\033[0m\n", command)
+	}
+}
+
+// printLost names the files that no undo can put back. A build can change hundreds.
+func (a *app) printLost(lost []string) {
+	if len(lost) == 0 {
+		return
+	}
+	fmt.Fprintln(a.stdout, "not put back, because git ignores them and kolk has no copy:")
+	for i, line := range lost {
+		if i == 10 && len(lost) > 11 {
+			more := strconv.Itoa(len(lost) - i)
+			if len(lost) >= checkpoint.MaxIgnored { // no more were noted
+				more = "many"
+			}
+			fmt.Fprintf(a.stdout, "  and %s more\n", more)
+			return
+		}
+		fmt.Fprintln(a.stdout, "  "+line)
 	}
 }
 

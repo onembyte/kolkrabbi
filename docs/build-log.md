@@ -11346,3 +11346,29 @@ The store belongs to a session, so each session made that copy, since 1.2.2. Git
 Six deliberate breaks. One changes nothing: with no folder to borrow from, git copies. In the first run some were tried against the wrong package and passed; they were run again.
 
 Gates, on Linux: two shuffled `-race` runs of checkpoint and shell, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,602 tests; sandbox overhead min 2.5 ms; Intel Mac 48,160 bytes left, Linux 257,886).
+
+## 2026-12-23: the files git ignores
+
+A command deletes `.env` and changes `local.cfg`, and the turn edits four files. In the built program, `/undo` said "4 file(s) restored" and listed the four. Now this follows:
+
+```
+not put back, because git ignores them and kolk has no copy:
+  .env: deleted
+  local.cfg: changed
+```
+
+No snapshot has these files, so kolk has to look at them itself, when the turn begins and when it ends. Git lists them in 5 ms on Linux and 11 ms on a Mac, with 30,000 files in `node_modules`, because a folder that is ignored is one name to it. So what changes inside such a folder is not seen; that the folder is gone or empty is.
+
+Reading all the small ones cost half a second at each end of a turn with 20,000 of them. Now the size and the time of the last write are compared first, and only then the text, which is read when the turn begins, of 500 files at most and none above 64 KB. That takes 2 to 5 ms with a hundred files, 23 with 2,000 and 130 with 20,000. A file that was written again with the same text is not named, if its text was read.
+
+A build can change thousands. A hundred names are noted for each time the turn ran, those of deleted files first, and ten are shown.
+
+kolk copies such a file before its own edit, so that one is put back and not named, whatever a command does to it later. When a command changed it first, the copy has that change in it, and this is what is said. An older test caught a mistake here: the copy has to be looked for by the place the file had then, because a link may be there now.
+
+`/undo all` cannot bring these back either, and is not recommended for them.
+
+What would bring them back is a copy of every small ignored file when a session starts. That is one more place where the keys in `.env` are kept, so it is the owner's to decide.
+
+Found while trying this, and worse: after `mv .env .env.old`, `/undo` deletes `.env.old`, because the turn made it. `.env` is not brought back. The only copy is gone. This is next.
+
+Twenty-six deliberate breaks. Two passed until a test asked for them, and two did not build at first and were tried again. Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,695 tests; sandbox overhead min 2.5 ms; Intel Mac 35,680 bytes left, Linux 237,406).
