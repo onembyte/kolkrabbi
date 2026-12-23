@@ -201,7 +201,7 @@ func TestTheWorktreeIsolatorIsolatesLandsAndKeepsARefusedPatch(t *testing.T) {
 		t.Fatalf("the tree did not carry the uncommitted edit: %q", got)
 	}
 	write(t, filepath.Join(dir, "b.txt"), "b\n")
-	if err := iso.Land(ctx, repo, dir); err != nil {
+	if _, err := iso.Land(ctx, repo, dir); err != nil {
 		t.Fatal(err)
 	}
 	if got := read(t, filepath.Join(repo, "b.txt")); got != "b\n" {
@@ -223,7 +223,7 @@ func TestTheWorktreeIsolatorIsolatesLandsAndKeepsARefusedPatch(t *testing.T) {
 	}
 	write(t, filepath.Join(dir, "a.txt"), "from the tree\n")
 	write(t, filepath.Join(repo, "a.txt"), "moved since\n")
-	err = iso.Land(ctx, repo, dir)
+	_, err = iso.Land(ctx, repo, dir)
 	if err == nil || !strings.Contains(err.Error(), "a.txt") || !strings.Contains(err.Error(), "kept at ") {
 		t.Fatalf("refused landing = %v, want a.txt named and the patch kept", err)
 	}

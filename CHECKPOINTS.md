@@ -1351,6 +1351,16 @@ the shared full gate is GREEN.
   were sharpened; two shuffled `-race` runs; both vets; `make check` exit 0 (6,239 tests).
   Published tags untouched. Next, before a release: say what a subagent did to files git
   ignores, which are lost with its tree.
+- [x] **What a subagent did in its own tree is brought over, kept or named, 2026-12-23.** Found
+  while looking at ignored files: what it committed was lost and reported as completed, `git
+  init` in a folder lost all its work, and a repository it made arrived as an empty folder;
+  since v1.3.1 for the vendors' programs, the only ones that worked in their tree. The tree is compared with where the task started,
+  not with `HEAD`; a tree with work that is nowhere else stays and is named; ignored files are
+  named to the person and to the models. **Evidence:** seven cases in the built program before
+  and after; tests on real repositories first; 34 deliberate breaks, three caught after cases
+  were added and one with no effect; starting a tree takes 50 ms longer with 25,000 files; two
+  shuffled `-race` runs; both vets; `make check` exit 0 (6,272 tests). Published tags
+  untouched. Next: bytes, 18,608 are left for an Intel Mac under the README's 11 MiB.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

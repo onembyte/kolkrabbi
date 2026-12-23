@@ -16,6 +16,7 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/continuity"
 	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/provider"
+	"github.com/onembyte/kolkrabbi/internal/shell"
 	"github.com/onembyte/kolkrabbi/internal/xid"
 	"github.com/onembyte/kolkrabbi/protocol"
 )
@@ -477,6 +478,8 @@ type taskRun struct {
 	result string
 	err    error
 	output string
+	// left is what it did that is not in the person's files as it left it.
+	left string
 }
 
 // runOneTask runs a subagent into its own buffer.
@@ -646,9 +649,15 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 	// withdrew the question (V34.2e). A task that failed part-way still lands
 	// what it did, as a shared-tree task would have left it, so nothing is
 	// lost; a patch that does not fit fails the task and says so.
+	left := ""
 	if isolated != "" && ctx.Err() == nil && !held {
 		a.updateSubagentStatus(index, subagent.Working, subagent.PhaseCheckpoint, "landing its changes")
-		if landErr := a.landTask(ctx, tree, tasks[index].Title, isolated); landErr != nil {
+		landing, landErr := a.landTask(ctx, tree, tasks[index].Title, isolated)
+		keepTree = landing.Tree != "" && ctx.Err() == nil
+		if left = notBroughtOver(landing); left != "" {
+			result = strings.TrimSpace(result + "\n\n" + left)
+		}
+		if landErr != nil {
 			pauseGate(ctx).requestRecovery()
 			if err == nil {
 				err = landErr
@@ -669,7 +678,7 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 		a.publishSubagentFinished(childTurn, index, err == nil, model, effort)
 	}
 
-	run := taskRun{index: index, result: result, err: err}
+	run := taskRun{index: index, result: result, err: err, left: left}
 	if buffered != nil {
 		run.output = buffered.String()
 	}
@@ -756,21 +765,21 @@ func dependenciesResolved(tasks []Task, resolved []bool, index int) bool {
 // planner rather than with a decision anyone made.
 // landTask applies one isolated task's work to the user's tree, under the
 // run's lock and the per-task snapshot.
-func (a *Agent) landTask(ctx context.Context, tree *sync.Mutex, title, dir string) error {
+func (a *Agent) landTask(ctx context.Context, tree *sync.Mutex, title, dir string) (shell.Landing, error) {
 	tree.Lock()
 	defer tree.Unlock()
 	handle := -1
 	if a.Ckpt != nil {
 		handle = a.Ckpt.BeginTask(ctx, title)
 	}
-	err := a.Isolator.Land(ctx, a.Root, dir)
+	landing, err := a.Isolator.Land(ctx, a.Root, dir)
 	if handle >= 0 {
 		a.Ckpt.EndTask(ctx, handle)
 	}
 	if err != nil {
-		return fmt.Errorf("did not land: %w", err)
+		return landing, fmt.Errorf("did not land: %w", err)
 	}
-	return nil
+	return landing, nil
 }
 
 // sharesTree reports whether a task of this kind holds the shared tree for
@@ -800,6 +809,9 @@ func (a *Agent) reportTaskMilestone(tasks []Task, outcomes []outcome, done taskR
 			fmt.Fprintf(a.Out, "%s◆ subagent %d/%d completed: %s%s\n", colorDim,
 				done.index+1, len(tasks), tasks[done.index].Title, colorReset)
 		}
+	}
+	if done.left != "" {
+		fmt.Fprintf(a.Out, "%s  %s: %s%s\n", colorDim, tasks[done.index].Title, done.left, colorReset)
 	}
 	a.noteRunCost()
 }
@@ -925,7 +937,7 @@ func (a *Agent) planContinuing(ctx context.Context, model, userInput string, max
 
 // ownTreeBriefing is what a subagent has to know about a tree of its own (plan 36).
 const ownTreeBriefing = `
-You work in a copy of the project that is yours alone. What you change in it is brought over to the project when you finish. Files that git ignores, such as installed packages, build output and .env, are not in the copy, and changes to them are not brought over: if the task needs one changed, say in your summary what to change.
+You work in a copy of the project that is yours alone. What you change in it is brought over to the project when you finish, committed or not, and is not committed there. Files that git ignores, such as installed packages, build output and .env, and repositories inside the project are not in the copy, and changes to them are not brought over: if the task needs one changed, say in your summary what to change.
 `
 
 // runSubagent executes one task in an isolated context: its conversation

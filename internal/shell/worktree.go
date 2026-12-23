@@ -27,6 +27,11 @@ import (
 // tree, which on a large repository is the slowest thing here.
 const worktreeDeadline = 2 * time.Minute
 
+// seedRef is where a task's tree started: the person's HEAD, with what was not
+// committed on top. Git keeps what is under refs/worktree to the worktree it was
+// written in.
+const seedRef = "refs/worktree/kolk/seed"
+
 // gitIdentity lets the seed commit happen on a machine where git has no
 // user.name; it is kolk's commit in kolk's worktree, never the user's.
 var gitIdentity = []string{
@@ -61,17 +66,34 @@ func git(ctx context.Context, dir string, stdin []byte, extra []string, args ...
 }
 
 // TreePatch is the difference between a working tree and its HEAD — staged,
-// unstaged and untracked, as one binary patch — with the ignored files left
-// out. It stages nothing: the tree is added to a throwaway index that is
-// deleted before this returns, so the user's own index is exactly as it was.
+// unstaged and untracked, as one binary patch — with the ignored files and the
+// repositories inside it left out. It stages nothing: the tree is added to a
+// throwaway index that is deleted before this returns, so the user's own index
+// is exactly as it was.
 //
 // A repository with no commit has no HEAD to differ from, and a plain
 // directory has nothing at all; both are errors, and the caller's answer to
 // either is to not isolate.
 func TreePatch(ctx context.Context, dir string) ([]byte, error) {
+	taken, err := takeTree(ctx, dir, "HEAD")
+	return taken.patch, err
+}
+
+// treeWork is a working tree against one of its commits.
+type treeWork struct {
+	patch []byte
+	// ignored and nested are what the patch cannot have: what git ignores, and the
+	// folders it takes for repositories of their own.
+	ignored, nested []string
+}
+
+// takeTree reads a working tree through an index that begins as base. One that
+// began empty would leave out the tracked files that an ignore rule covers, and
+// the patch would delete them.
+func takeTree(ctx context.Context, dir, base string) (treeWork, error) {
 	index, err := os.CreateTemp("", "kolk-index-*")
 	if err != nil {
-		return nil, err
+		return treeWork{}, err
 	}
 	indexPath := index.Name()
 	_ = index.Close()
@@ -79,15 +101,41 @@ func TreePatch(ctx context.Context, dir string) ([]byte, error) {
 	// corrupt one.
 	_ = os.Remove(indexPath)
 	defer func() { _ = os.Remove(indexPath) }()
-	env := []string{"GIT_INDEX_FILE=" + indexPath}
-	if _, err := git(ctx, dir, nil, env, "add", "-A", "--", "."); err != nil {
-		return nil, err
+	run := func(args ...string) []byte {
+		if err != nil {
+			return nil
+		}
+		var out []byte
+		out, err = git(ctx, dir, nil, []string{"GIT_INDEX_FILE=" + indexPath}, args...)
+		return out
 	}
-	patch, err := git(ctx, dir, nil, env, "diff", "--cached", "--binary", "--no-color", "--no-ext-diff", "HEAD", "--")
-	if err != nil {
-		return nil, err
+	var taken treeWork
+	run("read-tree", base)
+	add := []string{"add", "-A", "--", "."}
+	// Git lists a file by its name, and a repository it will not look into by the
+	// folder's, with a slash.
+	for _, name := range zeroTerminated(run("ls-files", "--others", "--exclude-standard", "-z")) {
+		if folder, is := strings.CutSuffix(name, "/"); is {
+			taken.nested = append(taken.nested, folder)
+			add = append(add, ":(exclude,literal)"+folder)
+		}
 	}
-	return patch, nil
+	// A submodule is a commit to git, whatever its folder holds.
+	for _, entry := range zeroTerminated(run("ls-files", "--stage", "-z")) {
+		if _, name, _ := strings.Cut(entry, "\t"); strings.HasPrefix(entry, "160000 ") {
+			if inside, _ := os.ReadDir(filepath.Join(dir, name)); len(inside) > 0 {
+				taken.nested = append(taken.nested, name)
+			}
+		}
+	}
+	run(add...)
+	taken.ignored = zeroTerminated(run("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "--no-empty-directory", "-z"))
+	taken.patch = run("diff", "--cached", "--binary", "--no-color", "--no-ext-diff", base, "--")
+	return taken, err
+}
+
+func zeroTerminated(out []byte) []string {
+	return strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 })
 }
 
 // ApplyPatch applies a patch from TreePatch to a working tree, and only the
@@ -104,9 +152,9 @@ func ApplyPatch(ctx context.Context, dir string, patch []byte) error {
 }
 
 // AddWorktree checks out a detached worktree of repo's HEAD at dir, applies
-// the seed patch and commits it there, so that TreePatch of the worktree
-// later reports the work done in it and not the seed again. The commit is on
-// a detached HEAD in the worktree alone; no branch of the user's moves.
+// the seed patch and commits it there, so that what the worktree is compared
+// with later has the seed in it, and only the work is a difference. The commit
+// is on a detached HEAD in the worktree alone; no branch of the user's moves.
 //
 // dir must not exist. A failure after the checkout removes what was made:
 // a half-seeded worktree is worse than none, because a subagent in it would
@@ -121,9 +169,6 @@ func AddWorktree(ctx context.Context, repo, dir string, seed []byte) error {
 	if _, err := git(ctx, repo, nil, nil, "worktree", "add", "--detach", "--quiet", dir, "HEAD"); err != nil {
 		return err
 	}
-	if len(bytes.TrimSpace(seed)) == 0 {
-		return nil
-	}
 	if err := seedWorktree(ctx, dir, seed); err != nil {
 		_ = RemoveWorktree(ctx, repo, dir)
 		return err
@@ -132,14 +177,26 @@ func AddWorktree(ctx context.Context, repo, dir string, seed []byte) error {
 }
 
 func seedWorktree(ctx context.Context, dir string, seed []byte) error {
+	if len(bytes.TrimSpace(seed)) == 0 {
+		return markSeed(ctx, dir)
+	}
 	if err := ApplyPatch(ctx, dir, seed); err != nil {
 		return fmt.Errorf("seeding the worktree: %w", err)
 	}
 	if _, err := git(ctx, dir, nil, nil, "add", "-A", "--", "."); err != nil {
 		return err
 	}
-	_, err := git(ctx, dir, nil, gitIdentity, "commit", "--quiet", "--no-verify", "--allow-empty",
-		"-m", "kolk: the user's uncommitted tree, as this task found it")
+	if _, err := git(ctx, dir, nil, gitIdentity, "commit", "--quiet", "--no-verify", "--allow-empty",
+		"-m", "kolk: the user's uncommitted tree, as this task found it"); err != nil {
+		return err
+	}
+	return markSeed(ctx, dir)
+}
+
+// markSeed notes where the task starts from. HEAD does not say it for long: the
+// task may commit.
+func markSeed(ctx context.Context, dir string) error {
+	_, err := git(ctx, dir, nil, nil, "update-ref", seedRef, "HEAD")
 	return err
 }
 

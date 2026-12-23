@@ -368,7 +368,8 @@ The reasoning for each, and the condition that would change it, is in
   the turn, in a git repository, and keep no copy. Commit your own edits first.
 - Each subagent that writes gets a git worktree of its own; where git cannot do
   that, writers take turns in the one tree. Files git ignores are not in a worktree
-  and are not brought back from it. Up to 1.3.7 this held only for the vendors' own
+  and are not brought back from it; kolk names those a subagent made. Up to 1.3.7
+  what a subagent committed there was lost, and all this held only for the vendors' own
   programs: other models' subagents all wrote in your tree, unless
   `/config set isolation shared` made them take turns. A dedicated critic is not
   built yet.

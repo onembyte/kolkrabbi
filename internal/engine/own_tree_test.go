@@ -46,7 +46,7 @@ type watched struct {
 	atLanding func(root, dir string)
 }
 
-func (w watched) Land(ctx context.Context, root, dir string) error {
+func (w watched) Land(ctx context.Context, root, dir string) (shell.Landing, error) {
 	w.atLanding(root, dir)
 	return w.WorktreeIsolator.Land(ctx, root, dir)
 }

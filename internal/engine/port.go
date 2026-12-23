@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/provider"
+	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
 // SessionPort is the session handle interface consumed by the engine.
@@ -141,9 +142,11 @@ type Clock func() time.Time
 // Isolate makes a tree for one task, seeded with what the user has not
 // committed, and returns where it is. Land brings what happened in that tree
 // back into root, and refuses — with the file named — rather than forces a
-// patch that does not fit. Release removes the tree; it is called on every
-// path out of a task, including a cancelled run, and returns nothing because
-// there is nothing a caller could do about a failure to clean up.
+// patch that does not fit. What it could not bring back it names, refused or
+// not. Release removes the tree; it is called on every path out of a task,
+// including a cancelled run, but not while a pause or a Landing says that the
+// tree has to stay. It returns nothing because there is nothing a caller could
+// do about a failure to clean up.
 //
 // An Isolator that cannot isolate a given root says so from Isolate, and the
 // task runs in the shared tree as it always has. A nil Isolator is that
@@ -153,6 +156,6 @@ type Isolator interface {
 	// Resume verifies that a saved directory is still this task's worktree
 	// in this project. A missing or replaced tree must never fall back to root.
 	Resume(ctx context.Context, root, name, dir string) error
-	Land(ctx context.Context, root, dir string) error
+	Land(ctx context.Context, root, dir string) (shell.Landing, error)
 	Release(ctx context.Context, root, dir string)
 }

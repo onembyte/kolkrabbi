@@ -11125,3 +11125,31 @@ Gates, on Linux: two shuffled `-race` runs of tools, engine, cli and shell, no r
 
 **Not done.** What a subagent does to a file git ignores in its own tree goes with the tree. Before this change such a write reached the person's tree by accident. The subagent is told, the person is not: next leaf, before a release. A
 command that names the person's tree by its full path still reaches it, unless the sandbox is on.
+
+## 2026-12-23: nothing a subagent did in its own tree is lost without a word
+
+The leaf was to name the files git ignores. The code that brings the work over compared the tree with its `HEAD`, so other work could be lost too. Two writing subagents of a stand-in model, in the program as built before this leaf and after it. In v1.3.1 to v1.3.7 the same code brought over the work of the vendors' programs, which is read and not run here: a real one costs the owner's plan.
+
+| what each did | before | now |
+| --- | --- | --- |
+| committed its file | nothing arrived; "2 completed" | the file arrives, not committed; "its commit is not in your history" |
+| committed on a branch | nothing arrived; the branch stayed | the file arrives; the branch stays |
+| committed one file, left another | the second arrived | both arrive |
+| a file, and `git init` in a folder | nothing arrived, tree removed; "did not land: git add: …" | the file arrives; the tree stays and is named |
+| a file, and a repository with a commit | the file, and an empty folder | the file arrives; the tree stays and is named |
+| a file, `.env` and `*.cfg`, both ignored | the file; no word of the rest | the file; ".env, one-a.cfg" are named |
+
+- A task's tree notes where it started as `refs/worktree/kolk/seed`. Git keeps refs under `refs/worktree` to one worktree, so two trees do not share it and the project gets no ref. A tree that a pause kept from an earlier version is marked when it is resumed.
+- The temporary index begins as that commit. It began empty, and `git add -A` then leaves out tracked files that an ignore rule covers: they were missing from every subagent's tree.
+- Folders git takes for repositories are left out of the patch, by their exact name, and so is what was put in a submodule. The tree stays then. To bring such a repository over as it is would be better; not built.
+- A tree without its mark is not read: a task that replaced the repository in it would be compared with itself. It stays, and the refusal says where.
+- The note is added to the subagent's result, so the answer that is made of the results can say it, and printed for the person. Files come before folders, five names and a count.
+- A project with repositories inside it that are not submodules: the tree is made without them. One without a commit had stopped the tree from being made, and all writers took turns.
+
+Starting a tree takes about 220 ms instead of 170, and bringing it over 80 instead of 50, with 5,000 tracked and 20,000 ignored files.
+
+34 deliberate breaks. Three passed until a case was added: a folder with the name of a pattern, a file the task has git track no longer, a project with nothing uncommitted. One has no effect: it takes files for submodules, and a file has nothing inside.
+
+Gates, on Linux: two shuffled `-race` runs of shell, engine and tools, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,272 tests; sandbox overhead min 2.4 ms). An Intel Mac's binary has 18,608 bytes left.
+
+**Read, not run:** the commit that seeds a tree follows the person's `commit.gpgsign`, so it may ask for a passphrase that nobody can type; the writers would take turns then.

@@ -878,6 +878,11 @@ refused the writes. `Agent.toolOptions` in `internal/engine/agent.go` decides wh
 real isolator and looks at where a file lands (`own_tree_test.go`), not only at the stand-in. Full `make check` GREEN on Linux (6,239 tests). An Intel Mac's binary has 31,008 bytes left. Published tags untouched. **Next, before a release:** a
 subagent that writes a file git ignores, `.env` for one, in its own tree loses it when the tree goes; it is told beforehand, and the person is told nothing.
 
+**What a subagent did in its own tree is brought over, kept or named, 2026-12-23 (same session).** Its commits were lost, and it was reported as completed; `git init` in a folder lost everything; a repository it made arrived as an empty
+folder. Since v1.3.1 for the vendors' programs, which worked in their tree; for other models since the leaf above. `takeTree` in `internal/shell/worktree.go` compares a tree with `seedRef`, where the task started, through an index that begins as that commit: do not compare with `HEAD`, and do not begin
+with an empty index, which leaves out tracked files that an ignore rule covers. `Isolator.Land` returns a `shell.Landing`; when its `Tree` is set the tree stays. What is said of it is `notBroughtOver` in `internal/engine/landing.go`. Full `make
+check` GREEN on Linux (6,272 tests). Published tags untouched. **Next: an Intel Mac's binary has 18,608 bytes left under the README's 11 MiB.** Give bytes back before anything else is added.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

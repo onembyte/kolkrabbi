@@ -62,6 +62,14 @@ after landing, and on every failure path, including a cancelled run. V43.3b supe
 for an allowance pause: the unfinished tree is retained and its task identity, directory and git
 registration are verified before resumption. `/resume discard` keeps the tree for inspection.
 
+*Amended 2026-12-23.* The difference was taken from the worktree's `HEAD`, so a commit made there
+was in no patch and went with the tree. It is taken from the seed now, which the worktree remembers
+as `refs/worktree/kolk/seed`, a ref git keeps to that worktree. The index it is read through begins
+as the seed, so tracked files that an ignore rule covers are in it. `Land` returns a `Landing`: how
+many commits the task made, what git ignores, and the folders git takes for repositories of their
+own. The person and the models that read the result are told. A tree that holds work which is
+nowhere else, a repository or one git can no longer read, is not removed, and is named.
+
 ### 3. The setting
 
 `orchestration.isolation`: `worktree` (default) or `shared`. `shared` is today's behaviour, for a

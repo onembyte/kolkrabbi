@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -92,6 +93,10 @@ func (w WorktreeIsolator) Resume(ctx context.Context, root, name, dir string) er
 		if strings.HasPrefix(field, "worktree ") {
 			path, err := filepath.EvalSymlinks(strings.TrimPrefix(field, "worktree "))
 			if err == nil && path == actual {
+				// One that an earlier version made has no mark yet.
+				if _, err := git(ctx, dir, nil, nil, "rev-parse", "--verify", "--quiet", seedRef); err != nil {
+					return markSeed(ctx, dir)
+				}
 				return nil
 			}
 		}
@@ -99,22 +104,52 @@ func (w WorktreeIsolator) Resume(ctx context.Context, root, name, dir string) er
 	return errors.New("saved worktree is no longer registered in this project")
 }
 
-// Land applies what happened in dir to root. A patch that does not fit is
-// refused as a whole; the work is kept beside the store as a patch file, and
-// the refusal names both the file git stopped at and where the work is.
-func (w WorktreeIsolator) Land(ctx context.Context, root, dir string) error {
-	patch, err := TreePatch(ctx, dir)
+// Landing is what a task did in its own tree that is not in the person's files the
+// way the task left it.
+type Landing struct {
+	// Commits is how many commits it made. What they changed is brought over; they
+	// are not in the person's history.
+	Commits int
+	// Ignored are the files and folders that git ignores, a folder with a slash at
+	// its end. They go with the tree.
+	Ignored []string
+	// Nested are the folders that git takes for repositories of their own and does
+	// not look into.
+	Nested []string
+	// Tree is the task's tree when it holds work that is nowhere else, and has to
+	// stay for that.
+	Tree string
+}
+
+// Land applies what happened in dir to root, committed there or not. A patch
+// that does not fit is refused as a whole; the work is kept beside the store as
+// a patch file, and the refusal names both the file git stopped at and where the
+// work is. Work that is in no patch stays in the tree.
+func (w WorktreeIsolator) Land(ctx context.Context, root, dir string) (Landing, error) {
+	// A tree without its mark is not the one that was made: a task that replaced
+	// the repository in it has a HEAD of its own, and nothing to compare with.
+	commits, err := git(ctx, dir, nil, nil, "rev-list", "--count", seedRef+"..HEAD")
+	var work treeWork
+	if err == nil {
+		work, err = takeTree(ctx, dir, seedRef)
+	}
 	if err != nil {
-		return err
+		return Landing{Tree: dir}, fmt.Errorf("%w; the task's work is still in %s", err, dir)
 	}
-	if err := ApplyPatch(ctx, root, patch); err != nil {
+	left := Landing{Ignored: work.ignored, Nested: work.nested}
+	left.Commits, _ = strconv.Atoi(strings.TrimSpace(string(commits)))
+	if len(work.nested) > 0 {
+		left.Tree = dir
+	}
+	if err := ApplyPatch(ctx, root, work.patch); err != nil {
 		kept := filepath.Join(w.store, filepath.Base(dir)+".patch")
-		if writeErr := os.WriteFile(kept, patch, 0o600); writeErr != nil {
-			return fmt.Errorf("%w; and the work could not be kept: %w", err, writeErr)
+		if writeErr := os.WriteFile(kept, work.patch, 0o600); writeErr != nil {
+			left.Tree = dir
+			return left, fmt.Errorf("%w; the task's work is still in %s: %w", err, dir, writeErr)
 		}
-		return fmt.Errorf("%w; the task's work is kept at %s", err, kept)
+		return left, fmt.Errorf("%w; the task's work is kept at %s", err, kept)
 	}
-	return nil
+	return left, nil
 }
 
 // Release removes the tree. There is nothing to report: the work has landed

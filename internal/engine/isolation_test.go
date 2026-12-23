@@ -11,6 +11,7 @@ import (
 
 	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
+	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
 // fakeIsolator stands in for the worktree plumbing (plan 36): it hands out a
@@ -36,14 +37,14 @@ func (f *fakeIsolator) Isolate(_ context.Context, root, name string) (string, er
 	return dir, nil
 }
 
-func (f *fakeIsolator) Land(_ context.Context, _, dir string) error {
+func (f *fakeIsolator) Land(_ context.Context, _, dir string) (shell.Landing, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.landed = append(f.landed, dir)
 	if f.failLanding == len(f.landed) {
-		return errors.New("git apply: patch failed: a.txt:1")
+		return shell.Landing{}, errors.New("git apply: patch failed: a.txt:1")
 	}
-	return nil
+	return shell.Landing{}, nil
 }
 
 func (f *fakeIsolator) Resume(_ context.Context, root, name, dir string) error {
