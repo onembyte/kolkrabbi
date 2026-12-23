@@ -39,6 +39,7 @@ type Confirm func(action, detail string) bool
 type Request struct {
 	Tool    string // bash | read_file | write_file | edit_file | list_dir
 	Path    string // absolute, symlinks resolved; file tools only
+	file    string // what is opened: Path, or its counterpart in a copy of the project
 	Display string // the path as a person should read it
 	Outside bool   // resolves outside the project root
 	Command string // bash only
@@ -54,6 +55,14 @@ type Guard func(Request) bool
 type Options struct {
 	// Root confines file paths. Empty disables confinement.
 	Root string
+	// Dir is where a relative path starts and a command runs. Empty is where kolk
+	// was started.
+	Dir string
+	// Project is the tree that Root is a copy of, for a subagent that has one. A
+	// file of the project is then its file in the copy, whichever name is used, and
+	// the guard is asked about it by its name in the project: the change ends up
+	// there.
+	Project string
 	// Sandbox is handed to every bash command unchanged. nil is off. Its Root
 	// is this Root: one value, read twice, never two values.
 	Sandbox  *shell.Sandbox
@@ -85,19 +94,12 @@ func (o Options) allow(r Request) bool {
 
 // fileRequest resolves a path once, so the guard judges and the tool operates
 // on exactly the same location. Judging one path and then opening another is
-// how confinement checks are defeated.
+// how confinement checks are defeated. In a copy of the project the two are the
+// same file of two trees, and nothing but this decides which.
 func (o Options) fileRequest(tool, path, detail string) (Request, error) {
-	absolute, outside, err := resolvePath(o.Root, path)
-	if err != nil {
-		return Request{}, err
-	}
-	return Request{
-		Tool:    tool,
-		Path:    absolute,
-		Display: describePath(o.Root, absolute, outside),
-		Outside: outside,
-		Detail:  detail,
-	}, nil
+	request, err := o.locate(path)
+	request.Tool, request.Detail = tool, detail
+	return request, err
 }
 
 // PostWrite is called after a file-modifying tool has changed something. It
@@ -235,6 +237,11 @@ func Execute(ctx context.Context, name, argsJSON string, o Options) (string, err
 		}
 		return nil
 	}
+	if o.Dir != "" {
+		// Git may ignore the folder the person is in, and a copy of the project does
+		// not have it then. What cannot be made is the tool's to report.
+		_ = os.MkdirAll(o.Dir, 0o755)
+	}
 	switch name {
 	case "bash":
 		var a struct {
@@ -254,7 +261,7 @@ func Execute(ctx context.Context, name, argsJSON string, o Options) (string, err
 		// already running. Two reads of a small kernel table, and silent on a
 		// machine that will not answer.
 		listeningBefore := ports.Snapshot()
-		res, err := sh.Run(ctx, shell.Cmd{Command: a.Command, Sandbox: o.Sandbox})
+		res, err := sh.Run(ctx, shell.Cmd{Command: a.Command, Dir: o.Dir, Sandbox: o.Sandbox})
 		if err != nil {
 			// Only a cancelled turn reaches here. Everything else — a non-zero
 			// exit, a timeout — is a result the model should see and react to,
@@ -306,7 +313,7 @@ func Execute(ctx context.Context, name, argsJSON string, o Options) (string, err
 		if !o.allow(request) {
 			return "", fmt.Errorf("reading %s was not allowed", request.Display)
 		}
-		b, err := os.ReadFile(request.Path)
+		b, err := os.ReadFile(request.file)
 		if err != nil {
 			return "", err
 		}
@@ -331,14 +338,14 @@ func Execute(ctx context.Context, name, argsJSON string, o Options) (string, err
 			return "", err
 		}
 		request.Summary = a.Purpose
-		request.Detail = writePreview(request.Path, a.Content)
+		request.Detail = writePreview(request.file, a.Content)
 		if !o.allow(request) {
 			return "", fmt.Errorf("writing %s was not allowed", request.Display)
 		}
-		if err := snapshot("write_file", request.Path); err != nil {
+		if err := snapshot("write_file", request.file); err != nil {
 			return "", err
 		}
-		if dir := filepath.Dir(request.Path); dir != "." {
+		if dir := filepath.Dir(request.file); dir != "." {
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				return "", err
 			}
@@ -346,12 +353,12 @@ func Execute(ctx context.Context, name, argsJSON string, o Options) (string, err
 		var before []byte
 		var readErr error
 		if o.Report != nil {
-			before, readErr = os.ReadFile(request.Path)
+			before, readErr = os.ReadFile(request.file)
 		}
-		if err := os.WriteFile(request.Path, []byte(a.Content), 0o644); err != nil {
+		if err := os.WriteFile(request.file, []byte(a.Content), 0o644); err != nil {
 			return "", err
 		}
-		o.postWrite("write_file", request.Path)
+		o.postWrite("write_file", request.file)
 		if readErr == nil || os.IsNotExist(readErr) {
 			o.reportChange(request.Display, string(before), a.Content, os.IsNotExist(readErr))
 		}
@@ -372,7 +379,7 @@ func Execute(ctx context.Context, name, argsJSON string, o Options) (string, err
 			return "", err
 		}
 		request.Summary = a.Purpose
-		b, err := os.ReadFile(request.Path)
+		b, err := os.ReadFile(request.file)
 		if err != nil {
 			return "", err
 		}
@@ -389,13 +396,13 @@ func Execute(ctx context.Context, name, argsJSON string, o Options) (string, err
 		if !o.allow(request) {
 			return "", fmt.Errorf("editing %s was not allowed", request.Display)
 		}
-		if err := snapshot("edit_file", request.Path); err != nil {
+		if err := snapshot("edit_file", request.file); err != nil {
 			return "", err
 		}
-		if err := os.WriteFile(request.Path, []byte(updated), 0o644); err != nil {
+		if err := os.WriteFile(request.file, []byte(updated), 0o644); err != nil {
 			return "", err
 		}
-		o.postWrite("edit_file", request.Path)
+		o.postWrite("edit_file", request.file)
 		o.reportChange(request.Display, content, updated, false)
 		return fmt.Sprintf("edited %s", request.Display), nil
 
@@ -416,7 +423,7 @@ func Execute(ctx context.Context, name, argsJSON string, o Options) (string, err
 		if !o.allow(request) {
 			return "", fmt.Errorf("listing %s was not allowed", request.Display)
 		}
-		entries, err := os.ReadDir(request.Path)
+		entries, err := os.ReadDir(request.file)
 		if err != nil {
 			return "", err
 		}

@@ -872,6 +872,12 @@ bytes left. Published tags untouched. **Next, and urgent: a subagent that uses k
 folder kolk was started in and not from `Options.Root`, and `bash` is given no folder, so since v1.3.1 the writers of a gateway or local model all change the person's tree at the same time, `/undo task` says
 they "changed no files", and no copy is kept of an ignored file they change. Only the vendors' own programs get their tree. Seen in the real program.
 
+**A subagent works in the tree it is given, 2026-12-23 (same session).** For every model that works through kolk's own tools, v1.3.1 to v1.3.7 wrote its files and ran its commands in the person's tree, and with `auto-approve`
+refused the writes. `Agent.toolOptions` in `internal/engine/agent.go` decides where a tool works: `Options.Dir` is where a relative path and `bash` start, `Options.Project` the tree that `Root` is a copy of. In `internal/tools` open
+`request.file` and never `request.Path`: `Path` and `Display` are what the guard and the person are told, by the names of the project. `Options.Folder` of the engine is where in the project kolk was started. A test of isolation uses the
+real isolator and looks at where a file lands (`own_tree_test.go`), not only at the stand-in. Full `make check` GREEN on Linux (6,239 tests). An Intel Mac's binary has 31,008 bytes left. Published tags untouched. **Next, before a release:** a
+subagent that writes a file git ignores, `.env` for one, in its own tree loses it when the tree goes; it is told beforehand, and the person is told nothing.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

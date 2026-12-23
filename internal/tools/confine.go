@@ -34,6 +34,49 @@ func resolvePath(root, path string) (string, bool, error) {
 	return absolute, !within(absoluteRoot, absolute), nil
 }
 
+// locate is the file that a path means: where it is, how it is shown and what the
+// guard is asked about. A file in a copy of the project is judged and shown by its
+// name in the project.
+func (o Options) locate(path string) (Request, error) {
+	if o.Dir != "" && !filepath.IsAbs(path) {
+		path = filepath.Join(o.Dir, path)
+	}
+	file, outside, err := resolvePath(o.Root, path)
+	if err != nil {
+		return Request{}, err
+	}
+	if o.Project == "" {
+		return Request{Path: file, file: file, Display: describePath(o.Root, file, outside), Outside: outside}, nil
+	}
+	project, _, err := resolvePath("", o.Project)
+	if err != nil {
+		return Request{}, err
+	}
+	root, _, err := resolvePath("", o.Root)
+	if err != nil {
+		return Request{}, err
+	}
+	if outside && within(project, file) {
+		if file, outside, err = resolvePath(root, moved(file, project, root)); err != nil {
+			return Request{}, err
+		}
+	}
+	judged := file
+	if !outside {
+		judged = moved(file, root, project)
+	}
+	return Request{Path: judged, file: file, Display: describePath(project, judged, outside), Outside: outside}, nil
+}
+
+// moved is the path that has the place in to that path has in from.
+func moved(path, from, to string) string {
+	relative, err := filepath.Rel(from, path)
+	if err != nil {
+		return path
+	}
+	return filepath.Join(to, relative)
+}
+
 // within answers a question rather than reporting a failure: two paths that
 // cannot be related at all — different volumes on Windows — are simply not
 // within one another.

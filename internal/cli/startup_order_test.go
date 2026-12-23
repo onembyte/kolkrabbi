@@ -12,6 +12,7 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/local"
 	"github.com/onembyte/kolkrabbi/internal/provider"
+	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
 // Startup is a sequence, and part of what it promises is the order: what a
@@ -97,6 +98,45 @@ func TestStartupSpeaksAndOpensThingsInOrder(t *testing.T) {
 		if !strings.Contains(opened, want) {
 			t.Errorf("startup opened %q, without %s", opened, want)
 		}
+	}
+}
+
+// A subagent works in the same place of the project as the person does.
+func TestStartupKnowsWhereInTheProjectItIs(t *testing.T) {
+	project := t.TempDir()
+	for _, dir := range []string{".git", filepath.Join("sub", "deep")} {
+		if err := os.MkdirAll(filepath.Join(project, dir), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(filepath.Join(project, "sub"), link); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	for start, want := range map[string]string{
+		project:                               "",
+		filepath.Join(project, "sub", "deep"): filepath.Join("sub", "deep"),
+	} {
+		t.Chdir(start)
+		a, _, _ := newTestApp(t, "")
+		setEnv(t, "OPENROUTER_API_KEY", "sk-or-v1-test")
+		ag, err := a.newAgent(context.Background(), &options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ag.Folder != want {
+			t.Errorf("started in %s: folder %q, want %q", start, ag.Folder, want)
+		}
+		_, _ = a.releaseRun(ag)
+	}
+	// The folder has two names, and the project is known by the other one.
+	t.Chdir(link)
+	if root, err := shell.VerifiedDir("project", project); err != nil || folderIn(root) != "sub" {
+		t.Errorf("through a link: folder %q (%v), want sub", folderIn(root), err)
+	}
+	t.Chdir(t.TempDir())
+	if got := folderIn(project); got != "" {
+		t.Errorf("outside the project: folder %q", got)
 	}
 }
 

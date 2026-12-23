@@ -11097,3 +11097,31 @@ and `bash` runs there too. The tests of isolation use a stand-in and never look 
 The vendors' own programs are started in their tree and are not affected. This is the next leaf. The checks above were made with `/config set isolation shared`, which is not affected either.
 
 Also seen: `/undo` lists a file that `/undo task` had removed already among those it restored.
+
+## 2026-12-23: a subagent works in the tree it is given
+
+`Options.Root` was the only thing kolk's own tools knew of a subagent's worktree, and it is only the line a path may not cross. A stand-in model that plans two writing subagents, in the built program:
+
+| permission, start | before | now |
+| --- | --- | --- |
+| `full-auto` | both files in the person's tree before anything was brought over; `/undo task 1`: "changed no files" | each in its own tree; `/undo task 1` takes its file back |
+| `full-auto`, from `sub/` | the same, in `sub/` | the same as above, in `sub/` |
+| `auto-approve` | no files: "writing /…/work/one-a.txt was not allowed" | as `full-auto` |
+| `auto-approve`, `isolation shared` | works | works |
+| `full-auto`, `deny write(one-a*)` | not run | `one-a.txt` refused, `one-b.txt` written |
+| `full-auto`, `bash`, with and without the sandbox | not run | each command runs in its own tree |
+
+- `tools.Options` has `Dir`, where a relative path and a command start, and `Project`, the tree that `Root` is a copy of. Both are empty for the main session, which works as before.
+- A model that names a file by its full path in the project means its own version of it, so the path is led into the worktree. Without that, `full-auto` would still write in the person's tree and `auto-approve` would refuse.
+- The guard, the rules and the preview use the name in the project. A test found that a rule for `sub/*` did not hold: with the old code the file was not in the project at all by its shown name. Another found the name shown as
+  `../../002/new.txt` when the folder of the worktrees is reached through a link. Place, shown name and judged name come from one function now, `Options.locate`.
+- The sandbox let a command write in the person's tree only. A subagent with its own tree gets a copy of the policy with that tree as its root.
+- kolk started in a folder of the project: a subagent starts in the same folder, in either tree, and is told so. The folder is made when git ignores it. A vendor's own program starts at the top of its tree, as before, and is told that.
+- Plan 36 promised that the briefing says ignored files are missing. It did not; it does now, and says that changes to them are not brought over.
+
+37 deliberate breaks. Three passed at first: a path outside both trees, moved by mistake, came back to the same place because the test's two folders were neighbours, and nothing looked at the hook after a write. All are caught now.
+
+Gates, on Linux: two shuffled `-race` runs of tools, engine, cli and shell, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,239 tests; sandbox overhead min 3.2 ms; Intel Mac binary 31,008 bytes under the 11 MiB).
+
+**Not done.** What a subagent does to a file git ignores in its own tree goes with the tree. Before this change such a write reached the person's tree by accident. The subagent is told, the person is not: next leaf, before a release. A
+command that names the person's tree by its full path still reaches it, unless the sandbox is on.

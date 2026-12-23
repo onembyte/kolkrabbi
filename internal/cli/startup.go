@@ -381,6 +381,7 @@ func (a *app) engineOptions(ctx context.Context, s *startup, current func() *eng
 		Effort:     s.effort,
 		Permission: s.permission,
 		Root:       s.root,
+		Folder:     folderIn(s.root),
 		// Off unless the saved config says on. The session switch is /sandbox.
 		Sandbox: sandboxFromConfig(s.cfg.Sandbox, s.root, s.dirs),
 		SubagentCapabilities: engine.SubagentCapabilities{

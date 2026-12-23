@@ -367,7 +367,11 @@ The reasoning for each, and the condition that would change it, is in
 - Up to 1.3.7 `/undo` and `/rewind` also put back what you changed yourself after
   the turn, in a git repository, and keep no copy. Commit your own edits first.
 - Each subagent that writes gets a git worktree of its own; where git cannot do
-  that, writers take turns in the one tree. A dedicated critic is not built yet.
+  that, writers take turns in the one tree. Files git ignores are not in a worktree
+  and are not brought back from it. Up to 1.3.7 this held only for the vendors' own
+  programs: other models' subagents all wrote in your tree, unless
+  `/config set isolation shared` made them take turns. A dedicated critic is not
+  built yet.
 - Up to 1.3.7 a session expects a gateway key even when a subscription plan will
   answer the turns. After it only a one-line run (`kolk "..."`) does.
 - Local models can be on this machine, on a box on the LAN, or at one exact

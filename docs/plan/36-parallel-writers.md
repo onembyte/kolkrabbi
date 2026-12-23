@@ -40,6 +40,15 @@ needs it, and the briefing says so. The subagent's tools and its vendor child bo
 worktree as their workspace; that is one field, `SubagentCapabilities.Workspace`, already read by
 both.
 
+*Amended 2026-12-23.* For kolk's own tools that field was only the line a path may not cross: a
+relative path and a command still started in the folder kolk was started in, which is the user's
+tree. `tools.Options` has two more fields for a task with a worktree. `Dir` is where a relative path
+and a command start: the worktree, in the folder of it that the user started kolk in. `Project` is
+the tree the worktree is a copy of: a file named by its place in the project is the one in the
+worktree, and the permission rules and the preview use its name in the project, because that is
+where the change lands. The sandbox's writable root is the worktree. A vendor's own program still
+starts at the top of the worktree.
+
 ### 2. Landing
 
 When a writer finishes, its worktree's difference from its seed — again staged, unstaged and

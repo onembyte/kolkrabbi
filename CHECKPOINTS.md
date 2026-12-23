@@ -1340,6 +1340,17 @@ the shared full gate is GREEN.
   make check exit 0 (6,211 tests; sandbox overhead min 5.4 ms). Published tags
   untouched. Next, and urgent: subagents that use kolk's own tools do not work in the
   worktree they are given.
+- [x] **A subagent works in the tree it is given, 2026-12-23.** Since v1.3.1 the tools of a
+  gateway or local model started in the folder kolk was started in, so all writers changed the
+  person's tree at once, `/undo task` found nothing, `deny write(sub/*)` did not hold for a
+  subagent's own tree, and `auto-approve` refused the writes. Relative paths, full names in
+  the project, `bash`, the sandbox's root, hooks, previews and rules now follow the worktree;
+  the main session is as it was. **Evidence:** red tests first with the new fields in place and
+  unused; eight sequences in the built program (two permission levels, a subfolder, a rule,
+  commands, the sandbox, shared isolation); 37 deliberate breaks, three caught after the tests
+  were sharpened; two shuffled `-race` runs; both vets; `make check` exit 0 (6,239 tests).
+  Published tags untouched. Next, before a release: say what a subagent did to files git
+  ignores, which are lost with its tree.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

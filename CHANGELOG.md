@@ -89,6 +89,13 @@ Written by hand, from what was built and tested after 1.3.7.
   `bash` changed as well, deleted files, and why a binary or very large file is not
   shown. What you changed between turns is not in them; a file that both changed is
   shown as it is now, and `/diff` says that you or another program changed it too.
+- A subagent on an OpenRouter or local model works in the git worktree it is given.
+  In 1.3.1 to 1.3.7 its files and commands went to your own tree instead, at the
+  same time as the other subagents', and `/undo task <n>` said that it had changed
+  no files. With `--permission auto-approve` it could not write at all. It starts in
+  the folder you started kolk in, and your permission rules hold for it by the names
+  files have in your project. Files git ignores are not in a worktree, and what a
+  subagent does to one there is not brought over; it is told so.
 - `/undo task <n>` no longer deletes files that were there before the subagent. When
   one took a rule out of `.gitignore`, 1.2.16 to 1.3.7 removed what the rule had
   covered, such as `.env`, and listed it as restored. A file called `[ID].tsx` could

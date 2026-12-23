@@ -420,6 +420,22 @@ func verifiedProjectRoot() (string, error) {
 	return shell.VerifiedDir("project workspace", root)
 }
 
+// folderIn is where in the project kolk was started, and empty at its top.
+func folderIn(root string) string {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	if cwd, err = shell.VerifiedDir("working directory", cwd); err != nil {
+		return ""
+	}
+	folder, err := filepath.Rel(root, cwd)
+	if err != nil || folder == "." || !filepath.IsLocal(folder) {
+		return ""
+	}
+	return folder
+}
+
 // contextWindowFor reports the advertised context size of one model, or zero
 // when the catalog does not describe it. Zero means unknown, and the engine
 // treats unknown as "never compact" rather than as a small window.

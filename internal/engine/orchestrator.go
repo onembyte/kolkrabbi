@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -922,6 +923,11 @@ func (a *Agent) planContinuing(ctx context.Context, model, userInput string, max
 	return tasks, "", meta, nil
 }
 
+// ownTreeBriefing is what a subagent has to know about a tree of its own (plan 36).
+const ownTreeBriefing = `
+You work in a copy of the project that is yours alone. What you change in it is brought over to the project when you finish. Files that git ignores, such as installed packages, build output and .env, are not in the copy, and changes to them are not brought over: if the task needs one changed, say in your summary what to change.
+`
+
 // runSubagent executes one task in an isolated context: its conversation
 // never enters the main session, only its final summary does.
 func (a *Agent) runSubagent(ctx context.Context, pinned pinnedBackend, out io.Writer, model, effort string, tokensVisible bool, original string, tasks []Task, results []string, idx int) (string, error) {
@@ -929,9 +935,13 @@ func (a *Agent) runSubagent(ctx context.Context, pinned pinnedBackend, out io.Wr
 	ctx = context.WithValue(ctx, workAgentKey{}, idx+1)
 	ctx = provider.WithEffort(ctx, effort)
 	capabilities := a.subagentCapabilities(tasks[idx].Kind, model, tasks[idx].Workspace, tasks[idx].Vendor)
+	_, providerOwned := pinned.backend.(interface{ ProviderHandle() string })
 	cwd := capabilities.Workspace
-	if cwd == "" {
+	switch {
+	case cwd == "":
 		cwd = workingDir()
+	case !providerOwned:
+		cwd = filepath.Join(cwd, a.Folder)
 	}
 	network := "disabled"
 	if capabilities.NetworkAccess {
@@ -942,6 +952,9 @@ func (a *Agent) runSubagent(ctx context.Context, pinned pinnedBackend, out io.Wr
 
 Overall request: %s
 `, idx+1, len(tasks), runtime.GOOS, cwd, network, original)
+	if tasks[idx].Workspace != "" {
+		briefing.WriteString(ownTreeBriefing)
+	}
 	baseBriefing := briefing.String()
 	dependencyBudget := briefingBudget(a.childWindow(pinned, model))
 	briefing.WriteString(dependencyBriefingWithin(tasks, results, idx, dependencyBudget))
@@ -962,7 +975,6 @@ Overall request: %s
 	round := saved.Rounds
 	continuing := saved.ProviderState != ""
 	overflowRecovered := false
-	_, providerOwned := pinned.backend.(interface{ ProviderHandle() string })
 	window := a.childWindow(pinned, model)
 	defer func() { a.saveChildConversation(idx, msgs, round, loop, pinned.backend) }()
 	// Beside other agents this child's transcript is a buffer, and a live

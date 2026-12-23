@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
@@ -223,6 +224,9 @@ type Options struct {
 	// progression directive to system construction without putting workflow
 	// instructions into user messages or durable conversation turns.
 	Posture Posture
+	// Folder is where in Root the person started kolk, and empty at its top. A
+	// subagent works in the same place, in its own tree too.
+	Folder string
 	// Isolator gives each writing subagent a tree of its own (plan 36). Nil
 	// keeps every subagent in the shared tree, one writer at a time.
 	Isolator Isolator
@@ -1304,28 +1308,38 @@ func (a *Agent) executeToolWith(ctx context.Context, tc provider.ToolCall, out i
 	if root != a.Root {
 		preWrite = nil
 	}
-	var report func(tools.ExecutionReport)
+	options := a.toolOptions(root)
+	options.Guard, options.PreWrite, options.PostWrite = guard(toolCtx, out), preWrite, a.PostWrite
 	if a.WorkLog != nil {
-		report = func(report tools.ExecutionReport) {
+		options.Report = func(report tools.ExecutionReport) {
 			work.Path, work.Diff = report.Path, report.Diff
 			work.Added, work.Removed = report.Added, report.Removed
 			work.Changed, work.Created, work.Failed = report.Changed, report.Created, report.Failed
 		}
 	}
-	result, err = tools.Execute(toolCtx, tc.Function.Name, tc.Function.Arguments, tools.Options{
-		Root:      root,
-		Sandbox:   a.Sandbox,
-		Guard:     guard(toolCtx, out),
-		PreWrite:  preWrite,
-		PostWrite: a.PostWrite,
-		Report:    report,
-	})
+	result, err = tools.Execute(toolCtx, tc.Function.Name, tc.Function.Arguments, options)
 	// One chokepoint for every tool. A result goes into the conversation, the
 	// session file on disk and every later request to the provider, so a
 	// credential that survives this line is a credential Kolkrabbi has copied
 	// and kept. The event bus scrubs separately; the conversation is the copy
 	// that leaves the machine.
 	return secret.Scrub(result), err
+}
+
+// toolOptions is where a tool works: in the person's tree from where kolk was
+// started, or in a subagent's own tree, in the same place of it.
+func (a *Agent) toolOptions(root string) tools.Options {
+	options := tools.Options{Root: root, Sandbox: a.Sandbox}
+	if root == a.Root {
+		return options
+	}
+	options.Dir, options.Project = filepath.Join(root, a.Folder), a.Root
+	if a.Sandbox != nil {
+		own := *a.Sandbox
+		own.Root = root
+		options.Sandbox = &own
+	}
+	return options
 }
 
 func (a *Agent) footer(meta provider.Meta) {
