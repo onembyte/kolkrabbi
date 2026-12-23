@@ -112,6 +112,10 @@ Written by hand, from what was built and tested after 1.3.7.
   same. kolk's own snapshots and worktrees are not signed and run no hook now, also
   not `post-checkout`. The commits you ask for are signed, and run your hooks, as
   before.
+- In a sparse checkout, each subagent gets a worktree of its own, as everywhere
+  else. 1.3.1 to 1.3.7 had them take turns in your tree. A change to a file that you
+  do not have checked out is not brought over; kolk names the file and keeps the
+  work in a patch.
 - kolk can be asked something from a git hook. Up to 1.3.7, one in `pre-commit` had
   every file staged, also those you never added, and made the commit fail; in
   `prepare-commit-msg` they stayed staged, and kolk was told that they were part

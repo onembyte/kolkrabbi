@@ -899,6 +899,10 @@ staged, untracked ones too, and the commit failed; from a hook in a worktree, a 
 repository kolk was started in only when it works there (`internal/shell/git_place.go`), and who names a `GIT_DIR` gets nothing else of it. The main agent's own commands keep them: the commit has its own index. A new way to start a child goes through `inheritedEnv` with its folder. Full
 `make check` GREEN on Linux (6,325 tests). An Intel Mac's binary has 60,512 bytes left. Published tags untouched. **Next:** in a sparse checkout, a subagent's work is refused when it writes a file outside of the cone: `git add` wants `--sparse` there. The tree is kept and named.
 
+**Subagents have trees of their own in a sparse checkout, and lose nothing there, 2026-12-23 (same session).** 1.3.1 to 1.3.7 always used the shared tree there. Since `01c1381`, never released, they had their own, and a file written in the place of one that is not checked out was lost without a word. The note
+above was wrong too: `git add --sparse` alone takes every file that is not on disk for a deleted one. `takeTree` in `internal/shell/worktree.go` marks those first, by what the tree's own index knows (`leftOut`), and then adds with `--sparse`. A change to a file that the person does not have on disk is refused, with
+the work kept in a patch and the file named. Full `make check` GREEN on Linux (6,387 tests). An Intel Mac's binary has 56,400 bytes left. Published tags untouched. **Next:** `/undo` lists a file that `/undo task` had already removed among those it restored.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

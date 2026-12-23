@@ -116,17 +116,25 @@ func takeTree(ctx context.Context, dir, base string) (treeWork, error) {
 	// corrupt one.
 	_ = os.Remove(indexPath)
 	defer func() { _ = os.Remove(indexPath) }()
-	run := func(args ...string) []byte {
+	feed := func(stdin []byte, args ...string) []byte {
 		if err != nil {
 			return nil
 		}
 		var out []byte
-		out, err = git(ctx, dir, nil, []string{"GIT_INDEX_FILE=" + indexPath}, args...)
+		out, err = git(ctx, dir, stdin, []string{"GIT_INDEX_FILE=" + indexPath}, args...)
 		return out
 	}
+	run := func(args ...string) []byte { return feed(nil, args...) }
 	var taken treeWork
 	run("read-tree", base)
-	add := []string{"add", "-A", "--", "."}
+	sparse := isSparse(ctx, dir)
+	if sparse && err == nil {
+		// The files that a sparse checkout leaves out are not on disk, and not deleted.
+		var known []byte
+		known, err = git(ctx, dir, nil, nil, "ls-files", "-t", "-z")
+		feed(leftOut(run("ls-files", "--deleted", "-z"), known), "update-index", "--skip-worktree", "-z", "--stdin")
+	}
+	add := addAll(sparse)
 	// Git lists a file by its name, and a repository it will not look into by the
 	// folder's, with a slash.
 	for _, name := range zeroTerminated(run("ls-files", "--others", "--exclude-standard", "-z")) {
@@ -150,6 +158,40 @@ func takeTree(ctx context.Context, dir, base string) (treeWork, error) {
 	// takes some of those for changes to other files.
 	taken.patch = run("diff-index", "--cached", "--patch", "--binary", "--find-renames", "--no-color", "--no-ext-diff", "--no-textconv", base, "--")
 	return taken, err
+}
+
+// addAll adds every change of a tree. In a sparse checkout git refuses a file outside
+// of what is checked out, unless it is told that the file is meant.
+func addAll(sparse bool) []string {
+	if sparse {
+		return []string{"add", "--sparse", "-A", "--", "."}
+	}
+	return []string{"add", "-A", "--", "."}
+}
+
+// isSparse is whether only a part of the files is checked out in dir. Each worktree has
+// its own answer.
+func isSparse(ctx context.Context, dir string) bool {
+	out, err := git(ctx, dir, nil, nil, "config", "--type=bool", "--get", "core.sparseCheckout")
+	return err == nil && strings.TrimSpace(string(out)) == "true"
+}
+
+// leftOut is which of the files that are not on disk a sparse checkout leaves out, by
+// what the tree's own index knows of them. The others were deleted.
+func leftOut(missing, known []byte) []byte {
+	out := map[string]bool{}
+	for _, entry := range zeroTerminated(known) {
+		if name, is := strings.CutPrefix(entry, "S "); is {
+			out[name] = true
+		}
+	}
+	var names []byte
+	for _, name := range zeroTerminated(missing) {
+		if out[name] {
+			names = append(append(names, name...), 0)
+		}
+	}
+	return names
 }
 
 func zeroTerminated(out []byte) []string {
@@ -201,7 +243,7 @@ func seedWorktree(ctx context.Context, dir string, seed []byte) error {
 	if err := ApplyPatch(ctx, dir, seed); err != nil {
 		return fmt.Errorf("seeding the worktree: %w", err)
 	}
-	if _, err := git(ctx, dir, nil, nil, "add", "-A", "--", "."); err != nil {
+	if _, err := git(ctx, dir, nil, nil, addAll(isSparse(ctx, dir))...); err != nil {
 		return err
 	}
 	if _, err := git(ctx, dir, nil, gitIdentity, "commit", "--quiet", "--allow-empty",

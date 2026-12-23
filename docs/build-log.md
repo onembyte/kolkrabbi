@@ -11226,3 +11226,27 @@ The list of variables is git's own (`git rev-parse --local-env-vars`), and a tes
 Tried and left for the next leaf: in a sparse checkout `git add` refuses a file outside of the cone, so a subagent that wrote one is reported as not landed, with its tree kept and named.
 
 Gates, on Linux: two shuffled `-race` runs of shell, checkpoint, engine and agentcli, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,325 tests; sandbox overhead min 2.9 ms; Intel Mac 60,512 bytes left, Linux 266,078).
+
+## 2026-12-23: subagents in a sparse checkout
+
+A project with `sub` checked out, and `far/f.txt` tracked and not on disk. What a subagent did, and what the person got:
+
+| the subagent | 1.3.7 | since `01c1381` | now |
+| --- | --- | --- | --- |
+| anything | the shared tree, with a reason | a tree of its own | a tree of its own |
+| writes `far/new.txt` | | all its work refused, the tree kept and named | it lands |
+| writes `far/f.txt` | | **lost, and reported as completed** | refused, kept in a patch, `far/f.txt` named |
+| works where the person changed `far/f.txt` | | a tree without the person's change | the shared tree, with a reason |
+
+`01c1381` is from the same day and was not released. It made the index of a tree begin with the commit it started from; that is what made trees possible here, and `git add` then passes over a file outside of what is checked out without a word.
+
+The way out that the last entry named, `git add --sparse`, would have been worse by itself: an index that is read from a commit does not know which files were left out, so all of those count as deleted. The tree's own index knows. What it has as left out, and what is not on disk, is marked in kolk's index first. What is not on disk for
+another reason was deleted by somebody, and that lands as before.
+
+A change to a file that the person does not have on disk could be brought over by writing the file first. It is not: a deletion of such a file would not be seen by git afterwards, so the two would need different answers. The patch is kept and the refusal has git's own words.
+
+Who has no sparse checkout pays one `git config` for it at each tree. `--sparse` came with git 2.34; an older git has the shared tree in a sparse checkout, as 1.3.7 did. That was read in git's release notes from memory and not run.
+
+Ten deliberate breaks; one passed until a test asked for it. The built program, with two subagents: before, "2 completed" and nothing in `far`; now both files land, or both are refused by name.
+
+Gates, on Linux: two shuffled `-race` runs of shell and engine, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,387 tests; sandbox overhead min 3.1 ms; Intel Mac 56,400 bytes left, Linux 266,078).

@@ -1387,6 +1387,14 @@ the shared full gate is GREEN.
   runs with hooks that ask kolk, nine cases in 1.3.7 and after; two shuffled `-race` runs;
   both vets; `make check` exit 0 (6,325 tests). Published tags untouched. Next: files outside
   the cone of a sparse checkout.
+- [x] **Subagents in a sparse checkout, 2026-12-23.** Up to 1.3.7 they shared the person's tree
+  there. Since `01c1381` of the same day, not released, they had trees of their own, a new file
+  outside of what is checked out had all their work refused, and one written in the place of a
+  file that is not on disk was lost without a word. Both are put right. **Evidence:** ten cases
+  in six kinds of checkout, seen failing first; ten deliberate breaks, one caught after a test
+  was added; the built program before and after; the same cases with 1.3.7; two shuffled
+  `-race` runs; both vets; `make check` exit 0 (6,387 tests). Published tags untouched. Next:
+  `/undo` names a file that `/undo task` had removed before.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
