@@ -11153,3 +11153,24 @@ Starting a tree takes about 220 ms instead of 170, and bringing it over 80 inste
 Gates, on Linux: two shuffled `-race` runs of shell, engine and tools, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,272 tests; sandbox overhead min 2.4 ms). An Intel Mac's binary has 18,608 bytes left.
 
 **Read, not run:** the commit that seeds a tree follows the person's `commit.gpgsign`, so it may ask for a passphrase that nobody can type; the writers would take turns then.
+
+## 2026-12-23: 50 KB back
+
+An Intel Mac's binary had 18,608 bytes left under the 11 MiB of the README. What some parts weigh there, each taken out of a throwaway copy:
+
+| part | used for | bytes |
+| --- | --- | --- |
+| the scanner of `fmt` | four `Sscanf` calls that read a saga file | 54,336 |
+| gzip writer | recovery points | 46,256 |
+| `flag` | `kolk serve` | 25,760 |
+| `text/tabwriter` | two lists | 12,560 |
+
+The linker keeps no exported method by mistake, and the copies of the sort functions are the standard library's own. The scanner went. The gzip writer stays: recovery points can be large, and a compressor of our own would be
+the wrong thing to have in the file that brings a session back. `flag` and `tabwriter` are the next 38 KB if they are needed.
+
+`numbersIn` was compared with `Sscanf` itself. The comparison showed that `Sscanf` wants the spaces: a file edited to `Chapter 4/20` or `$1/$50` kept the old number of chapters and the limit of $5, without a word. Those are read now.
+A line made of signs only took half a second at 64 KB, because every length of it was tried; a number is looked for in 64 characters now, and a test counts the tries.
+
+14 deliberate breaks. Two passed at first: no end to a number, and a number that is too large; one did not build and was rewritten. All are caught now.
+
+Gates, on Linux: two shuffled `-race` runs of saga and arch, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,275 tests; sandbox overhead min 6.4 ms; Intel Mac 68,848 bytes left, Linux 274,270).

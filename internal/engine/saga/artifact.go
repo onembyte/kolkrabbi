@@ -286,17 +286,17 @@ func ParseSagaMarkdown(data string) (*SagaState, error) {
 					s.Status = strings.TrimSpace(val[:idx])
 					inner := val[idx+1:]
 					if cidx := strings.Index(inner, "Chapter "); cidx != -1 {
-						_, _ = fmt.Sscanf(inner[cidx:], "Chapter %d / %d", &s.ActiveChapter, &s.MaxChapters)
+						setInts(numbersIn(inner[cidx:], "Chapter", "/"), &s.ActiveChapter, &s.MaxChapters)
 					}
 				} else {
 					s.Status = val
 				}
 			} else if strings.HasPrefix(line, "- **Cumulative Cost**:") {
 				val := strings.TrimSpace(strings.TrimPrefix(line, "- **Cumulative Cost**:"))
-				_, _ = fmt.Sscanf(val, "$%f / $%f", &s.CumulativeCost, &s.CostLimit)
+				setFloats(numbersIn(val, "$", "/ $"), &s.CumulativeCost, &s.CostLimit)
 			} else if strings.HasPrefix(line, "- **Strikes**:") {
 				val := strings.TrimSpace(strings.TrimPrefix(line, "- **Strikes**:"))
-				_, _ = fmt.Sscanf(val, "%d / %d", &s.Strikes, &s.MaxStrikes)
+				setInts(numbersIn(val, "", "/"), &s.Strikes, &s.MaxStrikes)
 			}
 		case "Acceptance Criteria":
 			if strings.HasPrefix(line, "- [") && len(line) > 5 {
@@ -330,7 +330,9 @@ func ParseSagaMarkdown(data string) (*SagaState, error) {
 					}
 				} else if strings.HasPrefix(line, "- **Cost**:") {
 					val := strings.TrimSpace(strings.TrimPrefix(line, "- **Cost**:"))
-					_, _ = fmt.Sscanf(val, "$%f · %ds", &currentChapter.CostUSD, &currentChapter.DurationSec)
+					found := numbersIn(val, "$", "·")
+					setFloats(found[:min(1, len(found))], &currentChapter.CostUSD)
+					setInts(found[min(1, len(found)):], &currentChapter.DurationSec)
 				}
 			}
 		case "Open Risks & Notes":

@@ -1361,6 +1361,14 @@ the shared full gate is GREEN.
   were added and one with no effect; starting a tree takes 50 ms longer with 25,000 files; two
   shuffled `-race` runs; both vets; `make check` exit 0 (6,272 tests). Published tags
   untouched. Next: bytes, 18,608 are left for an Intel Mac under the README's 11 MiB.
+- [x] **The program is 50 KB smaller, 2026-12-23.** Four `fmt.Sscanf` calls that read the saga
+  file kept the scanner of `fmt` in it. A short reader takes their place: it reads all that
+  `Sscanf` read, and also numbers without spaces between them, where a limit edited to
+  `$1/$50` had stayed at $5. An architecture rule keeps the scanner out. **Evidence:** a test
+  that compares it with `Sscanf` on 7 endings of each line; 14 deliberate breaks, two caught
+  after the tests were changed; two shuffled `-race` runs; both vets; `make check` exit 0
+  (6,275 tests); 68,848 bytes left for an Intel Mac. Published tags untouched. Next: the
+  commit that starts a subagent's tree and the person's `commit.gpgsign`.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

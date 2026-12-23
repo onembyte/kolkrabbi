@@ -883,6 +883,11 @@ folder. Since v1.3.1 for the vendors' programs, which worked in their tree; for 
 with an empty index, which leaves out tracked files that an ignore rule covers. `Isolator.Land` returns a `shell.Landing`; when its `Tree` is set the tree stays. What is said of it is `notBroughtOver` in `internal/engine/landing.go`. Full `make
 check` GREEN on Linux (6,272 tests). Published tags untouched. **Next: an Intel Mac's binary has 18,608 bytes left under the README's 11 MiB.** Give bytes back before anything else is added.
 
+**The program is 50 KB smaller, 2026-12-23 (same session).** Four `fmt.Sscanf` calls in the saga file reader kept the scanner of `fmt` in it. `numbersIn` in `internal/engine/saga/numbers.go` reads those lines. Do not call `fmt.Sscan` and its
+family outside tests: `costlyCalls` in `internal/arch/layers.go` refuses them. An Intel Mac's binary has 68,848 bytes left. What else could go, measured: `flag`, used by `kolk serve` alone, 26 KB; `text/tabwriter` 13 KB; the gzip writer 46 KB,
+which should stay, because it writes the recovery points; HTTP/2 540 KB, which is the owner's to decide. Full `make check` GREEN on Linux (6,275 tests). Published tags untouched. **Next:** the commit that starts a subagent's tree follows the
+person's `commit.gpgsign`, and may ask for a passphrase that nobody can type.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

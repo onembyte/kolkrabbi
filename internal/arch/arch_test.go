@@ -330,6 +330,13 @@ func TestTheProgramCarriesNoCostlyPackage(t *testing.T) {
 				t.Errorf("%s imports %s: %s", f.rel, imp, why)
 			}
 		}
+		for pkg, calls := range costlyCalls {
+			for _, sel := range selectors(f, pkg) {
+				if why, costly := calls[sel.Sel.Name]; costly {
+					t.Errorf("%s uses %s.%s: %s", f.rel, pkg, sel.Sel.Name, why)
+				}
+			}
+		}
 	}
 }
 

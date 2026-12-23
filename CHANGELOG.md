@@ -140,6 +140,8 @@ Written by hand, from what was built and tested after 1.3.7.
 - The advice for a key that cannot be read works, and messages name commands that
   exist.
 - `auto_restart_after_update` can be unset.
+- A limit you write in `SAGA.md` without spaces, such as `$1/$50`, is read. Up to
+  1.3.7 kolk kept its own $5, and its own number of chapters and strikes.
 
 ## [1.3.7] — 2026-10-07
 

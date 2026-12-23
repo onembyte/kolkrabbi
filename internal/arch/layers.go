@@ -191,6 +191,18 @@ var costlyImports = map[string]string{
 	"html/template": "it calls methods by name, so the linker keeps every exported method of every type",
 }
 
+// costlyCalls are functions of a package the program has anyway that bring much more
+// with them than they do here. Tests may use them.
+var costlyCalls = map[string]map[string]string{
+	"fmt": {
+		"Scan": scanner, "Scanf": scanner, "Scanln": scanner,
+		"Sscan": scanner, "Sscanf": scanner, "Sscanln": scanner,
+		"Fscan": scanner, "Fscanf": scanner, "Fscanln": scanner,
+	},
+}
+
+const scanner = "the scanner of fmt was 54 KB of the program for four lines; packages strings and strconv read those"
+
 // forbiddenImports records negative package capabilities that are more exact
 // than layer membership. secret values may be used by domain code, so secret
 // itself must remain unable to read the environment or filesystem.
