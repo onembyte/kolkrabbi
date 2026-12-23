@@ -926,6 +926,10 @@ binary has 48,160 bytes left. Published tags untouched. **Next:** `/undo` should
 first. They come back in `kept` with one of the words `IgnoredDeleted`, `IgnoredChanged` or `IgnoredEarlier`, and leave nothing to finish. A file that kolk edited has a copy and is not named; ask `hasCopy`, which goes by where the file was then. Full `make check` GREEN on Linux (6,695 tests). An Intel Mac's binary has 35,680 bytes left. Published tags
 untouched. **Next, and urgent:** after `mv .env .env.old`, `/undo` deletes `.env.old`, because the turn made it, and `.env` does not come back: the only copy is gone. Seen in a test, in every release since 1.2.2 by its source.
 
+**No undo deletes what the ignore rules hid, 2026-12-23 (same session).** After `rm .gitignore`, or a rule less in it, git sees `.env` and the build output, and the next snapshot holds them. `/undo all` and `/rewind all` then deleted them, because the snapshot they go back to does not have them. `sinceButRevealed` in `internal/checkpoint/shadow.go` is `since` without the files that the
+project ignored when the snapshot was taken; use it wherever the whole tree goes back, and give what it sets apart to `RestoreTo`, which tells git to forget them first. Only files that the snapshot does not have are asked about: it can hold one that a later rule ignores, and that one is put back. Full `make check` GREEN on Linux (6,726 tests). An Intel Mac's binary has 31,584 bytes
+left. Published tags untouched. **Next, and still urgent:** after `mv .env .env.old`, every undo deletes `.env.old` and `.env` does not come back. The same with `cp .env .env.bak` and a new `.env`, with `mv .env kept.txt`, and with an ignored folder that is renamed. 1.3.7 does it too: run, not only read.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

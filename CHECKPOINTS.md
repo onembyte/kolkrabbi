@@ -1438,6 +1438,13 @@ the shared full gate is GREEN.
   twenty-six deliberate breaks, two passing until a test asked for them; two shuffled
   `-race` runs; both vets; `make check` exit 0 (6,695 tests). Published tags
   untouched. Next: an ignored file that a command moved is lost by `/undo`.
+- [x] **No undo deletes what the ignore rules hid, 2026-12-23.** When a turn or the
+  person took a rule out of `.gitignore`, `/undo all` and `/rewind all` deleted `.env`
+  and the build output, and listed them as restored. They stay now, and are not listed.
+  Evidence: tests red first; the source of 1.3.7 run with the same cases; the built
+  program before and after; six deliberate breaks, one passing until a test asked for
+  it; two shuffled `-race` runs; both vets; `make check` exit 0 (6,726 tests).
+  Published tags untouched. Next: an ignored file that a command moved is still lost.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

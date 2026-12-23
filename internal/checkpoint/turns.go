@@ -171,9 +171,12 @@ func (s *Store) ended(turn int) bool {
 func (s *Store) inQuestion(ctx context.Context, turn int) error {
 	var names []string
 	if commit, snapshot := s.snapshots[turn]; snapshot {
-		var err error
-		if names, err = s.shadow.ChangedSince(ctx, commit); err != nil {
+		files, _, err := s.shadow.sinceButRevealed(ctx, commit)
+		if err != nil {
 			return err
+		}
+		for _, f := range files {
+			names = append(names, f.name)
 		}
 	}
 	for _, e := range s.entries {

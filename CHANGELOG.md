@@ -83,6 +83,9 @@ Written by hand, from what was built and tested after 1.3.7.
   command changed or deleted them: nothing has a copy of those, and up to 1.3.7 not a
   word was said. What changed inside a folder that git ignores is not named, unless the
   whole folder is gone.
+- `/undo all` and `/rewind all` no longer delete files that git ignores, such as
+  `.env`, when `.gitignore` was changed or removed after the turn began. Up to 1.3.7
+  a plain `/undo` or `/rewind` could do it too, when another message had followed.
 - `/rewind` is for the last turn that changed files. In a git repository, up to 1.3.7,
   it said "nothing to rewind." after a question, and took back the edits when it was
   typed again. It also says when the conversation has turns after those edits.

@@ -11372,3 +11372,25 @@ What would bring them back is a copy of every small ignored file when a session 
 Found while trying this, and worse: after `mv .env .env.old`, `/undo` deletes `.env.old`, because the turn made it. `.env` is not brought back. The only copy is gone. This is next.
 
 Twenty-six deliberate breaks. Two passed until a test asked for them, and two did not build at first and were tried again. Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,695 tests; sandbox overhead min 2.5 ms; Intel Mac 35,680 bytes left, Linux 237,406).
+
+## 2026-12-23: a rule less in .gitignore
+
+The leaf was to be the ignored file that a command moves. Trying ten ways of losing one showed a second fault, with a smaller cure, so that came first. A turn takes a rule out of `.gitignore`, or deletes the file. Git now sees `.env` and what the build made, and the next snapshot holds them. The snapshot from before the turn does not. An undo of all goes back to that one, so git removed them. In the built program, after `rm -f .gitignore`:
+
+| command | `.env` before | `.env` now | listed before | listed now |
+| --- | --- | --- | --- | --- |
+| `/undo` | stays | stays | 5 files | 5 files |
+| `/undo all` | deleted | stays | 7 files, `.env` among them | 5 files |
+| `/rewind all` | deleted | stays | 7 files, `.env` among them | 5 files |
+
+A plain `/undo` was right since it learned which changes are the turn's. In the source of 1.3.7 it was not: it deleted `.env` once a later message had taken a snapshot. Without one it listed `.env` as restored and left it alone.
+
+The rules of the first snapshot are asked now which of the new files they ignore. Those are not listed, not in question when a turn has no known end, and git forgets them before it puts the tree back. The rules can be the same again by then, because the person restored them, while a snapshot between the two still holds the files. So the question is always asked when there are new files, and not only when `.gitignore` differs.
+
+What a turn makes in an ignored folder stays, as it does when the rules never changed. Only `.gitignore` files are asked: a rule that is taken out of `.git/info/exclude` or of the person's own git settings is not seen, and was not tried.
+
+Six deliberate breaks. One passed: asking about changed files as well as new ones. It matters when a rule came after the file, because the snapshot holds the file and has to put it back. There is a test for it now, and it catches that break.
+
+The moved file is next. All of these lose the only copy, with every undo, here and in 1.3.7 as far as it was run (the first and the last): `mv .env .env.old`; `cp .env .env.bak` and a new `.env`; `mv .env kept.txt`; `mv .env b/env`; `mv out kept-out` for a folder that git ignores.
+
+Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, and of the undo tests of cli, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,726 tests; sandbox overhead min 2.6 ms; Intel Mac 31,584 bytes left, Linux 237,406).

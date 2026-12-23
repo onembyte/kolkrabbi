@@ -3,6 +3,7 @@ package checkpoint
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -267,6 +268,24 @@ func reasonOf(err error) string {
 	return strings.TrimSpace(text)
 }
 
+// sinceButRevealed is since without the files that the project ignored when the
+// snapshot was taken, and those by themselves. The rules can be the same again: a
+// snapshot between the two holds these files all the same.
+func (s *Shadow) sinceButRevealed(ctx context.Context, commit string) (files []heldFile, revealed map[string]bool, err error) {
+	files, err = s.since(ctx, commit)
+	var made []string
+	for _, f := range files {
+		if f.kind == Created {
+			made = append(made, f.name)
+		}
+	}
+	if err != nil || len(made) == 0 {
+		return files, nil, err
+	}
+	revealed, err = s.ignoredAt(ctx, commit, made)
+	return slices.DeleteFunc(files, func(f heldFile) bool { return revealed[f.name] }), revealed, err
+}
+
 // ChangedSince lists what differs between the work tree and one snapshot.
 // It is read before a restore, so a rewind can say what it put back.
 func (s *Shadow) ChangedSince(ctx context.Context, commit string) ([]string, error) {
@@ -289,7 +308,17 @@ func (s *Shadow) ChangedSince(ctx context.Context, commit string) ([]string, err
 // `-x`, so a file the project ignores — build output, a local .env — is left
 // alone: the snapshot never held it, so putting the tree "back" cannot mean
 // deleting it.
-func (s *Shadow) RestoreTo(ctx context.Context, commit string) error {
+//
+// Git has to be told of those among them that a later snapshot holds, because the
+// ignore rules were others for a while: it removes what it knows and the snapshot does
+// not have. They are in revealed.
+func (s *Shadow) RestoreTo(ctx context.Context, commit string, revealed map[string]bool) error {
+	if len(revealed) > 0 {
+		names := strings.Join(slices.Sorted(maps.Keys(revealed)), "\x00") + "\x00"
+		if _, err := s.fields(ctx, "git update-index --force-remove -z --stdin", strings.NewReader(names)); err != nil {
+			return fmt.Errorf("checkpoint: leaving out the files git ignores: %w", err)
+		}
+	}
 	if result, err := s.git(ctx, "git reset --hard --quiet "+shell.Quote(commit)); err != nil || !result.OK() {
 		return fmt.Errorf("checkpoint: restoring the snapshot: %s", failure(result, err))
 	}
@@ -341,7 +370,7 @@ func (s *Shadow) holds(ctx context.Context, commit, path string) bool {
 // The paths are read before the restore, not after: afterwards there is by
 // construction nothing left to compare.
 func (s *Store) rewindSnapshot(ctx context.Context, copies []Entry, commit string) (changed []string, kept map[string]string, err error) {
-	since, err := s.shadow.since(ctx, commit)
+	since, revealed, err := s.shadow.sinceButRevealed(ctx, commit)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -366,7 +395,7 @@ func (s *Store) rewindSnapshot(ctx context.Context, copies []Entry, commit strin
 		return copied, nil, err
 	}
 	modes := s.shadow.modesOf(changed)
-	if err := s.shadow.RestoreTo(ctx, commit); err != nil {
+	if err := s.shadow.RestoreTo(ctx, commit, revealed); err != nil {
 		return copied, nil, err
 	}
 	s.shadow.reapplyModes(modes)
