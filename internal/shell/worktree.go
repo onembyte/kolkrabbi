@@ -42,11 +42,15 @@ var gitIdentity = []string{
 // OwnGitSettings are what git does for kolk whatever the person has set. Their
 // settings are for the commits they make: a signature asks for a passphrase, and a
 // hook does its work, when they commit and not when kolk notes down a tree. A tree
-// with other line endings than theirs is noted down all the same.
+// with other line endings than theirs is noted down all the same. The order in which
+// they read a diff comes from a file, and without that file git compares nothing. An
+// index in two parts leaves one of them in their repository when kolk removes its own.
 var OwnGitSettings = [][2]string{
 	{"commit.gpgSign", "false"},
 	{"core.hooksPath", "/dev/null"},
 	{"core.safecrlf", "false"},
+	{"core.splitIndex", "false"},
+	{"diff.orderFile", "/dev/null"},
 }
 
 // git runs one git command in dir with stdin, returning stdout, and on failure

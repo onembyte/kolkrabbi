@@ -1512,6 +1512,12 @@ the shared full gate is GREEN.
   runs; both vets; `make check` exit 0 (7,052 tests). Not tried: the tunnel to a socket
   through a real `ssh`; how it reads the address was. Published tags untouched. Next: a
   missing `diff.orderFile` and the snapshots.
+- [x] **Three more of the person's git settings do not reach kolk's own calls, 2026-12-23.**
+  `diff.orderFile` and `init.defaultBranch` could stop the snapshots, `core.splitIndex` the
+  trees of subagents in a sparse checkout, and it left a file in the person's `.git`.
+  Evidence: the git tests run with 76 settings; tests red first for each of the three; two
+  shuffled `-race` runs; both vets; `make check` exit 0 (7,060 tests). Published tags
+  untouched. Next, and urgent: snapshots that hold the line endings of every file.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

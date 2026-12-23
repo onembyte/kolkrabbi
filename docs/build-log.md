@@ -11593,3 +11593,26 @@ A second server on the same path deleted the socket of the first one and took it
 A socket has no address for a browser. What is printed is a `curl` that opens it and the `ssh` that brings it to a port elsewhere. `ssh` ends a part of its argument at a colon, so a path with one gets a backslash; `ssh -G` shows how it reads that. A tunnel through a real server was not tried.
 
 `make check` exit 0 (7,052 tests; sandbox overhead min 4.6 ms; Intel Mac 337,536 bytes left, Linux 544,606).
+
+## 2026-12-23: seventy-six settings
+
+The note said that a `diff.orderFile` which names a missing file stops the snapshots. One setting at a time is a slow way to find these, so the tests that use git, some 230, were run with 76 settings in the place where the ones of a machine are read. That took eleven minutes, most of it for the settings that broke many tests.
+
+| setting | what happened |
+| --- | --- |
+| `diff.orderFile`, file is gone | no snapshot: `git commit` compares, and stops |
+| `init.defaultBranch`, no name for a branch | no store for the snapshots |
+| `core.splitIndex` | a `sharedindex` file stays in the person's `.git` for each tree; with a sparse index, no tree |
+| `core.excludesFile`, a folder | git adds nothing, also for the person: left |
+| `core.autocrlf = true`, or `eol=crlf` for all files | text arrives with CRLF: known, and next |
+| `core.fsmonitor`, a hook that is gone | only a message |
+| `core.bigFileThreshold = 1` | a file is copied into the store that the repository has |
+| the other 68 | nothing |
+
+With the first of them `git status` fails for the person as well, so nobody has it for long. The second shows only in a new repository. They are settings for kolk's own calls now, or, for the branch, given when the store is made. `core.fsmonitor = true` starts a watcher in each tree of a subagent on macOS; it ends when the tree goes.
+
+A project in SHA-256 and one in SHA-1 on a machine that makes SHA-256 were tried too: the snapshots work, and share nothing with the repository.
+
+The next leaf came out of the same table. With `* text=auto` in `.gitattributes`, which many projects have, git holds text with LF. A file with CRLF comes back from a snapshot with LF, and a turn that only changed the endings changed nothing for `/undo`.
+
+`make check` exit 0 (7,060 tests; sandbox overhead min 4.8 ms; Intel Mac 337,520 bytes left, Linux 544,606).

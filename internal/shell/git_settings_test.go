@@ -52,6 +52,8 @@ func TestGitSettingsOfThePersonDoNotChangeWhatLands(t *testing.T) {
 		"a diff of their own":   {settings: [][2]string{{"diff.external", "true"}, {"diff.up.command", "true"}}, attributes: "*.txt diff=up\n"},
 		"no renames, no color":  {settings: [][2]string{{"diff.renames", "false"}, {"color.ui", "always"}, {"diff.suppressBlankEmpty", "true"}}},
 		"is strict on newlines": {settings: [][2]string{{"core.safecrlf", "true"}}, attributes: "*.txt text eol=crlf\n"},
+		"an order that is gone": {settings: [][2]string{{"diff.orderFile", "/nonexistent/order"}}},
+		"an index in two parts": {settings: [][2]string{{"core.splitIndex", "true"}}},
 		"mends whitespace":      {settings: [][2]string{{"apply.whitespace", "fix"}, {"apply.ignoreWhitespace", "change"}}},
 	} {
 		for _, committed := range []bool{true, false} {
@@ -112,6 +114,25 @@ func equalFiles(a, b map[string]string) bool {
 		}
 	}
 	return true
+}
+
+// With core.splitIndex git keeps most of an index in a file beside the repository, also
+// for one that kolk makes and removes again: it was left there. And a sparse index cannot
+// be split, so a task got no tree.
+func TestATreeOfATaskLeavesNoPartOfAnIndex(t *testing.T) {
+	t.Parallel()
+	repo, git := testRepo(t)
+	git("config", "core.splitIndex", "true")
+	write(t, filepath.Join(repo, "a.txt"), "changed\n")
+	o := ownTree{repo: repo, iso: NewWorktreeIsolator(filepath.Join(t.TempDir(), "trees"))}
+	o.isolate(t)
+	o.does(t, "echo new > new.txt")
+	if _, err := o.iso.Land(context.Background(), repo, o.dir); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(repo, ".git", "sharedindex.*")); len(left) > 0 {
+		t.Errorf("left in the repository: %q", left)
+	}
 }
 
 // A hook answers to what the person does. One that fails kept a task from its own tree,

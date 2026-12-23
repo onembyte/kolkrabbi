@@ -962,6 +962,9 @@ although no other machine can reach a socket, and prints an address that nothing
 `strings.HasPrefix`. A socket is a file with the permissions 0600, so no token is needed; a name with `@` on Linux is no file and needs one. `removeSocket` takes only a socket that refuses a connection: one that answers is in use. Describe what a listener is bound to with `serve.DescribeBound(l.Addr(), ...)`, because a path can read as a host. Full `make check` GREEN on Linux (7,052 tests). An Intel Mac's binary has 337,536 bytes left. Published tags untouched.
 **Next:** a `diff.orderFile` in the person's git settings that names a missing file makes every snapshot fail, so `/undo` has only copies.
 
+**Three more git settings of the person no longer reach kolk's own calls, 2026-12-23 (same session).** A `diff.orderFile` that is gone made every snapshot fail, and so did an `init.defaultBranch` that is no name for a branch; `core.splitIndex` left a file in the person's `.git` for each tree of a subagent, and gave none in a sparse checkout with a sparse index. The first and the last are in `shell.OwnGitSettings`. The git tests were run with 76 settings to find them, through `GIT_CONFIG_SYSTEM`: do that
+again when kolk uses a new git command. Full `make check` GREEN on Linux (7,060 tests). An Intel Mac's binary has 337,520 bytes left. Published tags untouched. **Next, and urgent:** a snapshot does not hold line endings when the project has `* text=auto`: `/undo` writes a file with CRLF back with LF, and does not see a turn that changed nothing but the endings. Seen in a test, in every release since 1.2.2 by its source.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

@@ -35,6 +35,9 @@ func TestASnapshotDoesNotFollowThePersonsGitSettings(t *testing.T) {
 		"a hook that agrees":           "[core]\nhooksPath = " + hooks("agrees", "0") + "\n",
 		"a hook in every new one":      "[init]\ntemplateDir = " + filepath.Dir(hooks("template", "1")) + "\n",
 		"strict on newlines":           "[core]\nsafecrlf = true\n",
+		"an order that is not there":   "[diff]\norderFile = " + filepath.Join(folder, "gone") + "\n",
+		"no name for a branch":         "[init]\ndefaultBranch = bad..name\n",
+		"an index in two parts":        "[core]\nsplitIndex = true\n",
 		"no prefix, and color, always": "[diff]\nnoprefix = true\n[color]\nui = always\n",
 	} {
 		t.Run(name, func(t *testing.T) {

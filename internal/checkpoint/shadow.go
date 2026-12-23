@@ -73,8 +73,9 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 
 	// `git init` is the one command that must not see GIT_WORK_TREE: git
 	// refuses a work tree at creation time, and there is nothing to work on
-	// yet anyway.
-	initResult, err := s.sh.Run(ctx, shell.Cmd{Command: "git init --quiet --bare", Dir: dir, Env: []string{"GIT_DIR=" + dir}})
+	// yet anyway. The branch has a name of its own, because git makes nothing when
+	// the one that the person has set is no name for a branch.
+	initResult, err := s.sh.Run(ctx, shell.Cmd{Command: "git -c init.defaultBranch=main init --quiet --bare", Dir: dir, Env: []string{"GIT_DIR=" + dir}})
 	if err != nil || !initResult.OK() {
 		return nil, fmt.Errorf("checkpoint: creating the shadow store: %s", failure(initResult, err))
 	}
