@@ -1,0 +1,169 @@
+package shell
+
+import (
+	"context"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/onembyte/kolkrabbi/internal/exectest"
+)
+
+// filesOf is every file of a tree and what it holds.
+func filesOf(t *testing.T, root string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.Name() == ".git" && d.IsDir():
+			return fs.SkipDir
+		case !d.IsDir() && d.Name() != ".git":
+			name, _ := filepath.Rel(root, path)
+			files[name] = read(t, path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+// A person's git settings are for the commits they make and the diffs they read. What a
+// task did arrives the way the task left it, whatever they are: with diff.noprefix a
+// change to sub/same.txt was made to the same.txt above it, and with a textconv the
+// text that a person reads took the place of the file.
+func TestGitSettingsOfThePersonDoNotChangeWhatLands(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		settings   [][2]string
+		attributes string
+	}{
+		"none":                  {},
+		"signs commits":         {settings: [][2]string{{"commit.gpgSign", "true"}, {"gpg.program", "false"}}},
+		"no prefix":             {settings: [][2]string{{"diff.noprefix", "true"}}},
+		"other prefixes":        {settings: [][2]string{{"diff.mnemonicPrefix", "true"}}},
+		"reads a converted one": {settings: [][2]string{{"diff.up.textconv", "wc -l <"}}, attributes: "*.txt diff=up\n*.bin diff=up\n"},
+		"a diff of their own":   {settings: [][2]string{{"diff.external", "true"}, {"diff.up.command", "true"}}, attributes: "*.txt diff=up\n"},
+		"no renames, no color":  {settings: [][2]string{{"diff.renames", "false"}, {"color.ui", "always"}, {"diff.suppressBlankEmpty", "true"}}},
+		"is strict on newlines": {settings: [][2]string{{"core.safecrlf", "true"}}, attributes: "*.txt text eol=crlf\n"},
+		"mends whitespace":      {settings: [][2]string{{"apply.whitespace", "fix"}, {"apply.ignoreWhitespace", "change"}}},
+	} {
+		for _, committed := range []bool{true, false} {
+			t.Run(name+map[bool]string{true: "", false: ", with changes"}[committed], func(t *testing.T) {
+				t.Parallel()
+				repo, git := testRepo(t)
+				for _, file := range []string{"same.txt", "sub/same.txt", "sub/other.txt", "sub/moves.txt"} {
+					write(t, filepath.Join(repo, file), "one\n\nthree\n")
+				}
+				git("add", "-A")
+				git("commit", "-q", "-m", "two")
+				for _, setting := range c.settings {
+					git("config", setting[0], setting[1])
+				}
+				write(t, filepath.Join(repo, ".git", "info", "attributes"), c.attributes)
+				if !committed {
+					write(t, filepath.Join(repo, "sub", "mine.txt"), "mine  \n")
+					write(t, filepath.Join(repo, "a.txt"), "changed\n")
+				}
+				before := filesOf(t, repo)
+
+				o := ownTree{repo: repo, iso: NewWorktreeIsolator(filepath.Join(t.TempDir(), "trees"))}
+				o.isolate(t)
+				if c.attributes != "*.txt text eol=crlf\n" { // git writes those the way it is told to
+					if got := filesOf(t, o.dir); !equalFiles(got, before) {
+						t.Errorf("the task starts with %q, the person has %q", got, before)
+					}
+				}
+				o.does(t, `printf 'one\n\nthree\nfour  \n' > sub/same.txt; printf 'ONE\n\nthree\n' > sub/other.txt; printf 'a\0b' > sub/new.bin
+					echo new > sub/new.txt; echo top > top.txt; mv sub/moves.txt sub/moved.txt`)
+				want := filesOf(t, o.dir)
+				if _, err := o.iso.Land(context.Background(), repo, o.dir); err != nil {
+					t.Fatal(err)
+				}
+				got := filesOf(t, repo)
+				if c.settings != nil && c.settings[0][0] == "core.safecrlf" {
+					for _, files := range []map[string]string{got, want} {
+						for name, text := range files {
+							files[name] = strings.ReplaceAll(text, "\r\n", "\n")
+						}
+					}
+				}
+				if !equalFiles(got, want) {
+					t.Errorf("the task left %q\nthe person has %q", want, got)
+				}
+			})
+		}
+	}
+}
+
+func equalFiles(a, b map[string]string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for name, text := range a {
+		if other, is := b[name]; !is || other != text {
+			return false
+		}
+	}
+	return true
+}
+
+// A hook answers to what the person does. One that fails kept a task from its own tree,
+// one that writes had its file arrive as the task's work, and one that asks something
+// has nobody to answer.
+func TestATreeOfATaskRunsNoHook(t *testing.T) {
+	t.Parallel()
+	repo, _ := testRepo(t)
+	ran := filepath.Join(t.TempDir(), "ran")
+	if err := os.MkdirAll(filepath.Join(repo, ".git", "hooks"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for _, hook := range []string{"post-checkout", "pre-commit", "prepare-commit-msg", "commit-msg", "post-commit", "post-index-change", "reference-transaction"} {
+		exectest.Write(t, filepath.Join(repo, ".git", "hooks", hook), "#!/bin/sh\necho "+hook+" >> "+Quote(ran)+"\necho h > from-hook.txt\nexit 1\n")
+	}
+	write(t, filepath.Join(repo, "a.txt"), "changed\n")
+	o := ownTree{repo: repo, iso: NewWorktreeIsolator(filepath.Join(t.TempDir(), "trees"))}
+	o.isolate(t)
+	write(t, filepath.Join(o.dir, "new.txt"), "new\n")
+	if _, err := o.iso.Land(context.Background(), repo, o.dir); err != nil {
+		t.Fatal(err)
+	}
+	o.iso.Release(context.Background(), repo, o.dir)
+	if got := read(t, ran); got != "<missing>" {
+		t.Errorf("hooks that ran: %q", strings.Fields(got))
+	}
+	if got := read(t, filepath.Join(repo, "new.txt")) + read(t, filepath.Join(repo, "from-hook.txt")); got != "new\n<missing>" {
+		t.Errorf("landed %q", got)
+	}
+	// They are the person's still, in the project and in a tree of it.
+	cmd := exec.Command("git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--allow-empty", "-qm", "x")
+	if err := cmd.Run(); err == nil {
+		t.Error("the person's own commit ran no hook")
+	}
+}
+
+// A file that the task moved and the person changed meanwhile moves with the change.
+func TestAMoveTakesThePersonsChangeAlong(t *testing.T) {
+	t.Parallel()
+	repo, git := testRepo(t)
+	git("config", "diff.renames", "false")
+	o := ownTree{repo: repo, iso: NewWorktreeIsolator(filepath.Join(t.TempDir(), "trees"))}
+	o.isolate(t)
+	o.does(t, "mv a.txt b.txt")
+	write(t, filepath.Join(repo, "a.txt"), "a\nand mine\n")
+	if _, err := o.iso.Land(context.Background(), repo, o.dir); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(repo, "b.txt")); got != "a\nand mine\n" {
+		t.Errorf("b.txt is %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "a.txt")); err == nil {
+		t.Error("a.txt is still there")
+	}
+}

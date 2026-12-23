@@ -11174,3 +11174,32 @@ A line made of signs only took half a second at 64 KB, because every length of i
 14 deliberate breaks. Two passed at first: no end to a number, and a number that is too large; one did not build and was rewritten. All are caught now.
 
 Gates, on Linux: two shuffled `-race` runs of saga and arch, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,275 tests; sandbox overhead min 6.4 ms; Intel Mac 68,848 bytes left, Linux 274,270).
+
+## 2026-12-23: git settings that are not for kolk
+
+The leaf was a passphrase: the commit that starts a subagent's tree follows `commit.gpgSign`. Trying the isolator under 28 git configurations found worse. What each did, before:
+
+| the person has | a subagent's work | the snapshot of a turn |
+| --- | --- | --- |
+| `commit.gpgSign`, and no signature to be had | the shared tree, when something was not committed | none, so `/undo` said "no file changes" |
+| `diff.noprefix` | a change to `sub/same.txt` was made to `same.txt`; new files landed one folder up; otherwise refused | right |
+| a `textconv` | a new file held its converted text; an edit was refused, or lost when the converted text was the same | right |
+| `core.safecrlf`, and `eol=crlf` | the shared tree | none |
+| a hook that fails | the shared tree | none, when the hook is for every repository |
+| a hook that writes a file | the file arrived as the task's work | it wrote into the project |
+
+The first three rows were repeated with v1.3.7, whose isolator and snapshots do the same. There only the vendors' own programs worked in a tree of their own; that part was run with stand-ins and not with a real vendor.
+
+`git diff` is made for reading, and follows the settings for that. `git diff-index` is the command for programs and follows none of these; it is told to find moves, because that is what `git diff` did, and a file that the person changed while the task moved it
+keeps their change. For the rest, `shell.OwnGitSettings` goes with each call for a tree and is written into the store of the snapshots.
+
+A choice to know of: `post-checkout` does not run in a subagent's tree any more. Some people prepare a worktree with it. Against that stood that a failing one cost the task its tree, that its files landed as work, and that kolk would run, outside the sandbox, a hook that a model
+could have written. It can be taken back in one line.
+
+`RepoState`, which asks for the branch and the number of changes, ran `git status`, which refreshes the person's index and holds its lock. It asks without that now.
+
+Seen and left: with `core.autocrlf=true` what lands has CRLF, which is what that setting asks for.
+
+15 deliberate breaks, all caught. The built program was run with six kinds of `~/.gitconfig`: before, both subagents' changes went into the wrong files with "2 completed", and after a failed signature `/undo` left four files as they were; now all land in place, and all come back.
+
+Gates, on Linux: two shuffled `-race` runs of shell, checkpoint and engine, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,305 tests; sandbox overhead min 2.5 ms; Intel Mac 64,720 bytes left, Linux 274,270).

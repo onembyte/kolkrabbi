@@ -1,9 +1,7 @@
 package shell
 
 import (
-	"bytes"
 	"context"
-	"os/exec"
 	"strings"
 	"time"
 )
@@ -16,15 +14,11 @@ import (
 func RepoState(ctx context.Context, dir string) (branch string, dirty int, ok bool) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
+	// Asked in the background: git status would write what it found into the person's
+	// index, and hold its lock while they use git themselves.
 	run := func(args ...string) (string, bool) {
-		cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
-		cmd.Env = inheritedEnv(nil)
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		if err := cmd.Run(); err != nil {
-			return "", false
-		}
-		return out.String(), true
+		out, err := git(ctx, dir, nil, []string{"GIT_OPTIONAL_LOCKS=0"}, args...)
+		return string(out), err == nil
 	}
 	head, ok := run("rev-parse", "--abbrev-ref", "HEAD")
 	if !ok {

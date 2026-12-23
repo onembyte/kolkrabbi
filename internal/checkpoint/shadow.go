@@ -91,16 +91,18 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 	// ours: a snapshot that rewrote them would restore something the user never
 	// wrote. fsmonitor is off because the store has no daemon, and manyFiles
 	// keeps the index cheap on a large checkout.
-	for _, setting := range []string{
-		"core.autocrlf false",
-		"core.longpaths true",
-		"core.symlinks true",
-		"core.fsmonitor false",
-		"feature.manyFiles true",
-	} {
-		if result, err := s.git(ctx, "git config "+setting); err != nil || !result.OK() {
-			return nil, fmt.Errorf("checkpoint: configuring the shadow store: %s", failure(result, err))
-		}
+	var set []string
+	for _, setting := range append([][2]string{
+		{"core.autocrlf", "false"},
+		{"core.longpaths", "true"},
+		{"core.symlinks", "true"},
+		{"core.fsmonitor", "false"},
+		{"feature.manyFiles", "true"},
+	}, shell.OwnGitSettings...) {
+		set = append(set, "git config "+setting[0]+" "+shell.Quote(setting[1]))
+	}
+	if result, err := s.git(ctx, strings.Join(set, " && ")); err != nil || !result.OK() {
+		return nil, fmt.Errorf("checkpoint: configuring the shadow store: %s", failure(result, err))
 	}
 	return s, nil
 }

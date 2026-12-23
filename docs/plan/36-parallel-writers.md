@@ -70,6 +70,14 @@ many commits the task made, what git ignores, and the folders git takes for repo
 own. The person and the models that read the result are told. A tree that holds work which is
 nowhere else, a repository or one git can no longer read, is not removed, and is named.
 
+None of this follows the person's git settings (2026-12-23). They are for the commits a person makes
+and the diffs a person reads. The patch comes from `git diff-index`, because `git diff` writes it the
+way they have set for reading: with `diff.noprefix` it applied to the file of the same name one
+folder up, and with a `textconv` it carried the converted text. The seed commit is not signed, and
+no hook runs, `post-checkout` included: one that failed kept the task from its own tree, and what one
+wrote arrived as the task's work. Someone who prepares worktrees with that hook has to do it in
+another way for a subagent's.
+
 ### 3. The setting
 
 `orchestration.isolation`: `worktree` (default) or `shared`. `shared` is today's behaviour, for a

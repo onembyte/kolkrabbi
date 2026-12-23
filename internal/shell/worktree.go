@@ -39,13 +39,27 @@ var gitIdentity = []string{
 	"GIT_COMMITTER_NAME=kolk", "GIT_COMMITTER_EMAIL=kolk@localhost",
 }
 
+// OwnGitSettings are what git does for kolk whatever the person has set. Their
+// settings are for the commits they make: a signature asks for a passphrase, and a
+// hook does its work, when they commit and not when kolk notes down a tree. A tree
+// with other line endings than theirs is noted down all the same.
+var OwnGitSettings = [][2]string{
+	{"commit.gpgSign", "false"},
+	{"core.hooksPath", "/dev/null"},
+	{"core.safecrlf", "false"},
+}
+
 // git runs one git command in dir with stdin, returning stdout, and on failure
 // an error carrying git's stderr trimmed to one line group. extra is appended
 // to the environment.
 func git(ctx context.Context, dir string, stdin []byte, extra []string, args ...string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, worktreeDeadline)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	argv := []string{"-C", dir}
+	for _, setting := range OwnGitSettings {
+		argv = append(argv, "-c", setting[0]+"="+setting[1])
+	}
+	cmd := exec.CommandContext(ctx, "git", append(argv, args...)...)
 	cmd.Env = inheritedEnv(extra)
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
@@ -130,7 +144,10 @@ func takeTree(ctx context.Context, dir, base string) (treeWork, error) {
 	}
 	run(add...)
 	taken.ignored = zeroTerminated(run("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "--no-empty-directory", "-z"))
-	taken.patch = run("diff", "--cached", "--binary", "--no-color", "--no-ext-diff", base, "--")
+	// Not "git diff", which is for reading: it writes what the person has set for that,
+	// names without their a/ and b/ or a text converted from the file, and git apply
+	// takes some of those for changes to other files.
+	taken.patch = run("diff-index", "--cached", "--patch", "--binary", "--find-renames", "--no-color", "--no-ext-diff", "--no-textconv", base, "--")
 	return taken, err
 }
 
@@ -186,7 +203,7 @@ func seedWorktree(ctx context.Context, dir string, seed []byte) error {
 	if _, err := git(ctx, dir, nil, nil, "add", "-A", "--", "."); err != nil {
 		return err
 	}
-	if _, err := git(ctx, dir, nil, gitIdentity, "commit", "--quiet", "--no-verify", "--allow-empty",
+	if _, err := git(ctx, dir, nil, gitIdentity, "commit", "--quiet", "--allow-empty",
 		"-m", "kolk: the user's uncommitted tree, as this task found it"); err != nil {
 		return err
 	}

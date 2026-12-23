@@ -888,6 +888,12 @@ family outside tests: `costlyCalls` in `internal/arch/layers.go` refuses them. A
 which should stay, because it writes the recovery points; HTTP/2 540 KB, which is the owner's to decide. Full `make check` GREEN on Linux (6,275 tests). Published tags untouched. **Next:** the commit that starts a subagent's tree follows the
 person's `commit.gpgsign`, and may ask for a passphrase that nobody can type.
 
+**The person's git settings do not change what kolk asks git for itself, 2026-12-23 (same session).** With `diff.noprefix`, 1.3.1 to 1.3.7 made a subagent's change to `sub/same.txt` in the `same.txt` above it and reported it as completed; with a
+`textconv` the converted text took the place of the file. With `commit.gpgSign`, or a hook for every repository that refuses, no snapshot was taken, and `/undo` said "no file changes". `shell.OwnGitSettings` in `internal/shell/worktree.go` is what
+kolk sets for its own calls, for a tree and for the snapshots: no signature, no hook, no refusal over line endings. A patch is made with `git diff-index` and never with `git diff`, which is for reading. The person's own commits, and those a model or a saga makes
+with `git commit`, follow their settings as before. `RepoState` no longer writes the person's index. Full `make check` GREEN on Linux (6,305 tests). An Intel Mac's binary has 64,720 bytes left. Published tags untouched. **Next:** try two more on a
+subagent's tree and on the snapshots, neither tried yet: a sparse checkout, and kolk started from a git hook, where `GIT_DIR` and `GIT_INDEX_FILE` are set.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

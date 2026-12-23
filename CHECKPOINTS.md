@@ -1369,6 +1369,15 @@ the shared full gate is GREEN.
   after the tests were changed; two shuffled `-race` runs; both vets; `make check` exit 0
   (6,275 tests); 68,848 bytes left for an Intel Mac. Published tags untouched. Next: the
   commit that starts a subagent's tree and the person's `commit.gpgsign`.
+- [x] **The person's git settings do not change what kolk asks git for itself, 2026-12-23.**
+  `diff.noprefix` sent a subagent's change to the file of the same name one folder up, a
+  `textconv` put the converted text in the file's place, and a signature or a hook that failed
+  left the turn without a snapshot, so `/undo` said "no file changes". Subagents: 1.3.1 to
+  1.3.7; `/undo`: seen in 1.3.7. **Evidence:** 28 configurations tried on the isolator and 13 on
+  the snapshots, before and after; red tests first; 15 deliberate breaks, all caught; the built
+  program with six kinds of `~/.gitconfig`, before and after, and an undo in 1.3.7; two
+  shuffled `-race` runs; both vets; `make check` exit 0 (6,305 tests). Published tags
+  untouched. Next: a sparse checkout, and kolk started from a git hook.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

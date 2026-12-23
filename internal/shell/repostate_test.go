@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // The branch and the count of changed paths from a real repository; a plain
@@ -42,5 +43,25 @@ func TestRepoStateReadsBranchAndDirtyCount(t *testing.T) {
 	}
 	if _, _, ok := RepoState(context.Background(), t.TempDir()); ok {
 		t.Fatal("a plain directory reported git state")
+	}
+}
+
+// The state is asked for in the background. git status would note in the person's index
+// what it found, and hold its lock while their own git commit wants it.
+func TestAskingForTheStateLeavesTheIndexAlone(t *testing.T) {
+	t.Parallel()
+	repo, _ := testRepo(t)
+	// Git has to look into a file whose time is another one, and would write that down.
+	other := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(filepath.Join(repo, "a.txt"), other, other); err != nil {
+		t.Fatal(err)
+	}
+	index := filepath.Join(repo, ".git", "index")
+	before := read(t, index)
+	if _, dirty, ok := RepoState(context.Background(), repo); !ok || dirty != 0 {
+		t.Fatalf("%d changes, %v", dirty, ok)
+	}
+	if read(t, index) != before {
+		t.Error("the index was written")
 	}
 }

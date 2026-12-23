@@ -101,6 +101,17 @@ Written by hand, from what was built and tested after 1.3.7.
   when it had made a repository in a folder, as `git init` does. Committed work
   arrives as changes you have not committed. A repository it made stays in its worktree, and kolk says where. Files
   git ignores, such as `.env`, are still not brought over; they are named now.
+- Your git settings no longer change what a subagent's work becomes in your files.
+  With `diff.noprefix` set, 1.3.1 to 1.3.7 could make a change to `sub/a.txt` in
+  the `a.txt` above it, or a new file one folder too high, and call the task
+  completed. With a `textconv` for a kind of file, its converted text took the
+  file's place.
+- `/undo` works when you sign your commits. Up to 1.3.7 kolk asked for a signature
+  at each turn, and when there was none, `/undo` could say "no file changes" after
+  a command had changed some. A git hook that you have for every repository did the
+  same. kolk's own snapshots and worktrees are not signed and run no hook now, also
+  not `post-checkout`. The commits you ask for are signed, and run your hooks, as
+  before.
 - A subagent's worktree has the files that git tracks although `.gitignore` covers
   them. They were missing from it.
 - `/undo task <n>` no longer deletes files that were there before the subagent. When
