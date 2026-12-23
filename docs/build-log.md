@@ -11306,3 +11306,25 @@ Eighteen deliberate breaks, one passing until a check asked for it. Gates, on Li
 Enter does nothing while no row is there, and no line of the picker named the key that does. Now this one does: "Esc clears it; Esc again closes the list." The test presses both.
 
 Five deliberate breaks, all caught. Gates, on Linux: two shuffled `-race` runs of tui, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,474 tests; sandbox overhead min 2.5 ms; Intel Mac 52,272 bytes left, Linux 257,886).
+
+## 2026-12-23: a repository inside the project
+
+`git init` in a new folder of the project, or a project made there by a generator. Git records a repository inside another as the commit it is on. When it is on none, `git add -A` ends with "does not have a commit checked out" and has added nothing, not even the other files. The snapshot failed, and kolk went on with copies for the rest of the session. It said so, but not why it mattered:
+
+| the repository without a commit | before, and in 1.3.7 | now |
+| --- | --- | --- |
+| there when the turn began | `/undo`: "no file changes", and what a command changed stays | the files are back |
+| made in the turn | `/undo` does not know when the turn ended, and touches nothing (1.3.7 had no such check) | the files are back, the folder is left and named |
+| made in the turn before | 1.3.7: the turn can no longer be taken back at all | the files are back |
+
+When adding fails, the repositories that are not in the index are put there as links to something that is no commit, and git adds everything again. That second time corrects the ones that do have a commit. Git takes the others for unchanged until they have one, so the later snapshots of the session need none of this.
+
+Two things came out of the tests. A repository with files that are not committed was "not as it was when the turn began" at any time, also when nobody had touched it, so `/undo` of a turn without a known end named it, and `/undo all` listed it as restored. It counts as changed now when it is on another commit. And `/undo all` listed a repository made in the turn as restored while it was still there: no snapshot has the files in one, so it is left and named, and no line says that "all" would help.
+
+What this does not do: what a command changes in the files of a repository inside the project is in no snapshot, as before. The README and the site say so now.
+
+A file that git cannot read makes `git add -A` fail in the same way. There the snapshots still stop, on purpose. Git can be told to go on without the file, but then the snapshot lacks it without a word, and putting everything back removes what the snapshot lacks. That test cannot run as root, so it ran on the Mac.
+
+Eighteen deliberate breaks. One showed that a call to git was not needed, and it is gone. One passed until a check asked for it. One changes nothing: a file that is linked by mistake is replaced when git adds everything again. In the built program, with one there before the turn, `/undo` said "no file changes" before and lists the four files now.
+
+Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,594 tests; sandbox overhead min 2.6 ms; Intel Mac 52,256 bytes left, Linux 257,886).

@@ -63,7 +63,10 @@ const (
 // this is named and not shown; nobody reads it in a terminal.
 const maxVersion = 2 << 20
 
-const tooLarge, repository = "larger than 2 MB", "a folder with a repository of its own"
+const tooLarge, repository = "larger than 2 MB", RepositoryInside
+
+// RepositoryInside is also why an undo leaves such a folder as it is, one of all too.
+const RepositoryInside = "a folder with a repository of its own"
 
 // Changes lists what each turn changed, turn by turn, for every turn that has not
 // been taken back. What changed when no turn ran is in none of them.

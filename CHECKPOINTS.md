@@ -1416,6 +1416,14 @@ the shared full gate is GREEN.
   presses the keys the line names; five deliberate breaks caught; the built program in three
   menus; two shuffled `-race` runs; both vets; `make check` exit 0 (6,474 tests). Published tags
   untouched. Next: an empty repository inside the project.
+- [x] **A repository inside the project does not stop the snapshots, 2026-12-23.** One
+  without a commit made `git add -A` add nothing, and the session had only copies from
+  then on; the turn that made it could not be taken back later. It is recorded as a
+  link now. An undo of all leaves a repository as it is and says so, where it used to
+  list it as restored. Evidence: tests red first, in seven kinds of repository; the
+  built program before and after; the source of 1.3.7 does the same as before; eighteen
+  deliberate breaks; two shuffled `-race` runs; both vets; `make check` exit 0 (6,594
+  tests). Published tags untouched. Next: the same command in a subagent's tree.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

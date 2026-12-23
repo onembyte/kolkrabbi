@@ -363,8 +363,10 @@ The reasoning for each, and the condition that would change it, is in
 - Your ratings count where kolk chooses a model itself: in agent mode, three or
   more ratings of a model move it up or down. A chat or code turn stays on the
   model you picked; "send chat turns to my best-rated cheap model" is still ahead.
-- `/undo` does not take back what a `bash` command did to files git ignores, or to
-  any file outside a git repository.
+- `/undo` does not take back what a `bash` command did to files git ignores, to files
+  in another repository inside your project, or to any file outside a git
+  repository. Up to 1.3.7 an inner repository without a commit, such as after
+  `git init` in a new folder, stops the snapshots; the session says so.
 - Up to 1.3.7 `/undo` and `/rewind` also put back what you changed yourself after
   the turn, in a git repository, and keep no copy. Commit your own edits first.
   After a turn that changed no files, `/rewind` says there that there is nothing to

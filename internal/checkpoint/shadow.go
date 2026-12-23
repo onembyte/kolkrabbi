@@ -113,11 +113,15 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 // already contains every path, so re-taking one per write would multiply the
 // cost to record states nothing can address.
 func (s *Shadow) Snapshot(ctx context.Context, turn int) (string, error) {
-	if result, err := s.git(ctx, "git add -A"); err != nil || !result.OK() {
+	result, err := s.git(ctx, "git add -A")
+	if err == nil && !result.OK() && s.linkRepositories(ctx) {
+		result, err = s.git(ctx, "git add -A")
+	}
+	if err != nil || !result.OK() {
 		return "", fmt.Errorf("checkpoint: staging the snapshot: %s", failure(result, err))
 	}
 	message := fmt.Sprintf("kolk snapshot: turn %d", turn)
-	result, err := s.git(ctx, "git commit --quiet --allow-empty -m "+shell.Quote(message))
+	result, err = s.git(ctx, "git commit --quiet --allow-empty -m "+shell.Quote(message))
 	if err != nil || !result.OK() {
 		return "", fmt.Errorf("checkpoint: recording the snapshot: %s", failure(result, err))
 	}
@@ -126,6 +130,33 @@ func (s *Shadow) Snapshot(ctx context.Context, turn int) (string, error) {
 		return "", fmt.Errorf("checkpoint: reading the snapshot: %s", failure(head, err))
 	}
 	return strings.TrimSpace(head.Output), nil
+}
+
+// linkRepositories puts the repositories inside the project that are not in the index
+// yet into it, and reports whether there were any. Git adds a repository as the commit
+// it is on, and adds nothing at all when there is one that is on none. They are
+// recorded here as being on something that is no commit. Adding them again corrects
+// those that have one, and git takes the others for unchanged until they do.
+func (s *Shadow) linkRepositories(ctx context.Context) bool {
+	names, err := s.fields(ctx, "git ls-files -z --others --exclude-standard", nil)
+	if err != nil {
+		return false
+	}
+	nothing, err := s.git(ctx, "git hash-object --stdin")
+	if err != nil || !nothing.OK() {
+		return false
+	}
+	var links strings.Builder
+	for _, name := range names {
+		if folder, is := strings.CutSuffix(name, "/"); is {
+			fmt.Fprintf(&links, "160000 %s\t%s\x00", strings.TrimSpace(nothing.Output), folder)
+		}
+	}
+	if links.Len() == 0 {
+		return false
+	}
+	_, err = s.fields(ctx, "git update-index --add -z --index-info", strings.NewReader(links.String()))
+	return err == nil
 }
 
 // Dir is where the store lives, so a caller can report or delete it.
@@ -292,7 +323,8 @@ func (s *Shadow) holds(ctx context.Context, commit, path string) bool {
 
 // rewindSnapshot puts the whole work tree back to the snapshot taken at the
 // start of one turn, with whatever has changed since: the person's own work as
-// well, which is why it has to be asked for.
+// well, which is why it has to be asked for. A repository inside the project is
+// left as it is, and named: no snapshot has its files.
 //
 // The files the snapshot does not hold go back first, from their copies. The
 // snapshot has the last word: a file made by a command and then edited was
@@ -300,10 +332,18 @@ func (s *Shadow) holds(ctx context.Context, commit, path string) bool {
 //
 // The paths are read before the restore, not after: afterwards there is by
 // construction nothing left to compare.
-func (s *Store) rewindSnapshot(ctx context.Context, copies []Entry, commit string) ([]string, error) {
-	changed, err := s.shadow.ChangedSince(ctx, commit)
+func (s *Store) rewindSnapshot(ctx context.Context, copies []Entry, commit string) (changed []string, kept map[string]string, err error) {
+	since, err := s.shadow.since(ctx, commit)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	kept = map[string]string{}
+	for _, f := range since {
+		if f.mode == "160000" || isRepository(s.shadow.absolute(f.name)) {
+			kept[f.name] = RepositoryInside
+		} else {
+			changed = append(changed, f.name)
+		}
 	}
 	copied, err := s.restoreEntries(copies, nil)
 	for _, path := range copied {
@@ -315,14 +355,14 @@ func (s *Store) rewindSnapshot(ctx context.Context, copies []Entry, commit strin
 		}
 	}
 	if err != nil {
-		return copied, err
+		return copied, nil, err
 	}
 	modes := s.shadow.modesOf(changed)
 	if err := s.shadow.RestoreTo(ctx, commit); err != nil {
-		return copied, err
+		return copied, nil, err
 	}
 	s.shadow.reapplyModes(modes)
-	return changed, nil
+	return changed, kept, nil
 }
 
 // modesOf reads the permission bits of the regular files among paths, before a

@@ -320,7 +320,7 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 		}
 		return
 	}
-	if result.Finished && len(result.Files) == 0 {
+	if result.Finished && len(result.Files)+len(result.Kept) == 0 {
 		fmt.Fprintln(a.stdout, "what the last undo left is as it was before the turn already.")
 		return
 	}
@@ -332,6 +332,8 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 		fmt.Fprintf(a.stdout, "undid the last turn: %d messages", result.Messages)
 	}
 	switch {
+	case result.Finished && len(result.Files) == 0:
+		fmt.Fprintln(a.stdout, "no files restored.")
 	case result.Finished:
 		fmt.Fprintf(a.stdout, "put back what the last undo left, %d file(s) restored:\n", len(result.Files))
 	case len(result.Files) > 0:
@@ -346,7 +348,7 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 	for _, p := range result.Files {
 		fmt.Fprintln(a.stdout, "  "+shownName(p))
 	}
-	a.printLeft(result, "undo")
+	a.printLeft(result, "undo", all)
 }
 
 func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, arg string) {
@@ -384,7 +386,7 @@ func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, arg string) {
 	for _, p := range result.Files {
 		fmt.Fprintln(a.stdout, "  "+shownName(p))
 	}
-	a.printLeft(result, "rewind")
+	a.printLeft(result, "rewind", all)
 	switch result.After {
 	case 0:
 		fmt.Fprintln(a.stdout, "\033[2mnote: files only — the conversation still describes these edits. /undo takes the turn out of it too.\033[0m")
@@ -410,23 +412,31 @@ func saysAll(words []string) (all, understood bool) {
 // printLeft names the files that have a later change still in them: first those the
 // turn's own is out of, then those that were left alone, why, and what to say to
 // have them back as well.
-func (a *app) printLeft(result engine.UndoResult, command string) {
+func (a *app) printLeft(result engine.UndoResult, command string, all bool) {
 	if len(result.Parted) > 0 {
 		fmt.Fprintln(a.stdout, "what the turn did is out of these, and what was changed after it is still there:")
 	}
 	for _, name := range result.Parted {
 		fmt.Fprintln(a.stdout, "  "+shownName(name))
 	}
-	a.printKept("the turn", result.Kept)
-	if len(result.Kept) > 0 {
+	if all {
+		a.printKept("left as they are:", result.Kept)
+		return
+	}
+	a.printKept("left as they are, with what the turn did to them still in them:", result.Kept)
+	helps := false
+	for _, why := range result.Kept {
+		helps = helps || why != checkpoint.RepositoryInside
+	}
+	if helps {
 		fmt.Fprintf(a.stdout, "\033[2mnote: `/%s all` puts everything back to where the turn began, your own changes too.\033[0m\n", command)
 	}
 }
 
 // printKept names the files an undo left alone, and why.
-func (a *app) printKept(who string, kept map[string]string) {
+func (a *app) printKept(heading string, kept map[string]string) {
 	if len(kept) > 0 {
-		fmt.Fprintf(a.stdout, "left as they are, with what %s did to them still in them:\n", who)
+		fmt.Fprintln(a.stdout, heading)
 	}
 	for _, name := range slices.Sorted(maps.Keys(kept)) {
 		fmt.Fprintf(a.stdout, "  %s: %s\n", shownName(name), kept[name])

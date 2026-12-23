@@ -24,15 +24,16 @@ type leftover struct {
 // and the turn's no more; and why each other one was left as it is. A file that was
 // as the turn found it already is none of these.
 //
-// Only a rewind of all puts everything back. When the rewind or undo before it left
-// files, it finishes that one, and goes no further.
+// Only a rewind of all puts everything back, but for a repository inside the project.
+// When the rewind or undo before it left files, it finishes that one, and goes no
+// further.
 //
 // When it is not known where the turn ended, nothing is touched and the error is
 // an *UnknownEnd that says which files are in question.
 func (s *Store) RewindLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
 	if all && s.left != nil {
-		restored, err = s.finish(ctx)
-		return restored, nil, nil, err
+		restored, kept, err = s.finish(ctx)
+		return restored, nil, kept, err
 	}
 	return s.rewindTurn(ctx, s.lastChanged(ctx), all)
 }
@@ -61,10 +62,10 @@ func (s *Store) NextRewind(ctx context.Context, all bool) (after int, found bool
 func (s *Store) UndoLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
 	if all && s.left != nil {
 		gone := s.Unfinished()
-		if restored, err = s.finish(ctx); err != nil || gone {
-			return restored, nil, nil, err
+		if restored, kept, err = s.finish(ctx); err != nil || gone {
+			return restored, nil, kept, err
 		}
-		return restored, nil, nil, s.dropStanding()
+		return restored, nil, kept, s.dropStanding()
 	}
 	if restored, parted, kept, err = s.rewindTurn(ctx, s.lastStanding(), all); err != nil {
 		return restored, parted, kept, err
@@ -175,7 +176,7 @@ func (s *Store) rewindTurn(ctx context.Context, turn int, all bool) (restored, p
 	case snapshot && s.shadow == nil:
 		return nil, nil, nil, unreadable(turn)
 	case all && snapshot:
-		restored, err = s.rewindSnapshot(ctx, copies, commit)
+		restored, kept, err = s.rewindSnapshot(ctx, copies, commit)
 	case all:
 		restored, err = s.restoreEntries(copies, nil)
 	case !s.ended(turn):
@@ -186,7 +187,7 @@ func (s *Store) rewindTurn(ctx context.Context, turn int, all bool) (restored, p
 	if err != nil {
 		return restored, parted, kept, err
 	}
-	return restored, parted, kept, s.forget(turn, len(kept) > 0)
+	return restored, parted, kept, s.forget(turn, !all && len(kept) > 0)
 }
 
 func unreadable(turn int) error {
@@ -224,22 +225,20 @@ func (s *Store) forget(turn int, left bool) error {
 
 // finish puts back what the rewind before this one left, with whatever else has
 // changed since the turn began.
-func (s *Store) finish(ctx context.Context) ([]string, error) {
+func (s *Store) finish(ctx context.Context) (restored []string, kept map[string]string, err error) {
 	left := s.left
-	var restored []string
-	var err error
 	switch {
 	case left.Commit == "":
 		restored, err = s.restoreEntries(left.Entries, nil)
 	case s.shadow == nil:
 		err = unreadable(left.Turn)
 	default:
-		restored, err = s.rewindSnapshot(ctx, left.Entries, left.Commit)
+		restored, kept, err = s.rewindSnapshot(ctx, left.Entries, left.Commit)
 	}
 	if err != nil {
-		return restored, err
+		return restored, nil, err
 	}
-	return restored, s.forgetLeft()
+	return restored, kept, s.forgetLeft()
 }
 
 func (s *Store) forgetLeft() error {

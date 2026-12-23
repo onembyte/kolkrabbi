@@ -85,7 +85,7 @@ func (a *app) undoTask(ctx context.Context, ag *engine.Agent, arg string) {
 		names[i] = shownName(path)
 		fmt.Fprintln(a.stdout, "  "+names[i])
 	}
-	a.printKept("the subagent", result.Kept)
+	a.printKept("left as they are, with what the subagent did to them still in them:", result.Kept)
 	if len(restored) == 0 {
 		return
 	}

@@ -159,7 +159,8 @@
             it, so <code>/undo</code> takes back a formatter, a codegen step or an <code>rm</code>
             that ran through <code>bash</code> — not only Kolkrabbi's own edits. A file git
             ignores, such as a local <code>.env</code>, is copied before Kolkrabbi edits it, but
-            what <code>bash</code> does to one stays. Your index, HEAD,
+            what <code>bash</code> does to one stays, and so does what it does in another
+            repository inside your project. Your index, HEAD,
             stash and reflog are never touched. Outside a repository it falls back to copying files
             before they change. <code>/diff</code> shows what this session changed, <code>/undo</code>
             takes back a turn's files and its conversation together, and <code>/rewind</code>

@@ -914,6 +914,10 @@ question too. Full `make check` GREEN on Linux (6,469 tests). An Intel Mac's bin
 **A menu's filter that finds nothing says what was searched and how to go on, 2026-12-23 (same session).** The picker of models draws every menu, so `/undo` with a filter said "no models match this filter". `noMatch` in `internal/tui/model_picker.go` is the one place for that line; a new picker gives it its own noun. Full `make check` GREEN on Linux (6,474
 tests). An Intel Mac's binary has 52,272 bytes left. Published tags untouched. **Next:** `git init` in an empty folder of the project makes the snapshot fail, and the session has only copies from then on.
 
+**A repository inside the project no longer stops the snapshots, 2026-12-23 (same session).** Git adds nothing at all when one of them has no commit, so after `git init` in a folder the session had only copies, in 1.3.7 too. `linkRepositories` in `internal/checkpoint/shadow.go` records such a repository as a link to something that is no commit, and only when `git add -A` failed. A
+link has changed when it is on another commit (`--ignore-submodules=dirty`). No snapshot has the files in one, so an undo of all leaves it too, and names it in `kept` with `RepositoryInside`; that leaves nothing to finish. A file that git cannot read still stops the snapshots, on purpose: putting everything back removes what no snapshot has. Full `make check` GREEN on Linux (6,594 tests).
+An Intel Mac's binary has 52,256 bytes left. Published tags untouched. **Next:** the same `git add -A` starts a subagent's tree: see what an unreadable file, or a tracked folder that became a repository, does there.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

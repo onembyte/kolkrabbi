@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -240,6 +241,47 @@ func TestRewindAfterAQuestionAsksBeforeItGuesses(t *testing.T) {
 		t.Errorf("stdout %q, stderr %q\nwant %q", stdout, stderr, want)
 	}
 	onDisk(t, project, map[string]string{"kept.txt": "by the turn\n"})
+}
+
+// A repository inside the project is not put back, not by "all" either, so nothing
+// says that it was, or that "all" would.
+func TestUndoSaysWhatItLeavesOfARepositoryInside(t *testing.T) {
+	t.Parallel()
+	const left = "left as they are, with what the turn did to them still in them:\n  nested: a folder with a repository of its own\n"
+	const leftOfAll = "left as they are:\n  nested: a folder with a repository of its own\n"
+	const files = "\033[2mnote: files only — the conversation still describes these edits. /undo takes the turn out of it too.\033[0m\n"
+	for name, c := range map[string]struct {
+		change bool
+		steps  [][2]string
+	}{
+		"undo": {true, [][2]string{
+			{"/undo", "undid the last turn: 2 messages, 1 file(s) restored:\n  kept.txt\n" + left},
+			{"/undo all", "no files restored.\n" + leftOfAll}}},
+		"undo all":           {true, [][2]string{{"/undo all", "undid the last turn: 2 messages, 1 file(s) restored:\n  kept.txt\n" + leftOfAll}}},
+		"rewind":             {true, [][2]string{{"/rewind", "restored:\n  kept.txt\n" + left + files}}},
+		"rewind all":         {true, [][2]string{{"/rewind all", "restored:\n  kept.txt\n" + leftOfAll + files}}},
+		"nothing but it":     {false, [][2]string{{"/undo", "undid the last turn: 2 messages, no files restored.\n" + left}}},
+		"nothing but it all": {false, [][2]string{{"/undo all", "undid the last turn: 2 messages, no files restored.\n" + leftOfAll}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			run, store, project, ag := repositoryAgent(t)
+			ag.Sess.SetMessages(twoTurns())
+			store.BeginTurn(context.Background())
+			if c.change {
+				put(t, project, "kept.txt", "by a command\n")
+			}
+			if out, err := exec.Command("git", "init", "--quiet", filepath.Join(project, "nested")).CombinedOutput(); err != nil {
+				t.Fatalf("%v: %s", err, out)
+			}
+			store.EndTurn(context.Background())
+			for _, step := range c.steps {
+				if stdout, stderr, _ := run(step[0]); stdout != step[1] || stderr != "" {
+					t.Errorf("%s = %q\nwant %q; stderr %q", step[0], stdout, step[1], stderr)
+				}
+			}
+		})
+	}
 }
 
 // What /rewind says to do next is about the same turn.

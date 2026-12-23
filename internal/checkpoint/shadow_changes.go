@@ -43,8 +43,9 @@ func (f heldFile) after() heldFile {
 
 // A move is reported as a file that is gone and one that is new, and a
 // repository inside the project like a file, whatever the person's own git
-// settings say about either.
-const compareOptions = " --raw -z --no-abbrev --no-renames --ignore-submodules=none "
+// settings say about either. It has changed when it is on another commit: whether
+// files in it are not committed says nothing about since when.
+const compareOptions = " --raw -z --no-abbrev --no-renames --ignore-submodules=dirty "
 
 // between compares each snapshot with the one after it, in one git process
 // however long the session is. There is one list less than there are commits.
