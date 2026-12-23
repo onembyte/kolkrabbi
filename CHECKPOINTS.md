@@ -1518,6 +1518,13 @@ the shared full gate is GREEN.
   Evidence: the git tests run with 76 settings; tests red first for each of the three; two
   shuffled `-race` runs; both vets; `make check` exit 0 (7,060 tests). Published tags
   untouched. Next, and urgent: snapshots that hold the line endings of every file.
+- [x] **A snapshot holds each file byte for byte, 2026-12-23.** An undo gives back line
+  endings, a notebook's output and a file in another encoding as they were, and a missing
+  `git-lfs` does not stop the snapshots. Evidence: thirteen kinds of conversion, each with
+  `/undo`, `/undo all` and `/undo task`, red first; the built program against 1.3.7, which
+  got all four cases wrong; 16 deliberate breaks, of which one changes nothing and one led
+  to a better test; two shuffled `-race` runs; both vets; `make check` exit 0 (7,108
+  tests). Published tags untouched. Next: the same in the trees of subagents.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

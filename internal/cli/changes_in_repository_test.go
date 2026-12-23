@@ -313,3 +313,33 @@ func TestANameCannotDrawOnTheTerminal(t *testing.T) {
 		}
 	}
 }
+
+// What changed is at the end of each line, where nobody sees it: the lines would be shown
+// twice, and read the same.
+func TestADiffSaysThatOnlyTheLineEndingsChanged(t *testing.T) {
+	t.Parallel()
+	for what, c := range map[string][2]string{
+		"CRLF before, LF now":        {"one\r\ntwo\r\n", "one\ntwo\n"},
+		"LF before, CRLF now":        {"one\ntwo\n", "one\r\ntwo\r\n"},
+		"mixed before, LF now":       {"one\r\ntwo\n", "one\ntwo\n"},
+		"mixed before, mixed now":    {"one\r\ntwo\n", "one\ntwo\r\n"},
+		"CRLF before, mixed now":     {"one\r\ntwo\r\n", "one\r\ntwo\n"},
+		"":                           {"one\r\ntwo\r\n", "one\nthree\n"},
+		"CRLF before, no ending now": {"one\r\n", "one"},
+	} {
+		run, store, project := repositorySession(t)
+		put(t, project, ".gitattributes", "* text=auto\n")
+		put(t, project, "ends.txt", c[0])
+		store.BeginTurn(context.Background())
+		put(t, project, "ends.txt", c[1])
+		store.EndTurn(context.Background())
+		if out, _, _ := run("/changes"); !strings.Contains(out, "ends.txt") {
+			t.Errorf("%s: /changes says %q", what, out)
+		}
+		out, _, _ := run("/diff")
+		said, lines := strings.Contains(out, "only the line endings changed: "+what+"\n"), strings.Contains(out, "-one")
+		if want := what != "" && what != "CRLF before, no ending now"; said != want || lines == want {
+			t.Errorf("%s: /diff says %q", what, out)
+		}
+	}
+}

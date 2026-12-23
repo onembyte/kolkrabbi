@@ -156,6 +156,9 @@ func (a *app) printOneDiff(ctx context.Context, store *checkpoint.Store, c check
 	case before.Text == after.Text:
 		fmt.Fprintf(a.stdout, unchangedLine, label)
 		return
+	case unixEndings(before.Text) == unixEndings(after.Text):
+		// At the end of a line, where nobody sees it: each line would be shown twice.
+		what = "only the line endings changed: " + endings(before.Text) + " before, " + endings(after.Text) + " now"
 	default:
 		body = diff.Unified(before.Text, after.Text, diffContext)
 	}
@@ -172,6 +175,19 @@ func (a *app) printOneDiff(ctx context.Context, store *checkpoint.Store, c check
 	if body != "" {
 		a.printDiffLines(body)
 	}
+}
+
+func unixEndings(text string) string { return strings.ReplaceAll(text, "\r\n", "\n") }
+
+// endings names how the lines of a text end.
+func endings(text string) string {
+	switch strings.Count(text, "\r\n") {
+	case 0:
+		return "LF"
+	case strings.Count(text, "\n"):
+		return "CRLF"
+	}
+	return "mixed"
 }
 
 // unchangedLine is for a file that was touched and then put back. An empty diff

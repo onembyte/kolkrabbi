@@ -198,8 +198,11 @@ without `git` and gained it halfway through rewinds each turn the way that turn 
 ## Build leaves
 
 - **L32.1 the shadow store** — create, configure (`core.autocrlf=false`, `core.longpaths=true`,
-  `core.symlinks=true`, `core.fsmonitor=false`, `feature.manyFiles=true`), point
-  `objects/info/alternates` at the project's object store, snapshot at `BeginTurn`.
+  `core.symlinks=true`, `core.fsmonitor=false`, `core.compression=0`, `feature.manyFiles=true`),
+  point `objects/info/alternates` at the project's object store, snapshot at `BeginTurn`. Since
+  2026-12-23 a new store also has `info/attributes`, which turns off every conversion that the
+  project's `.gitattributes` ask for: a snapshot holds the bytes of the tree. Files that git keeps in
+  another form are therefore copied, and not shared with the project's object store.
 - **L32.2 strategy selection and fail-closed** — repository test, `git` presence and version test,
   and the one-way switch to the copy store on any shadow error.
 - **L32.3 rewind from either store** — the manifest records which strategy captured each turn.

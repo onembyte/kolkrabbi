@@ -71,6 +71,10 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 		return nil, err
 	}
 
+	if err := keepBytes(dir); err != nil {
+		return nil, err
+	}
+
 	// `git init` is the one command that must not see GIT_WORK_TREE: git
 	// refuses a work tree at creation time, and there is nothing to work on
 	// yet anyway. The branch has a name of its own, because git makes nothing when
@@ -98,16 +102,20 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 		return nil, err
 	}
 
-	// Line endings, long paths and symlinks are the project's business, not
-	// ours: a snapshot that rewrote them would restore something the user never
-	// wrote. fsmonitor is off because the store has no daemon, and manyFiles
-	// keeps the index cheap on a large checkout.
+	// Long paths and symlinks are the project's business, not ours: a snapshot
+	// that rewrote them would restore something the user never wrote. core.autocrlf
+	// is for a store of an earlier version, which keepBytes leaves alone. fsmonitor
+	// is off because the store has no daemon, and manyFiles keeps the index cheap on
+	// a large checkout. Nothing is compressed: a large file that a filter keeps out of
+	// the project's own repository is copied before the first turn, and compressing it
+	// takes four times as long.
 	var set []string
 	for _, setting := range append([][2]string{
 		{"core.autocrlf", "false"},
 		{"core.longpaths", "true"},
 		{"core.symlinks", "true"},
 		{"core.fsmonitor", "false"},
+		{"core.compression", "0"},
 		{"feature.manyFiles", "true"},
 	}, shell.OwnGitSettings...) {
 		set = append(set, "git config "+setting[0]+" "+shell.Quote(setting[1]))
@@ -116,6 +124,24 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 		return nil, fmt.Errorf("checkpoint: configuring the shadow store: %s", failure(result, err))
 	}
 	return s, nil
+}
+
+// asItIs turns off all that git can do to a file on its way in and out: other line
+// endings, a version's name in $Id$, another encoding, and a filter, which takes the
+// output out of a notebook or puts a large file somewhere else.
+const asItIs = "* -text -ident -filter !working-tree-encoding\n"
+
+// keepBytes has a new store keep each file byte for byte, whatever the project's
+// .gitattributes say: this file of the store comes before those. A store that is there
+// already holds what git made of the files, and is read the way it was written.
+func keepBytes(dir string) error {
+	if _, err := os.Stat(filepath.Join(dir, "HEAD")); err == nil {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "info"), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "info", "attributes"), []byte(asItIs), 0o600)
 }
 
 // Snapshot records the whole work tree as it is now and returns the commit.

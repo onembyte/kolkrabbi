@@ -11616,3 +11616,38 @@ A project in SHA-256 and one in SHA-1 on a machine that makes SHA-256 were tried
 The next leaf came out of the same table. With `* text=auto` in `.gitattributes`, which many projects have, git holds text with LF. A file with CRLF comes back from a snapshot with LF, and a turn that only changed the endings changed nothing for `/undo`.
 
 `make check` exit 0 (7,060 tests; sandbox overhead min 4.8 ms; Intel Mac 337,520 bytes left, Linux 544,606).
+
+## 2026-12-23: byte for byte
+
+Git keeps a file in the form that `.gitattributes` ask for, and a checkout makes the file again from that. The two are the same file for git. A snapshot is for a person who wants back what was there, so a new store now has an `info/attributes` of its own, which comes before those of the project and turns all of it off.
+
+The built program, with one command in one turn on `one,1` and `two,2` with CRLF:
+
+| case | 1.3.7 | now |
+| --- | --- | --- |
+| `* text=auto`, a line edited, `/undo` | back with LF | as it was |
+| the same, `/undo all` | back with LF | as it was |
+| only the endings changed, `/undo` | "no file changes" | as it was |
+| a filter for `git-lfs`, which is not installed | "no file changes" | as it was |
+
+Thirteen kinds of conversion are in the tests, among them `ident`, which wrote a version's name over the text of another tool, and UTF-16 with a mark that git does not want, which stopped the snapshots.
+
+What it costs. A file that git keeps in another form is no longer shared with the repository's objects, so it is copied into the store. First snapshot, time and size of the store:
+
+| project | before | now |
+| --- | --- | --- |
+| 3,000 files with LF, `* text=auto` | 67 ms, 288 KB | 57 ms, 292 KB |
+| 3,000 files with CRLF, `eol=crlf` | 72 ms, 288 KB | 218 ms, 12 MB |
+| 200 MB behind a filter that only reads it | 0.9 s, 92 KB | 1.2 s, 195 MB; with compression 5.2 s |
+| one untracked file of 600 MB | 17 s | 3.8 s |
+| 1,767 untracked files of Go source, 31 MB | 0.69 s, 20 MB | 0.34 s, 40 MB |
+
+That is why the store does not compress any more. The price is the last line: text that no commit has takes twice the space until the session is deleted. `core.looseCompression` was the first try, and does nothing for a file above 512 MB, which git writes into a pack.
+
+A store that an earlier version made holds converted files, and is read with the old rules. A session that 1.3.7 began and this version goes on with has the old fault until it ends; it was run, and gives back LF.
+
+One of the 16 breaks changes nothing: git takes `-working-tree-encoding` as well as `!working-tree-encoding`, and a comment here had said that it does not. Another, without `core.autocrlf`, was not seen until the test for the old store had a file that no attribute names.
+
+Not tried: the real `git-lfs`, which is on neither machine.
+
+`make check` exit 0 (7,108 tests; sandbox overhead min 3.8 ms; Intel Mac 333,424 bytes left, Linux 544,606).
