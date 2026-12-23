@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -27,7 +28,7 @@ const serveAddr = "127.0.0.1:4096"
 // because `kolk serve -addr` worked from the start.
 func serveFlags(o *serveOptions) []flagDef {
 	return []flagDef{
-		{long: "addr", short: "addr", arg: "<addr>", summary: "address to listen on (default " + serveAddr + "); one that other machines can reach needs KOLK_AUTH_TOKEN",
+		{long: "addr", short: "addr", arg: "<addr>", summary: "address to listen on (default " + serveAddr + "), or unix:<path> for a socket; one that other machines can reach needs KOLK_AUTH_TOKEN",
 			set: func(_ *options, v string) { o.addr = v }},
 		{long: "pair", short: "pair", summary: "open a two-minute window for a new device to pair",
 			set: func(*options, string) { o.pair = true }},
@@ -70,6 +71,10 @@ func (a *app) runServe(ctx context.Context, args []string) error {
 	if o.token != "" {
 		return usagef("kolk serve refuses --token: a bearer token on the command line sits in `ps` and in shell history. " +
 			"Set KOLK_AUTH_TOKEN in the environment instead. A device that you pair with --pair gets a token of its own and never sees that one")
+	}
+	// A variable that was not set, most likely.
+	if serve.NoAddress(o.addr) && !o.stdio {
+		return usagef("kolk serve --addr %q names no address: name one, such as %s, or leave out --addr", o.addr, serveAddr)
 	}
 	token := a.env("KOLK_AUTH_TOKEN")
 	// Said before a question is asked or a port is opened. Pairing is no way out: a device
@@ -132,8 +137,8 @@ func (a *app) runServe(ctx context.Context, args []string) error {
 	}
 	defer func() { _ = l.Close() }()
 
-	fmt.Fprintf(a.stdout, "kolk serving on %s\n", l.Addr().String())
-	reach := a.printReachability(l.Addr().String())
+	fmt.Fprintf(a.stdout, "kolk serving on %s\n", l.Addr())
+	reach := a.printReachability(l.Addr())
 	if o.pair {
 		code, expires, err := pairing.Arm()
 		if err != nil {
@@ -172,8 +177,8 @@ func (a *app) runServe(ctx context.Context, args []string) error {
 // The common failure with a bound port is not insecurity but confusion:
 // someone binds every interface, sets a token, and still cannot work out which
 // URL to open on their phone. Saying it once, at startup, costs nothing.
-func (a *app) printReachability(bound string) serve.Reachability {
-	reach := serve.Describe(bound, serve.LocalInterfaces())
+func (a *app) printReachability(bound net.Addr) serve.Reachability {
+	reach := serve.DescribeBound(bound, serve.LocalInterfaces())
 	for i, url := range reach.URLs {
 		marker := "  "
 		if i == 0 && reach.Kind == serve.ReachTailscale {
@@ -197,15 +202,27 @@ func (a *app) printReachability(bound string) serve.Reachability {
 // follow, and the failure looks like a broken pairing code rather than a
 // binding choice.
 func pairingAdvice(reach serve.Reachability) string {
-	if reach.Kind != serve.ReachLoopback {
+	switch reach.Kind {
+	case serve.ReachSocket:
+		again := "set KOLK_AUTH_TOKEN and run this again with --addr on an address that the device can open"
+		if reach.Tunnel != "" {
+			again = "start the tunnel above on the device, or " + again
+		}
+		return "a device cannot open a socket: " + again
+	case serve.ReachLoopback:
+	default:
 		return ""
 	}
 	return "this port is loopback-only, so the device must reach it through the tunnel above (or set KOLK_AUTH_TOKEN and re-run with --addr on an address that it can open)"
 }
 
 // pairingURL is where a device sends the pairing code. A server on every interface is
-// bound to [::], which no device can open, so it is the first address that reaches it.
+// bound to [::], which no device can open, so it is the first address that reaches it, and
+// a socket has none but at the end of a tunnel.
 func pairingURL(reach serve.Reachability, bound string) string {
+	if reach.Kind == serve.ReachSocket {
+		return serve.TunnelURL + "/v1/pair"
+	}
 	if len(reach.URLs) > 0 {
 		return reach.URLs[0] + "/v1/pair"
 	}

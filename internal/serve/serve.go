@@ -49,9 +49,14 @@ var openRoutes = map[string]bool{
 }
 
 // NeedsToken reports whether addr is served only with a token, because it is not known to
-// reach this machine alone. No address is that of a handler which is not served: tests, and
-// callers that mount it themselves.
-func NeedsToken(addr string) bool { return addr != "" && !isLoopback(addr) }
+// reach this machine alone.
+func NeedsToken(addr string) bool {
+	network, address := split(addr)
+	if network == "unix" {
+		return !isFile(address)
+	}
+	return !isLoopback(address)
+}
 
 // Mux creates an http.Handler with all endpoints mounted and auth enforced.
 func Mux(opts Options) (http.Handler, error) {
@@ -61,8 +66,9 @@ func Mux(opts Options) (http.Handler, error) {
 
 	// Anything that listens passes the address it will listen on. The program asks
 	// NeedsToken before that and says how it is given a token; this is for one that
-	// does not ask.
-	if opts.Token == "" && NeedsToken(opts.Addr) {
+	// does not ask. No address is that of a handler which is not served: tests, and
+	// callers that mount it themselves. Listen refuses it.
+	if opts.Token == "" && opts.Addr != "" && NeedsToken(opts.Addr) {
 		return nil, fmt.Errorf("refusing to serve %s without a token: only this machine's own address, such as 127.0.0.1, is served without one", opts.Addr)
 	}
 

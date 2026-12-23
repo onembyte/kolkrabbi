@@ -129,7 +129,7 @@ func TestServeHelpListsTheOptions(t *testing.T) {
 // port, and names what kolk serve takes: --token is refused, and --pair ends here again.
 func TestServeRefusesAnOpenAddressWithAdviceThatWorks(t *testing.T) {
 	t.Parallel()
-	for _, addr := range []string{"0.0.0.0:4097", ":4097", "[::]:4097", "192.0.2.5:4097", "kolk.example:4097", "unix:" + t.TempDir() + "/s"} {
+	for _, addr := range []string{"0.0.0.0:4097", ":4097", "[::]:4097", "192.0.2.5:4097", "kolk.example:4097", "unix:@name"} {
 		for _, more := range []string{"", " --pair", " --session nosuch"} {
 			a, out, errOut := newTestApp(t, "")
 			err := a.runServe(context.Background(), strings.Fields("--addr "+addr+more))
@@ -151,11 +151,62 @@ func TestServeRefusesAnOpenAddressWithAdviceThatWorks(t *testing.T) {
 	}
 }
 
-// Setting what the refusal names is enough. A socket stands for an open address here, so
-// that no test opens a port to the network.
+// An empty address is a variable that was not set. It is refused with a token too: who sets
+// one still did not say where.
+func TestServeRefusesAnEmptyAddress(t *testing.T) {
+	t.Parallel()
+	for _, token := range []string{"", "from-the-environment"} {
+		for _, args := range [][]string{{"--addr="}, {"--addr", ""}, {"--new", "--pair", "--addr="}, {"--addr", "unix:"}, {"--addr", "tcp:"}} {
+			setEnv(t, "KOLK_AUTH_TOKEN", token)
+			a, out, errOut := newTestApp(t, "")
+			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+			err := a.runServe(ctx, args)
+			cancel()
+			var usage *UsageError
+			if !errors.As(err, &usage) || out.String()+errOut.String() != "" {
+				t.Fatalf("kolk serve %q with the token %q: %v and %q", args, token, err, out.String()+errOut.String())
+			}
+			for _, want := range []string{"--addr", "127.0.0.1:4096"} {
+				if !strings.Contains(usage.Msg, want) {
+					t.Errorf("%q does not name %s", usage.Msg, want)
+				}
+			}
+		}
+	}
+}
+
+// It is not listened on with --stdio, so an empty one does no harm there.
+func TestServeOverStdioNeedsNoAddress(t *testing.T) {
+	t.Parallel()
+	a, _, _ := newTestApp(t, "")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var usage *UsageError
+	if err := a.runServe(ctx, []string{"--new", "--stdio", "--addr="}); errors.As(err, &usage) {
+		t.Errorf("%v", err)
+	}
+}
+
+// Setting what the refusal names is enough. The address is one for examples, which no
+// machine has, so that no test opens a port to the network: opening it is what fails.
 func TestServeStartsOnAnOpenAddressWithTheToken(t *testing.T) {
 	t.Parallel()
 	setEnv(t, "KOLK_AUTH_TOKEN", "from-the-environment")
+	a, out, _ := newTestApp(t, "")
+	err := a.runServe(context.Background(), []string{"--new", "--addr", "192.0.2.5:4097"})
+	var usage *UsageError
+	if err == nil || errors.As(err, &usage) || !strings.Contains(err.Error(), "listen on 192.0.2.5:4097") {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if strings.Contains(out.String()+err.Error(), "from-the-environment") {
+		t.Errorf("%v: %s", err, out)
+	}
+}
+
+// A socket is a file of this machine, so it needs no token, and what is printed can be
+// followed: a socket has no address that begins with http.
+func TestServeStartsOnASocket(t *testing.T) {
+	t.Parallel()
 	a, out, _ := newTestApp(t, "")
 	dir, err := os.MkdirTemp("", "kolk") // the name of a socket can be no longer than this
 	if err != nil {
@@ -164,11 +215,18 @@ func TestServeStartsOnAnOpenAddressWithTheToken(t *testing.T) {
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	if err := a.runServe(ctx, []string{"--new", "--addr", "unix:" + dir + "/s"}); !errors.Is(err, context.DeadlineExceeded) {
+	if err := a.runServe(ctx, []string{"--new", "--pair", "--addr", "unix:" + dir + "/s"}); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("%v: %s", err, out)
 	}
-	if !strings.Contains(out.String(), "kolk serving on "+dir+"/s") || strings.Contains(out.String(), "from-the-environment") {
-		t.Errorf("%s", out)
+	for _, want := range []string{"kolk serving on " + dir + "/s\n", "curl --unix-socket '" + dir + "/s' http://localhost/v1/health", "from elsewhere: ssh -L 4096:'" + dir + "/s' <host>", "POST http://127.0.0.1:4096/v1/pair ", "cannot open a socket"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("%q is not in: %s", want, out)
+		}
+	}
+	for _, wrong := range []string{"http://" + dir, "http:///", "loopback"} {
+		if strings.Contains(out.String(), wrong) {
+			t.Errorf("%q is in: %s", wrong, out)
+		}
 	}
 }
 
@@ -180,8 +238,10 @@ func TestServeHelpSaysWhichAddressNeedsAToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, line := range strings.Split(out.String(), "\n") {
-		if strings.HasPrefix(line, "  --addr") && !strings.Contains(line, "KOLK_AUTH_TOKEN") {
-			t.Errorf("%q does not name KOLK_AUTH_TOKEN", line)
+		for _, want := range []string{"KOLK_AUTH_TOKEN", "unix:<path>"} {
+			if strings.HasPrefix(line, "  --addr") && !strings.Contains(line, want) {
+				t.Errorf("%q does not name %s", line, want)
+			}
 		}
 		if strings.HasPrefix(line, "  --token") && strings.Contains(line, "--pair") {
 			t.Errorf("%q sends to --pair, which needs the token as well", line)

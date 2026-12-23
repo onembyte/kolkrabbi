@@ -1,8 +1,12 @@
 package serve
 
 import (
+	"net"
+	"os"
 	"strings"
 	"testing"
+
+	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
 func ifaces(pairs ...string) []Interface {
@@ -140,6 +144,43 @@ func TestAWildcardWithNothingToShowStillSaysSomething(t *testing.T) {
 	// reads as a crash.
 	if got.Note == "" {
 		t.Fatal("no note for a bind with no addresses")
+	}
+}
+
+// A socket has no address for a browser: what opens it is a program that is given the path.
+func TestASocketIsDescribedByWhatOpensIt(t *testing.T) {
+	t.Chdir(t.TempDir())
+	here, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, path, forwarded string }{
+		{"/run/kolk/s", "/run/kolk/s", "/run/kolk/s"},
+		{"s", here + "/s", here + "/s"},
+		{"./s", here + "/s", here + "/s"},
+		{"/tmp/o'clock/ s", "/tmp/o'clock/ s", "/tmp/o'clock/ s"},
+		{"/tmp/19:50/s", "/tmp/19:50/s", `/tmp/19\:50/s`}, // ssh ends a part at a colon
+	} {
+		name, path := c.name, c.path
+		got := DescribeBound(&net.UnixAddr{Name: name, Net: "unix"}, ifaces("eth0=192.168.1.5"))
+		if got.Kind != ReachSocket || len(got.URLs) != 0 {
+			t.Errorf("%s: %+v", name, got)
+		}
+		if want := "curl --unix-socket " + shell.Quote(path) + " http://localhost/v1/health"; !strings.Contains(got.Note, want) {
+			t.Errorf("%s: %q does not have %q", name, got.Note, want)
+		}
+		if want := "ssh -L 4096:" + shell.Quote(c.forwarded) + " <host>"; !strings.Contains(got.Tunnel, want) || !strings.Contains(got.Tunnel, TunnelURL) {
+			t.Errorf("%s: %q does not have %q", name, got.Tunnel, want)
+		}
+	}
+	// No file, so no permission and nothing that ssh could forward to.
+	got := DescribeBound(&net.UnixAddr{Name: "@name", Net: "unix"}, nil)
+	if got.Kind != ReachSocket || len(got.URLs) != 0 || got.Tunnel != "" || !strings.Contains(got.Note, "Every user of this machine") {
+		t.Errorf("@name: %+v", got)
+	}
+	// A port is described as before.
+	if got := DescribeBound(&net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 4096}, nil); got.Kind != ReachLoopback || got.URLs[0] != "http://127.0.0.1:4096" {
+		t.Errorf("%+v", got)
 	}
 }
 

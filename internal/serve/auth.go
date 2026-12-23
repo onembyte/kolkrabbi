@@ -43,9 +43,10 @@ func authMiddleware(token string, exemptRoutes map[string]bool, store *devices.S
 		}
 
 		if token == "" {
-			// No token is only reachable on loopback — Mux refuses to serve
-			// anything else without one — so this is the local case, and a
-			// local session must not have to pair with itself.
+			// No token is only reachable on loopback or on a socket of the
+			// person's own — Mux refuses to serve anything else without one — so
+			// this is the local case, and a local session must not have to pair
+			// with itself.
 			next.ServeHTTP(w, r)
 			return
 		}

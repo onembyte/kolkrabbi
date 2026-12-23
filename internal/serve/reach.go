@@ -3,7 +3,10 @@ package serve
 import (
 	"fmt"
 	"net"
+	"path/filepath"
 	"strings"
+
+	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
 // Interface is one network interface as Describe needs to see it.
@@ -26,14 +29,19 @@ const (
 	ReachTailscale
 	// ReachNetwork is reachable by anything on the local network.
 	ReachNetwork
+	// ReachSocket is a Unix domain socket: only this machine, and no URL opens it.
+	ReachSocket
 )
+
+// TunnelURL is where a socket answers on the machine that its Tunnel starts from.
+const TunnelURL = "http://127.0.0.1:4096"
 
 // Reachability is how to reach a running server, and who else can.
 type Reachability struct {
 	Kind ReachKind
 	URLs []string
 	Note string
-	// Tunnel is the SSH command that reaches a loopback bind from elsewhere.
+	// Tunnel is the SSH command that reaches a loopback bind or a socket from elsewhere.
 	// Documented rather than implemented: it is one line and it needs nothing
 	// from Kolkrabbi.
 	Tunnel string
@@ -47,7 +55,29 @@ var tailscaleCGNAT = &net.IPNet{
 	Mask: net.CIDRMask(10, 32),
 }
 
-// Describe works out how a server bound to addr can be reached.
+// DescribeBound works out how a server that listens on bound can be reached. A socket is
+// told from a port here, because the path of one can read as a host.
+func DescribeBound(bound net.Addr, interfaces []Interface) Reachability {
+	path := bound.String()
+	if bound.Network() != "unix" {
+		return Describe(path, interfaces)
+	}
+	if !isFile(path) {
+		return Reachability{Kind: ReachSocket, Note: "Every user of this machine can reach it, and no other machine. Keep the token secret."}
+	}
+	if whole, err := filepath.Abs(path); err == nil {
+		path = whole // the command can be run in another folder
+	}
+	// A colon ends a part of what ssh is given, unless a backslash is before it.
+	forwarded := strings.NewReplacer(`\`, `\\`, ":", `\:`).Replace(path)
+	return Reachability{
+		Kind:   ReachSocket,
+		Note:   "No other machine can reach it, and on this one only your own user: curl --unix-socket " + shell.Quote(path) + " http://localhost/v1/health",
+		Tunnel: "ssh -L 4096:" + shell.Quote(forwarded) + " <host>, then " + TunnelURL,
+	}
+}
+
+// Describe works out how a server bound to addr, a host and a port, can be reached.
 //
 // The common failure here is not insecurity but confusion: someone binds
 // 0.0.0.0, sets a token, and still cannot work out which URL to open on their

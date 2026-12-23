@@ -29,6 +29,10 @@ Written by hand, from what was built and tested after 1.3.7.
   else. One that an earlier version saved is no longer shown by `/config` or
   `/doctor`, and the refusal says where it is set and how to remove it. If the `@`
   is a part of the path, write it as `%40`.
+- `kolk serve --addr ""`, which is what a variable that is not set gives, is refused.
+  Up to 1.3.7 it listened on every interface, on a port of its own choice and without a
+  token. Another machine could read the event stream there. It could not send a prompt,
+  answer a permission or list your sessions.
 
 ### Added
 
@@ -95,6 +99,10 @@ Written by hand, from what was built and tested after 1.3.7.
   token it needs: set `KOLK_AUTH_TOKEN`. 1.3.1 to 1.3.7 said to use `--token`, which they
   refuse. It says so before it asks which session to serve. With `--pair` on every
   interface, the address for the device is one that it can open, and no longer `[::]`.
+- `kolk serve --addr unix:<path>` listens on a socket that only your own user can open,
+  so it needs no token, and says what opens it. 1.3.7 asked for a token and printed an
+  address that nothing can open. A second one on the same path is refused; it used to
+  take the socket, and the first went on where nobody could reach it.
 - `kolk serve --help` lists every option, `--session` and `--new` too, and is no
   error any more. A wrong option is answered in one line. An option without a value,
   such as `--pair`, takes none: `--pair=true` is refused before anything starts.

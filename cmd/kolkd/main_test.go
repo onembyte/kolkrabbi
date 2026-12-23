@@ -29,4 +29,12 @@ func TestDaemonExecutableHelp(t *testing.T) {
 	if err == nil || !strings.Contains(string(out), "KOLKD_AUTH_TOKEN") || !strings.Contains(string(out), "-token") {
 		t.Errorf("an open address: %v\n%s", err, out)
 	}
+	for _, token := range []string{"", "secret"} {
+		empty := exec.CommandContext(ctx, binary, "-addr", "", "-token", token)
+		empty.Env = []string{"HOME=" + t.TempDir()}
+		out, err = empty.CombinedOutput()
+		if ctx.Err() != nil || err == nil || !strings.Contains(string(out), "-addr") {
+			t.Errorf("no address, with the token %q: %v\n%s", token, err, out)
+		}
+	}
 }

@@ -39,6 +39,17 @@ func TestPairingAdviceNamesTheTokenThatAnotherAddressNeeds(t *testing.T) {
 	}
 }
 
+// A socket whose name is no file has no tunnel to send a person to.
+func TestPairingOnASocketNamesATunnelOnlyWhenThereIsOne(t *testing.T) {
+	t.Parallel()
+	for _, tunnel := range []string{"", "ssh -L 4096:'/tmp/s' <host>"} {
+		advice := pairingAdvice(serve.Reachability{Kind: serve.ReachSocket, Tunnel: tunnel})
+		if !strings.Contains(advice, "KOLK_AUTH_TOKEN") || strings.Contains(advice, "tunnel above") != (tunnel != "") {
+			t.Errorf("with the tunnel %q: %q", tunnel, advice)
+		}
+	}
+}
+
 // A server on every interface is bound to [::], which is no address for a phone.
 func TestADeviceIsGivenAnAddressThatItCanOpen(t *testing.T) {
 	t.Parallel()

@@ -74,6 +74,87 @@ func TestListenRemovesOnlyAStaleSocket(t *testing.T) {
 	defer listener.Close()
 }
 
+// No other machine can open a socket, and its file says who can on this one.
+func TestASocketNeedsNoToken(t *testing.T) {
+	for _, addr := range []string{"unix:/tmp/s", "unix:s", "/tmp/s", "./s", "tcp:127.0.0.1:4096", "tcp:localhost:4096"} {
+		if NeedsToken(addr) {
+			t.Errorf("%q needs a token", addr)
+		}
+	}
+	// On Linux a name that begins with @ has no file, so every user can open it.
+	for _, addr := range []string{"unix:@name", "tcp::4096", "tcp:0.0.0.0:4096", "tcp:192.0.2.5:4096", "s"} {
+		if !NeedsToken(addr) {
+			t.Errorf("%q needs no token", addr)
+		}
+	}
+}
+
+func TestASocketIsOpenToItsOwnUserAlone(t *testing.T) {
+	path := shortUnixSocketPath(t)
+	l, err := Listen("unix:" + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("%v %v", info, err)
+	}
+}
+
+// The second server would take the place of the first one, which goes on and which nobody
+// can reach any more.
+func TestListenLeavesASocketThatAnswers(t *testing.T) {
+	path := shortUnixSocketPath(t)
+	first, err := Listen(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	if second, err := Listen("unix:" + path); err == nil {
+		second.Close()
+		t.Fatal("a second server took the socket")
+	} else if !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "in use") {
+		t.Errorf("%v", err)
+	}
+	conn, err := net.Dial("unix", path)
+	if err != nil {
+		t.Fatalf("the first one is gone: %v", err)
+	}
+	conn.Close()
+}
+
+// One of another kind does not answer a stream, and is not left over for that.
+func TestListenLeavesASocketOfAnotherKind(t *testing.T) {
+	path := shortUnixSocketPath(t)
+	log, err := net.ListenPacket("unixgram", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer log.Close()
+	if l, err := Listen("unix:" + path); err == nil {
+		l.Close()
+		t.Fatal("a socket for messages was taken for a stale one")
+	}
+	if _, err := os.Lstat(path); err != nil {
+		t.Errorf("it is gone: %v", err)
+	}
+}
+
+// Go reads no address as every interface, on a port of its own choice. That is what
+// --addr "$ADDR" gives when the variable is not set.
+func TestNoAddressIsNotEveryAddress(t *testing.T) {
+	for _, addr := range []string{"", "tcp:", "unix:"} {
+		if !NeedsToken(addr) {
+			t.Errorf("%q is served without a token", addr)
+		}
+		if l, err := Listen(addr); err == nil {
+			l.Close()
+			t.Errorf("%q listens on %s", addr, l.Addr())
+		}
+	}
+}
+
 func TestAWildcardBindIsNotLoopback(t *testing.T) {
 	// ":8080" has no host, and no host means every interface. Reading that as
 	// loopback is how an unauthenticated session ends up on the office wifi.

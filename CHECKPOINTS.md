@@ -1501,6 +1501,17 @@ the shared full gate is GREEN.
   of the size gate; `make check` exit 0 (7,042 tests); an Intel Mac has 341,648 bytes left.
   GoReleaser itself has not run with it: only the release workflow has it. Published tags
   untouched. Next: `kolk serve` on a socket.
+- [x] **`kolk serve` listens only where it is told, and on a socket without a token,
+  2026-12-23.** An empty `--addr` had opened every interface with no token, in 1.3.7 too:
+  refused now, in `kolkd` as well. A socket is open to its own user alone, needs no token,
+  is described by what opens it, and is not taken from a program that answers on it.
+  Evidence: 1.3.7 and the current source run with an empty address, and what each route
+  answered; tests for that red first; the built program before and after with a socket, a
+  second server on it, one left by a kill and eight spellings of an address; the socket
+  tests on macOS too; 19 deliberate breaks, all caught in the end; two shuffled `-race`
+  runs; both vets; `make check` exit 0 (7,052 tests). Not tried: the tunnel to a socket
+  through a real `ssh`; how it reads the address was. Published tags untouched. Next: a
+  missing `diff.orderFile` and the snapshots.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

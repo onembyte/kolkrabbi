@@ -958,6 +958,10 @@ Run the tests of `cmd/kolkd` and `cmd/kolk-mock` with `-count=1`: they build the
 gets a line of its own there and in `scripts/test-release.sh`: measure it with a benchmark both ways first, with `go test -gcflags github.com/onembyte/kolkrabbi/...=-l`. What `go install` and `make build` make is larger. Full `make check` GREEN on Linux (7,042 tests). An Intel Mac's binary has 341,648 bytes left. Published tags untouched. **Next:** the "known, not fixed" defects, first `kolk serve --addr unix:<path>`, which needs a token
 although no other machine can reach a socket, and prints an address that nothing can open.
 
+**`kolk serve` needs to be told where, and a socket needs no token, 2026-12-23 (same session).** `--addr ""`, which is what a variable that is not set gives, was no loopback address and no address either: up to 1.3.7 it listened on every interface without a token. `serve.NoAddress` says so before anything starts, `serve.Listen` refuses it for every program, and only `Mux` takes it, for a handler that nobody serves. An address is read in one place, `split` in `internal/serve/listen.go`: use it, and not
+`strings.HasPrefix`. A socket is a file with the permissions 0600, so no token is needed; a name with `@` on Linux is no file and needs one. `removeSocket` takes only a socket that refuses a connection: one that answers is in use. Describe what a listener is bound to with `serve.DescribeBound(l.Addr(), ...)`, because a path can read as a host. Full `make check` GREEN on Linux (7,052 tests). An Intel Mac's binary has 337,536 bytes left. Published tags untouched.
+**Next:** a `diff.orderFile` in the person's git settings that names a missing file makes every snapshot fail, so `/undo` has only copies.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

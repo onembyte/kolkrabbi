@@ -29,6 +29,10 @@ func main() {
 		return
 	}
 
+	if serve.NoAddress(*addr) && !*stdio {
+		fmt.Fprintf(os.Stderr, "kolkd: -addr %q names no address: name one, such as 127.0.0.1:4096\n", *addr)
+		os.Exit(1)
+	}
 	if *token == "" && !*stdio && serve.NeedsToken(*addr) {
 		fmt.Fprintf(os.Stderr, "kolkd: %s needs a token: set KOLKD_AUTH_TOKEN or pass -token, or listen on 127.0.0.1\n", *addr)
 		os.Exit(1)

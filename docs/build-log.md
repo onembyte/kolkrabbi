@@ -11572,3 +11572,24 @@ GoReleaser gives each line of `gcflags` to Go as it is, in the order of the file
 The whole suite passed compiled this way. In a terminal, with a stand-in model and two subagents, the program before and after said the same. GoReleaser is not installed where this was built, so the release workflow will be the first to run it, and its rehearsal comes before anything is published.
 
 `make check` exit 0 (7,042 tests; sandbox overhead min 3.4 ms; Intel Mac 341,648 bytes left, Linux 552,798).
+
+## 2026-12-23: an address that says nothing
+
+The leaf was a small one: `kolk serve --addr unix:/tmp/s` asked for a token, although no other machine can open a socket, and printed `http:///tmp/s`. Reading what decides about the token showed something else. No address at all counted as one that needs none, because a handler that is not served has none. `--addr ""` came the same way, and Go takes that for every interface and a free port. A script with `--addr "$ADDR"` and no `ADDR` is enough. Run with the source of 1.3.7:
+
+| asked without a token | answer |
+| --- | --- |
+| `/v1/events`, `/v1/client/stream` | open |
+| `/v1/client`, `/v1/client/sessions` | 401 |
+| `/v1/client/turn` | 403 |
+| `/v1/turns`, `/v1/permissions/resolve` | 501, because `kolk serve` is attached to no session |
+
+An address is read in one place now, and what has no address in it is refused there. `kolk serve` says it before it asks which session to serve, with a token or without: who sets one still did not say where. `unix:` and `tcp:` with nothing behind them are the same mistake.
+
+A socket is a file, and its permissions say who can open it. They follow the person's umask, so on most machines other users cannot, and on some they can. The file is 0600 now. That is stricter than a port on 127.0.0.1, which every user of the machine can open and which has never needed a token. Between the moment when the socket is made and the moment when its permissions are set, another user could connect if the umask allows it; that is a few microseconds, and still no more than on the port. A program of another user that was given the socket through the umask has to be given it again, with `chmod`, after the start.
+
+A second server on the same path deleted the socket of the first one and took its place. The first went on, and nobody could reach it. It is asked first now: only a socket that refuses a connection is left over. One for messages instead of a stream answers with another error, and stays. After a kill the file stays behind, refuses, and is removed by the next start, as before.
+
+A socket has no address for a browser. What is printed is a `curl` that opens it and the `ssh` that brings it to a port elsewhere. `ssh` ends a part of its argument at a colon, so a path with one gets a backslash; `ssh -G` shows how it reads that. A tunnel through a real server was not tried.
+
+`make check` exit 0 (7,052 tests; sandbox overhead min 4.6 ms; Intel Mac 337,536 bytes left, Linux 544,606).
