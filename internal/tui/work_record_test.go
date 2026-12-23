@@ -544,3 +544,15 @@ func TestAFailedToolThatIsNotACommandIsNotCalledOne(t *testing.T) {
 		}
 	}
 }
+
+// The list of readers takes a name twice, and only the first would count.
+func TestEachReaderIsInTheListOnce(t *testing.T) {
+	t.Parallel()
+	seen := map[string]bool{}
+	for _, spec := range readerSpecs {
+		if spec.name == "" || spec.verb == "" || seen[spec.name] {
+			t.Errorf("%+v is there twice, or has no name or verb", spec)
+		}
+		seen[spec.name] = true
+	}
+}

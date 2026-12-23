@@ -41,42 +41,45 @@ type Key struct {
 }
 
 // keys holds every setting by name. A name that ends in a dot answers for every
-// key that starts with it.
-var keys = map[string]Key{
-	"model":                         modelKey,
-	"model.default":                 modelKey,
-	"mode":                          modeKey,
-	"effort":                        effortKey,
-	"base_url":                      baseURLKey,
-	"auto_restart_after_update":     autoRestartKey,
-	"max_run_cost_usd":              runCostKey,
-	"max_concurrent_tasks":          concurrentTasksKey,
-	"mouse":                         mouseKey,
-	"isolation":                     isolationKey,
-	"sandbox":                       sandboxKey,
-	"subagent_network":              subagentNetworkKey,
-	"slot.":                         slotKey,
-	"routing.on_subscription_limit": subscriptionLimitKey,
-	"routing.on_free_exhausted":     freeExhaustedKey,
-	"theme":                         themeKey,
-	"continuity.mode":               continuityKey,
-	"continuity.select":             continuityKey,
-	"continuity.preferred":          continuityKey,
-	"continuity.order":              continuityKey,
-	"continuity.resume":             resumeKey,
-	"effort.":                       tierKey,
-	"tier.":                         tierKey,
-	"local.":                        localKey,
+// key that starts with it. It is a list and not a map, because a map is built by
+// code when kolk starts.
+var keys = []struct {
+	name string
+	key  *Key
+}{
+	{"model", &modelKey},
+	{"model.default", &modelKey},
+	{"mode", &modeKey},
+	{"effort", &effortKey},
+	{"base_url", &baseURLKey},
+	{"auto_restart_after_update", &autoRestartKey},
+	{"max_run_cost_usd", &runCostKey},
+	{"max_concurrent_tasks", &concurrentTasksKey},
+	{"mouse", &mouseKey},
+	{"isolation", &isolationKey},
+	{"sandbox", &sandboxKey},
+	{"subagent_network", &subagentNetworkKey},
+	{"slot.", &slotKey},
+	{"routing.on_subscription_limit", &subscriptionLimitKey},
+	{"routing.on_free_exhausted", &freeExhaustedKey},
+	{"theme", &themeKey},
+	{"continuity.mode", &continuityKey},
+	{"continuity.select", &continuityKey},
+	{"continuity.preferred", &continuityKey},
+	{"continuity.order", &continuityKey},
+	{"continuity.resume", &resumeKey},
+	{"effort.", &tierKey},
+	{"tier.", &tierKey},
+	{"local.", &localKey},
 }
 
 // Lookup is the setting a name stands for, or a refusal.
 func Lookup(name string) (Key, error) {
-	if key, known := keys[name]; known {
-		return key, nil
-	}
 	family, _, dotted := strings.Cut(name, ".")
-	if key, known := keys[family+"."]; dotted && known {
-		return key, nil
+	for _, one := range keys {
+		if one.name == name || dotted && one.name == family+"." {
+			return *one.key, nil
+		}
 	}
 	return Key{}, unknownKey(name)
 }

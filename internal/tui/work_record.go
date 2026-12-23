@@ -297,7 +297,7 @@ func unwrapShell(command string) (string, bool) {
 // it — a writer, an executor, or simply one this does not know — makes the
 // stage a command.
 type readerSpec struct {
-	verb string
+	name, verb string
 	// flags take no value; values take the next word (or --flag=value).
 	flags, values []string
 	// short are the letters allowed in a cluster such as -rn.
@@ -311,29 +311,31 @@ type readerSpec struct {
 	letterwise bool
 }
 
-var readerSpecs = map[string]readerSpec{
-	"cat":  {verb: "Read", short: "nbsAETvetu"},
-	"head": {verb: "Read", short: "qv", values: []string{"-n", "-c"}, digits: true},
-	"tail": {verb: "Read", short: "qvfF", values: []string{"-n", "-c"}, digits: true},
-	"wc":   {verb: "Read", short: "lwcmL"},
-	"nl":   {verb: "Read", values: []string{"-w", "-s", "-b", "-n", "-v", "-i"}},
-	"sort": {verb: "Read", short: "nrufbhdigsV", values: []string{"-k", "-t"}},
-	"ls":   {verb: "Listed", short: "laAhR1trSdFGpicugnos", values: []string{"-I"}},
-	"tree": {verb: "Listed", short: "adfipsugD", values: []string{"-L", "-I", "-P"}, letterwise: true},
-	"rg": {verb: "Searched", short: "niSswvlcFuHNoLx0", values: []string{"-e", "-g", "-t", "-T", "-A", "-B", "-C", "-m", "-M",
+// readerSpecs is a list and not a map: a map is built by code when kolk starts, and this
+// one was 6 KB of it.
+var readerSpecs = []readerSpec{
+	{name: "cat", verb: "Read", short: "nbsAETvetu"},
+	{name: "head", verb: "Read", short: "qv", values: []string{"-n", "-c"}, digits: true},
+	{name: "tail", verb: "Read", short: "qvfF", values: []string{"-n", "-c"}, digits: true},
+	{name: "wc", verb: "Read", short: "lwcmL"},
+	{name: "nl", verb: "Read", values: []string{"-w", "-s", "-b", "-n", "-v", "-i"}},
+	{name: "sort", verb: "Read", short: "nrufbhdigsV", values: []string{"-k", "-t"}},
+	{name: "ls", verb: "Listed", short: "laAhR1trSdFGpicugnos", values: []string{"-I"}},
+	{name: "tree", verb: "Listed", short: "adfipsugD", values: []string{"-L", "-I", "-P"}, letterwise: true},
+	{name: "rg", verb: "Searched", short: "niSswvlcFuHNoLx0", values: []string{"-e", "-g", "-t", "-T", "-A", "-B", "-C", "-m", "-M",
 		"--glob", "--type", "--type-not", "--max-count", "--regexp", "--color", "--max-columns"},
 		flags: []string{"--hidden", "--no-ignore", "--files", "--count", "--json", "--line-number", "--ignore-case",
 			"--smart-case", "--fixed-strings", "--word-regexp", "--files-with-matches", "--vimgrep", "--no-heading", "--heading"}},
-	"grep": {verb: "Searched", short: "rRniIlLcvwxEFohHsqz", values: []string{"-e", "-A", "-B", "-C", "-m",
+	{name: "grep", verb: "Searched", short: "rRniIlLcvwxEFohHsqz", values: []string{"-e", "-A", "-B", "-C", "-m",
 		"--include", "--exclude", "--exclude-dir", "--color", "--colour"}},
-	"find": {verb: "Listed", flags: []string{"-L", "-H", "-P", "-print", "-print0", "-not", "-o", "-a", "-and", "-or", "-empty", "-follow"},
+	{name: "find", verb: "Listed", flags: []string{"-L", "-H", "-P", "-print", "-print0", "-not", "-o", "-a", "-and", "-or", "-empty", "-follow"},
 		values: []string{"-name", "-iname", "-path", "-ipath", "-type", "-maxdepth", "-mindepth", "-newer", "-size",
 			"-mtime", "-mmin", "-user", "-perm", "-regex"}},
-	"fd": {verb: "Listed", short: "HIuFgaLpsi1", values: []string{"-t", "-e", "-d", "-E", "--type", "--extension", "--max-depth", "--exclude"},
+	{name: "fd", verb: "Listed", short: "HIuFgaLpsi1", values: []string{"-t", "-e", "-d", "-E", "--type", "--extension", "--max-depth", "--exclude"},
 		flags: []string{"--hidden", "--no-ignore", "--glob", "--fixed-strings", "--absolute-path", "--follow", "--full-path"}},
-	"git grep": {verb: "Searched", short: "niwlcvEFIhHW", values: []string{"-e", "-A", "-B", "-C", "-m"},
+	{name: "git grep", verb: "Searched", short: "niwlcvEFIhHW", values: []string{"-e", "-A", "-B", "-C", "-m"},
 		flags: []string{"--cached", "--untracked", "--no-index", "--heading", "--break", "--full-name"}},
-	"git ls-files": {verb: "Listed", short: "comdkstz", values: []string{"-x", "--exclude"},
+	{name: "git ls-files", verb: "Listed", short: "comdkstz", values: []string{"-x", "--exclude"},
 		flags: []string{"--cached", "--others", "--modified", "--deleted", "--exclude-standard", "--full-name"}},
 }
 
@@ -365,10 +367,11 @@ func readerStage(words []string) (string, []string, bool) {
 		}
 		return "Read", args[2:], true
 	}
-	spec, known := readerSpecs[name]
-	if !known {
+	at := slices.IndexFunc(readerSpecs, func(spec readerSpec) bool { return spec.name == name })
+	if at < 0 {
 		return "", nil, false
 	}
+	spec := readerSpecs[at]
 	var operands []string
 	for index := 0; index < len(args); index++ {
 		arg := args[index]

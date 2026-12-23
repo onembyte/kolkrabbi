@@ -14,9 +14,13 @@ import (
 // person to edit the file by hand.
 func TestEverySettingAnswersEveryVerb(t *testing.T) {
 	t.Parallel()
-	for name, key := range keys {
-		if key.Get == nil || key.Set == nil || key.Unset == nil {
-			t.Errorf("%s cannot be read, set and removed", name)
+	for _, one := range keys {
+		if one.key.Get == nil || one.key.Set == nil || one.key.Unset == nil {
+			t.Errorf("%s cannot be read, set and removed", one.name)
+		}
+		// None has an earlier one in its way.
+		if found, err := Lookup(one.name); err != nil || reflect.ValueOf(found.Set).Pointer() != reflect.ValueOf(one.key.Set).Pointer() {
+			t.Errorf("%s is not what its name leads to: %v", one.name, err)
 		}
 	}
 	for _, row := range (&config.Config{}).Settings(provider.DefaultModel, "") {
@@ -54,7 +58,7 @@ func TestARefusedValueIsARefusalAndChangesNothing(t *testing.T) {
 			t.Errorf("%s refused %q and kept some of it: %+v", key, value, cfg)
 		}
 	}
-	for _, name := range []string{"nosuch", "", "nosuch.model", "Model"} {
+	for _, name := range []string{"nosuch", "", "nosuch.model", "Model", "tier", "slot", "local"} {
 		var refused *Refusal
 		if _, err := Lookup(name); !errors.As(err, &refused) || !strings.Contains(err.Error(), "/config lists every setting") {
 			t.Errorf("Lookup(%q) = %v, want a refusal that says where the settings are", name, err)
