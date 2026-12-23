@@ -11394,3 +11394,21 @@ Six deliberate breaks. One passed: asking about changed files as well as new one
 The moved file is next. All of these lose the only copy, with every undo, here and in 1.3.7 as far as it was run (the first and the last): `mv .env .env.old`; `cp .env .env.bak` and a new `.env`; `mv .env kept.txt`; `mv .env b/env`; `mv out kept-out` for a folder that git ignores.
 
 Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, and of the undo tests of cli, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,726 tests; sandbox overhead min 2.6 ms; Intel Mac 31,584 bytes left, Linux 237,406).
+
+## 2026-12-23: the options of kolk serve
+
+The next leaf did not fit: an Intel Mac's binary was 5,664 bytes over the 11 MiB of the README, and 1,456 after that code had been made smaller. Package `flag` was on the list of what could go. Only `kolk serve` used it.
+
+The rest of kolk has read its options from a table since the start, so `kolk serve` has one now and the same function reads both. That gave back 17 KB, not the 26 KB measured for `flag` alone: the table and the help took some.
+
+Sixteen command lines were run with the built program before and after. What is different:
+
+| command line | before | now |
+| --- | --- | --- |
+| `--help`, `-h` | the options, exit 1 | the options, exit 0 |
+| an unknown option, or a value that is missing | the error and all the options, exit 1 | one line, exit 2, as everywhere in kolk |
+| `--pair=true`, `--stdio=1` | taken | refused before anything starts |
+
+`-addr` and the others with a single dash still work.
+
+Seen on the way and left: `kolk serve --addr 0.0.0.0:4096` is refused with the advice to use `--token`, and `--token` is refused as well. The one to set is `KOLK_AUTH_TOKEN`. The text is shared with `kolkd`, where it is right.

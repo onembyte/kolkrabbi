@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"net/http"
 	"os"
@@ -15,30 +14,59 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/serve"
 )
 
+// serveOptions are what one `kolk serve` takes from its command line.
+type serveOptions struct {
+	addr, token, session     string
+	stdio, pair, fresh, help bool
+}
+
+const serveAddr = "127.0.0.1:4096"
+
+// serveFlags is the table of its options. Each has its own name as the short form too,
+// because `kolk serve -addr` worked from the start.
+func serveFlags(o *serveOptions) []flagDef {
+	return []flagDef{
+		{long: "addr", short: "addr", arg: "<addr>", summary: "address to listen on (default " + serveAddr + ")",
+			set: func(_ *options, v string) { o.addr = v }},
+		{long: "pair", short: "pair", summary: "open a two-minute window for a new device to pair",
+			set: func(*options, string) { o.pair = true }},
+		{long: "stdio", short: "stdio", summary: "run as stdio event stream instead of HTTP server",
+			set: func(*options, string) { o.stdio = true }},
+		{long: "session", short: "session", arg: "<id>", summary: "serve this saved session instead of asking",
+			set: func(_ *options, v string) { o.session = v }},
+		{long: "new", short: "new", summary: "serve a new session without asking",
+			set: func(*options, string) { o.fresh = true }},
+		// Refused when set: see runServe. It stays a flag so that the refusal, not
+		// "unknown flag", is what an old script sees.
+		{long: "token", short: "token", arg: "<token>", summary: "refused; set KOLK_AUTH_TOKEN or pair a device with --pair",
+			set: func(_ *options, v string) { o.token = v }},
+		{long: "help", short: "h", summary: "show this",
+			set: func(*options, string) { o.help = true }},
+	}
+}
+
+func parseServe(args []string) (serveOptions, error) {
+	o := serveOptions{addr: serveAddr}
+	var words options
+	if err := readFlags(serveFlags(&o), &words, "kolk help serve", args); err != nil {
+		return o, err
+	}
+	return o, refuseExtra("kolk serve", lookupCommand("serve").args, words.rest, 0)
+}
+
 func (a *app) runServe(ctx context.Context, args []string) error {
-	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
-	fs.SetOutput(a.stderr)
-
-	addr := fs.String("addr", "127.0.0.1:4096", "address to listen on (e.g. 127.0.0.1:4096 or unix socket)")
-	// Refused when set: see below. It stays a flag so that the refusal, not a
-	// generic "flag provided but not defined", is what an old script sees.
-	tokenFlag := fs.String("token", "", "refused; set KOLK_AUTH_TOKEN or pair a device with --pair")
-	stdio := fs.Bool("stdio", false, "run as stdio event stream instead of HTTP server")
-	pair := fs.Bool("pair", false, "open a two-minute window for a new device to pair")
-	serveSession := fs.String("session", "", "serve this saved session instead of asking")
-	serveNew := fs.Bool("new", false, "serve a new session without asking")
-
-	if err := fs.Parse(args); err != nil {
+	o, err := parseServe(args)
+	if err != nil {
 		return err
 	}
-	if err := refuseExtra("kolk serve", lookupCommand("serve").args, fs.Args(), 0); err != nil {
-		return err
+	if o.help {
+		return a.runHelp(ctx, []string{"serve"})
 	}
 	// A bearer token on the command line is in `ps` for every user on the
 	// machine and in the shell's history afterwards (V34.1d.4a). The two ways
 	// that do not leak already exist, so the flag form is refused, not merely
 	// discouraged. The value is not repeated back.
-	if *tokenFlag != "" {
+	if o.token != "" {
 		return usagef("kolk serve refuses --token: a bearer token on the command line sits in `ps` and in shell history. " +
 			"Set KOLK_AUTH_TOKEN in the environment instead, or pair a device with `kolk serve --pair` and let it hold its own token")
 	}
@@ -50,7 +78,7 @@ func (a *app) runServe(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	sessionID, err := a.pickServedSession(dirs.Sessions(), *serveSession, *serveNew)
+	sessionID, err := a.pickServedSession(dirs.Sessions(), o.session, o.fresh)
 	if err != nil {
 		return err
 	}
@@ -63,7 +91,7 @@ func (a *app) runServe(ctx context.Context, args []string) error {
 	}
 	defer func() { _ = b.Close() }()
 
-	if *stdio {
+	if o.stdio {
 		return serve.ServeStdio(ctx, os.Stdin, a.stdout, b)
 	}
 
@@ -84,7 +112,7 @@ func (a *app) runServe(ctx context.Context, args []string) error {
 		},
 		Bus:        b,
 		Token:      token,
-		Addr:       *addr,
+		Addr:       o.addr,
 		Devices:    deviceStore,
 		Pairing:    pairing,
 		DeviceFile: deviceFile,
@@ -93,15 +121,15 @@ func (a *app) runServe(ctx context.Context, args []string) error {
 		return fmt.Errorf("starting server: %w", err)
 	}
 
-	l, err := serve.Listen(*addr)
+	l, err := serve.Listen(o.addr)
 	if err != nil {
-		return fmt.Errorf("listen on %s: %w", *addr, err)
+		return fmt.Errorf("listen on %s: %w", o.addr, err)
 	}
 	defer func() { _ = l.Close() }()
 
 	fmt.Fprintf(a.stdout, "kolk serving on %s\n", l.Addr().String())
 	reach := a.printReachability(l.Addr().String())
-	if *pair {
+	if o.pair {
 		code, expires, err := pairing.Arm()
 		if err != nil {
 			return fmt.Errorf("opening pairing: %w", err)

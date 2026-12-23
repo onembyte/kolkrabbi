@@ -83,6 +83,9 @@ Written by hand, from what was built and tested after 1.3.7.
   command changed or deleted them: nothing has a copy of those, and up to 1.3.7 not a
   word was said. What changed inside a folder that git ignores is not named, unless the
   whole folder is gone.
+- `kolk serve --help` lists every option, `--session` and `--new` too, and is no
+  error any more. A wrong option is answered in one line. An option without a value,
+  such as `--pair`, takes none: `--pair=true` is refused before anything starts.
 - `/undo all` and `/rewind all` no longer delete files that git ignores, such as
   `.env`, when `.gitignore` was changed or removed after the turn began. Up to 1.3.7
   a plain `/undo` or `/rewind` could do it too, when another message had followed.

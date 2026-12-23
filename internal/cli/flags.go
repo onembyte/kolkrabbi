@@ -59,31 +59,48 @@ var flagTable = []flagDef{
 		set: func(o *options, _ string) { o.debug = true }},
 }
 
-func lookupFlag(arg string) *flagDef {
+func lookupFlag(arg string) *flagDef { return flagIn(flagTable, arg) }
+
+func flagIn(table []flagDef, arg string) *flagDef {
 	switch {
 	case strings.HasPrefix(arg, "--"):
 		name := strings.TrimPrefix(arg, "--")
-		for i := range flagTable {
-			if flagTable[i].long == name {
-				return &flagTable[i]
+		for i := range table {
+			if table[i].long == name {
+				return &table[i]
 			}
 		}
 	case strings.HasPrefix(arg, "-") && len(arg) > 1:
 		name := strings.TrimPrefix(arg, "-")
-		for i := range flagTable {
-			if flagTable[i].short != "" && flagTable[i].short == name {
-				return &flagTable[i]
+		for i := range table {
+			if table[i].short != "" && table[i].short == name {
+				return &table[i]
 			}
 		}
 	}
 	return nil
 }
 
-// parseFlags turns a command line into options. Unknown flags and missing
-// values are errors rather than silently ignored words: a typo'd -mdoel used
-// to become part of the prompt and get billed to the wrong model.
+// parseFlags turns a command line into options.
 func parseFlags(args []string) (*options, error) {
 	o := &options{}
+	if err := readFlags(flagTable, o, "kolk help", args); err != nil {
+		return nil, err
+	}
+	if o.prompt == "" && len(o.rest) > 0 {
+		o.prompt = strings.Join(o.rest, " ")
+	}
+	if o.mode != "" && !releaseMode(o.mode) {
+		return nil, usagef("unknown mode %q (chat|code|agent)", o.mode)
+	}
+	return o, nil
+}
+
+// readFlags sets the flags of a table that args has, and leaves the other words in
+// o.rest. Unknown flags and missing values are errors rather than silently ignored
+// words: a typo'd -mdoel used to become part of the prompt and get billed to the wrong
+// model. help is the command that lists them.
+func readFlags(table []flagDef, o *options, help string, args []string) error {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 
@@ -96,21 +113,21 @@ func parseFlags(args []string) (*options, error) {
 
 		// --long=value, so a value that starts with a dash can still be passed.
 		if name, value, ok := strings.Cut(arg, "="); ok && strings.HasPrefix(arg, "--") {
-			f := lookupFlag(name)
+			f := flagIn(table, name)
 			if f == nil {
-				return nil, usagef("unknown flag %q (try `kolk help`)", name)
+				return usagef("unknown flag %q (try `%s`)", name, help)
 			}
 			if f.arg == "" {
-				return nil, usagef("flag --%s takes no value", f.long)
+				return usagef("flag --%s takes no value", f.long)
 			}
 			f.set(o, value)
 			continue
 		}
 
-		f := lookupFlag(arg)
+		f := flagIn(table, arg)
 		if f == nil {
 			if strings.HasPrefix(arg, "-") && arg != "-" {
-				return nil, usagef("unknown flag %q (try `kolk help`)", arg)
+				return usagef("unknown flag %q (try `%s`)", arg, help)
 			}
 			o.rest = append(o.rest, arg)
 			continue
@@ -121,18 +138,11 @@ func parseFlags(args []string) (*options, error) {
 		}
 		i++
 		if i >= len(args) {
-			return nil, usagef("flag %s needs a value: %s %s", arg, arg, f.arg)
+			return usagef("flag %s needs a value: %s %s", arg, arg, f.arg)
 		}
 		f.set(o, args[i])
 	}
-
-	if o.prompt == "" && len(o.rest) > 0 {
-		o.prompt = strings.Join(o.rest, " ")
-	}
-	if o.mode != "" && !releaseMode(o.mode) {
-		return nil, usagef("unknown mode %q (chat|code|agent)", o.mode)
-	}
-	return o, nil
+	return nil
 }
 
 func releaseMode(mode string) bool {

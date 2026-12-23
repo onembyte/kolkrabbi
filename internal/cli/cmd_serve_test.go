@@ -62,3 +62,64 @@ func TestServeStillTakesTheTokenFromTheEnvironment(t *testing.T) {
 		t.Fatalf("serve with the token in the environment: %v", err)
 	}
 }
+
+// The forms that the options of kolk serve can have. A single dash is how some have
+// written them since the command exists.
+func TestServeReadsItsOptions(t *testing.T) {
+	t.Parallel()
+	for line, want := range map[string]serveOptions{
+		"":                               {addr: "127.0.0.1:4096"},
+		"--addr 127.0.0.1:0 --pair":      {addr: "127.0.0.1:0", pair: true},
+		"--addr=127.0.0.1:0 --new":       {addr: "127.0.0.1:0", fresh: true},
+		"-addr 127.0.0.1:0 -new -stdio":  {addr: "127.0.0.1:0", fresh: true, stdio: true},
+		"--session s_1 --stdio":          {addr: "127.0.0.1:4096", session: "s_1", stdio: true},
+		"--token secret":                 {addr: "127.0.0.1:4096", token: "secret"},
+		"--help":                         {addr: "127.0.0.1:4096", help: true},
+		"-h --pair":                      {addr: "127.0.0.1:4096", help: true, pair: true},
+		"--token= --addr unix:/tmp/sock": {addr: "unix:/tmp/sock"},
+	} {
+		got, err := parseServe(strings.Fields(line))
+		if err != nil || got != want {
+			t.Errorf("kolk serve %s: %+v (%v), want %+v", line, got, err, want)
+		}
+	}
+}
+
+// A wrong one is a usage error, as everywhere else, and nothing starts.
+func TestServeRefusesWhatItDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	for line, want := range map[string]string{
+		"--nope":           "unknown flag \"--nope\" (try `kolk help serve`)",
+		"--nope=1":         "unknown flag \"--nope\" (try `kolk help serve`)",
+		"---new":           "unknown flag \"---new\" (try `kolk help serve`)",
+		"--addr":           "flag --addr needs a value: --addr <addr>",
+		"--pair=maybe":     "flag --pair takes no value",
+		"--new now":        `kolk serve does not take "now", so nothing was done. usage: kolk serve [--addr <addr>] [--pair] [--stdio]`,
+		"-- --new":         `kolk serve does not take "--new", so nothing was done. usage: kolk serve [--addr <addr>] [--pair] [--stdio]`,
+		"--new --stdio -":  `kolk serve does not take "-", so nothing was done. usage: kolk serve [--addr <addr>] [--pair] [--stdio]`,
+		"--model x --help": "unknown flag \"--model\" (try `kolk help serve`)",
+	} {
+		a, out, errOut := newTestApp(t, "")
+		err := a.runServe(context.Background(), strings.Fields(line))
+		var usage *UsageError
+		if !errors.As(err, &usage) || usage.Msg != want || out.String()+errOut.String() != "" {
+			t.Errorf("kolk serve %s: %v and %q, want %q", line, err, out.String()+errOut.String(), want)
+		}
+	}
+}
+
+// Every option is in the help, which is an answer and not an error.
+func TestServeHelpListsTheOptions(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{"serve", "--help"}, {"serve", "-h"}, {"help", "serve"}} {
+		a, out, _ := newTestApp(t, "")
+		if err := a.dispatch(context.Background(), args); err != nil {
+			t.Fatalf("kolk %s: %v", strings.Join(args, " "), err)
+		}
+		for _, want := range []string{"usage: kolk serve", "\n  --addr <addr> ", "\n  --pair ", "\n  --stdio ", "\n  --session <id> ", "\n  --new "} {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("kolk %s does not say %q: %s", strings.Join(args, " "), want, out.String())
+			}
+		}
+	}
+}

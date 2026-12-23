@@ -930,6 +930,9 @@ untouched. **Next, and urgent:** after `mv .env .env.old`, `/undo` deletes `.env
 project ignored when the snapshot was taken; use it wherever the whole tree goes back, and give what it sets apart to `RestoreTo`, which tells git to forget them first. Only files that the snapshot does not have are asked about: it can hold one that a later rule ignores, and that one is put back. Full `make check` GREEN on Linux (6,726 tests). An Intel Mac's binary has 31,584 bytes
 left. Published tags untouched. **Next, and still urgent:** after `mv .env .env.old`, every undo deletes `.env.old` and `.env` does not come back. The same with `cp .env .env.bak` and a new `.env`, with `mv .env kept.txt`, and with an ignored folder that is renamed. 1.3.7 does it too: run, not only read.
 
+**`kolk serve` reads its options like the rest of kolk, 2026-12-23 (same session).** It was the one user of package `flag`, which cost 17 KB, and the leaf after this one had gone over the README's 11 MiB on an Intel Mac. `serveFlags` in `internal/cli/cmd_serve.go` is its table; `readFlags` in `flags.go` reads any table of `flagDef`. Do not import `flag`: `costlyImports` in
+`internal/arch/layers.go` refuses it, but for `kolkd`, which no release has. Full `make check` GREEN on Linux with the next leaf (6,924 tests). Published tags untouched. **Known, not fixed:** an address that other machines can reach is refused with "use --token", which `kolk serve` refuses as well; `internal/serve/serve.go` says it for `kolkd` too.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

@@ -322,7 +322,7 @@ func TestPackagesHaveNoForbiddenImports(t *testing.T) {
 func TestTheProgramCarriesNoCostlyPackage(t *testing.T) {
 	t.Parallel()
 	for _, f := range parseTree(t) {
-		if f.isTest() {
+		if f.isTest() || strings.HasPrefix(f.rel, "cmd/kolkd/") {
 			continue
 		}
 		for _, imp := range imports(f) {

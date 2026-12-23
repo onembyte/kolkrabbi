@@ -1445,6 +1445,12 @@ the shared full gate is GREEN.
   program before and after; six deliberate breaks, one passing until a test asked for
   it; two shuffled `-race` runs; both vets; `make check` exit 0 (6,726 tests).
   Published tags untouched. Next: an ignored file that a command moved is still lost.
+- [x] **`kolk serve` reads its options like the rest of kolk, 2026-12-23.** Package
+  `flag` went, and 17 KB with it, because the next leaf did not fit under the size the
+  README promises. The help lists all options and is no error. Evidence: tests red
+  first; the built program with sixteen command lines before and after; five deliberate
+  breaks; `make check` exit 0 with the next leaf (6,924 tests). Published tags
+  untouched.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

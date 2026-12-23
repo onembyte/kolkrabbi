@@ -421,6 +421,12 @@ func (a *app) runHelp(_ context.Context, args []string) error {
 	}
 	if c := lookupCommand(args[0]); c != nil {
 		fmt.Fprintf(a.stdout, "%s\n  %s\n", usageLine(c.name), c.summary)
+		if c.name == "serve" {
+			fmt.Fprint(a.stdout, "\nFlags:\n")
+			for _, f := range serveFlags(&serveOptions{}) {
+				fmt.Fprintf(a.stdout, "  %-15s  %s\n", strings.TrimSpace("--"+f.long+" "+f.arg), f.summary)
+			}
+		}
 		return nil
 	}
 	// kolk help lists the session's commands, so help for one of them (with

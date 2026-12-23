@@ -184,9 +184,11 @@ var osOwner = map[string]string{
 }
 
 // costlyImports are packages whose weight in the binary is out of proportion to
-// what they would be used for here. Tests may use them.
+// what they would be used for here. Tests may use them, and so may kolkd, which no
+// release has.
 var costlyImports = map[string]string{
 	"regexp":        "it was 240 KB of the program for six short patterns; package strings reads those",
+	"flag":          "it was 26 KB for the options of one command; internal/cli/flags.go reads them",
 	"text/template": "it calls methods by name, so the linker keeps every exported method of every type",
 	"html/template": "it calls methods by name, so the linker keeps every exported method of every type",
 }
