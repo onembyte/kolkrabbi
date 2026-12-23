@@ -11478,3 +11478,43 @@ Found on the way:
 What an undo still deletes although it can be the only copy: a file brought in and then changed in the same turn; one whose date was made new, as `cp` without `-p` does when the original is deleted after it; what a subagent moves into its own tree. On a network disk whose clock is behind this machine's, a file that the turn made can seem older than it is; then it stays and is named.
 
 Thirty-six deliberate breaks, and the fifty of the leaf before this one that still apply. In the first run some had no effect: two conditions were not needed and are gone, and three cases had no test. One of those was an ignored link that leads to the file: it counted as another copy of it. Taking out one check too many was caught by an older test, in the full gate. Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, and of the undo, changes, help and device tests of cli, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (7,000 tests; sandbox overhead min 5.4 ms; Intel Mac 11,856 bytes left, Linux 212,830).
+
+## 2026-12-23: two lookup tables are lists
+
+The next leaf went 544 bytes over the 11 MiB on an Intel Mac. All the sorting code that is in the program more than once belongs to Go's own library. What stood out were two maps with fixed contents: the read-only commands that the work log knows, and the settings. Go fills a map with code that runs at every start, 5,920 and 3,424 bytes of it. As lists they are data, looked up in one place each. The first gave back 3,584 bytes of the file, the second 4,096.
+
+The compiler refuses a map with a name in it twice, and takes such a list. Each has a test for that now.
+
+## 2026-12-23: what a subagent moved into its own tree
+
+Two subagents, each with a tree of its own, moved a picture, a folder of twenty files and a key from `~/down`, the key into a folder that git ignores. In the built program:
+
+| | before | now |
+| --- | --- | --- |
+| the keys, when the tasks ended | both gone | in the two trees, which stay and are named |
+| pictures and folders after `/undo`, `/undo all` | all gone | all there and named |
+| `/undo task 1` | that subagent's gone | all there and named |
+
+The isolator of 1.3.7 does the same with a file moved to `.env`, one moved into an ignored folder and an ignored folder moved as a whole: they are gone when the task ends, without an undo. In 1.3.7 only the vendors' own programs worked in such a tree.
+
+A move keeps the time of the last write. Git writes the `.git` of a tree before its files, so a file that is older than that was not there at the start, and the task did not write it. A patch writes files anew, with today's date, and the undo of the leaf before goes by the date; so a file that the patch brought over gets its old one again. An ignored file is in no patch, and the tree stays for it.
+
+A tree is also removed without a landing, when the run is stopped or the patch does not fit. Removing it now looks first, and what it stays for is said to the person. A stopped run said nothing of its tasks until now; it says this.
+
+Found on the way, in the first version of this:
+
+- An agent that misses `.env` may copy the project's with `cp -p`. The tree would have stayed for good for a file that is not the only one. What the project has under that name, with the same size and date, does not count.
+- A file that was moved over one with the same text is in no patch, and the project's got the old date although nothing had changed it. The date is set only when the patch wrote the file.
+- `node_modules`, a Python environment and Composer's folder have files with old dates. A tree does not stay for them.
+
+A tree that stays is not removed later: kolk does not know when the file has been taken out. The README has the command. In a project of 50,000 files the look takes 0.12 s, once when the work is brought over and once when the tree goes.
+
+What is still lost: a file moved in and then changed, or copied without its date with the original deleted, when git ignores it; what was moved into one of the package folders.
+
+Twenty-four deliberate breaks. In the first run four had no effect. Three of them had no test for their case, one of those in the settings. The fourth was a folder that may not be read: on Linux the tests run as root, who may read all, so it was tried on a Mac, and there the test had its two folders in the wrong order. Two breaks that did not build were tried again. Gates, on Linux: two shuffled `-race` runs of shell, engine, checkpoint and the settings, and one of the undo, changes and config tests of cli, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (7,037 tests; sandbox overhead min 5.8 ms; Intel Mac 7,136 bytes left, Linux 216,926).
+
+## 2026-12-23: an interrupt that Bash only noted
+
+The first race run of the leaf above failed in `TestACleanExitAfterInterruptIsNotAHardExit`, which that leaf does not touch. The test starts a small Bash program, waits for "ready" and sends SIGINT at once. When the signal comes after "ready" and before `read` begins to wait, Bash notes it, waits for input that never comes, and does not run its trap. After two seconds kolk went on to SIGTERM, as it should with a program that does not answer, and the test took that for a mistake of kolk's.
+
+On Linux, with twelve copies at once, 9 of 1,800 runs failed. `read` has a limit of one second now, and the trap runs after it: none of 1,800 failed. Putting `sleep` in the place of `read` worked there too and would have been wrong: the comment in the file says that Bash 3.2, on a Mac, then reports a clean exit as a signal. On a Mac the ladder tests passed 15 times in a row. No production code changed.

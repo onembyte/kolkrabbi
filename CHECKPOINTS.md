@@ -1472,6 +1472,22 @@ the shared full gate is GREEN.
   before and after; 36 deliberate breaks of this and 50 of the leaf before it, all caught in the end; two shuffled `-race` runs; both vets;
   `make check` exit 0 (7,000 tests). Published tags untouched. Next: the same for what a
   subagent moves into its own tree.
+- [x] **Two lookup tables are lists, 2026-12-23.** Go builds a map in code, 9 KB for
+  these two, and the next leaf did not fit under the size the README promises. Evidence:
+  the tests of both tables, one for each that no name is there twice, five deliberate
+  breaks; `make check` exit 0 with the next leaf (7,037 tests). Published tags untouched.
+- [x] **What a subagent moved into its own tree is not lost, 2026-12-23.** An ignored file,
+  as after `mv ~/Downloads/key .env`, went with the tree, since 1.3.1; one that was
+  brought over had today's date, and an undo deleted it. The tree stays for the first and
+  is named, also when the run is stopped; the second keeps its date. Evidence: tests red
+  first; the isolator of 1.3.7 run with five cases; the built program before and after; 24
+  deliberate breaks, all caught in the end; two shuffled `-race` runs; both vets; `make
+  check` exit 0 (7,037 tests). Published tags untouched. Next: `kolk serve` says "use
+  --token", which it refuses.
+- [x] **The stand-in for an interrupted vendor hears every interrupt, 2026-12-23.**
+  `TestACleanExitAfterInterruptIsNotAHardExit` failed in the race run of the leaf above.
+  Evidence: twelve at once on Linux, 9 of 1,800 runs failed before and none after; 15 of
+  15 on a Mac, with Bash 3.2. No production code changed.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

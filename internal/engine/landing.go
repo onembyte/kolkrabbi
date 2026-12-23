@@ -24,7 +24,11 @@ func notBroughtOver(l shell.Landing) string {
 		said = append(said, fmt.Sprintf("not brought over, because git takes it for another repository: %s (it is still in %s)", someNames(l.Nested), l.Tree))
 	}
 	if len(l.Ignored) > 0 {
-		said = append(said, "not brought over, because git ignores: "+someNames(l.Ignored))
+		ignored := "not brought over, because git ignores: " + someNames(l.Ignored)
+		if l.Tree != "" {
+			ignored += " (still in " + l.Tree + ")"
+		}
+		said = append(said, ignored)
 	}
 	return strings.Join(said, "; ")
 }

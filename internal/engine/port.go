@@ -148,8 +148,10 @@ type Clock func() time.Time
 // patch that does not fit. What it could not bring back it names, refused or
 // not. Release removes the tree; it is called on every path out of a task,
 // including a cancelled run, but not while a pause or a Landing says that the
-// tree has to stay. It returns nothing because there is nothing a caller could
-// do about a failure to clean up.
+// tree has to stay. When the task moved files into the tree from elsewhere that
+// are not in root, they may be the only ones: the tree stays, and Release
+// returns their names. It does not return a failure to clean up, because there
+// is nothing a caller could do about one.
 //
 // An Isolator that cannot isolate a given root says so from Isolate, and the
 // task runs in the shared tree as it always has. A nil Isolator is that
@@ -160,5 +162,5 @@ type Isolator interface {
 	// in this project. A missing or replaced tree must never fall back to root.
 	Resume(ctx context.Context, root, name, dir string) error
 	Land(ctx context.Context, root, dir string) (shell.Landing, error)
-	Release(ctx context.Context, root, dir string)
+	Release(ctx context.Context, root, dir string) (stays []string)
 }

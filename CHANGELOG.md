@@ -135,6 +135,12 @@ Written by hand, from what was built and tested after 1.3.7.
   when it had made a repository in a folder, as `git init` does. Committed work
   arrives as changes you have not committed. A repository it made stays in its worktree, and kolk says where. Files
   git ignores, such as `.env`, are still not brought over; they are named now.
+- A file that a subagent moved into its worktree from somewhere else is not lost. What
+  is brought over keeps its date, and `/undo` leaves it in your project, as it leaves one
+  that a command moved there. What git ignores, such as a key moved to `.env`, is not
+  brought over: the worktree stays for it, and kolk says where, also when you stop the
+  run. In 1.3.1 to 1.3.7 such a file went with the worktree of a Claude, Codex or Copilot
+  subagent.
 - Your git settings no longer change what a subagent's work becomes in your files.
   With `diff.noprefix` set, 1.3.1 to 1.3.7 could make a change to `sub/a.txt` in
   the `a.txt` above it, or a new file one folder too high, and call the task

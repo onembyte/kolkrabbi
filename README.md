@@ -379,9 +379,11 @@ The reasoning for each, and the condition that would change it, is in
 - Each subagent that writes gets a git worktree of its own; where git cannot do
   that, writers take turns in the one tree. Files git ignores and other repositories
   inside your project are not in a worktree and are not brought back from it; kolk
-  names those a subagent made. Up to 1.3.7
-  what a subagent committed there was lost, and all this held only for the vendors' own
-  programs: other models' subagents all wrote in your tree, unless
+  names those a subagent made. When it moved a file there from somewhere else, such as a
+  key to `.env`, and that was not brought back, the worktree stays and kolk says where.
+  Take the file out, and then `git worktree remove --force <folder>` removes the rest. Up
+  to 1.3.7 such a file and what a subagent committed there were lost, and all this held
+  only for the vendors' own programs: other models' subagents all wrote in your tree, unless
   `/config set isolation shared` made them take turns. A dedicated critic is not
   built yet.
 - Up to 1.3.7 a session expects a gateway key even when a subscription plan will

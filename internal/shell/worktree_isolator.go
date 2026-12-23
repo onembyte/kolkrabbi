@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // WorktreeIsolator is the engine's Isolator (plan 36) over the git plumbing
@@ -116,8 +117,8 @@ type Landing struct {
 	// Nested are the folders that git takes for repositories of their own and does
 	// not look into.
 	Nested []string
-	// Tree is the task's tree when it holds work that is nowhere else, and has to
-	// stay for that.
+	// Tree is the task's tree when it holds what is nowhere else, and has to stay for
+	// that: work of the task, or an ignored file that it moved in.
 	Tree string
 }
 
@@ -141,6 +142,11 @@ func (w WorktreeIsolator) Land(ctx context.Context, root, dir string) (Landing, 
 	if len(work.nested) > 0 {
 		left.Tree = dir
 	}
+	moved := broughtIn(root, dir)
+	before := make([]time.Time, len(moved))
+	for i, name := range moved {
+		before[i] = written(filepath.Join(root, name))
+	}
 	if err := ApplyPatch(ctx, root, work.patch); err != nil {
 		kept := filepath.Join(w.store, filepath.Base(dir)+".patch")
 		if writeErr := os.WriteFile(kept, work.patch, 0o600); writeErr != nil {
@@ -149,12 +155,28 @@ func (w WorktreeIsolator) Land(ctx context.Context, root, dir string) (Landing, 
 		}
 		return left, fmt.Errorf("%w; the task's work is kept at %s", err, kept)
 	}
+	for i, name := range moved {
+		if among(name, work.ignored) {
+			left.Tree = dir
+			continue
+		}
+		// It keeps its date in the project, so that an undo can tell that the task did
+		// not write it.
+		to := filepath.Join(root, name)
+		if is := written(to); !is.Equal(before[i]) {
+			_ = os.Chtimes(to, time.Time{}, written(filepath.Join(dir, name)))
+		}
+	}
 	return left, nil
 }
 
-// Release removes the tree. There is nothing to report: the work has landed
-// or been kept by the time this runs, and a removal that fails leaves a
-// directory git will prune on the next add.
-func (w WorktreeIsolator) Release(ctx context.Context, root, dir string) {
-	_ = RemoveWorktree(ctx, root, dir)
+// Release removes the tree, unless there are files in it that the task moved in from
+// elsewhere and that were not brought over: those it returns. The task's own work has
+// landed or been kept by the time this runs, or nobody wants it, and a removal that
+// fails leaves a directory git will prune on the next add.
+func (w WorktreeIsolator) Release(ctx context.Context, root, dir string) (stays []string) {
+	if stays = broughtIn(root, dir); len(stays) == 0 {
+		_ = RemoveWorktree(ctx, root, dir)
+	}
+	return stays
 }

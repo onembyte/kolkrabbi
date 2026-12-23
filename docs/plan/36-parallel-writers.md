@@ -70,6 +70,15 @@ many commits the task made, what git ignores, and the folders git takes for repo
 own. The person and the models that read the result are told. A tree that holds work which is
 nowhere else, a repository or one git can no longer read, is not removed, and is named.
 
+The same holds for a file that the task moved in from outside the tree (2026-12-23), because that
+can be the only one. A move keeps the date of the last write, so it is a file older than the tree's
+`.git`, which git writes before all others. When the patch brings it over, it gets that date in the
+person's tree again, and an undo can tell that the task did not write it. When git ignores it, when
+the patch did not fit, or when the run was cancelled, the tree stays and is named. What npm, Python
+or Composer installed has old dates too and does not keep a tree, and neither does a file that the
+project has under the same name with the same size and date. A tree that stays is the person's to
+remove; kolk does not come back to it.
+
 None of this follows the person's git settings (2026-12-23). They are for the commits a person makes
 and the diffs a person reads. The patch comes from `git diff-index`, because `git diff` writes it the
 way they have set for reading: with `diff.noprefix` it applied to the file of the same name one

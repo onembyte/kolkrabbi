@@ -24,6 +24,7 @@ type fakeIsolator struct {
 	isolated    []string
 	landed      []string
 	released    []string
+	stays       []string // what a released tree is said to stay for
 }
 
 func (f *fakeIsolator) Isolate(_ context.Context, root, name string) (string, error) {
@@ -54,10 +55,11 @@ func (f *fakeIsolator) Resume(_ context.Context, root, name, dir string) error {
 	return nil
 }
 
-func (f *fakeIsolator) Release(_ context.Context, _, dir string) {
+func (f *fakeIsolator) Release(_ context.Context, _, dir string) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.released = append(f.released, dir)
+	return f.stays
 }
 
 // counts reads the fake under its lock.

@@ -78,9 +78,10 @@ func TestWhatIsSaidOfALanding(t *testing.T) {
 		"not brought over, because git ignores: 1, 2, 3, 4, 5 and 2 more":                          {Ignored: []string{"1", "2", "3", "4", "5", "6", "7"}},
 		"not brought over, because git ignores: 1, 2, 3, 4, 5, 6":                                  {Ignored: []string{"1", "2", "3", "4", "5", "6"}},
 		`not brought over, because git ignores: "a\x1b[2Jb", clé`:                                  {Ignored: []string{"a\x1b[2Jb", "clé"}},
+		"not brought over, because git ignores: .env (still in /t)":                                {Ignored: []string{".env"}, Tree: "/t"},
 		"not brought over, because git takes it for another repository: app (it is still in /t)":   {Nested: []string{"app"}, Tree: "/t"},
 		"its commit is not in your history: what it changed is in your files, not committed; " +
-			"not brought over, because git takes it for another repository: app (it is still in /t); not brought over, because git ignores: .env": {
+			"not brought over, because git takes it for another repository: app (it is still in /t); not brought over, because git ignores: .env (still in /t)": {
 			Commits: 1, Nested: []string{"app"}, Tree: "/t", Ignored: []string{".env"}},
 	} {
 		if got := notBroughtOver(l); got != want {

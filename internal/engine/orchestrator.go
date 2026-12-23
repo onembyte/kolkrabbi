@@ -360,8 +360,9 @@ func (a *Agent) runTasks(ctx context.Context, userInput string, tasks []Task) ([
 			// checkpoints, record cost and publish events into a turn the caller
 			// has already declared done. Each observes the same cancelled
 			// context and comes back.
+			a.reportLeft(tasks, done)
 			for running > 0 {
-				<-finished
+				a.reportLeft(tasks, <-finished)
 				running--
 				a.runSpend.finish()
 			}
@@ -531,11 +532,16 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 	// must not return with worktrees still going away under it. The deferred
 	// call covers the early returns; the once makes the second call nothing.
 	var releasedTree sync.Once
+	left := ""
 	releaseTree := func() {
 		if isolated == "" || keepTree {
 			return
 		}
-		releasedTree.Do(func() { a.Isolator.Release(context.WithoutCancel(ctx), a.Root, isolated) })
+		releasedTree.Do(func() {
+			if stays := a.Isolator.Release(context.WithoutCancel(ctx), a.Root, isolated); len(stays) > 0 {
+				left = strings.TrimPrefix(left+"; moved in from somewhere else, and still in "+isolated+": "+someNames(stays), "; ")
+			}
+		})
 	}
 	defer releaseTree()
 	if a.Isolator != nil && writesFiles(tasks[index].Kind) && isolated == "" {
@@ -649,7 +655,6 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 	// withdrew the question (V34.2e). A task that failed part-way still lands
 	// what it did, as a shared-tree task would have left it, so nothing is
 	// lost; a patch that does not fit fails the task and says so.
-	left := ""
 	if isolated != "" && ctx.Err() == nil && !held {
 		a.updateSubagentStatus(index, subagent.Working, subagent.PhaseCheckpoint, "landing its changes")
 		landing, landErr := a.landTask(ctx, tree, tasks[index].Title, isolated)
@@ -678,15 +683,15 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 		a.publishSubagentFinished(childTurn, index, err == nil, model, effort)
 	}
 
-	run := taskRun{index: index, result: result, err: err, left: left}
-	if buffered != nil {
-		run.output = buffered.String()
-	}
 	// Close the backend before reporting: a result whose child is still alive
 	// is not a finished task. The deferred release above then has nothing left
 	// to do -- it is idempotent -- and stays for the early-return paths.
 	release()
 	releaseTree()
+	run := taskRun{index: index, result: result, err: err, left: left}
+	if buffered != nil {
+		run.output = buffered.String()
+	}
 	finished <- run
 }
 
@@ -810,10 +815,16 @@ func (a *Agent) reportTaskMilestone(tasks []Task, outcomes []outcome, done taskR
 				done.index+1, len(tasks), tasks[done.index].Title, colorReset)
 		}
 	}
+	a.reportLeft(tasks, done)
+	a.noteRunCost()
+}
+
+// reportLeft says what a task did that is not in the person's files as it left it. A
+// stopped run says it too: what is said is where something of theirs is now.
+func (a *Agent) reportLeft(tasks []Task, done taskRun) {
 	if done.left != "" {
 		fmt.Fprintf(a.Out, "%s  %s: %s%s\n", colorDim, tasks[done.index].Title, done.left, colorReset)
 	}
-	a.noteRunCost()
 }
 
 // flushTaskReport writes only an already-buffered child transcript. It runs
@@ -937,7 +948,7 @@ func (a *Agent) planContinuing(ctx context.Context, model, userInput string, max
 
 // ownTreeBriefing is what a subagent has to know about a tree of its own (plan 36).
 const ownTreeBriefing = `
-You work in a copy of the project that is yours alone. What you change in it is brought over to the project when you finish, committed or not, and is not committed there. Files that git ignores, such as installed packages, build output and .env, and repositories inside the project are not in the copy, and changes to them are not brought over: if the task needs one changed, say in your summary what to change.
+You work in a copy of the project that is yours alone. What you change in it is brought over to the project when you finish, committed or not, and is not committed there. Files that git ignores, such as installed packages, build output and .env, and repositories inside the project are not in the copy, and changes to them are not brought over: if the task needs one changed, say in your summary what to change. Copy what you need from outside the project and leave the original, unless the task is to move it.
 `
 
 // runSubagent executes one task in an isolated context: its conversation
