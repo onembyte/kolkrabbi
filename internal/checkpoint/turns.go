@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path"
@@ -47,9 +46,15 @@ func (s *Store) BeginTurn(ctx context.Context) {
 	if s.running {
 		s.markCopies()
 	}
+	// What an undo left of an earlier turn is part of what this one starts from.
+	_ = s.forgetLeft()
 	s.turn++
+	s.standing = append(s.standing, s.turn)
 	s.snapshotTurn(ctx, s.turn)
 	s.running = true
+	if s.shadow == nil { // a snapshot is recorded as it is taken
+		_ = s.saveManifest()
+	}
 }
 
 // EndTurn records how the turn left the project, so that what changes from now
@@ -80,6 +85,9 @@ func (s *Store) ResumeTurn(ctx context.Context) {
 		return
 	}
 	s.running = true
+	if !slices.Contains(s.standing, s.turn) { // it began in a version that did not say
+		s.standing = append(s.standing, s.turn)
+	}
 	for i, e := range s.entries {
 		if e.Turn != s.turn {
 			continue
@@ -153,53 +161,6 @@ func (s *Store) ended(turn int) bool {
 	return len(spans) > 0 && !slices.ContainsFunc(spans, func(p Span) bool { return p.From == "" || p.To == "" })
 }
 
-// lastTurn is the most recent turn that has not been taken back, or -1.
-func (s *Store) lastTurn() int {
-	last := -1
-	for _, e := range s.entries {
-		last = max(last, e.Turn)
-	}
-	for turn := range s.snapshots {
-		last = max(last, turn)
-	}
-	return last
-}
-
-// RewindLastTurn puts back what the most recent turn changed and drops its
-// record. It returns the files that are as the turn found them; those that changed
-// again after it, which have that change still and the turn's no more; and why each
-// other one was left as it is. Only a rewind of all puts everything back.
-//
-// When it is not known where the turn ended, nothing is touched and the error is
-// an *UnknownEnd that says which files are in question.
-func (s *Store) RewindLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
-	last := s.lastTurn()
-	if last == -1 {
-		return nil, nil, nil, nil
-	}
-	commit, snapshot := s.snapshots[last]
-	if snapshot && s.shadow == nil {
-		return nil, nil, nil, fmt.Errorf("checkpoint: turn %d was captured as a whole-tree snapshot, "+
-			"and this session can no longer read the store that holds it", last)
-	}
-	switch {
-	case all && snapshot:
-		restored, err = s.rewindSnapshot(ctx, last, commit)
-	case all:
-		restored, err = s.restoreEntries(last, nil)
-	case !s.ended(last):
-		err = s.inQuestion(ctx, last)
-	default:
-		restored, parted, kept, err = s.takeBack(ctx, last)
-	}
-	if err != nil {
-		return restored, parted, kept, err
-	}
-	delete(s.snapshots, last)
-	delete(s.spans, last)
-	return restored, parted, kept, s.forgetEntries(last)
-}
-
 // inQuestion refuses to take back a turn whose end is not known, unless nothing
 // is different from where it began.
 func (s *Store) inQuestion(ctx context.Context, turn int) error {
@@ -249,7 +210,7 @@ func (s *Store) takeBack(ctx context.Context, turn int) (restored, parted []stri
 		return nil, nil, nil, err
 	}
 	kept = map[string]string{}
-	restored, err = s.restoreEntries(turn, func(e Entry) bool {
+	restored, err = s.restoreEntries(s.copiesOf(turn), func(e Entry) bool {
 		name := s.nameOf(e.Path)
 		if changes.covers(name) {
 			return false

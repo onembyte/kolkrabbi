@@ -77,12 +77,20 @@ type SessionPort interface {
 // twice. RewindLastTurn returns what is back; what has only the later changes of
 // somebody else left in it; and why each other file the turn changed was left. With
 // all it puts everything back, the person's own changes included.
+//
+// UndoLastTurn does that for the last turn of the conversation, which the caller
+// then takes that turn out of. The two can be different turns: a rewind leaves the
+// conversation as it is, and a turn can have changed no files. When Unfinished says
+// so, an undo of all is about the files an earlier one left, and the conversation
+// has nothing to lose.
 type Checkpointer interface {
 	BeginTurn(context.Context)
 	ResumeTurn(context.Context)
 	EndTurn(context.Context)
 	Record(ctx context.Context, tool, path string) error
 	RewindLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error)
+	UndoLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error)
+	Unfinished() bool
 	// BeginTask and EndTask bracket one writing subagent, so a task that makes
 	// a mess can be taken back without touching the tasks around it (A33.8).
 	// A store that cannot snapshot the whole tree returns -1 and does nothing,

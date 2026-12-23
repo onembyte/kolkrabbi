@@ -18,6 +18,8 @@ type fakeCheckpointer struct {
 	err      error
 	calls    int
 	all      bool // what the last rewind was asked
+	left     bool // an undo before it left files
+	undone   int  // how many of the calls were for the conversation's turn
 }
 
 func (f *fakeCheckpointer) BeginTurn(context.Context)                         {}
@@ -34,6 +36,11 @@ func (f *fakeCheckpointer) RewindLastTurn(_ context.Context, all bool) (restored
 	f.all = all
 	return f.restored, f.parted, f.kept, f.err
 }
+func (f *fakeCheckpointer) UndoLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
+	f.undone++
+	return f.RewindLastTurn(ctx, all)
+}
+func (f *fakeCheckpointer) Unfinished() bool { return f.left }
 
 func undoFixture(t *testing.T, ckpt Checkpointer, messages ...provider.Message) *Agent {
 	t.Helper()
@@ -176,12 +183,29 @@ func TestUndoPassesOnWhatWasLeftAndWhetherAllWasAsked(t *testing.T) {
 		ckpt := &fakeCheckpointer{restored: []string{"a.go"}, parted: []string{"c.go"}, kept: map[string]string{"b.go": "changed"}}
 		agent := undoFixture(t, ckpt, conversation()...)
 		result, err := agent.Undo(context.Background(), all)
-		if err != nil || ckpt.all != all || result.Kept["b.go"] != "changed" || !slices.Equal(result.Parted, ckpt.parted) {
+		if err != nil || ckpt.all != all || ckpt.undone != 1 || result.Kept["b.go"] != "changed" || !slices.Equal(result.Parted, ckpt.parted) {
 			t.Errorf("undo, all=%v: %+v, asked for all: %v, %v", all, result, ckpt.all, err)
 		}
 		result, err = agent.Rewind(context.Background(), all)
-		if err != nil || ckpt.all != all || len(result.Files) != 1 || result.Kept["b.go"] != "changed" || !slices.Equal(result.Parted, ckpt.parted) || result.Messages != 0 {
+		if err != nil || ckpt.all != all || len(result.Files) != 1 || result.Kept["b.go"] != "changed" || !slices.Equal(result.Parted, ckpt.parted) || result.Messages != 0 || ckpt.undone != 1 {
 			t.Errorf("rewind, all=%v: %+v, asked for all: %v, %v", all, result, ckpt.all, err)
+		}
+	}
+}
+
+// What an undo left is put back without taking one more turn out of the
+// conversation. Without all, the undo is for the next turn.
+func TestFinishingAnUndoLeavesTheConversation(t *testing.T) {
+	t.Parallel()
+	for all, messages := range map[bool]int{true: 7, false: 3} {
+		ckpt := &fakeCheckpointer{restored: []string{"a.go"}, left: true}
+		agent := undoFixture(t, ckpt, conversation()...)
+		result, err := agent.Undo(context.Background(), all)
+		if err != nil || result.Finished != all || len(result.Files) != 1 || result.Messages != 7-messages {
+			t.Errorf("all=%v: %+v, %v", all, result, err)
+		}
+		if got := len(agent.Sess.GetMessages()); got != messages {
+			t.Errorf("all=%v: %d messages are left, want %d", all, got, messages)
 		}
 	}
 }

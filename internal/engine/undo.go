@@ -19,6 +19,9 @@ type UndoResult struct {
 	Kept map[string]string
 	// Messages removed from the conversation.
 	Messages int
+	// Finished is set when this put back what the undo before it had left, which
+	// had taken the turn out of the conversation already.
+	Finished bool
 }
 
 // Undo takes back the last turn: the files it changed and the conversation
@@ -39,8 +42,10 @@ func (a *Agent) Undo(ctx context.Context, all bool) (UndoResult, error) {
 	if a.Ckpt == nil {
 		return UndoResult{}, fmt.Errorf("checkpointing is not enabled, so there is no file half to undo")
 	}
-	result, err := a.Rewind(ctx, all)
-	if err != nil {
+	finished := all && a.Ckpt.Unfinished()
+	restored, parted, kept, err := a.Ckpt.UndoLastTurn(ctx, all)
+	result := UndoResult{Files: restored, Parted: parted, Kept: kept, Finished: finished}
+	if err != nil || finished {
 		return result, err
 	}
 	result.Messages = a.trimLastTurn()

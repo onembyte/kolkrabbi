@@ -298,12 +298,12 @@ func (s *Shadow) holds(ctx context.Context, commit, path string) bool {
 //
 // The paths are read before the restore, not after: afterwards there is by
 // construction nothing left to compare.
-func (s *Store) rewindSnapshot(ctx context.Context, turn int, commit string) ([]string, error) {
+func (s *Store) rewindSnapshot(ctx context.Context, copies []Entry, commit string) ([]string, error) {
 	changed, err := s.shadow.ChangedSince(ctx, commit)
 	if err != nil {
 		return nil, err
 	}
-	copied, err := s.restoreEntries(turn, nil)
+	copied, err := s.restoreEntries(copies, nil)
 	for _, path := range copied {
 		if name, inside := s.inProject(shell.RealPath(path)); inside {
 			path = name

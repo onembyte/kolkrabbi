@@ -175,7 +175,7 @@ func TestRewindTakesBackFilesOnlyAndSaysSo(t *testing.T) {
 
 	stdout, _, _ := run("/rewind")
 	if !strings.HasPrefix(stdout, "restored:\n") || !strings.Contains(stdout, "  "+edited+"\n") ||
-		!strings.Contains(stdout, "files only — the conversation still describes these edits. /undo takes back both.") {
+		!strings.Contains(stdout, "files only — the conversation still describes these edits. /undo takes the turn out of it too.") {
 		t.Errorf("/rewind = %q", stdout)
 	}
 	if got, _ := os.ReadFile(edited); string(got) != "before\n" {

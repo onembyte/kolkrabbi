@@ -66,6 +66,12 @@ type manifest struct {
 	// that took them: the commits live in the shadow store either way, and a
 	// list nothing records is a list no rewind can find.
 	Tasks []TaskSnapshot `json:"tasks,omitempty"`
+	// Standing are the turns the conversation still has, oldest first. A rewind
+	// takes back files alone, and a turn can have none, so the last of these is not
+	// always the last with a record. A session from before this has fewer here than
+	// it has records.
+	Standing []int     `json:"standing,omitempty"`
+	Left     *leftover `json:"left,omitempty"`
 }
 
 type Store struct {
@@ -85,7 +91,9 @@ type Store struct {
 	running   bool // a turn is running, in this process
 	// tasks are the per-subagent snapshots of this session, in the order the
 	// run took them (A33.8).
-	tasks []TaskSnapshot
+	tasks    []TaskSnapshot
+	standing []int     // the turns the conversation still has
+	left     *leftover // what the last undo or rewind did not put back
 }
 
 // Open creates or reopens a checkpoint store at dir.
@@ -106,6 +114,7 @@ func Open(dir string) (*Store, error) {
 		return nil, fmt.Errorf("corrupt checkpoint manifest: %w", err)
 	}
 	s.turn, s.seq, s.entries, s.tasks = m.Turn, m.Seq, m.Entries, m.Tasks
+	s.standing, s.left = m.Standing, m.Left
 	if m.Snapshots != nil {
 		s.snapshots = m.Snapshots
 	}
@@ -118,7 +127,7 @@ func Open(dir string) (*Store, error) {
 func (s *Store) manifestPath() string { return filepath.Join(s.dir, "manifest.json") }
 
 func (s *Store) saveManifest() error {
-	b, err := json.MarshalIndent(manifest{Turn: s.turn, Seq: s.seq, Entries: s.entries, Snapshots: s.snapshots, Spans: s.spans, Tasks: s.tasks}, "", " ")
+	b, err := json.MarshalIndent(manifest{Turn: s.turn, Seq: s.seq, Entries: s.entries, Snapshots: s.snapshots, Spans: s.spans, Tasks: s.tasks, Standing: s.standing, Left: s.left}, "", " ")
 	if err != nil {
 		return err
 	}
@@ -160,22 +169,18 @@ func (s *Store) Record(ctx context.Context, tool, path string) error {
 	return s.saveManifest()
 }
 
-// restoreEntries puts back every file copied in one turn, newest change first,
+// restoreEntries puts back every file that has a copy among these, newest first,
 // and returns their paths, each once. A file that wanted refuses is left alone;
 // it is asked before anything is written to the file, with its newest entry. It
 // forgets nothing: when it is refused half-way, or what comes after it fails, the
 // same rewind can be run again.
-func (s *Store) restoreEntries(turn int, wanted func(Entry) bool) ([]string, error) {
+func (s *Store) restoreEntries(copies []Entry, wanted func(Entry) bool) ([]string, error) {
 	var restored []string
 	back := map[string]bool{}
-	for i := len(s.entries) - 1; i >= 0; i-- {
-		e := s.entries[i]
-		if e.Turn != turn {
-			continue
-		}
+	for _, e := range slices.Backward(copies) {
 		want, asked := back[e.Path]
 		if !asked {
-			want = wanted == nil || s.asItBegan(e) || wanted(e)
+			want = wanted == nil || s.asItBegan(copies, e) || wanted(e)
 			back[e.Path] = want
 			if want {
 				restored = append(restored, e.Path)
@@ -201,11 +206,11 @@ func (s *Store) restoreEntries(turn int, wanted func(Entry) bool) ([]string, err
 	return restored, nil
 }
 
-// asItBegan reports whether the file is already what it was when the turn first
-// touched it, whoever saw to that.
-func (s *Store) asItBegan(e Entry) bool {
-	for _, first := range s.entries {
-		if first.Turn == e.Turn && first.Path == e.Path {
+// asItBegan reports whether the file is already what the oldest of its copies says,
+// whoever saw to that.
+func (s *Store) asItBegan(copies []Entry, e Entry) bool {
+	for _, first := range copies {
+		if first.Path == e.Path {
 			return s.asRecorded(first)
 		}
 	}
@@ -233,30 +238,6 @@ func removeCreated(e Entry) error {
 	}
 	if err := os.Remove(e.Path); err != nil && !os.IsNotExist(err) {
 		return err
-	}
-	return nil
-}
-
-// forgetEntries drops one turn's copies once it has been taken back. The record
-// goes first: a copy nothing names is litter, and a name without its copy is a
-// rewind that cannot be done.
-func (s *Store) forgetEntries(turn int) error {
-	var keep, done []Entry
-	for _, e := range s.entries {
-		if e.Turn == turn {
-			done = append(done, e)
-		} else {
-			keep = append(keep, e)
-		}
-	}
-	s.entries = keep
-	if err := s.saveManifest(); err != nil {
-		return err
-	}
-	for _, e := range done {
-		if e.Backup != "" {
-			_ = os.Remove(filepath.Join(s.dir, e.Backup))
-		}
 	}
 	return nil
 }

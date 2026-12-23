@@ -129,10 +129,11 @@ func TestAnUndoLeavesWhatWasChangedAfterTheTurn(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(project, "alone")); !os.IsNotExist(err) {
 		t.Errorf("a folder the turn made and emptied is still there: %v", err)
 	}
+	takesBack(t, store, nil, nil)
+	store.BeginTurn(context.Background()) // until then the undo can be finished
 	if left := backups(t, store); left != 0 {
 		t.Errorf("%d copies are left of a turn that was taken back", left)
 	}
-	takesBack(t, store, nil, nil)
 }
 
 // Without a repository there are only the copies, and the same rule.

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/checkpoint"
+	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
 
@@ -101,6 +102,88 @@ func TestUndoThatOnlyTakesFilesApartSaysSo(t *testing.T) {
 		}
 		onDisk(t, project, map[string]string{"parted.txt": "1\n2\nMINE\n"})
 	}
+}
+
+func twoTurns() []provider.Message {
+	return []provider.Message{
+		{Role: "user", Content: "first"}, {Role: "assistant", Content: "done"},
+		{Role: "user", Content: "second"}, {Role: "assistant", Content: "done"},
+	}
+}
+
+func lastSaid(ag *engine.Agent) string {
+	messages := ag.Sess.GetMessages()
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].Role == "user" {
+			return messages[i].Content
+		}
+	}
+	return ""
+}
+
+// The way on that an undo names after it left files is for those files, and not
+// for the turn before.
+func TestUndoAllFinishesTheUndoBeforeIt(t *testing.T) {
+	t.Parallel()
+	run, store, project, ag := repositoryAgent(t)
+	ag.Sess.SetMessages(twoTurns())
+	for _, name := range []string{"early.txt", "kept.txt"} {
+		store.BeginTurn(context.Background())
+		kolkEdits(t, store, project, name, "by kolk\n")
+		store.EndTurn(context.Background())
+	}
+	put(t, project, "kept.txt", "MINE\n")
+	for _, step := range []struct{ line, want, said, kept string }{
+		{"/undo", "undid the last turn: 2 messages, no files restored.\nleft as they are, with what the turn did to them still in them:\n" +
+			"  kept.txt: changed after the turn, in the same place\n" +
+			"\033[2mnote: `/undo all` puts everything back to where the turn began, your own changes too.\033[0m\n", "first", "MINE\n"},
+		{"/undo all", "put back what the last undo left, 1 file(s) restored:\n  kept.txt\n", "first", "one\n"},
+	} {
+		if stdout, stderr, _ := run(step.line); stdout != step.want || stderr != "" {
+			t.Errorf("%s = %q, want %q; stderr %q", step.line, stdout, step.want, stderr)
+		}
+		if said := lastSaid(ag); said != step.said {
+			t.Errorf("after %s the conversation ends with %q, want %q", step.line, said, step.said)
+		}
+		onDisk(t, project, map[string]string{"early.txt": "by kolk\n", "kept.txt": step.kept})
+	}
+	if stdout, _, _ := run("/undo all"); stdout != "undid the last turn: 2 messages, 1 file(s) restored:\n  early.txt\n" || lastSaid(ag) != "" {
+		t.Errorf("one more /undo all = %q, and the conversation ends with %q", stdout, lastSaid(ag))
+	}
+}
+
+func TestUndoAllSaysWhenNothingWasLeftToPutBack(t *testing.T) {
+	t.Parallel()
+	run, store, project, ag := repositoryAgent(t)
+	ag.Sess.SetMessages(twoTurns())
+	store.BeginTurn(context.Background())
+	kolkEdits(t, store, project, "kept.txt", "by kolk\n")
+	store.EndTurn(context.Background())
+	put(t, project, "kept.txt", "MINE\n")
+	run("/undo")
+	put(t, project, "kept.txt", "one\n")
+	if stdout, stderr, _ := run("/undo all"); stdout != "what the last undo left is as it was before the turn already.\n" || stderr != "" || lastSaid(ag) != "first" {
+		t.Errorf("/undo all = %q, stderr %q, and the conversation ends with %q", stdout, stderr, lastSaid(ag))
+	}
+}
+
+// What /rewind says to do next is about the same turn.
+func TestUndoAfterRewindTakesTheSameTurnOut(t *testing.T) {
+	t.Parallel()
+	run, store, project, ag := repositoryAgent(t)
+	ag.Sess.SetMessages(twoTurns())
+	for _, name := range []string{"early.txt", "kept.txt"} {
+		store.BeginTurn(context.Background())
+		kolkEdits(t, store, project, name, "by kolk\n")
+		store.EndTurn(context.Background())
+	}
+	if stdout, _, _ := run("/rewind"); !strings.HasPrefix(stdout, "restored:\n  kept.txt\n") || lastSaid(ag) != "second" {
+		t.Errorf("/rewind = %q, and the conversation ends with %q", stdout, lastSaid(ag))
+	}
+	if stdout, _, _ := run("/undo"); stdout != "undid the last turn: 2 messages, no file changes.\n" || lastSaid(ag) != "first" {
+		t.Errorf("/undo = %q, and the conversation ends with %q", stdout, lastSaid(ag))
+	}
+	onDisk(t, project, map[string]string{"early.txt": "by kolk\n", "kept.txt": "one\n"})
 }
 
 // An undo that stops half-way names all it has changed by then.

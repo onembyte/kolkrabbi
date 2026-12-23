@@ -1303,6 +1303,18 @@ the shared full gate is GREEN.
   and darwin vet, full make check exit 0 (6,128 tests; 11,514,018 bytes; sandbox
   overhead min 2.8 ms). Published tags untouched. Next: `/undo all` after an `/undo`
   that kept files.
+- An undo is for one turn, the same in the files and in the conversation
+  (2026-12-22). The two halves chose their turn separately, so an earlier turn's
+  files went as well: outside a repository after a turn that only talked, after a
+  `/rewind`, and with `/undo all` after an `/undo` that had left files, which took one
+  more turn out of the conversation too. The store records which turns the
+  conversation still has, and what an undo left until a new turn starts; the subagents
+  of a turn that was taken back count as taken back. RED first; 47 deliberate breaks,
+  ten of them caught only after a test was added. Six sequences in the real program,
+  before and after. Gates on Linux: two shuffled -race runs of checkpoint, cli, engine
+  and session with no race, windows and darwin vet, full make check exit 0 (6,185
+  tests; sandbox overhead min 2.7 ms). The binary is 11,530,402 bytes, 3,934 under the
+  public 11 MiB. Published tags untouched. Next: give bytes back.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

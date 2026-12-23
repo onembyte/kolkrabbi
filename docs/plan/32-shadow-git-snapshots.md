@@ -104,6 +104,13 @@ restored. "Kolk changed my files, kolk can put them back" is about kolk's change
 - A turn that did not say where it ended, because kolk was killed or the session is older than this, is not
   guessed at: `/undo` touches nothing, names the files, and says that `/undo all` puts everything back.
 - `/undo all` and `/rewind all` are what `/undo` and `/rewind` did before.
+- The store records which turns the conversation still has. The last of those is the turn `/undo` is for: the
+  last one with files on record can be an earlier one, after a turn that only talked and has no copies, or
+  after a `/rewind`, which takes back files alone. `/undo` took back that one's files, and the last one's
+  messages.
+- An undo that left files keeps where the turn began until a new turn starts. `/undo all` then finishes that
+  undo. After one more plain `/undo` it is where the earlier turn began, because the later one began with
+  what the earlier had done.
 - Only the files concerned are written, from an index that is thrown away. `git reset --hard` is left to
   `all`. A file the turn made visible by changing the ignore rules was there before, and stays.
 - A second snapshot per turn costs 55 ms with 5,000 files and 110 to 135 ms with 30,000.

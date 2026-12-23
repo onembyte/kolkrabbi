@@ -1,0 +1,197 @@
+package checkpoint
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+)
+
+// leftover is what is still on record of a turn that was taken back, because some
+// of its files were left as they were. Only a rewind of all has a use for it.
+type leftover struct {
+	Turn    int     `json:"turn"`
+	Commit  string  `json:"commit,omitempty"` // where the turn began; empty when it has copies alone
+	Entries []Entry `json:"entries,omitempty"`
+}
+
+// RewindLastTurn puts back what a turn changed and drops its record: the last one
+// that has any, whatever the conversation still says about it. It returns the files
+// that are as the turn found them; those that changed again after it, which have
+// that change still and the turn's no more; and why each other one was left as it
+// is.
+//
+// Only a rewind of all puts everything back. When the rewind or undo before it left
+// files, it finishes that one, and goes no further.
+//
+// When it is not known where the turn ended, nothing is touched and the error is
+// an *UnknownEnd that says which files are in question.
+func (s *Store) RewindLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
+	if all && s.left != nil {
+		restored, err = s.finish(ctx)
+		return restored, nil, nil, err
+	}
+	return s.rewindTurn(ctx, s.lastRecorded(), all)
+}
+
+// UndoLastTurn is RewindLastTurn for the last turn of the conversation, which is
+// about to lose it. The files of that turn can be back already, and a turn that
+// only talked has none.
+func (s *Store) UndoLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
+	if all && s.left != nil {
+		gone := s.Unfinished()
+		if restored, err = s.finish(ctx); err != nil || gone {
+			return restored, nil, nil, err
+		}
+		return restored, nil, nil, s.dropStanding()
+	}
+	turn := s.lastRecorded()
+	if n := len(s.standing); n > 0 {
+		turn = s.standing[n-1]
+	}
+	if restored, parted, kept, err = s.rewindTurn(ctx, turn, all); err != nil {
+		return restored, parted, kept, err
+	}
+	return restored, parted, kept, s.dropStanding()
+}
+
+// Unfinished reports whether an undo left files of a turn that the conversation
+// does not have any more. Then an undo of all is about those files alone.
+func (s *Store) Unfinished() bool {
+	return s.left != nil && !slices.Contains(s.standing, s.left.Turn)
+}
+
+// dropStanding records that the conversation has lost its last turn.
+func (s *Store) dropStanding() error {
+	if len(s.standing) == 0 {
+		return nil
+	}
+	s.standing = s.standing[:len(s.standing)-1]
+	return s.saveManifest()
+}
+
+// lastRecorded is the most recent turn whose files have not been taken back, or -1.
+func (s *Store) lastRecorded() int {
+	last := -1
+	for _, e := range s.entries {
+		last = max(last, e.Turn)
+	}
+	for turn := range s.snapshots {
+		last = max(last, turn)
+	}
+	return last
+}
+
+func (s *Store) copiesOf(turn int) []Entry {
+	var copies []Entry
+	for _, e := range s.entries {
+		if e.Turn == turn {
+			copies = append(copies, e)
+		}
+	}
+	return copies
+}
+
+func (s *Store) rewindTurn(ctx context.Context, turn int, all bool) (restored, parted []string, kept map[string]string, err error) {
+	commit, snapshot := s.snapshots[turn]
+	copies := s.copiesOf(turn)
+	switch {
+	case !snapshot && len(copies) == 0:
+		return nil, nil, nil, nil
+	case snapshot && s.shadow == nil:
+		return nil, nil, nil, unreadable(turn)
+	case all && snapshot:
+		restored, err = s.rewindSnapshot(ctx, copies, commit)
+	case all:
+		restored, err = s.restoreEntries(copies, nil)
+	case !s.ended(turn):
+		err = s.inQuestion(ctx, turn)
+	default:
+		restored, parted, kept, err = s.takeBack(ctx, turn)
+	}
+	if err != nil {
+		return restored, parted, kept, err
+	}
+	return restored, parted, kept, s.forget(turn, len(kept) > 0)
+}
+
+func unreadable(turn int) error {
+	return fmt.Errorf("checkpoint: turn %d was captured as a whole-tree snapshot, "+
+		"and this session can no longer read the store that holds it", turn)
+}
+
+// forget drops the record of a turn that has been taken back, its subagents'
+// included. When files of it were left, or of a later one, what a rewind of all
+// needs is put aside: where this turn began, because the later one began with what
+// this one had done.
+//
+// The record goes first: a copy nothing names is litter, and a name without its
+// copy is a rewind that cannot be done.
+func (s *Store) forget(turn int, left bool) error {
+	copies := s.copiesOf(turn)
+	if left || s.left != nil {
+		aside := &leftover{Turn: turn, Commit: s.snapshots[turn], Entries: copies}
+		if s.left != nil {
+			aside.Entries = append(aside.Entries, s.left.Entries...)
+		}
+		s.left, copies = aside, nil
+	}
+	delete(s.snapshots, turn)
+	delete(s.spans, turn)
+	s.entries = slices.DeleteFunc(s.entries, func(e Entry) bool { return e.Turn == turn })
+	for i := range s.tasks {
+		if s.tasks[i].Turn == turn {
+			s.tasks[i].Consumed = true
+		}
+	}
+	return s.saveWithout(copies)
+}
+
+// finish puts back what the rewind before this one left, with whatever else has
+// changed since the turn began.
+func (s *Store) finish(ctx context.Context) ([]string, error) {
+	left := s.left
+	var copies []Entry
+	for _, e := range left.Entries {
+		if !s.asItBegan(left.Entries, e) {
+			copies = append(copies, e)
+		}
+	}
+	var restored []string
+	var err error
+	switch {
+	case left.Commit == "":
+		restored, err = s.restoreEntries(copies, nil)
+	case s.shadow == nil:
+		err = unreadable(left.Turn)
+	default:
+		restored, err = s.rewindSnapshot(ctx, copies, left.Commit)
+	}
+	if err != nil {
+		return restored, err
+	}
+	return restored, s.forgetLeft()
+}
+
+func (s *Store) forgetLeft() error {
+	if s.left == nil {
+		return nil
+	}
+	copies := s.left.Entries
+	s.left = nil
+	return s.saveWithout(copies)
+}
+
+// saveWithout records the store as it is, and then removes copies it no longer names.
+func (s *Store) saveWithout(copies []Entry) error {
+	if err := s.saveManifest(); err != nil {
+		return err
+	}
+	for _, e := range copies {
+		if e.Backup != "" {
+			_ = os.Remove(filepath.Join(s.dir, e.Backup))
+		}
+	}
+	return nil
+}

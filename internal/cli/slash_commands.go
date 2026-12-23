@@ -320,12 +320,20 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 		}
 		return
 	}
+	if result.Finished && len(result.Files) == 0 {
+		fmt.Fprintln(a.stdout, "what the last undo left is as it was before the turn already.")
+		return
+	}
 	if result.Messages == 0 && len(result.Files)+len(result.Parted)+len(result.Kept) == 0 {
 		fmt.Fprintln(a.stdout, "nothing to undo.")
 		return
 	}
-	fmt.Fprintf(a.stdout, "undid the last turn: %d messages", result.Messages)
+	if !result.Finished {
+		fmt.Fprintf(a.stdout, "undid the last turn: %d messages", result.Messages)
+	}
 	switch {
+	case result.Finished:
+		fmt.Fprintf(a.stdout, "put back what the last undo left, %d file(s) restored:\n", len(result.Files))
 	case len(result.Files) > 0:
 		fmt.Fprintf(a.stdout, ", %d file(s) restored:\n", len(result.Files))
 	case len(result.Parted) > 0:
@@ -338,7 +346,7 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 	for _, p := range result.Files {
 		fmt.Fprintln(a.stdout, "  "+shownName(p))
 	}
-	a.printLeft(result)
+	a.printLeft(result, "undo")
 }
 
 func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, arg string) {
@@ -365,8 +373,8 @@ func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, arg string) {
 	for _, p := range result.Files {
 		fmt.Fprintln(a.stdout, "  "+shownName(p))
 	}
-	a.printLeft(result)
-	fmt.Fprintln(a.stdout, "\033[2mnote: files only — the conversation still describes these edits. /undo takes back both.\033[0m")
+	a.printLeft(result, "rewind")
+	fmt.Fprintln(a.stdout, "\033[2mnote: files only — the conversation still describes these edits. /undo takes the turn out of it too.\033[0m")
 }
 
 // saysAll reads what may follow /undo and /rewind: nothing, or "all".
@@ -376,8 +384,9 @@ func saysAll(words []string) (all, understood bool) {
 }
 
 // printLeft names the files that have a later change still in them: first those the
-// turn's own is out of, then those that were left alone, and why.
-func (a *app) printLeft(result engine.UndoResult) {
+// turn's own is out of, then those that were left alone, why, and what to say to
+// have them back as well.
+func (a *app) printLeft(result engine.UndoResult, command string) {
 	if len(result.Parted) > 0 {
 		fmt.Fprintln(a.stdout, "what the turn did is out of these, and what was changed after it is still there:")
 	}
@@ -385,6 +394,9 @@ func (a *app) printLeft(result engine.UndoResult) {
 		fmt.Fprintln(a.stdout, "  "+shownName(name))
 	}
 	a.printKept("the turn", result.Kept)
+	if len(result.Kept) > 0 {
+		fmt.Fprintf(a.stdout, "\033[2mnote: `/%s all` puts everything back to where the turn began, your own changes too.\033[0m\n", command)
+	}
 }
 
 // printKept names the files an undo left alone, and why.

@@ -267,6 +267,12 @@ func (c *FakeCheckpointer) RewindLastTurn(context.Context, bool) (restored, part
 	return c.RewoundPaths, nil, nil, nil
 }
 
+func (c *FakeCheckpointer) UndoLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
+	return c.RewindLastTurn(ctx, all)
+}
+
+func (c *FakeCheckpointer) Unfinished() bool { return false }
+
 // FakeClock returns a deterministic clock advancing on each call.
 func FakeClock(start time.Time, step time.Duration) func() time.Time {
 	var mu sync.Mutex

@@ -851,6 +851,13 @@ Never give git a file's name as an argument: `git checkout <commit> -- <name>` r
 exact name; `[ID].tsx` also put back `I.tsx`, which comes before it, and `:x.txt` put back `x.txt` instead. `TaskRewind.Kept` is a map from name to reason. Full `make check` GREEN on
 Linux (6,128 tests). Published tags untouched. **Next:** after an `/undo` that kept files, `/undo all` acts on the turn before it.
 
+**An undo is for one turn, the same in the files and in the conversation, 2026-12-22 (same session).** The files half took the last turn with a record, the conversation half the last message, and
+those can be two turns: v1.3.7 and before took back the files of an earlier turn after a question outside a repository, after a `/rewind`, and on `/undo all` after an `/undo` that left files.
+`Store.standing` in `internal/checkpoint/last_turn.go` is the list of turns the conversation still has, and `Store.left` what an undo did not put back. `/undo` calls `UndoLastTurn`, `/rewind`
+`RewindLastTurn`; ask `Unfinished` before an undo of all, because then no messages go. Full `make check` GREEN on Linux (6,185 tests). **The Linux binary has 3,934 bytes left under the 11 MiB
+of the README** (11,530,402). Published tags untouched. **Next:** give bytes back, before anything else is added. Then: `/undo task` adds a message to the conversation, and the `/undo` after it
+takes out that message alone (read, not yet run).
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

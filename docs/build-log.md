@@ -11004,3 +11004,32 @@ new test failed for a reason of its own at first, and the thirteen breaks it had
 
 Gates, on Linux: two shuffled `-race` runs of checkpoint, cli, engine and session, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,128 tests; 11,514,018 bytes; sandbox
 overhead min 2.8 ms). Published tags untouched. Next: after an `/undo` that kept files, `/undo all` acts on the turn before it.
+
+## 2026-12-22 — an undo is for one turn, in both halves
+
+GitHub had nothing new. The leaf was `/undo all` after an `/undo` that left files: it took back the turn before. Reading why, the files half of an undo looked for the last turn with a record,
+and the conversation half for the last message. Six sequences in the real program; the first turn writes `one.txt`, the second changes `kept.txt`:
+
+| what was typed | `one.txt` before | after |
+| --- | --- | --- |
+| `/undo` that left `kept.txt`, `/undo all` | gone, and both turns out of the conversation | there, and the first turn too |
+| `/rewind`, `/undo` | gone, the conversation still has its turn | there |
+| `/rewind`, `/rewind`, `/undo` | gone, as asked | the same |
+| no repository: one turn, a question, `/undo` | gone, only the question out of the conversation | there |
+| repository: one turn, a question, `/undo` | there | the same |
+| `/rewind` that left `kept.txt`, `/undo all` | gone | there |
+
+The second is what `/rewind` itself says to do. The fourth needs nothing unusual: ask something after an edit, in a folder without git, and take the question back.
+
+- The store lists the turns the conversation still has. `/undo` is for the last of them, whose files can be back already, or never were.
+- What an undo left is kept until the next turn starts, with the copies it needs. `/undo all` puts that back and takes no messages. The answer of the first undo says so now.
+- After two undos, "where the turn began" is where the earlier one did: the later one began with what the earlier had done, and going back there would bring it again.
+- The subagents of a turn that was taken back are taken back. `/undo task` could write over what had been changed since.
+- A session from an earlier version has no such list; its records are used, as before, until it has.
+
+47 deliberate breaks; ten got through until a test was added. One line that looked redundant was not: without it `/rewind`, `/undo`, `/undo all` forgets where the turn began.
+
+The Linux binary went up by one step of 16 KB, to 11,530,402 bytes. That is 3,934 under the 11 MiB of the README, so the next leaf is to give bytes back.
+
+Gates, on Linux: two shuffled `-race` runs of checkpoint, cli, engine and session, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,185 tests; sandbox overhead min 2.7 ms).
+Published tags untouched.
