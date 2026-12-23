@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"text/tabwriter"
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/devices"
@@ -46,13 +45,11 @@ func (a *app) runDevices(ctx context.Context, args []string) error {
 		return nil
 	}
 
-	w := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(w, "ID\tLABEL\tTIER\tPAIRED\tLAST SEEN")
+	rows := [][]string{{"ID", "LABEL", "TIER", "PAIRED", "LAST SEEN"}}
 	for _, device := range paired {
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n",
-			device.ID, device.Label, device.Tier, ago(device.Created), lastSeen(device.LastSeen))
+		rows = append(rows, []string{device.ID, device.Label, string(device.Tier), ago(device.Created), lastSeen(device.LastSeen)})
 	}
-	return w.Flush()
+	return writeColumns(a.stdout, rows)
 }
 
 // lastSeen distinguishes a device that has never connected from one that

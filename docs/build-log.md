@@ -11445,3 +11445,9 @@ Found on the way:
 What an undo still deletes although it is the only copy: a file moved in from outside the project; one moved out of a folder that git ignores, because kolk does not look into those; a copy of a large file or a folder made without `-p`, when the original is deleted after it; a moved file whose text was changed in the same turn. A turn that moved a file, waited for a limit and then moved it again is not followed either, nor one in which kolk was killed. The text of most of these is still in the snapshot from the end of the turn, in the folder of the session, but kolk has no command that gets it out.
 
 Fifty-four deliberate breaks. In the first runs some had no effect: they showed conditions that were not needed, which are gone, and cases without a test, which have one now. Those that did not build were tried again. The size gate failed once, by 5,664 bytes, and the entry above is what made room. Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, and of the undo, serve and flag tests of cli, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,924 tests; sandbox overhead min 4.0 ms; Intel Mac 15,728 bytes left, Linux 221,022).
+
+## 2026-12-23: three tables without package text/tabwriter
+
+The next leaf did not fit either: 656 bytes over the 11 MiB on an Intel Mac. The list of commands, the list of flags and the list of paired devices were the only tables written with `text/tabwriter`. A function of twenty lines writes them now, and its test compares it with the package. The binary was 12,624 bytes smaller.
+
+`kolk help`, `kolk help serve`, `kolk help devices`, `kolk devices` and `kolk --help` were run before and after. Only the line with the version differs, because the two were built from different folders.

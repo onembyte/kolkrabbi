@@ -187,10 +187,11 @@ var osOwner = map[string]string{
 // what they would be used for here. Tests may use them, and so may kolkd, which no
 // release has.
 var costlyImports = map[string]string{
-	"regexp":        "it was 240 KB of the program for six short patterns; package strings reads those",
-	"flag":          "it was 26 KB for the options of one command; internal/cli/flags.go reads them",
-	"text/template": "it calls methods by name, so the linker keeps every exported method of every type",
-	"html/template": "it calls methods by name, so the linker keeps every exported method of every type",
+	"regexp":         "it was 240 KB of the program for six short patterns; package strings reads those",
+	"flag":           "it was 26 KB for the options of one command; internal/cli/flags.go reads them",
+	"text/tabwriter": "it was 13 KB for three tables; writeColumns in internal/cli/columns.go writes them",
+	"text/template":  "it calls methods by name, so the linker keeps every exported method of every type",
+	"html/template":  "it calls methods by name, so the linker keeps every exported method of every type",
 }
 
 // costlyCalls are functions of a package the program has anyway that bring much more

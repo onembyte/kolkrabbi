@@ -1459,6 +1459,11 @@ the shared full gate is GREEN.
   fifty-four deliberate breaks, all caught in the end; two shuffled `-race` runs; both vets; `make
   check` exit 0 (6,924 tests). Published tags untouched. Next: a file moved in from
   outside the project, or out of an ignored folder, is still deleted.
+- [x] **Three tables without package `text/tabwriter`, 2026-12-23.** 13 KB went with it,
+  because the next leaf did not fit under the size the README promises. Evidence: a test
+  that compares each table with what the package writes; the help and the device list of
+  the built program, the same before and after; `make check` exit 0 with the next leaf
+  (7,000 tests). Published tags untouched.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

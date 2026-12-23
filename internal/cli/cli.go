@@ -17,7 +17,6 @@ import (
 	"os"
 	"strings"
 	"sync"
-	"text/tabwriter"
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/buildinfo"
@@ -536,22 +535,22 @@ Outside a session, these commands are available:
 	// Name and summary only: `kolk sessions` grammar is long enough to push
 	// every summary off the right edge, and `kolk help <command>` is where a
 	// grammar belongs.
-	w := tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
+	var rows [][]string
 	for _, c := range commandTable() {
-		fmt.Fprintf(w, "  kolk %s\t%s\n", c.name, c.summary)
+		rows = append(rows, []string{"  kolk " + c.name, c.summary})
 	}
-	_ = w.Flush()
+	_ = writeColumns(a.stdout, rows)
 
 	fmt.Fprint(a.stdout, "\nFlags:\n")
-	w = tabwriter.NewWriter(a.stdout, 0, 0, 2, ' ', 0)
+	rows = nil
 	for _, f := range flagTable {
 		name := "    --" + f.long
 		if f.short != "" {
 			name = "-" + f.short + ", --" + f.long
 		}
-		fmt.Fprintf(w, "  %s\t%s\n", strings.TrimSpace(name+" "+f.arg), f.summary)
+		rows = append(rows, []string{"  " + strings.TrimSpace(name+" "+f.arg), f.summary})
 	}
-	_ = w.Flush()
+	_ = writeColumns(a.stdout, rows)
 
 	fmt.Fprint(a.stdout, `
 What it can do:
