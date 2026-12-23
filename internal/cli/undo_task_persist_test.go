@@ -82,6 +82,32 @@ func TestUndoTaskPersistsTheReconciliationMessage(t *testing.T) {
 
 // The whole turn goes with the undo after `/undo task`, in the files and in the
 // conversation, and what was told of an earlier turn's subagent stays.
+func TestUndoAfterUndoTaskNamesOnlyWhatItPutBack(t *testing.T) {
+	t.Parallel()
+	for command, want := range map[string]string{
+		"/undo":       "undid the last turn: 3 messages, 1 file(s) restored:\n  main.txt\n",
+		"/undo all":   "undid the last turn: 3 messages, 1 file(s) restored:\n  main.txt\n",
+		"/rewind":     "restored:\n  main.txt\n",
+		"/rewind all": "restored:\n  main.txt\n",
+	} {
+		run, store, project, ag := repositoryAgent(t)
+		ag.Sess.SetMessages(twoTurns())
+		store.BeginTurn(context.Background())
+		task := store.BeginTask(context.Background(), "one")
+		put(t, project, "kept.txt", "by the task\n")
+		store.EndTask(context.Background(), task)
+		put(t, project, "main.txt", "by the turn\n")
+		store.EndTurn(context.Background())
+		if stdout, stderr, _ := run("/undo task 1"); !strings.Contains(stdout, "  kept.txt\n") || stderr != "" {
+			t.Fatalf("/undo task 1 = %q, stderr %q", stdout, stderr)
+		}
+		if stdout, stderr, _ := run(command); !strings.HasPrefix(stdout, want) || strings.Contains(stdout, "kept.txt") || stderr != "" {
+			t.Errorf("%s = %q, want %q; stderr %q", command, stdout, want, stderr)
+		}
+		onDisk(t, project, map[string]string{"kept.txt": "one\n", "main.txt": ""})
+	}
+}
+
 func TestUndoAfterUndoTaskTakesTheWholeTurn(t *testing.T) {
 	t.Parallel()
 	run, store, project, ag := repositoryAgent(t)

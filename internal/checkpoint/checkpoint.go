@@ -170,17 +170,23 @@ func (s *Store) Record(ctx context.Context, tool, path string) error {
 }
 
 // restoreEntries puts back every file that has a copy among these, newest first,
-// and returns their paths, each once. A file that wanted refuses is left alone;
-// it is asked before anything is written to the file, with its newest entry. It
-// forgets nothing: when it is refused half-way, or what comes after it fails, the
-// same rewind can be run again.
+// and returns their paths, each once. A file that is as the oldest of its copies
+// says is back already: nothing is written to it, and it is not among those paths.
+// One that wanted refuses is left alone; it is asked before anything is written to
+// the file, with its newest entry. It forgets nothing: when it is refused half-way,
+// or what comes after it fails, the same rewind can be run again.
 func (s *Store) restoreEntries(copies []Entry, wanted func(Entry) bool) ([]string, error) {
 	var restored []string
 	back := map[string]bool{}
 	for _, e := range slices.Backward(copies) {
 		want, asked := back[e.Path]
 		if !asked {
-			want = wanted == nil || s.asItBegan(copies, e) || wanted(e)
+			first := copies[slices.IndexFunc(copies, func(c Entry) bool { return c.Path == e.Path })]
+			if s.asRecorded(first) {
+				want = !modeAsRecorded(first)
+			} else {
+				want = wanted == nil || wanted(e)
+			}
 			back[e.Path] = want
 			if want {
 				restored = append(restored, e.Path)
@@ -206,15 +212,14 @@ func (s *Store) restoreEntries(copies []Entry, wanted func(Entry) bool) ([]strin
 	return restored, nil
 }
 
-// asItBegan reports whether the file is already what the oldest of its copies says,
-// whoever saw to that.
-func (s *Store) asItBegan(copies []Entry, e Entry) bool {
-	for _, first := range copies {
-		if first.Path == e.Path {
-			return s.asRecorded(first)
-		}
+// modeAsRecorded reports whether a file has the permissions it had when it was
+// copied, as far as those were noted.
+func modeAsRecorded(e Entry) bool {
+	if !e.Existed || e.Mode == 0 {
+		return true
 	}
-	return false
+	info, err := os.Stat(e.Path)
+	return err == nil && info.Mode().Perm() == e.Mode
 }
 
 func withoutPath(paths []string, path string) []string {

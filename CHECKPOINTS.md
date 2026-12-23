@@ -1395,6 +1395,13 @@ the shared full gate is GREEN.
   was added; the built program before and after; the same cases with 1.3.7; two shuffled
   `-race` runs; both vets; `make check` exit 0 (6,387 tests). Published tags untouched. Next:
   `/undo` names a file that `/undo task` had removed before.
+- [x] **An undo names only what it put back, 2026-12-23.** A file that was as before the turn
+  already was listed as restored, and a link with the same text in the place of one stopped the
+  whole undo. Both are put right, for `/undo` and `/rewind`, with and without `all`. **Evidence:**
+  each of the four in a repository and outside one, seen failing first; ten deliberate breaks,
+  one caught after a test was added; the built program before and after, four cases; 1.3.7 with
+  copies alone; two shuffled `-race` runs; both vets; `make check` exit 0 (6,431 tests).
+  Published tags untouched. Next: `/rewind` after a question.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

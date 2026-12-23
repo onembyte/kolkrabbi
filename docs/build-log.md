@@ -11250,3 +11250,27 @@ Who has no sparse checkout pays one `git config` for it at each tree. `--sparse`
 Ten deliberate breaks; one passed until a test asked for it. The built program, with two subagents: before, "2 completed" and nothing in `far`; now both files land, or both are refused by name.
 
 Gates, on Linux: two shuffled `-race` runs of shell and engine, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,387 tests; sandbox overhead min 3.1 ms; Intel Mac 56,400 bytes left, Linux 266,078).
+
+## 2026-12-23: an undo names only what it put back
+
+Two subagents change a file each. The built program, before and after:
+
+| typed | before | now |
+| --- | --- | --- |
+| `/undo task 1`, `/undo` | 3 files restored, one of them the first task's | 2 files, the second task's |
+| both tasks taken back, `/undo` | 2 files restored | no file changes |
+| `/undo task 1`, `/rewind` | 3 files | 2 files |
+| one file put back by hand, `/undo` | 4 files | 3 files |
+
+The files themselves were right each time. Inside a repository this came with `836d5b2`, not released, whose test asked for it: a file "is back", whoever did that. `/undo task` has never listed such a file, and `/undo all` did not either, so the four commands had two answers. Now they have one.
+
+Outside a repository, and for the files a snapshot does not hold, 1.3.7 has it too, tried on its source. There the copy was also written over the file that was right already. When the person had put a link there, to a file with the same text, kolk refused to write through it and the undo stopped, for every file after it in line. Nothing is written
+to such a file now.
+
+"As it was" is the text and the permissions. With the text alone, a `.env` that went from 0600 to 0644 would have stayed readable by everyone, and no test would have said so: that is one of the breaks. A copy from a version that did not note permissions is compared by its text.
+
+My first run of the built program showed no difference, because the script that types for me had opened a menu and prints each line only once. It was put right and run again; the table is from that run.
+
+Found on the way: after a turn that changed nothing, such as a question, `/rewind` says "nothing to rewind." and has moved past that turn. Typed again, it takes back the files of the turn before.
+
+Ten deliberate breaks, one passing until a test asked for it. Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,431 tests; sandbox overhead min 2.6 ms; Intel Mac 60,496 bytes left, Linux 266,078).

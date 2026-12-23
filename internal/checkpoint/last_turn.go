@@ -18,9 +18,9 @@ type leftover struct {
 
 // RewindLastTurn puts back what a turn changed and drops its record: the last one
 // that has any, whatever the conversation still says about it. It returns the files
-// that are as the turn found them; those that changed again after it, which have
-// that change still and the turn's no more; and why each other one was left as it
-// is.
+// it put back; those that changed again after the turn, which have that change still
+// and the turn's no more; and why each other one was left as it is. A file that was
+// as the turn found it already is none of these.
 //
 // Only a rewind of all puts everything back. When the rewind or undo before it left
 // files, it finishes that one, and goes no further.
@@ -170,21 +170,15 @@ func (s *Store) forget(turn int, left bool) error {
 // changed since the turn began.
 func (s *Store) finish(ctx context.Context) ([]string, error) {
 	left := s.left
-	var copies []Entry
-	for _, e := range left.Entries {
-		if !s.asItBegan(left.Entries, e) {
-			copies = append(copies, e)
-		}
-	}
 	var restored []string
 	var err error
 	switch {
 	case left.Commit == "":
-		restored, err = s.restoreEntries(copies, nil)
+		restored, err = s.restoreEntries(left.Entries, nil)
 	case s.shadow == nil:
 		err = unreadable(left.Turn)
 	default:
-		restored, err = s.rewindSnapshot(ctx, copies, left.Commit)
+		restored, err = s.rewindSnapshot(ctx, left.Entries, left.Commit)
 	}
 	if err != nil {
 		return restored, err

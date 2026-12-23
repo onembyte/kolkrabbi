@@ -117,7 +117,7 @@ func TestAnUndoLeavesWhatWasChangedAfterTheTurn(t *testing.T) {
 	put(t, project, "removed.txt", "MINE\n")
 
 	takesBack(t, store,
-		[]string{"alone/three.txt", "byhand.txt", "gone.txt", "kept.txt", "local.cfg", "made.cfg", "made/one.txt", "same.txt"},
+		[]string{"alone/three.txt", "gone.txt", "kept.txt", "local.cfg", "made.cfg", "made/one.txt", "same.txt"},
 		map[string]string{"both.txt": samePlace, "made/two.txt": changedAfter,
 			"shared.cfg": changedAfter, "mademine.cfg": changedAfter, "removed.txt": changedAfter})
 	holds(t, project, map[string]string{
@@ -159,7 +159,7 @@ func TestWithoutARepositoryOwnChangesAreLeftToo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	takesBack(t, again, []string{at("a.txt"), at("c.txt"), at("made.txt")}, map[string]string{at("b.txt"): changedAfter, at("mademine.txt"): changedAfter})
+	takesBack(t, again, []string{at("a.txt"), at("made.txt")}, map[string]string{at("b.txt"): changedAfter, at("mademine.txt"): changedAfter})
 	holds(t, work, map[string]string{"a.txt": "original\n", "b.txt": "MINE\n", "c.txt": "original\n", "mine.txt": "MINE\n", "made.txt": "", "mademine.txt": "MINE\n"})
 	takesBack(t, again, nil, nil)
 }

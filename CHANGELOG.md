@@ -69,6 +69,9 @@ Written by hand, from what was built and tested after 1.3.7.
   to each other, the file is kept as it is and named. `/undo all` and `/rewind all` do what the
   plain commands did. A turn that kolk was killed in, or one from an earlier
   version, has no known end: `/undo` names the files and touches none.
+- `/undo` and `/rewind` name only the files they put back. Outside a git repository,
+  1.3.7 also listed those that you had put back yourself, and stopped at one that
+  you had replaced by a link to the same text.
 - `/undo` takes back one turn, the same one in the files and in the conversation. Up
   to 1.3.7 it could take back the files of the turn before as well: outside a git
   repository after a turn that had only answered a question, and anywhere after a

@@ -235,11 +235,7 @@ func (s *Store) takeBack(ctx context.Context, turn int) (restored, parted []stri
 	for _, name := range changes.names() {
 		f := changes.files[name]
 		switch {
-		case changes.hidden[name]:
-		case !changes.differs[name]:
-			if f.kind != Created {
-				restored = append(restored, name)
-			}
+		case changes.hidden[name], !changes.differs[name]:
 		case f.mode == "160000" || isRepository(s.shadow.absolute(name)):
 			kept[name] = repository
 		case changes.later[name] && s.shadow.reachable(name) && isThere(s.shadow.absolute(name)):

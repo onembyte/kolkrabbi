@@ -903,6 +903,10 @@ repository kolk was started in only when it works there (`internal/shell/git_pla
 above was wrong too: `git add --sparse` alone takes every file that is not on disk for a deleted one. `takeTree` in `internal/shell/worktree.go` marks those first, by what the tree's own index knows (`leftOut`), and then adds with `--sparse`. A change to a file that the person does not have on disk is refused, with
 the work kept in a patch and the file named. Full `make check` GREEN on Linux (6,387 tests). An Intel Mac's binary has 56,400 bytes left. Published tags untouched. **Next:** `/undo` lists a file that `/undo task` had already removed among those it restored.
 
+**An undo names only what it put back, 2026-12-23 (same session).** A file that was as it had been before the turn already, because `/undo task` or the person saw to it, was listed as restored; outside a repository in 1.3.7 too, inside one since `836d5b2`, never released. `restoreEntries` in `internal/checkpoint/checkpoint.go`
+leaves such a file alone now: it writes nothing there, so a link with the same text does not stop the undo of the others any more. The text and the permissions both have to be as they were. When nothing is left to put back, `/undo` says "no file changes". Full `make check` GREEN on Linux (6,431 tests). An Intel Mac's binary has
+60,496 bytes left. Published tags untouched. **Next:** after a question, `/rewind` says "nothing to rewind." and has passed that turn; the same command again takes back the files of the turn before it.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

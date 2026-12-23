@@ -75,7 +75,7 @@ type SessionPort interface {
 //
 // A turn is bracketed: what changes between BeginTurn or ResumeTurn and EndTurn
 // is its doing, and what changes outside is the person's. EndTurn is safe to call
-// twice. RewindLastTurn returns what is back; what has only the later changes of
+// twice. RewindLastTurn returns what it put back; what has only the later changes of
 // somebody else left in it; and why each other file the turn changed was left. With
 // all it puts everything back, the person's own changes included.
 //

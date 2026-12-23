@@ -10,7 +10,8 @@ import (
 
 // UndoResult is what one undo took back, in both halves.
 type UndoResult struct {
-	// Files restored to their state before the turn.
+	// Files put back to their state before the turn. One that was as it had been
+	// then already is not among them.
 	Files []string
 	// Parted are the files that changed again after the turn. What the turn did is
 	// out of them, and the later change is still there.
