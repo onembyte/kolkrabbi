@@ -24,6 +24,11 @@ type UndoResult struct {
 	// Finished is set when this put back what the undo before it had left, which
 	// had taken the turn out of the conversation already.
 	Finished bool
+	// After is how many turns the conversation has after the one that Rewind was for.
+	After int
+	// Found and More are set when there was a turn for Rewind to take back, and when
+	// there is another one for the next.
+	Found, More bool
 }
 
 // Undo takes back the last turn: the files it changed and the conversation

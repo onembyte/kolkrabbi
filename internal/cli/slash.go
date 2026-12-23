@@ -66,7 +66,7 @@ func init() {
 		{"saga", "inline marker", "mark this normal request for careful, checkpointed progression", nil, stays((*app).slashSaga)},
 		{"devices", "[revoke <id>]", "list paired devices, or revoke one without stopping the session", words("revoke"), reports("devices", (*app).runDevices)},
 		{"undo", "[task <n> | all]", "take back the last turn and keep what you changed since; task: one subagent's file changes; all: your changes too", words("task", "all"), stays((*app).slashUndo)},
-		{"rewind", "[all]", "restore the last turn's files only, leaving the conversation; all: what you changed since too", words("all"), stays((*app).slashRewind)},
+		{"rewind", "[all]", "restore the files of the last turn that changed any, not the conversation; all: what you changed since too", words("all"), stays((*app).slashRewind)},
 		{"commit", "", "draft a commit message from the staged diff, and stop", nil, stays((*app).slashCommit)},
 		{"pr", "", "draft a pull request title and body, and hand over `gh pr create`", nil, stays((*app).slashPullRequest)},
 		{"doctor", "", "check keys, directories, terminal and network", nil, stays((*app).slashDoctor)},

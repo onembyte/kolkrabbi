@@ -1981,12 +1981,17 @@ func (a *Agent) endTurn(ctx context.Context) {
 	a.Ckpt.EndTurn(ctx)
 }
 
-// Rewind undoes the file changes of the most recent turn (files only; the
-// conversation itself is untouched).
+// Rewind undoes the file changes of the most recent turn that has any (files only;
+// the conversation itself is untouched).
 func (a *Agent) Rewind(ctx context.Context, all bool) (UndoResult, error) {
 	if a.Ckpt == nil {
 		return UndoResult{}, fmt.Errorf("checkpointing is not enabled")
 	}
-	restored, parted, kept, err := a.Ckpt.RewindLastTurn(ctx, all)
-	return UndoResult{Files: restored, Parted: parted, Kept: kept}, err
+	var result UndoResult
+	var err error
+	result.After, result.Found = a.Ckpt.NextRewind(ctx, all)
+	if result.Files, result.Parted, result.Kept, err = a.Ckpt.RewindLastTurn(ctx, all); err == nil {
+		_, result.More = a.Ckpt.NextRewind(ctx, all)
+	}
+	return result, err
 }

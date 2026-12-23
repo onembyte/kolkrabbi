@@ -167,6 +167,81 @@ func TestUndoAllSaysWhenNothingWasLeftToPutBack(t *testing.T) {
 	}
 }
 
+// A rewind goes past the turns that only talked, and says what the conversation has
+// after the one whose files are back.
+func TestRewindAfterAQuestion(t *testing.T) {
+	t.Parallel()
+	for command, note := range map[string]string{"/rewind": "1 turn", "/rewind all": "2 turns"} {
+		run, store, project, ag := repositoryAgent(t)
+		ag.Sess.SetMessages(twoTurns())
+		store.BeginTurn(context.Background())
+		put(t, project, "kept.txt", "by the turn\n")
+		store.EndTurn(context.Background())
+		for range strings.Count(command, " ") + 1 {
+			store.BeginTurn(context.Background())
+			store.EndTurn(context.Background())
+		}
+		want := "restored:\n  kept.txt\n\033[2mnote: files only — the conversation still describes these edits, with " + note +
+			" after them. /undo takes out one turn at a time, the last one first.\033[0m\n"
+		if stdout, stderr, _ := run(command); stdout != want || stderr != "" {
+			t.Errorf("%s = %q, want %q; stderr %q", command, stdout, want, stderr)
+		}
+		onDisk(t, project, map[string]string{"kept.txt": "one\n"})
+		if stdout, _, _ := run(command); stdout != "nothing to rewind.\n" {
+			t.Errorf("%s again = %q", command, stdout)
+		}
+	}
+}
+
+// When the files of the turn are back already it says so, and where the next one goes.
+func TestRewindOfWhatIsBackAlready(t *testing.T) {
+	t.Parallel()
+	const none = "nothing to put back: the files of the last turn that changed any are as they were before it already.\n"
+	for _, command := range []string{"/rewind", "/rewind all"} {
+		run, store, project, _ := repositoryAgent(t)
+		for _, name := range []string{"early.txt", "late.txt"} {
+			store.BeginTurn(context.Background())
+			put(t, project, name, "by the turn\n")
+			store.EndTurn(context.Background())
+		}
+		for _, step := range []struct{ gone, want string }{
+			{"late.txt", none + "`" + command + "` again is for the turn before that one.\n"},
+			{"early.txt", none},
+			{"", "nothing to rewind.\n"},
+		} {
+			if step.gone != "" {
+				if err := os.Remove(filepath.Join(project, step.gone)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if stdout, stderr, _ := run(command); stdout != step.want || stderr != "" {
+				t.Errorf("%s with %s gone = %q, want %q; stderr %q", command, step.gone, stdout, step.want, stderr)
+			}
+		}
+	}
+}
+
+func TestRewindAfterAQuestionAsksBeforeItGuesses(t *testing.T) {
+	t.Parallel()
+	run, before, project, ag := repositoryAgent(t)
+	before.BeginTurn(context.Background())
+	put(t, project, "kept.txt", "by the turn\n")
+	store, err := checkpoint.Open(storeBeside(project))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.UseShadow(context.Background(), project)
+	ag.Ckpt = store
+	store.BeginTurn(context.Background())
+	store.EndTurn(context.Background())
+	want := "kolk does not know when the last turn that may have changed files ended, so it cannot tell what the turn changed from what you changed. Nothing was touched.\n" +
+		"not as they were when the turn began:\n  kept.txt\n`/rewind all` puts every one of them back, your own changes included.\n"
+	if stdout, stderr, _ := run("/rewind"); stdout != "" || stderr != want {
+		t.Errorf("stdout %q, stderr %q\nwant %q", stdout, stderr, want)
+	}
+	onDisk(t, project, map[string]string{"kept.txt": "by the turn\n"})
+}
+
 // What /rewind says to do next is about the same turn.
 func TestUndoAfterRewindTakesTheSameTurnOut(t *testing.T) {
 	t.Parallel()

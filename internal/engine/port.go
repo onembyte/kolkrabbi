@@ -79,9 +79,9 @@ type SessionPort interface {
 // somebody else left in it; and why each other file the turn changed was left. With
 // all it puts everything back, the person's own changes included.
 //
-// UndoLastTurn does that for the last turn of the conversation, which the caller
-// then takes that turn out of. The two can be different turns: a rewind leaves the
-// conversation as it is, and a turn can have changed no files. When Unfinished says
+// The turn of a rewind is the last one that changed a file. UndoLastTurn does that
+// for the last turn of the conversation, which the caller then takes that turn out
+// of. When Unfinished says
 // so, an undo of all is about the files an earlier one left, and the conversation
 // has nothing to lose.
 type Checkpointer interface {
@@ -90,6 +90,9 @@ type Checkpointer interface {
 	EndTurn(context.Context)
 	Record(ctx context.Context, tool, path string) error
 	RewindLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error)
+	// NextRewind is how many turns of the conversation came after the one that
+	// RewindLastTurn takes back, and whether there is one.
+	NextRewind(ctx context.Context, all bool) (after int, found bool)
 	UndoLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error)
 	Unfinished() bool
 	// LastTurnTasks are the numbers of the subagents that worked in the turn that

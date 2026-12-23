@@ -247,8 +247,9 @@ aborts that run.
   does to one stays, so a `.env` it deleted stays deleted. Without a repository
   the session says so when it starts. `/changes` lists what each turn changed,
   `/diff` shows what is left of it as diffs, without what you changed between
-  turns, `/rewind` restores the last turn's files and `/undo` takes back
-  the files *and* the conversation (repeatable, survives restarts). What you
+  turns, `/rewind` restores the files of the last turn that changed any, and
+  `/undo` takes back the last turn, its files *and* its conversation (both are
+  repeatable and survive restarts). What you
   change after a turn ends is left alone. From a file you changed too, git takes
   only the turn's part out; where the two touch, and in a file git ignores, it is
   kept as it is and named. `/undo all` puts back everything since the turn began.
@@ -366,6 +367,8 @@ The reasoning for each, and the condition that would change it, is in
   any file outside a git repository.
 - Up to 1.3.7 `/undo` and `/rewind` also put back what you changed yourself after
   the turn, in a git repository, and keep no copy. Commit your own edits first.
+  After a turn that changed no files, `/rewind` says there that there is nothing to
+  rewind; the next `/rewind` is for the turn before it.
 - Each subagent that writes gets a git worktree of its own; where git cannot do
   that, writers take turns in the one tree. Files git ignores are not in a worktree
   and are not brought back from it; kolk names those a subagent made. Up to 1.3.7

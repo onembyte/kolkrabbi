@@ -1402,6 +1402,14 @@ the shared full gate is GREEN.
   one caught after a test was added; the built program before and after, four cases; 1.3.7 with
   copies alone; two shuffled `-race` runs; both vets; `make check` exit 0 (6,431 tests).
   Published tags untouched. Next: `/rewind` after a question.
+- [x] **`/rewind` after a question, 2026-12-23.** In a repository it said "nothing to rewind."
+  and the same command again took back the edits of the turn before. It passes over the turns
+  that only talked now, as it did outside a repository, and says how many turns came after the
+  edits. When the files are back already it says that, and where the next one goes. **Evidence:**
+  seven tests in a repository and outside one, seen failing first inside; eighteen deliberate
+  breaks, one caught after a check was added; the built program before and after with a real
+  question; two shuffled `-race` runs; both vets; `make check` exit 0 (6,469 tests). Published
+  tags untouched. Next: what a menu without models says when its filter finds nothing.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

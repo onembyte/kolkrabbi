@@ -11274,3 +11274,27 @@ My first run of the built program showed no difference, because the script that 
 Found on the way: after a turn that changed nothing, such as a question, `/rewind` says "nothing to rewind." and has moved past that turn. Typed again, it takes back the files of the turn before.
 
 Ten deliberate breaks, one passing until a test asked for it. Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,431 tests; sandbox overhead min 2.6 ms; Intel Mac 60,496 bytes left, Linux 266,078).
+
+## 2026-12-23: `/rewind` after a question
+
+Edits, then a question, then `/rewind`, in the built program and in a repository:
+
+| typed | before | now |
+| --- | --- | --- |
+| `/rewind` | nothing to rewind. | the four files are back |
+| `/rewind` again | the four files are back | nothing to rewind. |
+| `/undo all` after the first | the question goes | the question goes, and the files stay back |
+
+Whoever read "nothing to rewind." had no reason to type it again. Outside a repository a question leaves nothing on record, so the same command went to the edits at once. The comment above the function had always said that: the last turn "that has any" changes. The source of 1.3.7 does the same as "before".
+
+A turn is passed over when it is certain that it changed nothing: it has a known end, no file of it was copied, and the snapshots at the start and the end of each time it ran are alike. What the person changed while it waited does not count. If git cannot say, the turn is not passed over.
+
+The question's snapshot has the edits in it. Left on record, an `/undo all` for the question would have put the whole tree back to it, with the edits that had just been taken out. So the snapshots after a turn go with it. A rewind that is refused drops nothing.
+
+The note under the list said "/undo takes the turn out of it too", which is not so when a question came after: the next `/undo` is for the question. It says now how many turns there are after the edits. That was untrue for a second `/rewind` in a row as well.
+
+`/rewind all` follows the same rule: it puts everything back to where the edits began, the person's own changes since then too. That is what "all" says, and what it did outside a repository.
+
+The stand-in model of my first trial edited files after "hello there" as well, so that run showed nothing; the table is from the next one, with a turn that only answers.
+
+Eighteen deliberate breaks, one passing until a check asked for it. Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,469 tests; sandbox overhead min 2.9 ms; Intel Mac 52,272 bytes left, Linux 257,886).

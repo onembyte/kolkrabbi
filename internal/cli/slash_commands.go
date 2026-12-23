@@ -307,7 +307,7 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 		return
 	}
 	result, err := ag.Undo(ctx, all)
-	if a.unknownEnd(err, "undo", " The conversation is as it was, too.") {
+	if a.unknownEnd(err, "the last turn", "undo", " The conversation is as it was, too.") {
 		return
 	}
 	if err != nil {
@@ -356,15 +356,26 @@ func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, arg string) {
 		return
 	}
 	result, err := ag.Rewind(ctx, all)
-	if a.unknownEnd(err, "rewind", "") {
+	which := "the last turn"
+	if result.After > 0 {
+		which = "the last turn that may have changed files"
+	}
+	if a.unknownEnd(err, which, "rewind", "") {
 		return
 	}
 	if err != nil {
 		fmt.Fprintf(a.stderr, "rewind failed: %v\n", err)
 		return
 	}
-	if len(result.Files)+len(result.Parted)+len(result.Kept) == 0 {
+	if !result.Found {
 		fmt.Fprintln(a.stdout, "nothing to rewind.")
+		return
+	}
+	if len(result.Files)+len(result.Parted)+len(result.Kept) == 0 {
+		fmt.Fprintln(a.stdout, "nothing to put back: the files of the last turn that changed any are as they were before it already.")
+		if result.More {
+			fmt.Fprintf(a.stdout, "`%s` again is for the turn before that one.\n", strings.TrimSpace("/rewind "+strings.ToLower(strings.TrimSpace(arg))))
+		}
 		return
 	}
 	if len(result.Files) > 0 {
@@ -374,7 +385,20 @@ func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, arg string) {
 		fmt.Fprintln(a.stdout, "  "+shownName(p))
 	}
 	a.printLeft(result, "rewind")
-	fmt.Fprintln(a.stdout, "\033[2mnote: files only — the conversation still describes these edits. /undo takes the turn out of it too.\033[0m")
+	switch result.After {
+	case 0:
+		fmt.Fprintln(a.stdout, "\033[2mnote: files only — the conversation still describes these edits. /undo takes the turn out of it too.\033[0m")
+	case 1:
+		a.printTurnsAfter("1 turn")
+	default:
+		a.printTurnsAfter(fmt.Sprintf("%d turns", result.After))
+	}
+}
+
+// printTurnsAfter says that the turn whose files are back is not the one that /undo
+// is for.
+func (a *app) printTurnsAfter(turns string) {
+	fmt.Fprintf(a.stdout, "\033[2mnote: files only — the conversation still describes these edits, with %s after them. /undo takes out one turn at a time, the last one first.\033[0m\n", turns)
 }
 
 // saysAll reads what may follow /undo and /rewind: nothing, or "all".
@@ -412,12 +436,12 @@ func (a *app) printKept(who string, kept map[string]string) {
 // unknownEnd answers for a turn that cannot be told from what the person did
 // after it, and reports whether err was that. Taking all of it back is theirs to
 // say, so the answer names what would go and how to say it.
-func (a *app) unknownEnd(err error, command, untouched string) bool {
+func (a *app) unknownEnd(err error, turn, command, untouched string) bool {
 	var unknown *checkpoint.UnknownEnd
 	if !errors.As(err, &unknown) {
 		return false
 	}
-	fmt.Fprintf(a.stderr, "kolk does not know when the last turn ended, so it cannot tell what the turn changed from what you changed. Nothing was touched.%s\n", untouched)
+	fmt.Fprintf(a.stderr, "kolk does not know when %s ended, so it cannot tell what the turn changed from what you changed. Nothing was touched.%s\n", turn, untouched)
 	fmt.Fprintln(a.stderr, "not as they were when the turn began:")
 	a.printInQuestion(unknown.Files)
 	fmt.Fprintf(a.stderr, "`/%s all` puts every one of them back, your own changes included.\n", command)

@@ -267,6 +267,10 @@ func (c *FakeCheckpointer) RewindLastTurn(context.Context, bool) (restored, part
 	return c.RewoundPaths, nil, nil, nil
 }
 
+func (c *FakeCheckpointer) NextRewind(context.Context, bool) (after int, found bool) {
+	return 0, len(c.RewoundPaths) > 0
+}
+
 func (c *FakeCheckpointer) UndoLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
 	return c.RewindLastTurn(ctx, all)
 }

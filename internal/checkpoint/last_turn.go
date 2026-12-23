@@ -3,6 +3,7 @@ package checkpoint
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,7 +18,8 @@ type leftover struct {
 }
 
 // RewindLastTurn puts back what a turn changed and drops its record: the last one
-// that has any, whatever the conversation still says about it. It returns the files
+// that changed a file, whatever the conversation still says about it. The record of
+// the turns after it goes as well: they only talked. It returns the files
 // it put back; those that changed again after the turn, which have that change still
 // and the turn's no more; and why each other one was left as it is. A file that was
 // as the turn found it already is none of these.
@@ -32,7 +34,25 @@ func (s *Store) RewindLastTurn(ctx context.Context, all bool) (restored, parted 
 		restored, err = s.finish(ctx)
 		return restored, nil, nil, err
 	}
-	return s.rewindTurn(ctx, s.lastRecorded(), all)
+	return s.rewindTurn(ctx, s.lastChanged(ctx), all)
+}
+
+// NextRewind is how many turns of the conversation came after the one that
+// RewindLastTurn takes back, and whether there is one.
+func (s *Store) NextRewind(ctx context.Context, all bool) (after int, found bool) {
+	turn := s.lastChanged(ctx)
+	if all && s.left != nil {
+		turn = s.left.Turn
+	}
+	if turn < 0 {
+		return 0, false
+	}
+	for _, standing := range s.standing {
+		if standing > turn {
+			after++
+		}
+	}
+	return after, true
 }
 
 // UndoLastTurn is RewindLastTurn for the last turn of the conversation, which is
@@ -90,15 +110,50 @@ func (s *Store) LastTurnTasks() []int {
 }
 
 // lastRecorded is the most recent turn whose files have not been taken back, or -1.
-func (s *Store) lastRecorded() int {
+func (s *Store) lastRecorded() int { return s.recordedBefore(s.turn + 1) }
+
+func (s *Store) recordedBefore(end int) int {
 	last := -1
 	for _, e := range s.entries {
-		last = max(last, e.Turn)
+		if e.Turn < end {
+			last = max(last, e.Turn)
+		}
 	}
 	for turn := range s.snapshots {
-		last = max(last, turn)
+		if turn < end {
+			last = max(last, turn)
+		}
 	}
 	return last
+}
+
+// lastChanged is the most recent turn on record that changed a file, or -1. Where
+// there is a repository, a turn that only talked is on record too.
+func (s *Store) lastChanged(ctx context.Context) int {
+	turn := s.lastRecorded()
+	for turn >= 0 && s.onlyTalked(ctx, turn) {
+		turn = s.recordedBefore(turn)
+	}
+	return turn
+}
+
+// onlyTalked reports whether it is certain that a turn changed nothing: it has an
+// end, no file of it was copied, and its snapshots are alike each time it ran.
+func (s *Store) onlyTalked(ctx context.Context, turn int) bool {
+	if _, snapshot := s.snapshots[turn]; !snapshot || s.shadow == nil || !s.ended(turn) || len(s.copiesOf(turn)) > 0 {
+		return false
+	}
+	var commits []string
+	for _, span := range s.spans[turn] {
+		commits = append(commits, span.From, span.To)
+	}
+	steps, err := s.shadow.between(ctx, commits)
+	for i := 0; i < len(steps); i += 2 {
+		if len(steps[i]) > 0 {
+			return false
+		}
+	}
+	return err == nil
 }
 
 func (s *Store) copiesOf(turn int) []Entry {
@@ -140,7 +195,8 @@ func unreadable(turn int) error {
 }
 
 // forget drops the record of a turn that has been taken back, its subagents'
-// included. When files of it were left, or of a later one, what a rewind of all
+// included, and the snapshots of any turn after it: those have in them what this one
+// did, and an undo would bring it back. When files of it were left, or of a later one, what a rewind of all
 // needs is put aside: where this turn began, because the later one began with what
 // this one had done.
 //
@@ -155,8 +211,8 @@ func (s *Store) forget(turn int, left bool) error {
 		}
 		s.left, copies = aside, nil
 	}
-	delete(s.snapshots, turn)
-	delete(s.spans, turn)
+	maps.DeleteFunc(s.snapshots, func(t int, _ string) bool { return t >= turn })
+	maps.DeleteFunc(s.spans, func(t int, _ []Span) bool { return t >= turn })
 	s.entries = slices.DeleteFunc(s.entries, func(e Entry) bool { return e.Turn == turn })
 	for i := range s.tasks {
 		if s.tasks[i].Turn == turn {

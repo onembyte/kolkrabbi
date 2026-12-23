@@ -600,7 +600,6 @@ func TestWhatCameBackIsNotAChange(t *testing.T) {
 	store.BeginTurn(context.Background())
 	store.EndTurn(context.Background())
 	put(t, project, "kept.txt", "first turn\n") // put back by hand, after a snapshot without it
-	takesBack(t, store, nil, nil)
 	takesBack(t, store, []string{"kept.txt"}, nil)
 	holds(t, project, map[string]string{"kept.txt": "one\n"})
 }

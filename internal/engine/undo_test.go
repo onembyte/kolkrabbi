@@ -45,6 +45,9 @@ func (f *fakeCheckpointer) RewindLastTurn(_ context.Context, all bool) (restored
 	f.all = all
 	return f.restored, f.parted, f.kept, f.err
 }
+func (f *fakeCheckpointer) NextRewind(context.Context, bool) (after int, found bool) {
+	return 0, len(f.restored) > 0
+}
 func (f *fakeCheckpointer) UndoLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
 	f.undone++
 	return f.RewindLastTurn(ctx, all)
