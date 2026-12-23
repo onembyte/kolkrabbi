@@ -77,8 +77,8 @@ Written by hand, from what was built and tested after 1.3.7.
 - `/changes` and `/diff` answer in a git repository. 1.2.2 to 1.3.7 said "no file
   changes recorded this session" there, whatever had changed. They now show what
   `bash` changed as well, deleted files, and why a binary or very large file is not
-  shown. What you or another program changed in the meantime is included, and they
-  say so.
+  shown. What you changed between turns is not in them; a file that both changed is
+  shown as it is now, and `/diff` says that you or another program changed it too.
 - `/undo task <n>` takes back files with an accent, a quote or another special
   character in their name, and a file the subagent moved. 1.2.16 to 1.3.7 said it
   had, and had not. `/undo` left such a file readable by everyone when it had been

@@ -10925,3 +10925,26 @@ Breaks tried: `exectest` without the lock (40 failures in five runs), and an `os
 
 Gates, on Linux: `-race` of everything outside a git checkout, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,058 tests; sandbox overhead min
 7.2 ms). Published tags untouched. Next: `/changes` and `/diff` without what the person changed between turns.
+
+## 2026-12-22 — what the person did between turns is not the session's
+
+A turn has an end since `836d5b2`, so the lists no longer have to say that they include what somebody else did. The trial in the real program: a command changes `clé.txt` and
+makes `made.txt`; then `mine.txt` and `made.txt` are changed by hand; then a turn that only talks.
+
+| | `/changes` | `/diff` |
+| --- | --- | --- |
+| before | `clé.txt`, `made.txt` and `mine.txt`, all in turn 1 | all three, and a line that somebody else's changes are included |
+| after | `clé.txt`, `made.txt` | both; `made.txt — new file; also changed by you or another program` |
+
+- The snapshots of all turns stand in one row, and every part between two of them belongs to a turn or to nobody. It is still one git process however long the session is.
+- `/diff` starts at what the first turn that touched the file found, not at the start of the session: what the person had written in it by then is theirs.
+- It ends at the file as it is now, not as the last turn left it. The question is whether to keep it, and that is about the file on the disk. Where both changed it, it says so.
+- A file is compared with the tree only when it changed after the last snapshot, all files of one turn at once. For the others the snapshots already know.
+- For a file git ignores there is only the copy of each turn. A command of a later turn can have changed it unseen, so there it says "something other than kolk's own edits".
+- A turn that takes `*.cfg` out of `.gitignore` used to be listed as the maker of every `.cfg` that was already there. `/undo` knew better since the leaf before; the lists do now.
+- kolk killed in a turn, a session from an older version, or an end that could not be saved: the list has everything up to the next snapshot and names the turn.
+
+60 deliberate breaks. Four got through: three needed a test, and one line did nothing. Seven did not build and were written again; two of those got through and have a test now.
+
+Gates, on Linux: two shuffled `-race` runs of checkpoint, cli, engine, session and dash, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,081 tests;
+sandbox overhead min 2.6 ms). Published tags untouched. Next: the turn's half of a file that both changed, which is a merge.

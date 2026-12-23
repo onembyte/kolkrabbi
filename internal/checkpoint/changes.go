@@ -31,6 +31,12 @@ type Change struct {
 	// copied first. It is empty for a change the snapshots show: they see what
 	// changed, by whatever hand.
 	Tool string
+	// Also says who else changed the file since the session first did, in words
+	// that follow "it was also changed by". It is empty when nobody is known to have.
+	Also string
+	// Unended is a turn that did not say when it ended, so what changed after it
+	// may be in this as well. It is 0 when there is none.
+	Unended int
 
 	// What the file held before: a copy, or an object in the snapshot store.
 	entry *Entry
@@ -46,6 +52,13 @@ type Version struct {
 	Not string
 }
 
+// Who else changed a file. When no turn ran it was not kolk. A file known from its
+// copies can have been changed by a command of a later turn, which nothing saw.
+const (
+	ByAnother       = "you or another program"
+	BySomethingElse = "something other than kolk's own edits"
+)
+
 // maxVersion is as much of one file as a comparison reads. A file larger than
 // this is named and not shown; nobody reads it in a terminal.
 const maxVersion = 2 << 20
@@ -53,29 +66,28 @@ const maxVersion = 2 << 20
 const tooLarge, repository = "larger than 2 MB", "a folder with a repository of its own"
 
 // Changes lists what each turn changed, turn by turn, for every turn that has not
-// been taken back.
+// been taken back. What changed when no turn ran is in none of them.
 //
-// A turn with a snapshot runs from there to the next snapshot, or to now. What
-// the person or another program changed in that time is in it as well, as it is
-// in what a rewind takes back. The files a snapshot does not hold come after,
-// from their copies; a turn without a snapshot has its copies alone.
+// The files a turn's snapshots do not hold come after the ones they do, from
+// their copies; a turn without a snapshot has its copies alone.
 //
 // When the snapshots cannot be read, what the copies know comes with the error.
 func (s *Store) Changes(ctx context.Context) ([]Change, error) {
-	turns := slices.Sorted(maps.Keys(s.snapshots))
-	windows, err := s.windows(ctx, turns)
+	parts, err := s.stretches(ctx)
+	inTurn := inTurns(parts)
+	turns := map[int]bool{}
+	for turn := range inTurn {
+		turns[turn] = true
+	}
 	for _, e := range s.entries {
-		if _, found := slices.BinarySearch(turns, e.Turn); !found {
-			turns = append(turns, e.Turn)
-			slices.Sort(turns)
-		}
+		turns[e.Turn] = true
 	}
 	var changes []Change
-	for _, turn := range turns {
+	for _, turn := range slices.Sorted(maps.Keys(turns)) {
 		shown := map[string]bool{}
-		for _, f := range windows[turn] {
-			shown[f.name] = true
-			changes = append(changes, s.fromSnapshot(turn, f))
+		for _, c := range inTurn[turn] {
+			shown[c.held.name] = true
+			changes = append(changes, s.located(c))
 		}
 		for i, e := range s.entries {
 			if e.Turn == turn && !shown[s.nameOf(e.Path)] {
@@ -86,8 +98,8 @@ func (s *Store) Changes(ctx context.Context) ([]Change, error) {
 	return changes, err
 }
 
-// SessionChanges lists each file that is not what it was before the session
-// first changed it, once.
+// SessionChanges lists each file that a turn changed and that is not now what it
+// was before the first one did, once.
 //
 // The oldest state wins, whichever store has it: a diff of the session answers
 // "what has it done to my file", and against a later state it would answer "what
@@ -95,73 +107,37 @@ func (s *Store) Changes(ctx context.Context) ([]Change, error) {
 // Files known from their copies are in the order they were first touched, which
 // is the order someone will look for them in.
 func (s *Store) SessionChanges(ctx context.Context) ([]Change, error) {
-	var oldest []Change
-	copied := map[string]int{} // the turn of the oldest copy, by name
+	var order []string
+	copies := map[string][]*Entry{}
 	for i, e := range s.entries {
 		name := s.nameOf(e.Path)
-		if _, seen := copied[name]; !seen {
-			copied[name] = e.Turn
-			oldest = append(oldest, fromCopy(&s.entries[i]))
+		if copies[name] == nil {
+			order = append(order, name)
 		}
+		copies[name] = append(copies[name], &s.entries[i])
 	}
-	turns := slices.Sorted(maps.Keys(s.snapshots))
-	if len(turns) == 0 {
-		return oldest, nil
-	}
-	first := turns[0]
-	files, err := s.sinceTurn(ctx, first)
+	held, err := s.sinceFirst(ctx)
 	var changes []Change
 	shown := map[string]bool{}
-	for _, f := range files {
-		if turn, seen := copied[f.name]; seen && turn < first {
+	for _, c := range held {
+		if known := copies[c.held.name]; len(known) > 0 && known[0].Turn < c.Turn {
 			continue
 		}
-		shown[f.name] = true
-		changes = append(changes, s.fromSnapshot(first, f))
+		shown[c.held.name] = true
+		changes = append(changes, s.located(c))
 	}
-	for _, c := range oldest {
-		if !shown[s.nameOf(c.Path)] {
-			changes = append(changes, c)
+	for _, name := range order {
+		if !shown[name] {
+			changes = append(changes, s.sinceCopy(copies[name]))
 		}
 	}
 	return changes, err
 }
 
-// windows compares each snapshot with the one after it, and the last with the
-// tree as it is now.
-func (s *Store) windows(ctx context.Context, turns []int) (map[int][]heldFile, error) {
-	if len(turns) == 0 {
-		return nil, nil
-	}
-	last := turns[len(turns)-1]
-	now, err := s.sinceTurn(ctx, last)
-	if err != nil {
-		return nil, err
-	}
-	commits := make([]string, len(turns))
-	for i, turn := range turns {
-		commits[i] = s.snapshots[turn]
-	}
-	between, err := s.shadow.between(ctx, commits)
-	if err != nil {
-		return nil, err
-	}
-	windows := map[int][]heldFile{last: now}
-	for i, files := range between {
-		windows[turns[i]] = files
-	}
-	return windows, nil
-}
-
-func (s *Store) sinceTurn(ctx context.Context, turn int) ([]heldFile, error) {
-	if s.shadow == nil {
-		return nil, errors.New("checkpoint: this session has whole-tree snapshots, and the store that holds them can no longer be read")
-	}
-	return s.shadow.since(ctx, s.snapshots[turn])
-}
-
-func (s *Store) fromSnapshot(turn int, f heldFile) Change {
-	return Change{Turn: turn, Kind: f.kind, Path: s.shadow.absolute(f.name), held: f}
+// located gives a change that a snapshot shows the place of its file.
+func (s *Store) located(c Change) Change {
+	c.Path = s.shadow.absolute(c.held.name)
+	return c
 }
 
 func fromCopy(e *Entry) Change {

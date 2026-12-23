@@ -93,8 +93,7 @@ func TestChangesInARepository(t *testing.T) {
 	want := "turn 1   edited   " + at("kept.txt") + "\n" +
 		"turn 1   edited   " + at(".env") + " (write_file)\n" +
 		"turn 2   deleted  " + at("gone.txt") + "\n" +
-		"turn 2   created  " + at("made.txt") + "\n" +
-		"A turn lasts until the next one starts, so this includes what you or another program changed meanwhile.\n"
+		"turn 2   created  " + at("made.txt") + "\n"
 	if stdout != want || stderr != "" {
 		t.Errorf("/changes = %q\nwant       %q\nstderr %q", stdout, want, stderr)
 	}
@@ -136,7 +135,6 @@ func TestDiffInARepository(t *testing.T) {
 		"\n" + at("new.png") + " — new file, not shown: a binary file\n",
 		"\n" + at("run.sh") + " — executable now\n",
 		"\n" + at(".env") + "\n@@ -1,1 +1,1 @@\n-DATABASE_PASSWORD=",
-		"\nThis includes what you or another program changed since the session began.\n",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("/diff is without %q:\n%s", want, stdout)
@@ -157,6 +155,95 @@ func TestDiffInARepository(t *testing.T) {
 	}
 	if stdout, _, _ := run("/diff run.sh"); stdout != "run.sh was not changed by this session.\n" {
 		t.Errorf("/diff run.sh, put back = %q", stdout)
+	}
+}
+
+// What the person changed when no turn ran is not listed. In a file that kolk
+// changed as well it cannot be left out of the diff, so the diff says so.
+func TestOwnChangesAreNotCalledTheSessions(t *testing.T) {
+	t.Parallel()
+	run, store, project := repositorySession(t)
+	at := func(name string) string { return filepath.Join(project, name) }
+	ctx := context.Background()
+	store.BeginTurn(ctx)
+	kolkEdits(t, store, project, "kept.txt", "two\n")
+	kolkEdits(t, store, project, ".env", "NAME=two\n")
+	put(t, project, "made.txt", "by a command\n")
+	put(t, project, "logo.png", "\x89PNG\x00two")
+	store.EndTurn(ctx)
+	put(t, project, "mine.txt", "by hand\n")
+
+	list := "turn 1   edited   " + at("kept.txt") + "\n" +
+		"turn 1   edited   " + at("logo.png") + "\n" +
+		"turn 1   created  " + at("made.txt") + "\n" +
+		"turn 1   edited   " + at(".env") + " (write_file)\n"
+	if stdout, _, _ := run("/changes"); stdout != list {
+		t.Errorf("/changes = %q\nwant       %q", stdout, list)
+	}
+	stdout, _, _ := run("/diff")
+	if strings.Contains(stdout, "mine.txt") || strings.Contains(stdout, "changed by") || strings.Contains(stdout, "not known") {
+		t.Errorf("/diff = %s", stdout)
+	}
+	if stdout, _, _ := run("/diff mine.txt"); stdout != "mine.txt was not changed by this session.\n" {
+		t.Errorf("/diff mine.txt = %q", stdout)
+	}
+
+	put(t, project, "kept.txt", "three\n")
+	put(t, project, ".env", "NAME=three\n")
+	put(t, project, "made.txt", "by hand\n")
+	put(t, project, "logo.png", "\x89PNG\x00three")
+	if stdout, _, _ := run("/changes"); stdout != list {
+		t.Errorf("/changes, after more of them = %q\nwant %q", stdout, list)
+	}
+	stdout, _, _ = run("/diff")
+	for _, want := range []string{
+		"\n" + at("kept.txt") + " — also changed by you or another program\n@@ -1,1 +1,1 @@\n-one\n+three\n",
+		"\n" + at("made.txt") + " — new file; also changed by you or another program\n+by hand\n",
+		"\n" + at("logo.png") + " — changed, not shown: a binary file; also changed by you or another program\n",
+		"\n" + at(".env") + " — also changed by something other than kolk's own edits\n@@ -1,1 +1,1 @@\n",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("/diff is without %q:\n%s", want, stdout)
+		}
+	}
+}
+
+// Of a turn that kolk did not see the end of, the lists have more than it did.
+func TestATurnWithoutAnEndIsSaid(t *testing.T) {
+	t.Parallel()
+	run, store, project := repositorySession(t)
+	ctx := context.Background()
+	stopped := func(turns string) {
+		t.Helper()
+		want := "It is not known when " + turns + " is included.\n"
+		if stdout, _, _ := run("/changes"); !strings.HasSuffix(stdout, "\n"+want) {
+			t.Errorf("/changes = %q\nwithout %q", stdout, want)
+		}
+		if stdout, _, _ := run("/diff"); !strings.HasSuffix(stdout, "\n\n"+want) {
+			t.Errorf("/diff = %q\nwithout %q", stdout, want)
+		}
+	}
+	reopened := func() {
+		t.Helper()
+		again, err := checkpoint.Open(storeBeside(project))
+		if err != nil {
+			t.Fatal(err)
+		}
+		again.UseShadow(ctx, project)
+		*store = *again
+	}
+	store.BeginTurn(ctx)
+	put(t, project, "made.txt", "x\n")
+	put(t, project, "more.txt", "x\n")
+	reopened()
+	stopped("turn 1 ended, so what you or another program changed after it")
+	store.BeginTurn(ctx)
+	put(t, project, "kept.txt", "two\n")
+	stopped("turn 1 ended, so what you or another program changed after it")
+	reopened()
+	stopped("some of the turns ended, so what you or another program changed after them")
+	if stdout, _, _ := run("/diff kept.txt"); !strings.HasSuffix(stdout, "\nIt is not known when turn 2 ended, so what you or another program changed after it is included.\n") {
+		t.Errorf("/diff kept.txt = %q", stdout)
 	}
 }
 

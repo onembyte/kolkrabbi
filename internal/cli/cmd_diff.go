@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -56,8 +55,8 @@ func (a *app) printChanges(ctx context.Context, store *checkpoint.Store) {
 		}
 		start = end
 	}
-	if fromSnapshots(changes) {
-		fmt.Fprintln(a.stdout, "A turn lasts until the next one starts, so this includes what you or another program changed meanwhile.")
+	if doubt := withoutEnd(changes); doubt != "" {
+		fmt.Fprintln(a.stdout, doubt)
 	}
 }
 
@@ -85,8 +84,8 @@ func (a *app) printSessionDiff(ctx context.Context, store *checkpoint.Store, onl
 	if left := len(changes) - diffFiles; left > 0 {
 		fmt.Fprintf(a.stdout, "\n%d more files changed. /diff <file> shows one of them.\n", left)
 	}
-	if fromSnapshots(changes) {
-		fmt.Fprintln(a.stdout, "\nThis includes what you or another program changed since the session began.")
+	if doubt := withoutEnd(changes); doubt != "" {
+		fmt.Fprintln(a.stdout, "\n"+doubt)
 	}
 }
 
@@ -101,10 +100,23 @@ func (a *app) anyChanges(changes []checkpoint.Change, err error) bool {
 	return len(changes) > 0
 }
 
-// fromSnapshots reports whether any of the changes was seen by comparing
-// snapshots, which see what changed and not who changed it.
-func fromSnapshots(changes []checkpoint.Change) bool {
-	return slices.ContainsFunc(changes, func(c checkpoint.Change) bool { return c.Tool == "" })
+// withoutEnd says which turns may have more in their list than they changed: kolk
+// was stopped in them, or they are older than the record of when a turn ends.
+func withoutEnd(changes []checkpoint.Change) string {
+	turn := 0
+	for _, c := range changes {
+		switch {
+		case c.Unended == 0 || c.Unended == turn:
+		case turn == 0:
+			turn = c.Unended
+		default:
+			return "It is not known when some of the turns ended, so what you or another program changed after them is included."
+		}
+	}
+	if turn == 0 {
+		return ""
+	}
+	return fmt.Sprintf("It is not known when turn %d ended, so what you or another program changed after it is included.", turn)
 }
 
 func (a *app) printOneDiff(ctx context.Context, store *checkpoint.Store, c checkpoint.Change) {
@@ -114,25 +126,23 @@ func (a *app) printOneDiff(ctx context.Context, store *checkpoint.Store, c check
 		fmt.Fprintf(a.stderr, "%s: %v\n", label, err)
 		return
 	}
+	what, body := "", ""
 	switch {
 	case !before.There && !after.There:
-		fmt.Fprintf(a.stdout, "\n%s — created and deleted again\n", label)
+		what = "created and deleted again"
 	case !before.There && after.Not != "":
-		fmt.Fprintf(a.stdout, "\n%s — new file, not shown: %s\n", label, after.Not)
+		what = "new file, not shown: " + after.Not
 	case !before.There:
-		fmt.Fprintf(a.stdout, "\n%s — new file\n", label)
-		a.printDiffLines(everyLine("+", after.Text))
+		what, body = "new file", everyLine("+", after.Text)
 	case !after.There && before.Not != "":
-		fmt.Fprintf(a.stdout, "\n%s — deleted, not shown: %s\n", label, before.Not)
+		what = "deleted, not shown: " + before.Not
 	case !after.There:
-		fmt.Fprintf(a.stdout, "\n%s — deleted\n", label)
-		a.printDiffLines(everyLine("-", before.Text))
+		what, body = "deleted", everyLine("-", before.Text)
 	case before.Text == after.Text && before.Not == after.Not && before.Executable != after.Executable:
-		state := "executable now"
+		what = "executable now"
 		if before.Executable {
-			state = "not executable any more"
+			what = "not executable any more"
 		}
-		fmt.Fprintf(a.stdout, "\n%s — %s\n", label, state)
 	case before.Not != "" || after.Not != "":
 		if before.Text != "" && before.Text == after.Text && before.Not == after.Not {
 			fmt.Fprintf(a.stdout, unchangedLine, label)
@@ -142,12 +152,25 @@ func (a *app) printOneDiff(ctx context.Context, store *checkpoint.Store, c check
 		if why == "" {
 			why = "it was " + before.Not
 		}
-		fmt.Fprintf(a.stdout, "\n%s — changed, not shown: %s\n", label, why)
+		what = "changed, not shown: " + why
 	case before.Text == after.Text:
 		fmt.Fprintf(a.stdout, unchangedLine, label)
+		return
 	default:
-		fmt.Fprintf(a.stdout, "\n%s\n", label)
-		a.printDiffLines(diff.Unified(before.Text, after.Text, diffContext))
+		body = diff.Unified(before.Text, after.Text, diffContext)
+	}
+	if c.Also != "" {
+		if what != "" {
+			what += "; "
+		}
+		what += "also changed by " + c.Also
+	}
+	if what != "" {
+		label += " — " + what
+	}
+	fmt.Fprintf(a.stdout, "\n%s\n", label)
+	if body != "" {
+		a.printDiffLines(body)
 	}
 }
 

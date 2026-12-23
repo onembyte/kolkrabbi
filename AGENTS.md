@@ -834,6 +834,11 @@ and `kolkd` no longer count against the 30 seconds of what they build. `scripts/
 production code changed. Full `make check` GREEN on Linux (6,058 tests). Published tags untouched. **Next:** `/changes` and `/diff` without what the person
 changed between turns.
 
+**`/changes` and `/diff` leave out what the person changed between turns, 2026-12-22 (same session).** `internal/checkpoint/history.go` puts the snapshots of all
+turns in a row: `stretches` says whose time each part is, and `follow` what became of a file. `Change.Also` names who else changed a file that a turn changed
+too, `Change.Unended` a turn that has no known end; the two commands say both. A file that a turn only let git see, by changing `.gitignore`, is not listed as
+made by it. Full `make check` GREEN on Linux (6,081 tests). Published tags untouched. **Next:** taking the turn's half out of a file that both changed, which is a merge.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

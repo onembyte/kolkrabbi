@@ -72,11 +72,15 @@ v1.3.7 an edit kolk itself made to a `.env` could not be taken back, although §
 **`/changes` and `/diff` read the snapshots, 2026-12-22.** They read only the copies, and under the shadow
 store there were none, so from v1.2.2 to v1.3.7 both said that nothing had changed.
 
-- `/changes` compares each turn's snapshot with the next one, and the last with the tree as it is. `/diff`
-  compares the first with the tree. A file the snapshots do not hold comes from its copy, and where both
-  know a file the older state wins.
-- A snapshot shows what changed and not who changed it. What a person did between two turns is in the list,
-  and both commands say so.
+- `/changes` lists what changed between the snapshots at a turn's beginning and its end. `/diff` shows every
+  file a turn changed, from what the first of them found to how it is now. A file the snapshots do not hold
+  comes from its copy, and where both know a file the older state wins.
+- What a person did when no turn ran is in neither. When they changed a file that a turn changed too, the
+  diff has both and says so. Taking them apart is a merge.
+- A turn that did not say when it ended has everything up to the next snapshot in its list, and both commands
+  say which turn that is.
+- A turn that takes a rule out of `.gitignore` lets git see files that were there before. They are not listed
+  as made by it, as `/undo` does not remove them.
 - All the comparisons of a session are one git process: 45 ms for 150 turns in this repository. Nothing is
   written by looking: the comparison does not stage, so it cannot get in the way of a running turn.
 - Names are read zero-terminated. Read line by line, git quotes a name that is not plain ASCII, and a quoted

@@ -19,6 +19,19 @@ type heldFile struct {
 	kind string
 	mode string // git's: 100755 is executable, 120000 a link, 160000 a repository
 	blob string
+	// left is how the later state has it, in the form of before: empty when it is
+	// gone. The tree has no blobs, so for a file that differs there it only says
+	// that there is one.
+	left string
+}
+
+// before is the state a snapshot holds, to tell it from another: empty when the
+// file was not there.
+func (f heldFile) before() string {
+	if f.blob == "" {
+		return ""
+	}
+	return f.mode + " " + f.blob
 }
 
 // A move is reported as a file that is gone and one that is new, and a
@@ -81,7 +94,7 @@ func (s *Shadow) since(ctx context.Context, commit string) ([]heldFile, error) {
 		if i, known := at[name]; known {
 			// Gone in the index, which a later snapshot moved on, and there again
 			// since.
-			files[i].kind = Edited
+			files[i].kind, files[i].left = Edited, "there"
 			if same, err := s.unchanged(ctx, files[i]); err != nil {
 				return nil, err
 			} else if same {
@@ -89,7 +102,7 @@ func (s *Shadow) since(ctx context.Context, commit string) ([]heldFile, error) {
 			}
 			continue
 		}
-		files = append(files, heldFile{name: name, kind: Created})
+		files = append(files, heldFile{name: name, kind: Created, left: "there"})
 	}
 	files = slices.DeleteFunc(files, func(f heldFile) bool { return f.name == "" })
 	slices.SortFunc(files, func(a, b heldFile) int { return strings.Compare(a.name, b.name) })
@@ -114,12 +127,14 @@ func heldAs(raw, name string) heldFile {
 	if len(parts) < 5 {
 		return f
 	}
-	switch parts[4] {
-	case "A":
+	if parts[4] == "D" {
+		f.kind = Deleted
+	} else {
+		f.left = parts[1] + " " + parts[3]
+	}
+	if parts[4] == "A" {
 		f.kind = Created
 		return f
-	case "D":
-		f.kind = Deleted
 	}
 	f.mode, f.blob = parts[0], parts[2]
 	return f

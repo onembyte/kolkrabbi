@@ -1265,6 +1265,18 @@ the shared full gate is GREEN.
   test said. No production code changed. Gates on Linux: `-race` of everything
   outside a git checkout with no race, windows and darwin vet, full make check
   exit 0 (6,058 tests; sandbox overhead min 7.2 ms). Published tags untouched.
+- `/changes` and `/diff` without what the person changed between turns
+  (2026-12-22). `/changes` lists what changed from a turn's beginning to its end,
+  and what it did before and undid after a wait is not a change. `/diff` shows each
+  file a turn changed, from what the first of them found to how it is now, and says
+  when somebody else changed it too. A turn without a known end is named. A file
+  that a turn only let git see by changing the ignore rules is not listed as made
+  by it. RED first; 60 deliberate breaks: five needed a new test, one was a line that
+  did nothing and is gone, and the others were caught.
+  Real program before and after. Gates on Linux: two shuffled -race runs of
+  checkpoint, cli, engine, session and dash with no race, windows and darwin vet,
+  full make check exit 0 (6,081 tests; sandbox overhead min 2.6 ms). Published tags
+  untouched. Next: the turn's half of a file that both changed, which is a merge.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
