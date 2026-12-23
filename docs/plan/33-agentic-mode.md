@@ -221,6 +221,10 @@ everything for anyone who disagrees.
   the other four with it. But leaving history describing edits that are gone is exactly the
   divergence `/undo` exists to prevent, so the transcript says what went back.
 
+  **It takes back what the subagent did, and only that.** A file it merely let git see, by taking a rule
+  out of `.gitignore`, was there before and stays. One that changed again later, a repository, and one
+  with something else in its place are left alone and named, each with its reason.
+
 ## Open questions
 
 - **Should the orchestrator be allowed to change a slot mid-run** when a model keeps failing? It is

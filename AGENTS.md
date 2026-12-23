@@ -845,6 +845,12 @@ each time the turn ran, and reads, merges and writes one file in one go. Where t
 `make budgets` on Linux before you call a leaf done, and sort structs with `sort.Slice`, because each `slices.SortFunc` of a new type is a copy of the whole sort. Full
 `make check` GREEN on Linux (6,115 tests). Published tags untouched. **Next:** `/undo task <n>` restores a path as a git pattern, so `[id].tsx` can be another file.
 
+**`/undo task <n>` takes back only what the subagent did, 2026-12-22 (same session).** When a subagent took a rule out of `.gitignore`, v1.2.16 to v1.3.7 deleted what the rule
+had covered, `.env` for one, without a copy, and said it was restored. `taskBack` in `internal/checkpoint/task_snapshot.go` uses `putBack`, as `/undo` does; `restorePath` is gone.
+Never give git a file's name as an argument: `git checkout <commit> -- <name>` reads a pattern. The note above has the wrong example: `[id].tsx` was safe, because git stops at the
+exact name; `[ID].tsx` also put back `I.tsx`, which comes before it, and `:x.txt` put back `x.txt` instead. `TaskRewind.Kept` is a map from name to reason. Full `make check` GREEN on
+Linux (6,128 tests). Published tags untouched. **Next:** after an `/undo` that kept files, `/undo all` acts on the turn before it.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

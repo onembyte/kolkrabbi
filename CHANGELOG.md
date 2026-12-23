@@ -80,6 +80,13 @@ Written by hand, from what was built and tested after 1.3.7.
   `bash` changed as well, deleted files, and why a binary or very large file is not
   shown. What you changed between turns is not in them; a file that both changed is
   shown as it is now, and `/diff` says that you or another program changed it too.
+- `/undo task <n>` no longer deletes files that were there before the subagent. When
+  one took a rule out of `.gitignore`, 1.2.16 to 1.3.7 removed what the rule had
+  covered, such as `.env`, and listed it as restored. A file called `[ID].tsx` could
+  put back `I.tsx` as well, over your own changes, and one whose name begins with a
+  colon was not put back at all. A repository the subagent made, or a file it had
+  turned into a folder, stopped the undo half-way. It names every file it leaves
+  alone now, with the reason.
 - `/undo task <n>` takes back files with an accent, a quote or another special
   character in their name, and a file the subagent moved. 1.2.16 to 1.3.7 said it
   had, and had not. `/undo` left such a file readable by everyone when it had been

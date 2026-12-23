@@ -216,18 +216,104 @@ func TestUndoTaskAsksBeforeItGuesses(t *testing.T) {
 
 func TestUndoTaskSaysWhatItKept(t *testing.T) {
 	t.Parallel()
-	run, store, project, _ := repositoryAgent(t)
+	run, store, project, ag := repositoryAgent(t)
 	store.BeginTurn(context.Background())
 	task := store.BeginTask(context.Background(), "one")
 	put(t, project, "kept.txt", "by the task\n")
 	store.EndTask(context.Background(), task)
 	store.EndTurn(context.Background())
 	put(t, project, "kept.txt", "MINE\n")
-	want := "kept 1 file(s) that changed again later, by another subagent or after the turn — taking them back would erase that too:\n  kept.txt\n"
+	told := len(ag.Sess.GetMessages())
+	want := "nothing of subagent 1 (one) was taken back.\nleft as they are, with what the subagent did to them still in them:\n" +
+		"  kept.txt: changed again later, by another subagent or after the turn\n"
 	if stdout, stderr, _ := run("/undo task 1"); stdout != want || stderr != "" {
 		t.Errorf("stdout %q, want %q; stderr %q", stdout, want, stderr)
 	}
 	onDisk(t, project, map[string]string{"kept.txt": "MINE\n"})
+	if now := ag.Sess.GetMessages(); len(now) != told {
+		t.Errorf("nothing was taken back, and the model was told %q", now[len(now)-1].Content)
+	}
+}
+
+// A subagent that takes .env out of the ignore rules has not made .env.
+func TestUndoTaskLeavesAFileThatWasIgnored(t *testing.T) {
+	t.Parallel()
+	run, store, project, _ := repositoryAgent(t)
+	put(t, project, ".gitignore", ".env\n")
+	put(t, project, ".env", "KEY=MINE\n")
+	store.BeginTurn(context.Background())
+	task := store.BeginTask(context.Background(), "one")
+	put(t, project, ".gitignore", "\n")
+	put(t, project, "[A].txt", "by the task\n")
+	store.EndTask(context.Background(), task)
+	store.EndTurn(context.Background())
+	want := "took back subagent 1 (one), 2 file(s) restored:\n  .gitignore\n  [A].txt\n"
+	if stdout, stderr, _ := run("/undo task 1"); stdout != want || stderr != "" {
+		t.Errorf("stdout %q, want %q; stderr %q", stdout, want, stderr)
+	}
+	onDisk(t, project, map[string]string{".env": "KEY=MINE\n", ".gitignore": ".env\n"})
+}
+
+func TestUndoTaskSaysThatNothingIsLeftToTakeBack(t *testing.T) {
+	t.Parallel()
+	run, store, project, _ := repositoryAgent(t)
+	store.BeginTurn(context.Background())
+	task := store.BeginTask(context.Background(), "one")
+	put(t, project, "kept.txt", "by the task\n")
+	put(t, project, "made.txt", "by the task\n")
+	store.EndTask(context.Background(), task)
+	idle := store.BeginTask(context.Background(), "two")
+	store.EndTask(context.Background(), idle)
+	store.EndTurn(context.Background())
+	put(t, project, "kept.txt", "one\n")
+	if err := os.Remove(filepath.Join(project, "made.txt")); err != nil {
+		t.Fatal(err)
+	}
+	for command, want := range map[string]string{
+		"/undo task 1": "every file subagent 1 (one) changed is as it was before already; nothing to take back.\n",
+		"/undo task 2": "subagent 2 (two) changed no files; nothing to take back.\n",
+	} {
+		if stdout, stderr, _ := run(command); stdout != want || stderr != "" {
+			t.Errorf("%s: stdout %q, want %q; stderr %q", command, stdout, want, stderr)
+		}
+	}
+}
+
+// One that stops half-way says what is back by then, to the model as well.
+func TestUndoTaskThatStopsSaysWhatItDid(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("folders that cannot be written")
+	}
+	run, store, project, ag := repositoryAgent(t)
+	closed := filepath.Join(project, "closed")
+	if err := os.Mkdir(closed, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	store.BeginTurn(context.Background())
+	task := store.BeginTask(context.Background(), "one")
+	put(t, project, "a.txt", "by the task\n")
+	put(t, project, "closed/b.txt", "by the task\n")
+	store.EndTask(context.Background(), task)
+	store.EndTurn(context.Background())
+	if err := os.Chmod(closed, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	stdout, stderr, _ := run("/undo task 1")
+	if err := os.Chmod(closed, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if stdout != "restored before it stopped:\n  a.txt\n" || !strings.HasPrefix(stderr, "undo failed: ") || !strings.Contains(stderr, "closed/b.txt") {
+		t.Errorf("stdout %q, stderr %q", stdout, stderr)
+	}
+	told := ag.Sess.GetMessages()
+	if len(told) == 0 || !strings.Contains(told[len(told)-1].Content, "Its changes to a.txt are gone") {
+		t.Errorf("the model was told %+v", told)
+	}
+	want := "took back subagent 1 (one), 1 file(s) restored:\n  closed/b.txt\n"
+	if stdout, stderr, _ := run("/undo task 1"); stdout != want || stderr != "" {
+		t.Errorf("again: stdout %q, want %q; stderr %q", stdout, want, stderr)
+	}
 }
 
 // The way on that a refusal names can be found without it.

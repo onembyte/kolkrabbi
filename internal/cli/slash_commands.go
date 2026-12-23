@@ -384,11 +384,16 @@ func (a *app) printLeft(result engine.UndoResult) {
 	for _, name := range result.Parted {
 		fmt.Fprintln(a.stdout, "  "+shownName(name))
 	}
-	if len(result.Kept) > 0 {
-		fmt.Fprintln(a.stdout, "left as they are, with what the turn did to them still in them:")
+	a.printKept("the turn", result.Kept)
+}
+
+// printKept names the files an undo left alone, and why.
+func (a *app) printKept(who string, kept map[string]string) {
+	if len(kept) > 0 {
+		fmt.Fprintf(a.stdout, "left as they are, with what %s did to them still in them:\n", who)
 	}
-	for _, name := range slices.Sorted(maps.Keys(result.Kept)) {
-		fmt.Fprintf(a.stdout, "  %s: %s\n", shownName(name), result.Kept[name])
+	for _, name := range slices.Sorted(maps.Keys(kept)) {
+		fmt.Fprintf(a.stdout, "  %s: %s\n", shownName(name), kept[name])
 	}
 }
 

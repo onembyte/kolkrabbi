@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -507,7 +508,7 @@ func TestTakingBackATaskLeavesOwnChanges(t *testing.T) {
 	put(t, project, "own.txt", "MINE\n")
 
 	result, err := store.RewindTask(context.Background(), 1)
-	if err != nil || !slices.Equal(result.Restored, []string{"kept.txt"}) || !slices.Equal(result.Kept, []string{"b.txt"}) {
+	if err != nil || !slices.Equal(result.Restored, []string{"kept.txt"}) || !maps.Equal(result.Kept, map[string]string{"b.txt": changedAgain}) {
 		t.Errorf("%+v, %v", result, err)
 	}
 	holds(t, project, map[string]string{"kept.txt": "before the task\n", "b.txt": "the task\nMINE\n"})

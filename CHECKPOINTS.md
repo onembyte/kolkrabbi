@@ -1290,6 +1290,19 @@ the shared full gate is GREEN.
   race, windows and darwin vet, full make check exit 0 (6,115 tests; sandbox overhead
   min 2.7 ms). Published tags untouched. Next: `/undo task <n>` and names that are
   also git patterns.
+- `/undo task <n>` takes back only what the subagent did (2026-12-22). It deleted
+  files that a subagent had only let git see, by taking a rule out of `.gitignore`:
+  `.env`, without a copy, listed as restored, in v1.2.16 to v1.3.7. Names that git
+  reads as a pattern or an instruction put back another file, over later changes; a
+  repository or a folder in a file's place stopped the undo half-way. It writes files
+  back the way `/undo` does now, names what it leaves alone with the reason, and says
+  what is back when it stops. RED first; 28 deliberate breaks, four of them caught
+  only after a test was added or repaired. The command was run through its code in a
+  real repository, before and after, not through the built program. Gates on Linux:
+  two shuffled -race runs of checkpoint, cli, engine and session with no race, windows
+  and darwin vet, full make check exit 0 (6,128 tests; 11,514,018 bytes; sandbox
+  overhead min 2.8 ms). Published tags untouched. Next: `/undo all` after an `/undo`
+  that kept files.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

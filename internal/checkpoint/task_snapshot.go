@@ -3,11 +3,9 @@ package checkpoint
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
+	"path"
+	"slices"
 	"strings"
-
-	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
 // TaskSnapshot is the tree as it stood before one writing subagent started,
@@ -28,13 +26,19 @@ type TaskSnapshot struct {
 	Consumed bool `json:"consumed,omitempty"`
 }
 
-// TaskRewind is what taking one task back did: the paths restored, and the
-// paths kept because they changed again later, by a task that still stands or
-// after the turn. Taking those back would erase that work too.
+// TaskRewind is what taking one task back did: the paths restored, and those
+// that were left alone, with the reason. Most of them changed again later, by a
+// task that still stands or after the turn, and taking them back would erase that
+// work too. A path that is as it was before the task is in neither.
 type TaskRewind struct {
 	Restored []string
-	Kept     []string
+	Kept     map[string]string
 }
+
+const (
+	changedAgain = "changed again later, by another subagent or after the turn"
+	ignoredSince = "git ignores it now, so what changed it last is not known"
+)
 
 // BeginTask snapshots the tree before a writing subagent starts and returns a
 // handle for EndTask. The handle is -1 when nothing was captured: no shadow
@@ -140,18 +144,9 @@ func (s *Store) RewindTask(ctx context.Context, n int) (TaskRewind, error) {
 			later[path] = true
 		}
 	}
-	var result TaskRewind
-	modes := s.shadow.modesOf(snapshot.Paths)
-	defer s.shadow.reapplyModes(modes)
-	for _, path := range snapshot.Paths {
-		if later[path] {
-			result.Kept = append(result.Kept, path)
-			continue
-		}
-		if err := s.shadow.restorePath(ctx, snapshot.Commit, path); err != nil {
-			return result, err
-		}
-		result.Restored = append(result.Restored, path)
+	result, err := s.taskBack(ctx, snapshot, later)
+	if err != nil {
+		return result, err
 	}
 	// Spent, and durably so: the manifest is the record a reopened session
 	// reads, and an undo that could be re-applied after a restart would put
@@ -163,25 +158,62 @@ func (s *Store) RewindTask(ctx context.Context, n int) (TaskRewind, error) {
 	return result, nil
 }
 
-// restorePath puts one path back to its state in commit, deleting it when the
-// commit did not hold it — a file the task created is taken back by removing
-// it, since there is no earlier version to put there.
-func (s *Shadow) restorePath(ctx context.Context, commit, path string) error {
-	held, err := s.git(ctx, "git cat-file -e "+shell.Quote(commit+":"+path))
+// taskBack puts back what the task changed, but for what is in later.
+func (s *Store) taskBack(ctx context.Context, task TaskSnapshot, later map[string]bool) (TaskRewind, error) {
+	result := TaskRewind{Kept: map[string]string{}}
+	since, err := s.shadow.since(ctx, task.Commit)
 	if err != nil {
-		return fmt.Errorf("checkpoint: looking for %s in the snapshot: %s", path, failure(shell.Result{}, err))
+		return result, err
 	}
-	if !held.OK() {
-		if err := os.Remove(filepath.Join(s.workTree, filepath.FromSlash(path))); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("checkpoint: removing %s: %w", path, err)
+	differs := map[string]heldFile{}
+	rules, made := false, []string(nil)
+	for _, f := range since {
+		differs[f.name] = f
+	}
+	for _, name := range task.Paths {
+		rules = rules || path.Base(name) == ".gitignore"
+		if differs[name].kind == Created {
+			made = append(made, name)
 		}
-		return nil
 	}
-	result, err := s.git(ctx, "git checkout "+shell.Quote(commit)+" -- "+shell.Quote(path))
-	if err != nil || !result.OK() {
-		return fmt.Errorf("checkpoint: restoring %s: %s", path, failure(result, err))
+	// What the task let git see by changing the ignore rules was there before, for
+	// all a snapshot knows, so it is not the task's to remove.
+	var revealed map[string]bool
+	if rules && len(made) > 0 {
+		if revealed, err = s.shadow.ignoredAt(ctx, task.Commit, made); err != nil {
+			return result, err
+		}
 	}
-	return nil
+	var back []heldFile
+	removed := map[string]bool{}
+	for _, name := range task.Paths {
+		f, changed := differs[name]
+		switch {
+		case revealed[name]:
+		case !changed:
+			// It is as it was before the task, unless git does not look at it any
+			// more. Then what is there may be somebody's work.
+			if s.shadow.reachable(name) && isThere(s.shadow.absolute(name)) && !s.shadow.holds(ctx, task.Commit, name) {
+				result.Kept[name] = ignoredSince
+			}
+		case later[name]:
+			result.Kept[name] = changedAgain
+		case f.mode == "160000" || isRepository(s.shadow.absolute(name)):
+			result.Kept[name] = repository
+		default:
+			back = append(back, f)
+			removed[name] = f.kind == Deleted
+		}
+	}
+	if len(back) > 0 {
+		var blocked []string
+		result.Restored, blocked, err = s.shadow.putBack(ctx, task.Commit, back, removed)
+		for _, name := range blocked {
+			result.Kept[name] = inTheWay
+		}
+	}
+	slices.Sort(result.Restored)
+	return result, err
 }
 
 // taskTitles is the one-line summary a surface prints when asked what there is

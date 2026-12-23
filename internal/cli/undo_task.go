@@ -59,33 +59,37 @@ func (a *app) undoTask(ctx context.Context, ag *engine.Agent, arg string) {
 		fmt.Fprintln(a.stderr, "`/undo all` puts back everything since the last turn began, your own changes included.")
 		return
 	}
+	restored := result.Restored
 	if err != nil {
 		fmt.Fprintf(a.stderr, "undo failed: %v\n", err)
-		return
+		if len(restored) == 0 {
+			return
+		}
 	}
-	restored := result.Restored
 	title := ""
 	if n >= 1 && n <= len(snapshots) {
 		title = snapshots[n-1].Title
 	}
-	if len(restored) == 0 && len(result.Kept) == 0 {
+	switch {
+	case err != nil:
+		fmt.Fprintln(a.stdout, "restored before it stopped:")
+	case len(restored) > 0:
+		fmt.Fprintf(a.stdout, "took back subagent %d (%s), %d file(s) restored:\n", n, title, len(restored))
+	case len(result.Kept) > 0:
+		fmt.Fprintf(a.stdout, "nothing of subagent %d (%s) was taken back.\n", n, title)
+	case len(snapshots[n-1].Paths) > 0:
+		fmt.Fprintf(a.stdout, "every file subagent %d (%s) changed is as it was before already; nothing to take back.\n", n, title)
+	default:
 		fmt.Fprintf(a.stdout, "subagent %d (%s) changed no files; nothing to take back.\n", n, title)
-		return
 	}
-	if len(result.Kept) > 0 {
-		fmt.Fprintf(a.stdout, "kept %d file(s) that changed again later, by another subagent or after the turn — taking them back would erase that too:\n", len(result.Kept))
-		for _, path := range result.Kept {
-			fmt.Fprintln(a.stdout, "  "+shownName(path))
-		}
-	}
-	if len(restored) == 0 {
-		return
-	}
-	fmt.Fprintf(a.stdout, "took back subagent %d (%s), %d file(s) restored:\n", n, title, len(restored))
 	names := make([]string, len(restored))
 	for i, path := range restored {
 		names[i] = shownName(path)
 		fmt.Fprintln(a.stdout, "  "+names[i])
+	}
+	a.printKept("the subagent", result.Kept)
+	if len(restored) == 0 {
+		return
 	}
 
 	// Without this the model goes on believing edits that are no longer on

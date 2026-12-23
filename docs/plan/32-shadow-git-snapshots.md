@@ -85,6 +85,9 @@ store there were none, so from v1.2.2 to v1.3.7 both said that nothing had chang
   written by looking: the comparison does not stage, so it cannot get in the way of a running turn.
 - Names are read zero-terminated. Read line by line, git quotes a name that is not plain ASCII, and a quoted
   name is a file that does not exist: `/undo task` reported such a file as restored and left it alone.
+- Names are given to git as names. `git checkout <commit> -- <name>` reads a pattern: `[ID].tsx` also put back
+  `I.tsx`, which comes before it, and `:x.txt` put back `x.txt` instead. `/undo task` writes files back with
+  `git checkout-index --stdin`, as `/undo` does.
 
 **A turn has an end, 2026-12-22.** `/undo` put the whole tree back to where the turn began, so from v1.2.2 to
 v1.3.7 whatever the person had changed since went with it: no copy was kept, and the file was listed as

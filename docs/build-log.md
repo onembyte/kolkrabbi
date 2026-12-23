@@ -10975,3 +10975,32 @@ Since v1.3.7 it grew by some 300 KB, of which 65 KB are the snapshots. `slices.S
 
 Gates, on Linux: two shuffled `-race` runs of checkpoint, cli, engine, session and dash, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,115 tests;
 sandbox overhead min 2.7 ms). Published tags untouched. Next: `/undo task <n>` gives git a file's name as a pattern, so for `[id].tsx` it can restore another file.
+
+## 2026-12-22 — /undo task takes back only what the subagent did
+
+GitHub had nothing new. The leaf was a file name that git reads as a pattern. The first trial, in a repository made for it, said that the note was wrong: `git checkout <commit> -- '[id].tsx'` leaves
+`i.tsx` alone, with git 2.48.1 on macOS and 2.39.5 on Linux. git stops looking once it has seen the exact name, so only a file that comes before it is hit.
+
+| asked for | also put back | itself |
+| --- | --- | --- |
+| `[id].tsx` | nothing | yes |
+| `[ID].tsx` | `I.tsx` | yes |
+| `[2024].md` | `2.md` | yes |
+| `a*c.txt` | `a c.txt` | yes |
+| `:x.txt` | `x.txt` | no, and it was said to be |
+
+Beside what `/undo` does, `/undo task` had more missing, and the worst of it had nothing to do with names. A subagent takes `.env` out of `.gitignore`; the snapshot did not hold `.env`, so it
+counted as made by the subagent, and `/undo task` deleted it. The old command, in a test: "took back subagent 1 (one), 3 file(s) restored: .env, .gitignore, [A].txt", and `.env` was gone. There
+was no copy. In v1.2.16 to v1.3.7.
+
+- It uses the same restore as `/undo` now: names on standard input, nothing through a link, folders the subagent made go with it.
+- What the ignore rules of that moment covered was there before, and stays. Only files the subagent seems to have made are asked about: one the snapshot holds comes back, ignored or not.
+- A repository, and what has something else in its place, are left and named. They stopped the undo half-way before.
+- A file that is as it was before already is not said to be restored. If that is all of them, it says so.
+- When it stops, it says what is back by then, to the person and to the model, and can be run again.
+
+28 deliberate breaks. A nested `.gitignore`, the way through a link, a repository that was removed, and telling the model about files that were only kept got through until a test was added or repaired. One
+new test failed for a reason of its own at first, and the thirteen breaks it had seemed to catch were run again.
+
+Gates, on Linux: two shuffled `-race` runs of checkpoint, cli, engine and session, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,128 tests; 11,514,018 bytes; sandbox
+overhead min 2.8 ms). Published tags untouched. Next: after an `/undo` that kept files, `/undo all` acts on the turn before it.

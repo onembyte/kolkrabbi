@@ -357,8 +357,8 @@ func (s *Shadow) reapplyModes(modes map[string]os.FileMode) {
 	}
 }
 
-// absolute anchors a work-tree path the way restorePath does; a path that is
-// already absolute is returned as it is.
+// absolute anchors a path at the work tree; one that is already absolute is
+// returned as it is.
 func (s *Shadow) absolute(path string) string {
 	if filepath.IsAbs(path) {
 		return path
