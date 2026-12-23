@@ -160,7 +160,7 @@ func (c *Controller) configPickerLines(width int) []string {
 	}
 	indices := c.filteredConfigIndices()
 	if len(indices) == 0 {
-		lines = append(lines, clipLine("no settings match this filter", width))
+		lines = append(lines, clipLine(noMatch("settings"), width))
 	}
 	// Only the window is drawn, the same rule the suggestion dropdown and the
 	// /model overlay already follow: a settings list longer than it would

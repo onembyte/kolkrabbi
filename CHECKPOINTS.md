@@ -1410,6 +1410,12 @@ the shared full gate is GREEN.
   breaks, one caught after a check was added; the built program before and after with a real
   question; two shuffled `-race` runs; both vets; `make check` exit 0 (6,469 tests). Published
   tags untouched. Next: what a menu without models says when its filter finds nothing.
+- [x] **A filter that finds nothing, 2026-12-23.** In every menu it said "no models match this
+  filter", and nothing said that Esc clears it, while Enter does nothing there. **Evidence:** one
+  test over the models, a menu, the commands and the settings, seen failing first, which also
+  presses the keys the line names; five deliberate breaks caught; the built program in three
+  menus; two shuffled `-race` runs; both vets; `make check` exit 0 (6,474 tests). Published tags
+  untouched. Next: an empty repository inside the project.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

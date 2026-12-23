@@ -11298,3 +11298,11 @@ The note under the list said "/undo takes the turn out of it too", which is not 
 The stand-in model of my first trial edited files after "hello there" as well, so that run showed nothing; the table is from the next one, with a turn that only answers.
 
 Eighteen deliberate breaks, one passing until a check asked for it. Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,469 tests; sandbox overhead min 2.9 ms; Intel Mac 52,272 bytes left, Linux 257,886).
+
+## 2026-12-23: a filter that finds nothing
+
+`/undo`, then `zzz`, in the built program: "no models match this filter". One picker draws the models, the commands and the menus of single commands, and the line was written when it had models only, as in 1.3.7; the menus came after that and were not released. It says "choices" in a menu now, and "models" and "settings" where those are listed.
+
+Enter does nothing while no row is there, and no line of the picker named the key that does. Now this one does: "Esc clears it; Esc again closes the list." The test presses both.
+
+Five deliberate breaks, all caught. Gates, on Linux: two shuffled `-race` runs of tui, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,474 tests; sandbox overhead min 2.5 ms; Intel Mac 52,272 bytes left, Linux 257,886).

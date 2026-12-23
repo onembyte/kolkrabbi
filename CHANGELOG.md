@@ -69,6 +69,8 @@ Written by hand, from what was built and tested after 1.3.7.
   to each other, the file is kept as it is and named. `/undo all` and `/rewind all` do what the
   plain commands did. A turn that kolk was killed in, or one from an earlier
   version, has no known end: `/undo` names the files and touches none.
+- When the filter in the list of models or of settings finds nothing, the list says
+  how to go on: Esc clears the filter, and Esc again closes the list.
 - `/rewind` is for the last turn that changed files. In a git repository, up to 1.3.7,
   it said "nothing to rewind." after a question, and took back the edits when it was
   typed again. It also says when the conversation has turns after those edits.

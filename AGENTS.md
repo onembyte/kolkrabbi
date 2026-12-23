@@ -911,6 +911,9 @@ leaves such a file alone now: it writes nothing there, so a link with the same t
 passes over a turn that is certain to have changed nothing. `forget` drops the snapshots after the turn as well: they have its edits in them, and an `/undo all` would bring those back. `Checkpointer.NextRewind` says how many turns the conversation has after the one a rewind is for; the note of `/rewind` depends on it. `/undo` still takes the last turn, a
 question too. Full `make check` GREEN on Linux (6,469 tests). An Intel Mac's binary has 52,272 bytes left. Published tags untouched. **Next:** the filter of a menu says "no models match this filter" in menus that have no models.
 
+**A menu's filter that finds nothing says what was searched and how to go on, 2026-12-23 (same session).** The picker of models draws every menu, so `/undo` with a filter said "no models match this filter". `noMatch` in `internal/tui/model_picker.go` is the one place for that line; a new picker gives it its own noun. Full `make check` GREEN on Linux (6,474
+tests). An Intel Mac's binary has 52,272 bytes left. Published tags untouched. **Next:** `git init` in an empty folder of the project makes the snapshot fail, and the session has only copies from then on.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

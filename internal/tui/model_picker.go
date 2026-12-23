@@ -221,14 +221,20 @@ func modelPickAnswer(entry ModelPickEntry) string {
 	return command
 }
 
+// noMatch stands where the rows would be when the filter finds none. Enter does
+// nothing there, so it says which key does.
+func noMatch(what string) string {
+	return "no " + what + " match this filter. Esc clears it; Esc again closes the list."
+}
+
 // modelPickerLines draws the picker. The hint line names the keys, because
 // left and right doing something here — where they do nothing in the rest of
 // the composer — is a fact nobody would guess.
 func (c *Controller) modelPickerLines(width int) []string {
-	title := "model"
+	title, what := "model", "models"
 	hint := "switch model — type to filter, ↑/↓ choose, ←/→ effort, Enter to switch"
 	if len(c.modelPicker) > 0 && c.modelPicker[0].PickerTitle != "" {
-		title = sanitizeTerminalLine(c.modelPicker[0].PickerTitle)
+		title, what = sanitizeTerminalLine(c.modelPicker[0].PickerTitle), "choices"
 		hint = "choose " + title + " — type to filter, ↑/↓ navigate, Enter to choose"
 	}
 	lines := []string{
@@ -243,7 +249,7 @@ func (c *Controller) modelPickerLines(width int) []string {
 	}
 	indices := c.filteredModelIndices()
 	if len(indices) == 0 {
-		lines = append(lines, clipLine("no models match this filter", width))
+		lines = append(lines, clipLine(noMatch(what), width))
 	}
 	// Only the window is drawn, the same rule the suggestion dropdown already
 	// follows: a catalog longer than it would otherwise render every row
