@@ -1378,6 +1378,15 @@ the shared full gate is GREEN.
   program with six kinds of `~/.gitconfig`, before and after, and an undo in 1.3.7; two
   shuffled `-race` runs; both vets; `make check` exit 0 (6,305 tests). Published tags
   untouched. Next: a sparse checkout, and kolk started from a git hook.
+- [x] **kolk started by git leaves the person's repository alone, 2026-12-23.** Started from a
+  hook or an alias, kolk passed git's variables on to every child: a snapshot staged every
+  file in the index of the commit being made, and a subagent's tree began with a commit on the
+  person's branch. A child is told about the repository kolk was started in only when it works
+  there. **Evidence:** 15 environments tried on the isolator and 7 on the snapshots; red tests
+  first; 16 deliberate breaks, three caught after the tests were changed; real `git commit`
+  runs with hooks that ask kolk, nine cases in 1.3.7 and after; two shuffled `-race` runs;
+  both vets; `make check` exit 0 (6,325 tests). Published tags untouched. Next: files outside
+  the cone of a sparse checkout.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -11203,3 +11203,26 @@ Seen and left: with `core.autocrlf=true` what lands has CRLF, which is what that
 15 deliberate breaks, all caught. The built program was run with six kinds of `~/.gitconfig`: before, both subagents' changes went into the wrong files with "2 completed", and after a failed signature `/undo` left four files as they were; now all land in place, and all come back.
 
 Gates, on Linux: two shuffled `-race` runs of shell, checkpoint and engine, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,305 tests; sandbox overhead min 2.5 ms; Intel Mac 64,720 bytes left, Linux 274,270).
+
+## 2026-12-23: kolk started from a git hook
+
+Git tells a hook or an alias which repository it is in, and which index the commit has, through the environment. kolk gave its whole environment to every child. A `git commit` in a small project, with a hook that asks kolk something, `a.txt` staged and `secret.txt` never added:
+
+| hook | 1.3.7 | now |
+| --- | --- | --- |
+| `pre-commit` | everything is staged; the commit fails: "invalid object ... for 'secret.txt'" | the commit has `a.txt` |
+| `prepare-commit-msg` | the commit has `a.txt`; `secret.txt` stays staged; `git diff --cached` told kolk of all three files | `a.txt` alone, in all of these |
+| the same, with subagents, in a worktree | a commit of kolk's on the person's branch, with `secret.txt` in it; the person's own commit fails: "cannot lock ref 'HEAD'" | the commit has `a.txt` |
+
+`commit --all` and a commit of one file were tried as well, with the same outcome for the index. The failed commit comes from where the snapshot puts what it holds: the names went into the person's index and the content into kolk's store.
+
+What decides is where a child works, and not who starts it, so nothing has to be passed along and nothing can be forgotten: the same rule that git has for a submodule. The commands of the main agent work in the person's repository and keep the variables. They have to: with `commit --all` the
+index of the commit is another file, and a message written from the usual one would be about nothing. A subagent's tree is another repository in this sense, for kolk's own tools and for the vendors' programs alike.
+
+The list of variables is git's own (`git rev-parse --local-env-vars`), and a test compares the two, so that one that a later git adds is noticed.
+
+16 deliberate breaks. Three passed at first, because the tests did not start in the project, or not in a worktree. All are caught now.
+
+Tried and left for the next leaf: in a sparse checkout `git add` refuses a file outside of the cone, so a subagent that wrote one is reported as not landed, with its tree kept and named.
+
+Gates, on Linux: two shuffled `-race` runs of shell, checkpoint, engine and agentcli, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,325 tests; sandbox overhead min 2.9 ms; Intel Mac 60,512 bytes left, Linux 266,078).

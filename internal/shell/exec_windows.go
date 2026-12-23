@@ -55,7 +55,7 @@ func command(ctx context.Context, c Cmd, wrap *sandboxWrap) (*exec.Cmd, error) {
 
 	cmd.Dir = c.Dir
 	cmd.Stdin = c.Stdin
-	cmd.Env = inheritedEnv(c.Env)
+	cmd.Env = inheritedEnv(c.Dir, c.Env)
 
 	// Process-group teardown on Windows needs a job object, which is step 13
 	// work. Until then a cancelled command kills the interpreter but may leave

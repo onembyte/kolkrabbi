@@ -112,6 +112,12 @@ Written by hand, from what was built and tested after 1.3.7.
   same. kolk's own snapshots and worktrees are not signed and run no hook now, also
   not `post-checkout`. The commits you ask for are signed, and run your hooks, as
   before.
+- kolk can be asked something from a git hook. Up to 1.3.7, one in `pre-commit` had
+  every file staged, also those you never added, and made the commit fail; in
+  `prepare-commit-msg` they stayed staged, and kolk was told that they were part
+  of the commit. From a hook in a git worktree, subagents could leave a commit of
+  kolk's own on your branch, with your untracked files in it. The same went for
+  `GIT_DIR` set in your shell.
 - A subagent's worktree has the files that git tracks although `.gitignore` covers
   them. They were missing from it.
 - `/undo task <n>` no longer deletes files that were there before the subagent. When

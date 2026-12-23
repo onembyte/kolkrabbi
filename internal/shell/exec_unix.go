@@ -26,7 +26,7 @@ func command(ctx context.Context, c Cmd, wrap *sandboxWrap) (*exec.Cmd, error) {
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = c.Dir
 	cmd.Stdin = c.Stdin
-	cmd.Env = inheritedEnv(c.Env)
+	cmd.Env = inheritedEnv(c.Dir, c.Env)
 
 	// Put the child in its own process group so a kill reaches everything it
 	// started. Without this, `npm test &` or a shell pipeline leaves orphans

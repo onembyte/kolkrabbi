@@ -129,7 +129,7 @@ func StartLinesProcessWithOptions(ctx context.Context, executable string, args [
 	// Provider-owned CLIs are still untrusted from Kolkrabbi's perspective:
 	// they can run vendor tools and report output back into the session. Keep
 	// the normal environment, but do not give them Kolkrabbi's ambient keys.
-	cmd.Env = inheritedEnv(nil)
+	cmd.Env = inheritedEnv(options.Dir, nil)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, fmt.Errorf("opening %s stdin: %w", executable, err)

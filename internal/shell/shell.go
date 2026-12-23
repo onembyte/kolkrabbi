@@ -99,7 +99,10 @@ type platformShell struct{}
 // scrubbing cannot prevent `curl -d "$OPENROUTER_API_KEY" ...` from exfiltrating
 // a key before it reaches the transcript. Explicit Cmd.Env entries remain
 // available to tightly scoped callers such as hooks.
-func inheritedEnv(extra []string) []string {
+//
+// What git said of the repository kolk was started in goes to a child that works
+// there, and to no other (inItsPlace). dir is where the child starts.
+func inheritedEnv(dir string, extra []string) []string {
 	env := make([]string, 0, len(os.Environ())+len(extra))
 	for _, entry := range os.Environ() {
 		name, _, _ := strings.Cut(entry, "=")
@@ -107,6 +110,9 @@ func inheritedEnv(extra []string) []string {
 			continue
 		}
 		env = append(env, entry)
+	}
+	if !inItsPlace(dir, extra) {
+		env = withoutGitPlace(env)
 	}
 	return append(env, extra...)
 }

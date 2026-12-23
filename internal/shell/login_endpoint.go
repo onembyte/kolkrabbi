@@ -22,7 +22,7 @@ func WithOllamaLoginEndpoint(ctx context.Context, addr string) (context.Context,
 }
 
 func loginEnvironment(ctx context.Context) []string {
-	env := inheritedEnv(nil)
+	env := inheritedEnv("", nil)
 	if addr, ok := ctx.Value(loginEndpointKey{}).(string); ok {
 		filtered := env[:0]
 		for _, entry := range env {

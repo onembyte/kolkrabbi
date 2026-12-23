@@ -894,6 +894,11 @@ kolk sets for its own calls, for a tree and for the snapshots: no signature, no 
 with `git commit`, follow their settings as before. `RepoState` no longer writes the person's index. Full `make check` GREEN on Linux (6,305 tests). An Intel Mac's binary has 64,720 bytes left. Published tags untouched. **Next:** try two more on a
 subagent's tree and on the snapshots, neither tried yet: a sparse checkout, and kolk started from a git hook, where `GIT_DIR` and `GIT_INDEX_FILE` are set.
 
+**kolk started by git leaves the person's repository alone, 2026-12-23 (same session).** A hook or an alias has git's variables in its environment (`GIT_INDEX_FILE`, `GIT_DIR`), and kolk passed them on. In 1.3.7 a `pre-commit` hook that asked kolk something had every file
+staged, untracked ones too, and the commit failed; from a hook in a worktree, a subagent's tree began with a commit on the person's branch, with their untracked files in it. `inheritedEnv` in `internal/shell/shell.go` takes the folder of the child now: it is told about the
+repository kolk was started in only when it works there (`internal/shell/git_place.go`), and who names a `GIT_DIR` gets nothing else of it. The main agent's own commands keep them: the commit has its own index. A new way to start a child goes through `inheritedEnv` with its folder. Full
+`make check` GREEN on Linux (6,325 tests). An Intel Mac's binary has 60,512 bytes left. Published tags untouched. **Next:** in a sparse checkout, a subagent's work is refused when it writes a file outside of the cone: `git add` wants `--sparse` there. The tree is kept and named.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:
