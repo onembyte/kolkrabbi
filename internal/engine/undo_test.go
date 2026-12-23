@@ -20,6 +20,15 @@ type fakeCheckpointer struct {
 	all      bool // what the last rewind was asked
 	left     bool // an undo before it left files
 	undone   int  // how many of the calls were for the conversation's turn
+	tasks    []int
+}
+
+// LastTurnTasks is about the turn that is still there: after the undo it is another.
+func (f *fakeCheckpointer) LastTurnTasks() []int {
+	if f.calls > 0 {
+		return nil
+	}
+	return f.tasks
 }
 
 func (f *fakeCheckpointer) BeginTurn(context.Context)                         {}

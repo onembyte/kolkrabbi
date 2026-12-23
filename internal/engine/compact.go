@@ -159,14 +159,14 @@ func fits(head, tail []provider.Message, target int) bool {
 }
 
 // splitAtRecentTurns returns everything that may be compacted, and the recent
-// turns that may not. A turn starts at a user message.
+// turns that may not.
 func splitAtRecentTurns(messages []provider.Message, keepTurns int) (head, tail []provider.Message) {
 	if keepTurns <= 0 {
 		return messages, nil
 	}
 	seen, boundary := 0, -1
 	for i := len(messages) - 1; i >= 0; i-- {
-		if messages[i].Role != "user" {
+		if !startsTurn(messages[i]) {
 			continue
 		}
 		seen++
@@ -342,7 +342,7 @@ const turnsBeforeTitling = 2
 func countTurns(messages []provider.Message) int {
 	turns := 0
 	for _, message := range messages {
-		if message.Role == "user" {
+		if startsTurn(message) {
 			turns++
 		}
 	}

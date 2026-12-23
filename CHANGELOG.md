@@ -74,6 +74,10 @@ Written by hand, from what was built and tested after 1.3.7.
   repository after a turn that had only answered a question, and anywhere after a
   `/rewind`, which itself says to use `/undo` next. `/undo all` after an `/undo` that
   left files puts those back and goes no further.
+- An `/undo` after `/undo task <n>` takes the whole turn out of the conversation. Up
+  to 1.3.7 the files of the turn went back, and all the conversation lost was the
+  note about that subagent. What the model was told about a subagent of an earlier
+  turn stays.
 - `/undo` gives a file back its permission to be run, or takes it away again, when
   the turn changed that.
 - `/undo` and `/rewind` take back kolk's own edit of a file git ignores, such as

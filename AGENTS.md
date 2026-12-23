@@ -864,6 +864,14 @@ package `strings` now. Do not import `regexp` or a template package outside test
 249,694). Full `make check` GREEN on Linux (6,189 tests). Published tags untouched. **Next:** `/undo task` adds a message to the conversation, and the `/undo` after it takes out that message
 alone (read, not yet run).
 
+**An `/undo` after `/undo task` takes the whole turn, 2026-12-23 (same session).** `/undo task` leaves a note for the model in the person's name, and `/undo` took that for the turn: the files of the turn
+went back and the conversation kept it, since v1.2.16. The engine writes the note and knows it again (`TellUndoneTask` and `startsTurn` in `internal/engine/undone_task.go`): ask `startsTurn`, not the role,
+where a turn begins, and keep the old words readable, because saved sessions hold them. A note about an earlier turn's subagent stays; `Store.LastTurnTasks` says whose are whose. Claude's delta watermark
+compares what was sent, no longer how many messages: after an undo and a note it sent only the newest one (never released). Full `make check` GREEN on Linux (6,211 tests). An Intel Mac's binary has 35,136
+bytes left. Published tags untouched. **Next, and urgent: a subagent that uses kolk's own tools does not work in its own worktree.** `resolvePath` in `internal/tools/confine.go` reads a relative path from the
+folder kolk was started in and not from `Options.Root`, and `bash` is given no folder, so since v1.3.1 the writers of a gateway or local model all change the person's tree at the same time, `/undo task` says
+they "changed no files", and no copy is kept of an ignored file they change. Only the vendors' own programs get their tree. Seen in the real program.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

@@ -1327,6 +1327,19 @@ the shared full gate is GREEN.
   arch with no race, windows and darwin vet, full make check exit 0 (6,189 tests;
   sandbox overhead min 3.0 ms). Published tags untouched. Next: the conversation half
   of an `/undo` that follows an `/undo task`.
+- An `/undo` after `/undo task` takes the whole turn (2026-12-23). The note that
+  `/undo task` leaves for the model is in the person's name, and the undo took it for
+  the turn: files back, conversation kept, since v1.2.16. The engine owns the note now
+  and no longer counts it as a turn, for compaction and naming either; one about an
+  earlier turn's subagent stays. Claude's delta watermark compares what was sent and
+  not how many messages: with a note after an undo it had sent only the newest one
+  (never released). RED first; 31 deliberate breaks, one of them caught only after a
+  case was added, and one with no effect to catch. Four sequences in the built program,
+  before and after, with `isolation` set to `shared`. Gates on Linux: two shuffled -race
+  runs of engine, checkpoint, cli and agentcli with no race, windows and darwin vet, full
+  make check exit 0 (6,211 tests; sandbox overhead min 5.4 ms). Published tags
+  untouched. Next, and urgent: subagents that use kolk's own tools do not work in the
+  worktree they are given.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

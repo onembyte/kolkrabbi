@@ -46,11 +46,7 @@ func (s *Store) UndoLastTurn(ctx context.Context, all bool) (restored, parted []
 		}
 		return restored, nil, nil, s.dropStanding()
 	}
-	turn := s.lastRecorded()
-	if n := len(s.standing); n > 0 {
-		turn = s.standing[n-1]
-	}
-	if restored, parted, kept, err = s.rewindTurn(ctx, turn, all); err != nil {
+	if restored, parted, kept, err = s.rewindTurn(ctx, s.lastStanding(), all); err != nil {
 		return restored, parted, kept, err
 	}
 	return restored, parted, kept, s.dropStanding()
@@ -69,6 +65,28 @@ func (s *Store) dropStanding() error {
 	}
 	s.standing = s.standing[:len(s.standing)-1]
 	return s.saveManifest()
+}
+
+// lastStanding is the last turn of the conversation. A session from a version that
+// did not count them has only its records to go by.
+func (s *Store) lastStanding() int {
+	if n := len(s.standing); n > 0 {
+		return s.standing[n-1]
+	}
+	return s.lastRecorded()
+}
+
+// LastTurnTasks are the subagents that worked in the last turn of the conversation,
+// by the number that RewindTask takes.
+func (s *Store) LastTurnTasks() []int {
+	var tasks []int
+	turn := s.lastStanding()
+	for i, task := range s.tasks {
+		if task.Turn == turn {
+			tasks = append(tasks, i+1)
+		}
+	}
+	return tasks
 }
 
 // lastRecorded is the most recent turn whose files have not been taken back, or -1.

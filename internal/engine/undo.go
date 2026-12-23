@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/onembyte/kolkrabbi/internal/provider"
 )
@@ -43,29 +44,32 @@ func (a *Agent) Undo(ctx context.Context, all bool) (UndoResult, error) {
 		return UndoResult{}, fmt.Errorf("checkpointing is not enabled, so there is no file half to undo")
 	}
 	finished := all && a.Ckpt.Unfinished()
+	tasks := a.Ckpt.LastTurnTasks()
 	restored, parted, kept, err := a.Ckpt.UndoLastTurn(ctx, all)
 	result := UndoResult{Files: restored, Parted: parted, Kept: kept, Finished: finished}
 	if err != nil || finished {
 		return result, err
 	}
-	result.Messages = a.trimLastTurn()
+	result.Messages = a.trimLastTurn(tasks)
 	return result, nil
 }
 
-// trimLastTurn removes the most recent user message and everything after it,
+// trimLastTurn removes the last thing the person asked and everything after it,
 // returning how many messages went.
 //
 // A turn starts at what the person said. Everything after it — the assistant's
 // replies, its tool calls and their results — exists because of that message,
-// so taking the turn back means taking all of it.
-func (a *Agent) trimLastTurn() int {
+// so taking the turn back means taking all of it. The exception is what the model
+// was told about a subagent of an earlier turn, one that is not in tasks: those
+// edits are still gone.
+func (a *Agent) trimLastTurn(tasks []int) int {
 	if a.Sess == nil {
 		return 0
 	}
 	messages := a.Sess.GetMessages()
 	start := -1
 	for i := len(messages) - 1; i >= 0; i-- {
-		if messages[i].Role == "user" {
+		if startsTurn(messages[i]) {
 			start = i
 			break
 		}
@@ -75,7 +79,12 @@ func (a *Agent) trimLastTurn() int {
 	}
 	kept := make([]provider.Message, start)
 	copy(kept, messages[:start])
+	for _, m := range messages[start:] {
+		if n := undoneTask(m); n > 0 && !slices.Contains(tasks, n) {
+			kept = append(kept, m)
+		}
+	}
 	a.Sess.SetMessages(kept)
 	a.saveFor(saveUndo)
-	return len(messages) - start
+	return len(messages) - len(kept)
 }

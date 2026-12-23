@@ -42,16 +42,16 @@ type ClaudeBackend struct {
 	// dead resume, a new session) and no new one has opened yet, so the
 	// session file can forget it too.
 	retired bool
-	// vendorSawUpTo is the transcript length the vendor's conversation
-	// provably holds through the last turn it closed itself, and vendorReply
-	// the reply it produced for that turn — which the engine appends to the
-	// transcript after it. Together they are the delta watermark: the next
-	// turn may send only what came after them. Both reset when the
-	// conversation is retired; a fresh one has seen nothing.
-	vendorSawUpTo int
-	vendorReply   string
-	run           lineRunner
-	start         startLineProcess
+	// vendorSaw is the transcript the vendor's conversation provably holds
+	// through the last turn it closed itself, and vendorReply the reply it
+	// produced for that turn — which the engine appends to the transcript
+	// after it. Together they are the delta watermark: the next turn may send
+	// only what came after them. Both reset when the conversation is retired;
+	// a fresh one has seen nothing.
+	vendorSaw   []provider.Message
+	vendorReply string
+	run         lineRunner
+	start       startLineProcess
 	// startWithOptions is an injectable seam for capability-aware process
 	// startup. The legacy start seam remains supported by tests and callers
 	// that deliberately use the default process context.
@@ -175,17 +175,17 @@ func (b *ClaudeBackend) StreamChatObserved(ctx context.Context, model string, me
 	//
 	// The watermark facts are read before this turn clears them: whether the
 	// vendor closed the previous turn itself, and how much of the transcript
-	// its conversation provably holds. An /undo that rewound the transcript
-	// below the watermark leaves it describing a conversation kolk no longer
-	// has, so it is dropped and the next turn replays the whole rewound
-	// transcript at the proven boundary.
+	// its conversation provably holds. An /undo or a compaction leaves the
+	// watermark describing a conversation kolk no longer has, whatever the
+	// length of the new one, so it is dropped and the next turn replays the
+	// whole transcript at the proven boundary.
 	resumable := b.ProviderHandleConfirmed()
 	b.mu.Lock()
 	prevClosed := b.turnClosed
-	if len(messages) < b.vendorSawUpTo {
-		b.vendorSawUpTo, b.vendorReply = 0, ""
+	if !continues(messages, b.vendorSaw) {
+		b.vendorSaw, b.vendorReply = nil, ""
 	}
-	saw, reply := b.vendorSawUpTo, b.vendorReply
+	saw, reply := len(b.vendorSaw), b.vendorReply
 	b.delivered, b.turnClosed = false, false
 	b.mu.Unlock()
 	prompt, err := promptFromMessages(messages)
@@ -236,7 +236,7 @@ func (b *ClaudeBackend) StreamChatObserved(ctx context.Context, model string, me
 		message, meta, turnErr := session.turn(ctx, send, model, watch, onToken, observe)
 		b.noteTurn(session)
 		if session.TurnClosed() {
-			b.noteBoundary(len(messages), message.Content)
+			b.noteBoundary(messages, message.Content)
 		}
 		// A session that lost its place in the provider stream is replaced
 		// rather than kept: one unrecoverable interrupt must not end Claude for
@@ -264,7 +264,7 @@ func (b *ClaudeBackend) StreamChatObserved(ctx context.Context, model string, me
 					message, meta, turnErr = replacement.turn(ctx, send, model, watch, onToken, observe)
 					b.noteTurn(replacement)
 					if replacement.TurnClosed() {
-						b.noteBoundary(len(messages), message.Content)
+						b.noteBoundary(messages, message.Content)
 					}
 					if replacement.Unusable() {
 						b.dropSession(replacement)
@@ -393,10 +393,25 @@ func (b *ClaudeBackend) getSession(ctx context.Context) (*ClaudeSession, error) 
 // noteBoundary records a proven boundary: the vendor ended the turn itself,
 // so its conversation now holds every message this turn was sent plus the
 // reply it produced for them.
-func (b *ClaudeBackend) noteBoundary(sawUpTo int, reply string) {
+func (b *ClaudeBackend) noteBoundary(saw []provider.Message, reply string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	b.vendorSawUpTo, b.vendorReply = sawUpTo, reply
+	b.vendorSaw, b.vendorReply = append([]provider.Message(nil), saw...), reply
+}
+
+// continues reports whether messages begin with all that the vendor saw. The
+// system prompt does not count: it changes with the mode, and is no part of what
+// was said.
+func continues(messages, saw []provider.Message) bool {
+	if len(messages) < len(saw) {
+		return false
+	}
+	for i, m := range saw {
+		if m.Role != messages[i].Role || m.Role != "system" && m.Content != messages[i].Content {
+			return false
+		}
+	}
+	return true
 }
 
 // forgetHandle retires the vendor conversation handle: the next process mints
@@ -411,7 +426,7 @@ func (b *ClaudeBackend) forgetHandle() {
 	b.retired = true
 	// The fresh conversation that replaces this one has seen nothing, so the
 	// next turn briefs it with the whole transcript.
-	b.vendorSawUpTo, b.vendorReply = 0, ""
+	b.vendorSaw, b.vendorReply = nil, ""
 }
 
 // ProviderHandleRetired reports that the conversation this backend drove was

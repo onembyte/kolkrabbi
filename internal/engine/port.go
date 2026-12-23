@@ -91,6 +91,9 @@ type Checkpointer interface {
 	RewindLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error)
 	UndoLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error)
 	Unfinished() bool
+	// LastTurnTasks are the numbers of the subagents that worked in the turn that
+	// UndoLastTurn takes back.
+	LastTurnTasks() []int
 	// BeginTask and EndTask bracket one writing subagent, so a task that makes
 	// a mess can be taken back without touching the tasks around it (A33.8).
 	// A store that cannot snapshot the whole tree returns -1 and does nothing,

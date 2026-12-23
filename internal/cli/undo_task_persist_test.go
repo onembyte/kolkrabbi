@@ -79,3 +79,36 @@ func TestUndoTaskPersistsTheReconciliationMessage(t *testing.T) {
 		t.Fatalf("the reconciliation message is not in the saved session: %+v", msgs)
 	}
 }
+
+// The whole turn goes with the undo after `/undo task`, in the files and in the
+// conversation, and what was told of an earlier turn's subagent stays.
+func TestUndoAfterUndoTaskTakesTheWholeTurn(t *testing.T) {
+	t.Parallel()
+	run, store, project, ag := repositoryAgent(t)
+	ctx := context.Background()
+	ag.Sess.SetMessages(twoTurns())
+	for _, name := range []string{"one", "two"} {
+		store.BeginTurn(ctx)
+		task := store.BeginTask(ctx, name)
+		put(t, project, name+".txt", "by the task\n")
+		store.EndTask(ctx, task)
+		put(t, project, name+"-main.txt", "by the turn\n")
+		store.EndTurn(ctx)
+	}
+	for _, step := range []struct{ line, want string }{
+		{"/undo task 2", "took back subagent 2 (two), 1 file(s) restored:\n  two.txt\n"},
+		{"/undo task 1", "took back subagent 1 (one), 1 file(s) restored:\n  one.txt\n"},
+		{"/undo", "undid the last turn: 3 messages, 1 file(s) restored:\n  two-main.txt\n"},
+	} {
+		if stdout, stderr, _ := run(step.line); stdout != step.want || stderr != "" {
+			t.Errorf("%s = %q, want %q; stderr %q", step.line, stdout, step.want, stderr)
+		}
+	}
+	if said := lastSaid(ag); !strings.HasPrefix(said, "I took back subagent 1 (one)") {
+		t.Errorf("the conversation ends with %q", said)
+	}
+	onDisk(t, project, map[string]string{"one.txt": "", "one-main.txt": "by the turn\n", "two.txt": "", "two-main.txt": ""})
+	if stdout, _, _ := run("/undo"); stdout != "undid the last turn: 3 messages, 1 file(s) restored:\n  one-main.txt\n" || lastSaid(ag) != "" {
+		t.Errorf("one more /undo = %q, and the conversation ends with %q", stdout, lastSaid(ag))
+	}
+}

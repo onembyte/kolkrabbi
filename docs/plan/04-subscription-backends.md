@@ -856,7 +856,7 @@ over a 120-turn session. On a metered gateway that is O(N²) tokens read; on a s
 latency and the vendor's context window.
 
 **The watermark** (owner decision O4.0, 2026-10-29: design A under the V43 recovery contract).
-`ClaudeBackend` carries `vendorSawUpTo`/`vendorReply` — the transcript length the vendor's
+`ClaudeBackend` carries `vendorSaw`/`vendorReply` — the transcript that the vendor's
 conversation provably holds through the last turn the vendor closed **itself** (its own result
 frame) on a **confirmed** conversation. The next turn ships only the messages after that boundary,
 skipping the vendor's own reply by exact content match — the engine appends the reply to the
@@ -865,8 +865,8 @@ transcript after a closed turn, and the vendor holds it in its conversation alre
 over a 120-turn session against the resend law's 23,033 KiB — a ~750× contrast.
 
 **Every doubt path keeps the pre-watermark bytes — the full replay.** A fresh conversation, an
-`/undo` that rewinds below the boundary (the watermark then describes a transcript that no longer
-exists and is dropped), an unclosed predecessor, a retired or expired conversation, and a kolk
+`/undo` or a compaction of anything before the boundary (the watermark then describes a transcript
+that no longer exists and is dropped), an unclosed predecessor, a retired or expired conversation, and a kolk
 restart that never learned the watermark all replay the whole transcript at proven-closed
 boundaries. Wherever the boundary is not proven, the proceed/refuse decision stays exactly the V43
 journal's — unknown vendor state refuses, never falls back to replaying a possibly-accepted

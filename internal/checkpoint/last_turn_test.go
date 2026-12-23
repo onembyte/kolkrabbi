@@ -471,3 +471,54 @@ func TestASessionFromBeforeIsTakenBackByItsRecords(t *testing.T) {
 		s.takes("undo", nil, nil)
 	})
 }
+
+// The conversation holds what it was told about single subagents, and an undo has
+// to know which of that is about the turn it takes.
+func TestWhichSubagentsAnUndoTakes(t *testing.T) {
+	t.Parallel()
+	gitOr(t, "git is required for the shadow store")
+	store, project := freshProject(t)
+	s := session{t, store, project}
+	ctx := context.Background()
+	worked := func(names ...string) {
+		t.Helper()
+		s.store.BeginTurn(ctx)
+		for _, name := range names {
+			task := s.store.BeginTask(ctx, name)
+			put(t, project, name, "the task\n")
+			s.store.EndTask(ctx, task)
+		}
+		s.store.EndTurn(ctx)
+	}
+	are := func(when string, want ...int) {
+		t.Helper()
+		if got := s.store.LastTurnTasks(); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", when, got, want)
+		}
+	}
+	are("before the first turn")
+	worked("one.txt")
+	worked("two.txt", "three.txt")
+	are("after two turns", 2, 3)
+	if _, err := s.store.RewindTask(ctx, 2); err != nil {
+		t.Fatal(err)
+	}
+	are("with one of them taken back", 2, 3)
+	s.takes("rewind", []string{"three.txt"}, nil)
+	are("after a rewind, which leaves the conversation", 2, 3)
+	s = s.again()
+	are("in a later process", 2, 3)
+	worked()
+	are("after a question")
+	s.takes("undo", nil, nil)
+	are("after the undo of the question", 2, 3)
+	s.takes("undo", nil, nil)
+	are("after one more", 1)
+	s.takes("undo", []string{"one.txt"}, nil)
+
+	// A session from before turns were counted has only its records to go by.
+	worked("four.txt")
+	worked("five.txt")
+	s.store.standing = nil
+	are("in an old session", 5)
+}

@@ -273,6 +273,8 @@ func (c *FakeCheckpointer) UndoLastTurn(ctx context.Context, all bool) (restored
 
 func (c *FakeCheckpointer) Unfinished() bool { return false }
 
+func (c *FakeCheckpointer) LastTurnTasks() []int { return nil }
+
 // FakeClock returns a deterministic clock advancing on each call.
 func FakeClock(start time.Time, step time.Duration) func() time.Time {
 	var mu sync.Mutex

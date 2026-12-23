@@ -5,11 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/checkpoint"
 	"github.com/onembyte/kolkrabbi/internal/engine"
-	"github.com/onembyte/kolkrabbi/internal/provider"
 )
 
 // undoTask takes back one writing subagent's file changes.
@@ -92,19 +90,7 @@ func (a *app) undoTask(ctx context.Context, ag *engine.Agent, arg string) {
 		return
 	}
 
-	// Without this the model goes on believing edits that are no longer on
-	// disk are still there, and reasons from them next turn.
-	if ag.Sess != nil {
-		ag.Sess.AppendMessage(provider.Message{
-			Role: "user",
-			Content: fmt.Sprintf("I took back subagent %d (%s) with `/undo task %d`. Its changes to %s are gone; "+
-				"the rest of the turn stands. Do not assume those edits are still on disk.",
-				n, title, n, strings.Join(names, ", ")),
-		})
-		// Persisted now, not at the next autosave: a transcript on disk that
-		// still believes the edits exist is what a resume would act on (V34.2b).
-		if err := ag.Sess.Save(); err != nil {
-			fmt.Fprintf(a.stderr, "warning: the undo note was not saved with the session: %v\n", err)
-		}
+	if err := ag.TellUndoneTask(n, title, names); err != nil {
+		fmt.Fprintf(a.stderr, "warning: %v\n", err)
 	}
 }

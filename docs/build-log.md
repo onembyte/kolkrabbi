@@ -11061,3 +11061,39 @@ The bold one is 204,592 bytes over the promise. The gate built for the machine i
 
 Gates, on Linux: two shuffled `-race` runs of local, cli, agentcli and arch, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,189 tests; sandbox overhead min 3.0 ms).
 Published tags untouched. Next: `/undo task` adds a message to the conversation, and the `/undo` after it seems to take out that message alone.
+
+## 2026-12-23 — An `/undo` after `/undo task`, and a worktree nobody works in
+
+GitHub had nothing new. The leaf was one that had been read and not run: `/undo task <n>` tells the model what went back, in a message in the person's name, and `/undo` looks for the last message of
+the person.
+
+Two turns of two subagents each, in the built program, before and after:
+
+| typed after the two turns | files | conversation before | conversation now |
+| --- | --- | --- | --- |
+| `/undo task 3`, `/undo` | first turn's | both turns | the first turn |
+| `/undo task 1`, `/undo task 3`, `/undo` | first turn's, less subagent 1's | both turns, note about 1 | the first turn, note about 1 |
+| `/undo task 1`, `/undo task 4`, `/undo` twice | none | both turns | empty |
+| `/undo`, `/undo task 2`, `/undo` | none | the first turn | empty |
+
+- `TellUndoneTask` writes the note and `undoneTask` reads its number again, with the words 1.2.16 to 1.3.7 used, because saved sessions hold them. A person's message that quotes it is a turn.
+- Which notes go is asked before the undo: those about subagents that worked in the turn it takes (`Store.LastTurnTasks`). The others are still true.
+- Compaction kept one turn fewer than it said when there was a note, and a session was named a turn early.
+- Claude's delta watermark was a number of messages. After an undo, a note and a new question the conversation was as long as before, so Claude was sent the question alone, and heard of neither the undo nor
+  the subagent. It compares what it sent now. The system prompt is left out: it changes with the mode. Written on 2026-10-29, so no release has it.
+
+31 deliberate breaks. A message with all of the note but its first words was read as one, until a case was added. One break changes nothing: a shorter conversation is sent whole either way.
+
+Gates, on Linux: two shuffled `-race` runs of engine, checkpoint, cli and agentcli, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,211 tests; sandbox overhead min 5.4 ms).
+
+**What the built program showed.** With the default settings `/undo task` answered "subagent 3 (make two-a) changed no files", for a subagent that had just made one. A trace of the snapshots: the file was in
+the person's tree before the subagent's work was brought over from its own. The engine hands the worktree to the tools as `Options.Root`, but a relative path is made absolute from the folder kolk was started in,
+and `bash` runs there too. The tests of isolation use a stand-in and never look at where a file lands. So, for every model that works through kolk's own tools, since v1.3.1:
+
+- writers that are said to have a tree each change the person's tree, at the same time;
+- `/undo task` finds nothing to take back, or takes back what happened to land in between;
+- no copy is kept before an ignored file is changed, because the write is taken for one in another tree.
+
+The vendors' own programs are started in their tree and are not affected. This is the next leaf. The checks above were made with `/config set isolation shared`, which is not affected either.
+
+Also seen: `/undo` lists a file that `/undo task` had removed already among those it restored.
