@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,17 +64,7 @@ func holds(t *testing.T, dir string, want map[string]string) {
 // takesBack rewinds the last turn and checks what is said about it.
 func takesBack(t *testing.T, store *Store, restored []string, kept map[string]string) {
 	t.Helper()
-	gotRestored, gotKept, err := store.RewindLastTurn(context.Background(), false)
-	if err != nil {
-		t.Fatalf("rewind: %v", err)
-	}
-	slices.Sort(gotRestored)
-	if !slices.Equal(gotRestored, restored) {
-		t.Errorf("restored %q, want %q", gotRestored, restored)
-	}
-	if !maps.Equal(gotKept, kept) {
-		t.Errorf("kept %q, want %q", gotKept, kept)
-	}
+	takesPart(t, store, restored, nil, kept)
 }
 
 func put(t *testing.T, dir, name, body string) {
@@ -128,7 +117,7 @@ func TestAnUndoLeavesWhatWasChangedAfterTheTurn(t *testing.T) {
 
 	takesBack(t, store,
 		[]string{"alone/three.txt", "byhand.txt", "gone.txt", "kept.txt", "local.cfg", "made.cfg", "made/one.txt", "same.txt"},
-		map[string]string{"both.txt": changedAfter, "made/two.txt": changedAfter,
+		map[string]string{"both.txt": samePlace, "made/two.txt": changedAfter,
 			"shared.cfg": changedAfter, "mademine.cfg": changedAfter, "removed.txt": changedAfter})
 	holds(t, project, map[string]string{
 		"mine.txt": "MINE\n", "both.txt": "by a command\nMINE\n", "byhand.txt": "original\n", "gone.txt": "original\n", "same.txt": "original\n",
@@ -236,7 +225,11 @@ func TestWhatWasChangedWhileATurnWaitedIsLeft(t *testing.T) {
 			put(t, work, "e.txt", "MINE\n")
 			again.EndTurn(context.Background()) // it has ended, and that is when
 
-			takesBack(t, again, []string{said("a.txt"), said("d.txt"), said("made.txt")}, map[string]string{said("c.txt"): changedAfter})
+			why := changedAfter
+			if store.Strategy() == StrategyShadow { // only snapshots say how the turn left it
+				why = samePlace
+			}
+			takesBack(t, again, []string{said("a.txt"), said("d.txt"), said("made.txt")}, map[string]string{said("c.txt"): why})
 			holds(t, work, map[string]string{"a.txt": "original\n", "b.txt": "MINE\n", "c.txt": "by kolk\nMINE\n", "d.txt": "original\n", "e.txt": "MINE\n", "made.txt": ""})
 		})
 	}
@@ -304,13 +297,13 @@ func TestATurnWithoutAnEndIsNotGuessedAt(t *testing.T) {
 				}
 				again.UseShadow(context.Background(), work)
 				again = reopen(t, again, work)
-				restored, kept, err := again.RewindLastTurn(context.Background(), false)
+				restored, _, kept, err := again.RewindLastTurn(context.Background(), false)
 				var unknown *UnknownEnd
 				if !errors.As(err, &unknown) || len(unknown.Files) != 1 || !strings.HasSuffix(unknown.Files[0], "a.txt") || len(restored)+len(kept) != 0 {
 					t.Fatalf("restored %q, kept %q, err %v; want a refusal that names the file", restored, kept, err)
 				}
 				holds(t, work, map[string]string{"a.txt": "changed\n"})
-				if restored, _, err = again.RewindLastTurn(context.Background(), true); err != nil || len(restored) != 1 {
+				if restored, _, _, err = again.RewindLastTurn(context.Background(), true); err != nil || len(restored) != 1 {
 					t.Fatalf("restored %q, %v", restored, err)
 				}
 				holds(t, work, map[string]string{"a.txt": "original\n"})
@@ -345,7 +338,7 @@ func TestAllPutsEverythingBackToWhereTheTurnBegan(t *testing.T) {
 			edit(t, store, work, "a.txt", "by kolk\n")
 			store.EndTurn(context.Background())
 			put(t, work, "a.txt", "MINE\n")
-			restored, kept, err := store.RewindLastTurn(context.Background(), true)
+			restored, _, kept, err := store.RewindLastTurn(context.Background(), true)
 			if err != nil || len(restored) != 1 || len(kept) != 0 {
 				t.Fatalf("restored %q, kept %q, %v", restored, kept, err)
 			}
@@ -379,7 +372,7 @@ func TestFilesThatWereIgnoredAreNotTakenForNewOnes(t *testing.T) {
 			restored := []string{".gitignore", "local.cfg", "made.txt", "sub/.gitignore"}
 			if after != "" {
 				put(t, project, ".gitignore", after)
-				kept[".gitignore"], rules, restored = changedAfter, after, restored[1:]
+				kept[".gitignore"], rules, restored = samePlace, after, restored[1:]
 			}
 			takesBack(t, store, restored, kept)
 			holds(t, project, map[string]string{
@@ -483,7 +476,7 @@ func TestAnUndoPutsBackWhetherAFileCanBeRun(t *testing.T) {
 		mode("tool.sh", 0o640)
 		mode("private.sh", 0o700)
 		store.EndTurn(context.Background())
-		if _, _, err := store.RewindLastTurn(context.Background(), all); err != nil {
+		if _, _, _, err := store.RewindLastTurn(context.Background(), all); err != nil {
 			t.Fatal(err)
 		}
 		for name, want := range map[string]os.FileMode{"run.sh": 0o644, "tool.sh": 0o750, "private.sh": 0o600} {
@@ -518,7 +511,7 @@ func TestTakingBackATaskLeavesOwnChanges(t *testing.T) {
 		t.Errorf("%+v, %v", result, err)
 	}
 	holds(t, project, map[string]string{"kept.txt": "before the task\n", "b.txt": "the task\nMINE\n"})
-	takesBack(t, store, []string{"c.txt", "kept.txt"}, map[string]string{"b.txt": changedAfter})
+	takesBack(t, store, []string{"c.txt", "kept.txt"}, map[string]string{"b.txt": samePlace})
 	holds(t, project, map[string]string{"kept.txt": "one\n", "c.txt": "original\n", "b.txt": "the task\nMINE\n", "own.txt": "MINE\n"})
 }
 
@@ -543,7 +536,7 @@ func TestAFileRenamedInCaseOnlyComesBack(t *testing.T) {
 			put(t, project, "README.md", want)
 		}
 		// Git may not see such a move at all; what matters is what the file holds.
-		if _, _, err := store.RewindLastTurn(context.Background(), false); err != nil {
+		if _, _, _, err := store.RewindLastTurn(context.Background(), false); err != nil {
 			t.Fatal(err)
 		}
 		if got := read(t, project, "README.md"); got != want {
@@ -576,7 +569,7 @@ func TestAnUndoLeavesWhatWasStaged(t *testing.T) {
 // taken back at once, so nothing can have changed in between.
 func endAndRewind(s *Store) ([]string, error) {
 	s.EndTurn(context.Background())
-	restored, kept, err := s.RewindLastTurn(context.Background(), false)
+	restored, _, kept, err := s.RewindLastTurn(context.Background(), false)
 	if err == nil && len(kept) > 0 {
 		err = fmt.Errorf("left as they are: %v", kept)
 	}
@@ -648,7 +641,7 @@ func TestTheRefusalNamesWhatIsDifferent(t *testing.T) {
 	put(t, project, "kept.txt", "by a command\n")
 	put(t, project, "local.cfg", "original\n")
 	var unknown *UnknownEnd
-	if _, _, err := store.RewindLastTurn(context.Background(), false); !errors.As(err, &unknown) || !slices.Equal(unknown.Files, []string{".env", "kept.txt"}) {
+	if _, _, _, err := store.RewindLastTurn(context.Background(), false); !errors.As(err, &unknown) || !slices.Equal(unknown.Files, []string{".env", "kept.txt"}) {
 		t.Errorf("%v, want .env and kept.txt", err)
 	}
 }
@@ -669,7 +662,7 @@ func TestATurnKilledAfterItWentOnHasNoEnd(t *testing.T) {
 	}
 	again.UseShadow(context.Background(), project)
 	var unknown *UnknownEnd
-	if restored, kept, err := again.RewindLastTurn(context.Background(), false); !errors.As(err, &unknown) {
+	if restored, _, kept, err := again.RewindLastTurn(context.Background(), false); !errors.As(err, &unknown) {
 		t.Errorf("restored %q, kept %q, %v; want a refusal", restored, kept, err)
 	}
 }
@@ -746,7 +739,7 @@ func TestAPipeInTheWayDoesNotHoldTheUndo(t *testing.T) {
 	}
 	ended := make(chan map[string]string, 1)
 	go func() {
-		_, kept, _ := store.RewindLastTurn(context.Background(), false)
+		_, _, kept, _ := store.RewindLastTurn(context.Background(), false)
 		ended <- kept
 	}()
 	select {

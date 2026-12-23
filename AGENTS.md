@@ -839,6 +839,12 @@ turns in a row: `stretches` says whose time each part is, and `follow` what beca
 too, `Change.Unended` a turn that has no known end; the two commands say both. A file that a turn only let git see, by changing `.gitignore`, is not listed as
 made by it. Full `make check` GREEN on Linux (6,081 tests). Published tags untouched. **Next:** taking the turn's half out of a file that both changed, which is a merge.
 
+**`/undo` takes the turn's part out of a file that both changed, 2026-12-22 (same session).** `takeOut` in `internal/checkpoint/part.go` merges three ways, one step for
+each time the turn ran, and reads, merges and writes one file in one go. Where the two touch the file stays and is named. `RewindLastTurn` returns those files as
+`parted`; `Agent.Rewind` returns an `UndoResult` like `Undo`. **The Linux binary has 20 KB left under the 11 MiB that the README promises** (11,514,018 bytes): look at
+`make budgets` on Linux before you call a leaf done, and sort structs with `sort.Slice`, because each `slices.SortFunc` of a new type is a copy of the whole sort. Full
+`make check` GREEN on Linux (6,115 tests). Published tags untouched. **Next:** `/undo task <n>` restores a path as a git pattern, so `[id].tsx` can be another file.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

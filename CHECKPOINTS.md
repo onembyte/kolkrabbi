@@ -1277,6 +1277,19 @@ the shared full gate is GREEN.
   checkpoint, cli, engine, session and dash with no race, windows and darwin vet,
   full make check exit 0 (6,081 tests; sandbox overhead min 2.6 ms). Published tags
   untouched. Next: the turn's half of a file that both changed, which is a merge.
+- `/undo` takes the turn's part out of a file that both changed (2026-12-22). A
+  three-way merge by git, from how the turn left the file to how it found it, once
+  for each time the turn ran; the permission to run it goes the same way. Where the
+  two changed the same or adjoining lines, nothing is guessed: the file is kept and
+  named, as is one that is not text, one the turn made, and one known only from a
+  copy. `/rewind` does the same. RED first; 48 deliberate breaks, three of them
+  caught after a new test, and one line that did nothing is gone. Real program
+  before and after. The gates on Linux found the binary 162 bytes over the public
+  11 MiB; a sort that was compiled once more for one type gave 20 KB back. Gates on
+  Linux: two shuffled -race runs of checkpoint, cli, engine, session and dash with no
+  race, windows and darwin vet, full make check exit 0 (6,115 tests; sandbox overhead
+  min 2.7 ms). Published tags untouched. Next: `/undo task <n>` and names that are
+  also git patterns.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

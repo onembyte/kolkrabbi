@@ -139,12 +139,12 @@ func TestE2E_ToolLoopWithPersistenceAndRewind(t *testing.T) {
 	}
 
 	// 7. rewind restores the filesystem (created file is removed)
-	restored, _, err := ag.Rewind(context.Background(), false)
+	rewound, err := ag.Rewind(context.Background(), false)
 	if err != nil {
 		t.Fatalf("Rewind: %v", err)
 	}
-	if len(restored) != 1 || restored[0] != target {
-		t.Fatalf("rewound paths = %v, want [%s]", restored, target)
+	if len(rewound.Files) != 1 || rewound.Files[0] != target {
+		t.Fatalf("rewound paths = %v, want [%s]", rewound.Files, target)
 	}
 	if _, err := os.Stat(target); !os.IsNotExist(err) {
 		t.Fatalf("target file still exists after rewind: %v", err)

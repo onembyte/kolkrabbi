@@ -350,11 +350,7 @@ func (s *Shadow) reapplyModes(modes map[string]os.FileMode) {
 		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		if info.Mode()&0o100 != 0 {
-			perm |= perm & 0o444 >> 2
-		} else {
-			perm &^= 0o111
-		}
+		perm = runnable(perm, info.Mode()&0o100 != 0)
 		if info.Mode().Perm() != perm {
 			_ = os.Chmod(abs, perm)
 		}

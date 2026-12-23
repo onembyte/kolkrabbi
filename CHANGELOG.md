@@ -64,8 +64,9 @@ Written by hand, from what was built and tested after 1.3.7.
   `kolk sessions clear` alone still deletes them all.
 - `/undo` and `/rewind` leave what you changed after the turn. In a git repository,
   1.2.2 to 1.3.7 put every file back to where the turn began, so your own later
-  edits were lost, and listed as restored. A file that both the turn and you
-  changed is kept as it is and named. `/undo all` and `/rewind all` do what the
+  edits were lost, and listed as restored. From a file that you changed too, only
+  what the turn did is taken out. Where both changed the same lines, or lines next
+  to each other, the file is kept as it is and named. `/undo all` and `/rewind all` do what the
   plain commands did. A turn that kolk was killed in, or one from an earlier
   version, has no known end: `/undo` names the files and touches none.
 - `/undo` gives a file back its permission to be run, or takes it away again, when

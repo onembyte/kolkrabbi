@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -24,22 +25,26 @@ func onDisk(t *testing.T, project string, want map[string]string) {
 
 func TestUndoAndRewindSayWhatTheyLeft(t *testing.T) {
 	t.Parallel()
-	const left = "left as they are, with what the turn did to them still in them:\n  both.txt: changed after the turn\n"
+	const left = "what the turn did is out of these, and what was changed after it is still there:\n  parted.txt\n" +
+		"left as they are, with what the turn did to them still in them:\n  both.txt: changed after the turn, in the same place\n"
 	for line, want := range map[string]string{
 		"/undo":       "undid the last turn: 2 messages, 1 file(s) restored:\n  kept.txt\n" + left,
 		"/rewind":     "restored:\n  kept.txt\n" + left,
-		"/undo all":   "undid the last turn: 2 messages, 3 file(s) restored:\n  both.txt\n  gone.txt\n  kept.txt\n",
-		"/rewind all": "restored:\n  both.txt\n  gone.txt\n  kept.txt\n",
+		"/undo all":   "undid the last turn: 2 messages, 4 file(s) restored:\n  both.txt\n  gone.txt\n  kept.txt\n  parted.txt\n",
+		"/rewind all": "restored:\n  both.txt\n  gone.txt\n  kept.txt\n  parted.txt\n",
 	} {
 		t.Run(line, func(t *testing.T) {
 			t.Parallel()
 			run, store, project, ag := repositoryAgent(t)
 			ag.Sess.SetMessages([]provider.Message{{Role: "user", Content: "change them"}, {Role: "assistant", Content: "done"}})
 			put(t, project, "both.txt", "one\n")
+			put(t, project, "parted.txt", "1\n2\n3\n")
 			store.BeginTurn(context.Background())
 			kolkEdits(t, store, project, "kept.txt", "by kolk\n")
 			put(t, project, "both.txt", "by a command\n")
+			put(t, project, "parted.txt", "by a command\n2\n3\n")
 			store.EndTurn(context.Background())
+			put(t, project, "parted.txt", "by a command\n2\nMINE\n")
 			put(t, project, "both.txt", "by a command\nMINE\n")
 			put(t, project, "gone.txt", "MINE\n")
 
@@ -51,9 +56,9 @@ func TestUndoAndRewindSayWhatTheyLeft(t *testing.T) {
 				t.Errorf("%s = %q: the note about the conversation belongs to /rewind", line, stdout)
 			}
 			if strings.HasSuffix(line, " all") {
-				onDisk(t, project, map[string]string{"kept.txt": "one\n", "both.txt": "one\n", "gone.txt": "last words\n"})
+				onDisk(t, project, map[string]string{"kept.txt": "one\n", "both.txt": "one\n", "gone.txt": "last words\n", "parted.txt": "1\n2\n3\n"})
 			} else {
-				onDisk(t, project, map[string]string{"kept.txt": "one\n", "both.txt": "by a command\nMINE\n", "gone.txt": "MINE\n"})
+				onDisk(t, project, map[string]string{"kept.txt": "one\n", "both.txt": "by a command\nMINE\n", "gone.txt": "MINE\n", "parted.txt": "1\n2\nMINE\n"})
 			}
 		})
 	}
@@ -64,8 +69,8 @@ func TestUndoAndRewindSayWhatTheyLeft(t *testing.T) {
 func TestUndoThatRestoresNothingSaysWhatItLeft(t *testing.T) {
 	t.Parallel()
 	for line, want := range map[string]string{
-		"/undo":   "undid the last turn: 0 messages, no files restored.\nleft as they are, with what the turn did to them still in them:\n  kept.txt: changed after the turn\n",
-		"/rewind": "left as they are, with what the turn did to them still in them:\n  kept.txt: changed after the turn\n",
+		"/undo":   "undid the last turn: 0 messages, no files restored.\nleft as they are, with what the turn did to them still in them:\n  kept.txt: changed after the turn, in the same place\n",
+		"/rewind": "left as they are, with what the turn did to them still in them:\n  kept.txt: changed after the turn, in the same place\n",
 	} {
 		run, store, project, _ := repositoryAgent(t)
 		store.BeginTurn(context.Background())
@@ -76,6 +81,60 @@ func TestUndoThatRestoresNothingSaysWhatItLeft(t *testing.T) {
 			t.Errorf("%s = %q, want %q; stderr %q", line, stdout, want, stderr)
 		}
 		onDisk(t, project, map[string]string{"kept.txt": "MINE\n"})
+	}
+}
+
+// A turn can be out of the project with no file as it was.
+func TestUndoThatOnlyTakesFilesApartSaysSo(t *testing.T) {
+	t.Parallel()
+	const parted = "what the turn did is out of these, and what was changed after it is still there:\n  parted.txt\n"
+	for line, want := range map[string]string{"/undo": "undid the last turn: 0 messages.\n" + parted, "/rewind": parted} {
+		run, store, project, _ := repositoryAgent(t)
+		put(t, project, "parted.txt", "1\n2\n3\n")
+		store.BeginTurn(context.Background())
+		put(t, project, "parted.txt", "by a command\n2\n3\n")
+		store.EndTurn(context.Background())
+		put(t, project, "parted.txt", "by a command\n2\nMINE\n")
+		stdout, stderr, _ := run(line)
+		if !strings.HasPrefix(stdout, want) || strings.Contains(stdout, "left as") || stderr != "" {
+			t.Errorf("%s = %q, want %q; stderr %q", line, stdout, want, stderr)
+		}
+		onDisk(t, project, map[string]string{"parted.txt": "1\n2\nMINE\n"})
+	}
+}
+
+// An undo that stops half-way names all it has changed by then.
+func TestAnUndoThatStopsSaysWhatItDid(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("folders that cannot be written")
+	}
+	run, store, project, _ := repositoryAgent(t)
+	closed := filepath.Join(project, "closed")
+	if err := os.Mkdir(closed, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	files := []string{"both.txt", "closed/both.txt"}
+	for _, name := range files {
+		put(t, project, name, "1\n2\n3\n")
+	}
+	store.BeginTurn(context.Background())
+	kolkEdits(t, store, project, "kept.txt", "by kolk\n")
+	for _, name := range files {
+		put(t, project, name, "by a command\n2\n3\n")
+	}
+	store.EndTurn(context.Background())
+	for _, name := range files {
+		put(t, project, name, "by a command\n2\nMINE\n")
+	}
+	if err := os.Chmod(closed, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(closed, 0o700) })
+	stdout, stderr, _ := run("/undo")
+	if stdout != "" || !strings.HasPrefix(stderr, "undo failed: ") || !strings.Contains(stderr, "closed/both.txt") ||
+		!strings.HasSuffix(stderr, "some files were restored before it stopped; the conversation is unchanged.\n  kept.txt\n  both.txt\n") {
+		t.Errorf("/undo = %q, stderr %q", stdout, stderr)
 	}
 }
 

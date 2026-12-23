@@ -261,10 +261,10 @@ func (c *FakeCheckpointer) EndTask(_ context.Context, handle int) {
 	c.Ended = append(c.Ended, handle)
 }
 
-func (c *FakeCheckpointer) RewindLastTurn(context.Context, bool) ([]string, map[string]string, error) {
+func (c *FakeCheckpointer) RewindLastTurn(context.Context, bool) (restored, parted []string, kept map[string]string, err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.RewoundPaths, nil, nil
+	return c.RewoundPaths, nil, nil, nil
 }
 
 // FakeClock returns a deterministic clock advancing on each call.

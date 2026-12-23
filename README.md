@@ -249,8 +249,9 @@ aborts that run.
   `/diff` shows what is left of it as diffs, without what you changed between
   turns, `/rewind` restores the last turn's files and `/undo` takes back
   the files *and* the conversation (repeatable, survives restarts). What you
-  change after a turn ends is left alone; a file the turn changed too is kept as
-  it is and named. `/undo all` puts back everything since the turn began.
+  change after a turn ends is left alone. From a file you changed too, git takes
+  only the turn's part out; where the two touch, and in a file git ignores, it is
+  kept as it is and named. `/undo all` puts back everything since the turn began.
 - **Project memory**: `KOLKRABBI.md` or `AGENTS.md` in the working directory
   is added to the system prompt. `/remember` adds one line of personal guidance
   beneath it, without editing a project file.

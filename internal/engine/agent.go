@@ -1968,11 +1968,11 @@ func (a *Agent) endTurn(ctx context.Context) {
 }
 
 // Rewind undoes the file changes of the most recent turn (files only; the
-// conversation itself is untouched). Returns the restored paths, and why each
-// other file the turn changed was left as it is.
-func (a *Agent) Rewind(ctx context.Context, all bool) (restored []string, kept map[string]string, err error) {
+// conversation itself is untouched).
+func (a *Agent) Rewind(ctx context.Context, all bool) (UndoResult, error) {
 	if a.Ckpt == nil {
-		return nil, nil, fmt.Errorf("checkpointing is not enabled")
+		return UndoResult{}, fmt.Errorf("checkpointing is not enabled")
 	}
-	return a.Ckpt.RewindLastTurn(ctx, all)
+	restored, parted, kept, err := a.Ckpt.RewindLastTurn(ctx, all)
+	return UndoResult{Files: restored, Parted: parted, Kept: kept}, err
 }

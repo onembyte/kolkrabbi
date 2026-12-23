@@ -10948,3 +10948,30 @@ makes `made.txt`; then `mine.txt` and `made.txt` are changed by hand; then a tur
 
 Gates, on Linux: two shuffled `-race` runs of checkpoint, cli, engine, session and dash, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,081 tests;
 sandbox overhead min 2.6 ms). Published tags untouched. Next: the turn's half of a file that both changed, which is a merge.
+
+## 2026-12-22 — taking the turn's part out of a file that both changed
+
+GitHub had nothing new, and `main` is still red there until the fix of the tests is pushed. The trial in the real program: a command changes the second line of `notes.txt` and the
+only line of `kept.txt`; then the last line of `notes.txt` and the same line of `kept.txt` are changed by hand; then `/undo`.
+
+| | notes.txt | kept.txt |
+| --- | --- | --- |
+| before | left with both changes in it | left as it is |
+| after | the second line is back, the line by hand is still there | left as it is: "changed after the turn, in the same place" |
+
+- `git merge-file` with the file as it is, the file as the turn left it and the file as the turn found it. It is what `git revert` does for one file.
+- git takes changes in neighbouring lines for one place. That is the careful answer, and the file is named.
+- A turn that waited for a limit did two things. The last is taken out first, and what was changed by hand in between stays.
+- Each file is read, merged and written in one go, after everything else is back. The first version merged all files first; with many of them, a change saved in the meantime would have
+  been written over.
+- An undo that could not write one of the files can be run again. A file that is done already is seen to be, and is not written twice.
+- A copy, of a file git ignores or outside a repository, keeps only what was there before the turn, so there is nothing to merge from. Those files stay whole, as before.
+
+48 deliberate breaks. Three got through until a test was added: versions that are not text before or after the turn, and the list of an undo that stopped half-way. One line did nothing.
+
+The binary: `make budgets` runs on Linux in CI and has run on the Mac here, where the program is smaller. On Linux it was 11,534,498 bytes, 162 more than the 11 MiB the README promises.
+Since v1.3.7 it grew by some 300 KB, of which 65 KB are the snapshots. `slices.SortFunc` is compiled for each type it sorts; the one place where kolk did that for a type of its own now uses
+`sort.Slice` like the 49 others, which is 20 KB less. That leaves 20 KB under the promise.
+
+Gates, on Linux: two shuffled `-race` runs of checkpoint, cli, engine, session and dash, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,115 tests;
+sandbox overhead min 2.7 ms). Published tags untouched. Next: `/undo task <n>` gives git a file's name as a pattern, so for `[id].tsx` it can restore another file.

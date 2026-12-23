@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/shell"
@@ -32,6 +33,12 @@ func (f heldFile) before() string {
 		return ""
 	}
 	return f.mode + " " + f.blob
+}
+
+// after is the file as the later of two snapshots has it.
+func (f heldFile) after() heldFile {
+	mode, blob, _ := strings.Cut(f.left, " ")
+	return heldFile{name: f.name, mode: mode, blob: blob}
 }
 
 // A move is reported as a file that is gone and one that is new, and a
@@ -105,7 +112,7 @@ func (s *Shadow) since(ctx context.Context, commit string) ([]heldFile, error) {
 		files = append(files, heldFile{name: name, kind: Created, left: "there"})
 	}
 	files = slices.DeleteFunc(files, func(f heldFile) bool { return f.name == "" })
-	slices.SortFunc(files, func(a, b heldFile) int { return strings.Compare(a.name, b.name) })
+	sort.Slice(files, func(i, j int) bool { return files[i].name < files[j].name })
 	return files, nil
 }
 

@@ -11,8 +11,11 @@ import (
 type UndoResult struct {
 	// Files restored to their state before the turn.
 	Files []string
+	// Parted are the files that changed again after the turn. What the turn did is
+	// out of them, and the later change is still there.
+	Parted []string
 	// Kept are the files the turn changed that were left as they are, and why:
-	// they changed again since, and hold work that is not the turn's.
+	// they hold work that is not the turn's and could not be told from it.
 	Kept map[string]string
 	// Messages removed from the conversation.
 	Messages int
@@ -36,14 +39,12 @@ func (a *Agent) Undo(ctx context.Context, all bool) (UndoResult, error) {
 	if a.Ckpt == nil {
 		return UndoResult{}, fmt.Errorf("checkpointing is not enabled, so there is no file half to undo")
 	}
-
-	restored, kept, err := a.Ckpt.RewindLastTurn(ctx, all)
+	result, err := a.Rewind(ctx, all)
 	if err != nil {
-		return UndoResult{Files: restored, Kept: kept}, err
+		return result, err
 	}
-
-	dropped := a.trimLastTurn()
-	return UndoResult{Files: restored, Kept: kept, Messages: dropped}, nil
+	result.Messages = a.trimLastTurn()
+	return result, nil
 }
 
 // trimLastTurn removes the most recent user message and everything after it,

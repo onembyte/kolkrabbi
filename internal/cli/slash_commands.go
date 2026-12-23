@@ -312,15 +312,15 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 	}
 	if err != nil {
 		fmt.Fprintf(a.stderr, "undo failed: %v\n", err)
-		if len(result.Files) > 0 {
+		if done := slices.Concat(result.Files, result.Parted); len(done) > 0 {
 			fmt.Fprintln(a.stderr, "some files were restored before it stopped; the conversation is unchanged.")
-			for _, p := range result.Files {
+			for _, p := range done {
 				fmt.Fprintln(a.stderr, "  "+shownName(p))
 			}
 		}
 		return
 	}
-	if result.Messages == 0 && len(result.Files)+len(result.Kept) == 0 {
+	if result.Messages == 0 && len(result.Files)+len(result.Parted)+len(result.Kept) == 0 {
 		fmt.Fprintln(a.stdout, "nothing to undo.")
 		return
 	}
@@ -328,6 +328,8 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 	switch {
 	case len(result.Files) > 0:
 		fmt.Fprintf(a.stdout, ", %d file(s) restored:\n", len(result.Files))
+	case len(result.Parted) > 0:
+		fmt.Fprintln(a.stdout, ".")
 	case len(result.Kept) > 0:
 		fmt.Fprintln(a.stdout, ", no files restored.")
 	default:
@@ -336,7 +338,7 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 	for _, p := range result.Files {
 		fmt.Fprintln(a.stdout, "  "+shownName(p))
 	}
-	a.printKept(result.Kept)
+	a.printLeft(result)
 }
 
 func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, arg string) {
@@ -345,7 +347,7 @@ func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, arg string) {
 		a.refuseWords("rewind", arg)
 		return
 	}
-	restored, kept, err := ag.Rewind(ctx, all)
+	result, err := ag.Rewind(ctx, all)
 	if a.unknownEnd(err, "rewind", "") {
 		return
 	}
@@ -353,17 +355,17 @@ func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, arg string) {
 		fmt.Fprintf(a.stderr, "rewind failed: %v\n", err)
 		return
 	}
-	if len(restored)+len(kept) == 0 {
+	if len(result.Files)+len(result.Parted)+len(result.Kept) == 0 {
 		fmt.Fprintln(a.stdout, "nothing to rewind.")
 		return
 	}
-	if len(restored) > 0 {
+	if len(result.Files) > 0 {
 		fmt.Fprintln(a.stdout, "restored:")
 	}
-	for _, p := range restored {
+	for _, p := range result.Files {
 		fmt.Fprintln(a.stdout, "  "+shownName(p))
 	}
-	a.printKept(kept)
+	a.printLeft(result)
 	fmt.Fprintln(a.stdout, "\033[2mnote: files only — the conversation still describes these edits. /undo takes back both.\033[0m")
 }
 
@@ -373,14 +375,20 @@ func saysAll(words []string) (all, understood bool) {
 	return all, all || len(words) == 0
 }
 
-// printKept names the files a turn changed that were left alone, and why.
-func (a *app) printKept(kept map[string]string) {
-	if len(kept) == 0 {
-		return
+// printLeft names the files that have a later change still in them: first those the
+// turn's own is out of, then those that were left alone, and why.
+func (a *app) printLeft(result engine.UndoResult) {
+	if len(result.Parted) > 0 {
+		fmt.Fprintln(a.stdout, "what the turn did is out of these, and what was changed after it is still there:")
 	}
-	fmt.Fprintln(a.stdout, "left as they are, with what the turn did to them still in them:")
-	for _, name := range slices.Sorted(maps.Keys(kept)) {
-		fmt.Fprintf(a.stdout, "  %s: %s\n", shownName(name), kept[name])
+	for _, name := range result.Parted {
+		fmt.Fprintln(a.stdout, "  "+shownName(name))
+	}
+	if len(result.Kept) > 0 {
+		fmt.Fprintln(a.stdout, "left as they are, with what the turn did to them still in them:")
+	}
+	for _, name := range slices.Sorted(maps.Keys(result.Kept)) {
+		fmt.Fprintf(a.stdout, "  %s: %s\n", shownName(name), result.Kept[name])
 	}
 }
 

@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
@@ -12,6 +13,7 @@ import (
 // fakeCheckpointer stands in for the file half of an undo.
 type fakeCheckpointer struct {
 	restored []string
+	parted   []string
 	kept     map[string]string
 	err      error
 	calls    int
@@ -27,10 +29,10 @@ func (f *fakeCheckpointer) Record(_ context.Context, tool, path string) error { 
 // and never consults them.
 func (f *fakeCheckpointer) BeginTask(context.Context, string) int { return -1 }
 func (f *fakeCheckpointer) EndTask(context.Context, int)          {}
-func (f *fakeCheckpointer) RewindLastTurn(_ context.Context, all bool) ([]string, map[string]string, error) {
+func (f *fakeCheckpointer) RewindLastTurn(_ context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
 	f.calls++
 	f.all = all
-	return f.restored, f.kept, f.err
+	return f.restored, f.parted, f.kept, f.err
 }
 
 func undoFixture(t *testing.T, ckpt Checkpointer, messages ...provider.Message) *Agent {
@@ -171,15 +173,15 @@ func TestUndoOnlyTakesBackOneTurn(t *testing.T) {
 func TestUndoPassesOnWhatWasLeftAndWhetherAllWasAsked(t *testing.T) {
 	t.Parallel()
 	for _, all := range []bool{false, true} {
-		ckpt := &fakeCheckpointer{restored: []string{"a.go"}, kept: map[string]string{"b.go": "changed"}}
+		ckpt := &fakeCheckpointer{restored: []string{"a.go"}, parted: []string{"c.go"}, kept: map[string]string{"b.go": "changed"}}
 		agent := undoFixture(t, ckpt, conversation()...)
 		result, err := agent.Undo(context.Background(), all)
-		if err != nil || ckpt.all != all || result.Kept["b.go"] != "changed" {
+		if err != nil || ckpt.all != all || result.Kept["b.go"] != "changed" || !slices.Equal(result.Parted, ckpt.parted) {
 			t.Errorf("undo, all=%v: %+v, asked for all: %v, %v", all, result, ckpt.all, err)
 		}
-		restored, kept, err := agent.Rewind(context.Background(), all)
-		if err != nil || ckpt.all != all || len(restored) != 1 || kept["b.go"] != "changed" {
-			t.Errorf("rewind, all=%v: %v %v, asked for all: %v, %v", all, restored, kept, ckpt.all, err)
+		result, err = agent.Rewind(context.Background(), all)
+		if err != nil || ckpt.all != all || len(result.Files) != 1 || result.Kept["b.go"] != "changed" || !slices.Equal(result.Parted, ckpt.parted) || result.Messages != 0 {
+			t.Errorf("rewind, all=%v: %+v, asked for all: %v, %v", all, result, ckpt.all, err)
 		}
 	}
 }

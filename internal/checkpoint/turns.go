@@ -34,6 +34,7 @@ const (
 // Why a file is left as it is.
 const (
 	changedLater = "changed after the turn"
+	samePlace    = "changed after the turn, in the same place"
 	inTheWay     = "something else is in its place now"
 )
 
@@ -165,20 +166,20 @@ func (s *Store) lastTurn() int {
 }
 
 // RewindLastTurn puts back what the most recent turn changed and drops its
-// record. It returns the files that are as the turn found them, and why each
-// other one was left as it is: a file that changed again after the turn holds
-// somebody's work, and only a rewind of all puts that back too.
+// record. It returns the files that are as the turn found them; those that changed
+// again after it, which have that change still and the turn's no more; and why each
+// other one was left as it is. Only a rewind of all puts everything back.
 //
 // When it is not known where the turn ended, nothing is touched and the error is
 // an *UnknownEnd that says which files are in question.
-func (s *Store) RewindLastTurn(ctx context.Context, all bool) (restored []string, kept map[string]string, err error) {
+func (s *Store) RewindLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
 	last := s.lastTurn()
 	if last == -1 {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	commit, snapshot := s.snapshots[last]
 	if snapshot && s.shadow == nil {
-		return nil, nil, fmt.Errorf("checkpoint: turn %d was captured as a whole-tree snapshot, "+
+		return nil, nil, nil, fmt.Errorf("checkpoint: turn %d was captured as a whole-tree snapshot, "+
 			"and this session can no longer read the store that holds it", last)
 	}
 	switch {
@@ -189,14 +190,14 @@ func (s *Store) RewindLastTurn(ctx context.Context, all bool) (restored []string
 	case !s.ended(last):
 		err = s.inQuestion(ctx, last)
 	default:
-		restored, kept, err = s.takeBack(ctx, last)
+		restored, parted, kept, err = s.takeBack(ctx, last)
 	}
 	if err != nil {
-		return restored, kept, err
+		return restored, parted, kept, err
 	}
 	delete(s.snapshots, last)
 	delete(s.spans, last)
-	return restored, kept, s.forgetEntries(last)
+	return restored, parted, kept, s.forgetEntries(last)
 }
 
 // inQuestion refuses to take back a turn whose end is not known, unless nothing
@@ -240,14 +241,15 @@ func (s *Store) asRecorded(e Entry) bool {
 	return fingerprint(e.Path) == fingerprint(filepath.Join(s.dir, e.Backup))
 }
 
-// takeBack puts back what the turn changed and nobody has changed since.
-func (s *Store) takeBack(ctx context.Context, turn int) ([]string, map[string]string, error) {
+// takeBack puts back what the turn changed and nobody has changed since. Out of a
+// file that somebody has, it takes the turn's part, where the two can be told apart.
+func (s *Store) takeBack(ctx context.Context, turn int) (restored, parted []string, kept map[string]string, err error) {
 	changes, err := s.changesOf(ctx, s.spans[turn])
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	kept := map[string]string{}
-	restored, err := s.restoreEntries(turn, func(e Entry) bool {
+	kept = map[string]string{}
+	restored, err = s.restoreEntries(turn, func(e Entry) bool {
 		name := s.nameOf(e.Path)
 		if changes.covers(name) {
 			return false
@@ -265,9 +267,10 @@ func (s *Store) takeBack(ctx context.Context, turn int) ([]string, map[string]st
 		restored[i] = s.shownAs(turn, path)
 	}
 	if err != nil {
-		return restored, kept, err
+		return restored, parted, kept, err
 	}
 	var back []heldFile
+	var both []string
 	for _, name := range changes.names() {
 		f := changes.files[name]
 		switch {
@@ -279,7 +282,7 @@ func (s *Store) takeBack(ctx context.Context, turn int) ([]string, map[string]st
 		case f.mode == "160000" || isRepository(s.shadow.absolute(name)):
 			kept[name] = repository
 		case changes.later[name] && s.shadow.reachable(name) && isThere(s.shadow.absolute(name)):
-			kept[name] = changedLater
+			both = append(both, name)
 		default:
 			back = append(back, f)
 		}
@@ -291,10 +294,21 @@ func (s *Store) takeBack(ctx context.Context, turn int) ([]string, map[string]st
 			kept[name] = inTheWay
 		}
 		if err != nil {
-			return restored, kept, err
+			return restored, parted, kept, err
 		}
 	}
-	return restored, kept, nil
+	for _, name := range both {
+		why, err := s.shadow.takeOut(ctx, name, changes.steps[name])
+		if err != nil {
+			return restored, parted, kept, err
+		}
+		if why != "" {
+			kept[name] = why
+		} else {
+			parted = append(parted, name)
+		}
+	}
+	return restored, parted, kept, nil
 }
 
 // shownAs is a file's name in what a rewind returns: from the project root for a
@@ -316,10 +330,11 @@ func isThere(path string) bool {
 
 // turnChanges is what a turn's snapshots say about it.
 type turnChanges struct {
-	files   map[string]heldFile // what it changed, as it was before
-	removed map[string]bool     // of those, what it left deleted
-	later   map[string]bool     // what changed when the turn was not running
-	differs map[string]bool     // what is not now as it was when the turn began
+	files   map[string]heldFile   // what it changed, as it was before
+	steps   map[string][]heldFile // the same, for each time it ran
+	removed map[string]bool       // of those, what it left deleted
+	later   map[string]bool       // what changed when the turn was not running
+	differs map[string]bool       // what is not now as it was when the turn began
 	// hidden is what the turn let git see by changing the ignore rules. It was
 	// there before, for all a snapshot knows, so it is not the turn's to remove.
 	hidden map[string]bool
@@ -342,7 +357,7 @@ func (c turnChanges) names() []string {
 }
 
 func (s *Store) changesOf(ctx context.Context, spans []Span) (turnChanges, error) {
-	c := turnChanges{files: map[string]heldFile{}, removed: map[string]bool{}, later: map[string]bool{}, differs: map[string]bool{}}
+	c := turnChanges{files: map[string]heldFile{}, steps: map[string][]heldFile{}, removed: map[string]bool{}, later: map[string]bool{}, differs: map[string]bool{}}
 	if len(spans) == 0 {
 		return c, nil
 	}
@@ -369,6 +384,7 @@ func (s *Store) changesOf(ctx context.Context, spans []Span) (turnChanges, error
 				c.later[f.name] = true
 				continue
 			}
+			c.steps[f.name] = append(c.steps[f.name], f)
 			if _, known := c.files[f.name]; !known {
 				c.files[f.name] = f
 				if f.kind == Created {

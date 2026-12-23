@@ -76,7 +76,7 @@ store there were none, so from v1.2.2 to v1.3.7 both said that nothing had chang
   file a turn changed, from what the first of them found to how it is now. A file the snapshots do not hold
   comes from its copy, and where both know a file the older state wins.
 - What a person did when no turn ran is in neither. When they changed a file that a turn changed too, the
-  diff has both and says so. Taking them apart is a merge.
+  diff has both and says so. `/undo` takes the two apart where it can.
 - A turn that did not say when it ended has everything up to the next snapshot in its list, and both commands
   say which turn that is.
 - A turn that takes a rule out of `.gitignore` lets git see files that were there before. They are not listed
@@ -92,8 +92,11 @@ restored. "Kolk changed my files, kolk can put them back" is about kolk's change
 
 - A turn is bracketed by two snapshots, and by two more for each time it waited for a limit and went on.
   What changed between them is the turn's. What changed outside them is not touched.
-- A file changed by the turn and again after it is left as it is and named. It holds somebody's work, and
-  taking the turn's half out of it is a merge, which this does not do yet.
+- A file changed by the turn and again after it holds somebody's work. What the turn did is taken out of it
+  with a three-way merge, from how the turn left it to how the turn found it, one step for each time the turn
+  ran. Where the two changed the same lines, or lines next to each other, nothing is guessed: the file is left
+  as it is and named. So is one that is not text, one the turn made, and one known only from its copy, because
+  a copy does not say how the turn left the file.
 - A change made while the turn runs counts as the turn's, whoever made it.
 - A turn that did not say where it ended, because kolk was killed or the session is older than this, is not
   guessed at: `/undo` touches nothing, names the files, and says that `/undo all` puts everything back.
