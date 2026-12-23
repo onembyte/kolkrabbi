@@ -1488,6 +1488,12 @@ the shared full gate is GREEN.
   `TestACleanExitAfterInterruptIsNotAHardExit` failed in the race run of the leaf above.
   Evidence: twelve at once on Linux, 9 of 1,800 runs failed before and none after; 15 of
   15 on a Mac, with Bash 3.2. No production code changed.
+- [x] **What `kolk serve` says can be followed, 2026-12-23.** On an open address it said "use
+  --token", which it refuses, since 1.3.1. It names `KOLK_AUTH_TOKEN`, before it asks or
+  opens anything, and gives a device an address that it can open. Evidence: tests red
+  first; each piece of advice followed in the built program, to a paired device; ten
+  deliberate breaks, all caught; two shuffled `-race` runs; both vets; `make check` exit 0
+  (7,042 tests). Published tags untouched. Next: bytes; an Intel Mac has 3,040 left.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

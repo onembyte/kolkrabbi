@@ -29,6 +29,11 @@ func main() {
 		return
 	}
 
+	if *token == "" && !*stdio && serve.NeedsToken(*addr) {
+		fmt.Fprintf(os.Stderr, "kolkd: %s needs a token: set KOLKD_AUTH_TOKEN or pass -token, or listen on 127.0.0.1\n", *addr)
+		os.Exit(1)
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

@@ -91,6 +91,10 @@ Written by hand, from what was built and tested after 1.3.7.
   somewhere else, as `mv ~/Downloads/logo.png .` does, or `mv build/report.html .` out of
   a folder that git ignores, and name it. 1.2.2 to 1.3.7 deleted it, and there was no
   other copy. What was unpacked from an archive or copied with its old date stays as well.
+- `kolk serve` on an address that other machines can reach says how to give it the
+  token it needs: set `KOLK_AUTH_TOKEN`. 1.3.1 to 1.3.7 said to use `--token`, which they
+  refuse. It says so before it asks which session to serve. With `--pair` on every
+  interface, the address for the device is one that it can open, and no longer `[::]`.
 - `kolk serve --help` lists every option, `--session` and `--new` too, and is no
   error any more. A wrong option is answered in one line. An option without a value,
   such as `--pair`, takes none: `--pair=true` is refused before anything starts.

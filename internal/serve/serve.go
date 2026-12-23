@@ -48,18 +48,22 @@ var openRoutes = map[string]bool{
 	"/v1/health": true,
 }
 
+// NeedsToken reports whether addr is served only with a token, because it is not known to
+// reach this machine alone. No address is that of a handler which is not served: tests, and
+// callers that mount it themselves.
+func NeedsToken(addr string) bool { return addr != "" && !isLoopback(addr) }
+
 // Mux creates an http.Handler with all endpoints mounted and auth enforced.
 func Mux(opts Options) (http.Handler, error) {
 	if opts.Bus == nil {
 		return nil, errors.New("event bus is required")
 	}
 
-	// An empty Addr means the handler is being built without being served —
-	// tests, and callers that mount it themselves. Anything that actually
-	// listens passes the address it will listen on, and cmd_serve builds the
-	// server before it opens the socket so this refusal happens first.
-	if opts.Addr != "" && !isLoopback(opts.Addr) && opts.Token == "" {
-		return nil, fmt.Errorf("refusing to serve %s without a token: that address is reachable from other machines (use --token, or bind 127.0.0.1)", opts.Addr)
+	// Anything that listens passes the address it will listen on. The program asks
+	// NeedsToken before that and says how it is given a token; this is for one that
+	// does not ask.
+	if opts.Token == "" && NeedsToken(opts.Addr) {
+		return nil, fmt.Errorf("refusing to serve %s without a token: only this machine's own address, such as 127.0.0.1, is served without one", opts.Addr)
 	}
 
 	mux := http.NewServeMux()

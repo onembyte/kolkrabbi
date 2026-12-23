@@ -22,4 +22,11 @@ func TestDaemonExecutableHelp(t *testing.T) {
 	if err != nil || !strings.Contains(string(out), "-stdio") || !strings.Contains(string(out), "-token") {
 		t.Fatalf("help: %v\n%s", err, out)
 	}
+	// An address that other machines can reach is refused with what this program takes.
+	refused := exec.CommandContext(ctx, binary, "-addr", "0.0.0.0:0")
+	refused.Env = []string{"HOME=" + t.TempDir()}
+	out, err = refused.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "KOLKD_AUTH_TOKEN") || !strings.Contains(string(out), "-token") {
+		t.Errorf("an open address: %v\n%s", err, out)
+	}
 }

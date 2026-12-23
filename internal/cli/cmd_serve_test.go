@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -120,6 +121,70 @@ func TestServeHelpListsTheOptions(t *testing.T) {
 			if !strings.Contains(out.String(), want) {
 				t.Errorf("kolk %s does not say %q: %s", strings.Join(args, " "), want, out.String())
 			}
+		}
+	}
+}
+
+// Without a token kolk serves this machine alone. The refusal comes before a question or a
+// port, and names what kolk serve takes: --token is refused, and --pair ends here again.
+func TestServeRefusesAnOpenAddressWithAdviceThatWorks(t *testing.T) {
+	t.Parallel()
+	for _, addr := range []string{"0.0.0.0:4097", ":4097", "[::]:4097", "192.0.2.5:4097", "kolk.example:4097", "unix:" + t.TempDir() + "/s"} {
+		for _, more := range []string{"", " --pair", " --session nosuch"} {
+			a, out, errOut := newTestApp(t, "")
+			err := a.runServe(context.Background(), strings.Fields("--addr "+addr+more))
+			var usage *UsageError
+			if !errors.As(err, &usage) || out.String()+errOut.String() != "" {
+				t.Fatalf("--addr %s%s: %v and %q", addr, more, err, out.String()+errOut.String())
+			}
+			for _, want := range []string{addr, "KOLK_AUTH_TOKEN", "127.0.0.1"} {
+				if !strings.Contains(usage.Msg, want) {
+					t.Errorf("--addr %s%s: %q does not name %s", addr, more, usage.Msg, want)
+				}
+			}
+			for _, refused := range []string{"--token", "--pair"} {
+				if strings.Contains(usage.Msg, refused) {
+					t.Errorf("--addr %s%s: %q names %s, which does not help", addr, more, usage.Msg, refused)
+				}
+			}
+		}
+	}
+}
+
+// Setting what the refusal names is enough. A socket stands for an open address here, so
+// that no test opens a port to the network.
+func TestServeStartsOnAnOpenAddressWithTheToken(t *testing.T) {
+	t.Parallel()
+	setEnv(t, "KOLK_AUTH_TOKEN", "from-the-environment")
+	a, out, _ := newTestApp(t, "")
+	dir, err := os.MkdirTemp("", "kolk") // the name of a socket can be no longer than this
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	if err := a.runServe(ctx, []string{"--new", "--addr", "unix:" + dir + "/s"}); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("%v: %s", err, out)
+	}
+	if !strings.Contains(out.String(), "kolk serving on "+dir+"/s") || strings.Contains(out.String(), "from-the-environment") {
+		t.Errorf("%s", out)
+	}
+}
+
+// The help says it before anybody runs into it.
+func TestServeHelpSaysWhichAddressNeedsAToken(t *testing.T) {
+	t.Parallel()
+	a, out, _ := newTestApp(t, "")
+	if err := a.runHelp(context.Background(), []string{"serve"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(out.String(), "\n") {
+		if strings.HasPrefix(line, "  --addr") && !strings.Contains(line, "KOLK_AUTH_TOKEN") {
+			t.Errorf("%q does not name KOLK_AUTH_TOKEN", line)
+		}
+		if strings.HasPrefix(line, "  --token") && strings.Contains(line, "--pair") {
+			t.Errorf("%q sends to --pair, which needs the token as well", line)
 		}
 	}
 }

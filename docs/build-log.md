@@ -11518,3 +11518,26 @@ Twenty-four deliberate breaks. In the first run four had no effect. Three of the
 The first race run of the leaf above failed in `TestACleanExitAfterInterruptIsNotAHardExit`, which that leaf does not touch. The test starts a small Bash program, waits for "ready" and sends SIGINT at once. When the signal comes after "ready" and before `read` begins to wait, Bash notes it, waits for input that never comes, and does not run its trap. After two seconds kolk went on to SIGTERM, as it should with a program that does not answer, and the test took that for a mistake of kolk's.
 
 On Linux, with twelve copies at once, 9 of 1,800 runs failed. `read` has a limit of one second now, and the trap runs after it: none of 1,800 failed. Putting `sleep` in the place of `read` worked there too and would have been wrong: the comment in the file says that Bash 3.2, on a Mac, then reports a clean exit as a signal. On a Mac the ladder tests passed 15 times in a row. No production code changed.
+
+## 2026-12-23: advice that ended where it began
+
+| command | said before | says now |
+| --- | --- | --- |
+| `kolk serve --addr 0.0.0.0:4097` | use `--token` | set `KOLK_AUTH_TOKEN`, or leave out `--addr` |
+| `kolk serve --token x` | set `KOLK_AUTH_TOKEN`, or pair with `--pair` | set `KOLK_AUTH_TOKEN` |
+| `kolk serve --pair` | re-run with `--addr` on a reachable address | set `KOLK_AUTH_TOKEN` and re-run with `--addr` |
+| `kolk serve --pair --addr 0.0.0.0:4097` | use `--token` | as the first |
+
+The first refusal is in the package that `kolkd` uses too, and `kolkd` does take `-token`. A shared package cannot say how a program is given its token. It answers whether an address needs one, and each program asks that before it starts and says the rest. What is served without a token is the same as before: this machine's own address.
+
+`kolk serve` had asked which session to serve, and only then refused the address. `kolkd` had opened the port before it refused. Both refuse first now.
+
+A server on every interface is bound to `[::]`, and the line for the device said `POST http://[::]:4097/v1/pair`. It has the first address that kolk lists for reaching it, the tailnet's when there is one.
+
+In the built program, with the token set, a device was paired at the printed address: it got a token of its own and the page; without a token the page answers 401, with a wrong one 403. That was over loopback, because the place where the tests run has no network. Which address is printed was tested with made-up interfaces, not on a phone.
+
+Found on the way: Go said "(cached)" of the test of `kolkd` after `main.go` had changed. The test builds the program itself, and nothing of `main` is in the test binary, so to Go nothing had changed. The gates and CI run tests with `-count=1` and are not affected.
+
+Seen and left: `kolk serve --addr unix:<path>` needs a token as well, although no other machine can reach a socket, and it prints `http://` with the path as the address.
+
+Ten deliberate breaks, all caught; the one in `kolkd` had to be tried without the cache. Gates, on Linux: two shuffled `-race` runs of serve, kolkd and netaddr, and of the serve, pairing, device and help tests of cli, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (7,042 tests; sandbox overhead min 2.9 ms; Intel Mac 3,040 bytes left, Linux 212,830).

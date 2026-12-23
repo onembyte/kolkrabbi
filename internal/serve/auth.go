@@ -31,7 +31,7 @@ var steerRoutes = map[string]bool{
 
 // authMiddleware authenticates a request and enforces what its caller may do.
 //
-// Two kinds of caller. The operator's own `--token` is not tier-limited: it is
+// Two kinds of caller. The operator's own token is not tier-limited: it is
 // the secret the person running the server chose for themselves, and tiering it
 // would be Kolkrabbi restricting its own operator. A device token carries the
 // tier it was paired at.

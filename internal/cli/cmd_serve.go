@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/bus"
@@ -26,7 +27,7 @@ const serveAddr = "127.0.0.1:4096"
 // because `kolk serve -addr` worked from the start.
 func serveFlags(o *serveOptions) []flagDef {
 	return []flagDef{
-		{long: "addr", short: "addr", arg: "<addr>", summary: "address to listen on (default " + serveAddr + ")",
+		{long: "addr", short: "addr", arg: "<addr>", summary: "address to listen on (default " + serveAddr + "); one that other machines can reach needs KOLK_AUTH_TOKEN",
 			set: func(_ *options, v string) { o.addr = v }},
 		{long: "pair", short: "pair", summary: "open a two-minute window for a new device to pair",
 			set: func(*options, string) { o.pair = true }},
@@ -38,7 +39,7 @@ func serveFlags(o *serveOptions) []flagDef {
 			set: func(*options, string) { o.fresh = true }},
 		// Refused when set: see runServe. It stays a flag so that the refusal, not
 		// "unknown flag", is what an old script sees.
-		{long: "token", short: "token", arg: "<token>", summary: "refused; set KOLK_AUTH_TOKEN or pair a device with --pair",
+		{long: "token", short: "token", arg: "<token>", summary: "refused; set KOLK_AUTH_TOKEN instead",
 			set: func(_ *options, v string) { o.token = v }},
 		{long: "help", short: "h", summary: "show this",
 			set: func(*options, string) { o.help = true }},
@@ -68,9 +69,15 @@ func (a *app) runServe(ctx context.Context, args []string) error {
 	// discouraged. The value is not repeated back.
 	if o.token != "" {
 		return usagef("kolk serve refuses --token: a bearer token on the command line sits in `ps` and in shell history. " +
-			"Set KOLK_AUTH_TOKEN in the environment instead, or pair a device with `kolk serve --pair` and let it hold its own token")
+			"Set KOLK_AUTH_TOKEN in the environment instead. A device that you pair with --pair gets a token of its own and never sees that one")
 	}
 	token := a.env("KOLK_AUTH_TOKEN")
+	// Said before a question is asked or a port is opened. Pairing is no way out: a device
+	// gets its token from a server that is running.
+	if token == "" && !o.stdio && serve.NeedsToken(o.addr) {
+		return usagef("kolk serve needs a token for %s: without one it only listens on this machine's own address, such as 127.0.0.1. "+
+			"Set KOLK_AUTH_TOKEN to a secret of your own, or leave out --addr", o.addr)
+	}
 
 	// Which conversation the server hosts is asked before anything binds: a
 	// listener opened first would have to be closed again on a refused answer.
@@ -102,9 +109,7 @@ func (a *app) runServe(ctx context.Context, args []string) error {
 	}
 	pairing := &devices.Pairing{}
 
-	// Built before the socket is opened, so an address that would be reachable
-	// from other machines is refused rather than bound and then refused. The
-	// window between the two was small and it was the wrong way round.
+	// Built before the socket is opened, so what it refuses is never bound.
 	srv, err := serve.New(serve.Options{
 		// Every session on the machine, for the paired client's sessions page.
 		Sessions: func(ctx context.Context) ([]dash.SessionCard, []dash.SharedCheckout) {
@@ -136,8 +141,8 @@ func (a *app) runServe(ctx context.Context, args []string) error {
 		}
 		fmt.Fprintf(a.stdout, "pairing code %s — valid until %s, one device, five attempts\n",
 			code, expires.Format("15:04:05"))
-		fmt.Fprintf(a.stdout, "on the device: POST http://%s/v1/pair {\"code\":\"%s\",\"label\":\"...\"}\n",
-			l.Addr().String(), code)
+		fmt.Fprintf(a.stdout, "on the device: POST %s {\"code\":\"%s\",\"label\":\"...\"}\n",
+			pairingURL(reach, l.Addr().String()), code)
 		if advice := pairingAdvice(reach); advice != "" {
 			fmt.Fprintf(a.stdout, "\033[2m%s\033[0m\n", advice)
 		}
@@ -195,5 +200,14 @@ func pairingAdvice(reach serve.Reachability) string {
 	if reach.Kind != serve.ReachLoopback {
 		return ""
 	}
-	return "this port is loopback-only, so the device must reach it through the tunnel above (or re-run with --addr on a reachable address)"
+	return "this port is loopback-only, so the device must reach it through the tunnel above (or set KOLK_AUTH_TOKEN and re-run with --addr on an address that it can open)"
+}
+
+// pairingURL is where a device sends the pairing code. A server on every interface is
+// bound to [::], which no device can open, so it is the first address that reaches it.
+func pairingURL(reach serve.Reachability, bound string) string {
+	if len(reach.URLs) > 0 {
+		return reach.URLs[0] + "/v1/pair"
+	}
+	return "http://<this machine>" + bound[strings.LastIndex(bound, ":"):] + "/v1/pair"
 }

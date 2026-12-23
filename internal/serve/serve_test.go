@@ -111,6 +111,8 @@ func TestNonLoopbackWithoutTokenRefused(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatal("expected error binding to 0.0.0.0 without a token")
+	} else if strings.Contains(err.Error(), "--token") {
+		t.Errorf("%v: how a token is given is for the program to say", err)
 	}
 }
 
