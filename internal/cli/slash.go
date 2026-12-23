@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -347,9 +346,12 @@ func (a *app) setPermission(ag *engine.Agent, name string) {
 	fmt.Fprintln(a.stdout, "this process only; start another with `kolk --permission "+string(tier)+"`")
 }
 
-// commandWord is what a slash command's name looks like: a plain word, no
-// path separators and no dots.
-var commandWord = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9-]*$`)
+// isCommandWord reports whether text looks like a slash command's name: a plain
+// word that begins with a letter, no path separators and no dots.
+func isCommandWord(text string) bool {
+	const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	return text != "" && strings.Trim(text[:1], letters) == "" && strings.Trim(text, letters+"0123456789-") == ""
+}
 
 // looksLikeSlashCommand reports whether a line should be dispatched as a
 // command rather than sent as a request.
@@ -371,5 +373,5 @@ func looksLikeSlashCommand(input string) bool {
 	if len(fields) == 0 {
 		return false
 	}
-	return commandWord.MatchString(strings.TrimPrefix(fields[0], "/"))
+	return isCommandWord(strings.TrimPrefix(fields[0], "/"))
 }

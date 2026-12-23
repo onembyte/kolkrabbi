@@ -318,6 +318,21 @@ func TestPackagesHaveNoForbiddenImports(t *testing.T) {
 	}
 }
 
+// The README promises a size, and the linker keeps all that a package can reach.
+func TestTheProgramCarriesNoCostlyPackage(t *testing.T) {
+	t.Parallel()
+	for _, f := range parseTree(t) {
+		if f.isTest() {
+			continue
+		}
+		for _, imp := range imports(f) {
+			if why, costly := costlyImports[imp]; costly {
+				t.Errorf("%s imports %s: %s", f.rel, imp, why)
+			}
+		}
+	}
+}
+
 func TestStdlibOnlyPackagesStayIndependent(t *testing.T) {
 	t.Parallel()
 	for _, f := range parseTree(t) {

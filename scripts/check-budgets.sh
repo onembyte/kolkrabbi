@@ -48,14 +48,32 @@ elif [ "$size" -gt "$BIN_HARD" ]; then
   echo "::error::kolk is $size bytes, past the ratchet of $BIN_HARD (baseline $BIN_BASELINE + 10%). Either give the bytes back, or raise BIN_BASELINE in a commit that says what they bought."; status=1
 fi
 
-# Compare the actual build, not only a historical baseline, to the public
-# promise. The old baseline-only check missed Linux growth while macOS passed.
+# Compare the actual builds, not only a historical baseline, to the public
+# promise. The old baseline-only check missed Linux growth while macOS passed,
+# and the host's build alone missed that an Intel Mac's was 200 KB over: the
+# binaries a release ships differ by more than a megabyte. Which those are is
+# read from .goreleaser.yaml, so a new one is measured from its first day.
 claim_mib="$(grep -oE 'static binary under [0-9]+ ?MiB' README.md | head -1 |
   grep -oE '[0-9]+' | head -1)"
 if [[ ! "$claim_mib" =~ ^[0-9]+$ ]]; then
   echo "::error::README has no explicit MiB binary claim"; status=1
-elif [ "$size" -ge $(( claim_mib * 1024 * 1024 )) ]; then
-  echo "::error::kolk is $size bytes, not under the public ${claim_mib} MiB claim"; status=1
+else
+  shipped() { sed -n "s/^ *$1: \[\(.*\)\]\$/\1/p" .goreleaser.yaml | head -1 | tr -d ','; }
+  systems="$(shipped goos)" machines="$(shipped goarch)"
+  if [ -z "$systems" ] || [ -z "$machines" ]; then
+    echo "::error::.goreleaser.yaml does not say which binaries a release ships"; status=1
+  fi
+  for goos in $systems; do
+    for goarch in $machines; do
+      CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags "-s -w" -o "$out/shipped" ./cmd/kolk
+      size="$(filesize "$out/shipped")"
+      left=$(( claim_mib * 1024 * 1024 - size ))
+      echo "$goos/$goarch: $size bytes, $left left under the public ${claim_mib} MiB"
+      if [ "$left" -le 0 ]; then
+        echo "::error::kolk for $goos/$goarch is $size bytes, not under the public ${claim_mib} MiB claim"; status=1
+      fi
+    done
+  done
 fi
 
 echo "── cold start ──"

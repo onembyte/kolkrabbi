@@ -1315,6 +1315,18 @@ the shared full gate is GREEN.
   and session with no race, windows and darwin vet, full make check exit 0 (6,185
   tests; sandbox overhead min 2.7 ms). The binary is 11,530,402 bytes, 3,934 under the
   public 11 MiB. Published tags untouched. Next: give bytes back.
+- The program is 240 KB smaller, and every shipped binary is measured (2026-12-22).
+  Six short patterns were all that package `regexp` was in it for, with its parser and
+  the Unicode tables. Plain code reads them now, compared with each pattern over every
+  short text of an awkward alphabet; an architecture rule keeps `regexp` and the
+  template packages out. The size gate only built for the machine it ran on: an Intel
+  Mac's binary had grown to 11,738,928 bytes, 200 KB over the public 11 MiB, which no
+  release has shipped. It builds each platform of `.goreleaser.yaml` now, and fails on
+  the code before this. RED first; 24 deliberate breaks, one of them caught only after
+  a case was added. Gates on Linux: two shuffled -race runs of local, cli, agentcli and
+  arch with no race, windows and darwin vet, full make check exit 0 (6,189 tests;
+  sandbox overhead min 3.0 ms). Published tags untouched. Next: the conversation half
+  of an `/undo` that follows an `/undo task`.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

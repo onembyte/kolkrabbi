@@ -858,6 +858,12 @@ those can be two turns: v1.3.7 and before took back the files of an earlier turn
 of the README** (11,530,402). Published tags untouched. **Next:** give bytes back, before anything else is added. Then: `/undo task` adds a message to the conversation, and the `/undo` after it
 takes out that message alone (read, not yet run).
 
+**The program is 240 KB smaller, and its size is checked for every binary a release ships, 2026-12-22 (same session).** Package `regexp` was in it for six short patterns; they are read with
+package `strings` now. Do not import `regexp` or a template package outside tests: `costlyImports` in `internal/arch/layers.go` refuses it and says why. `check-budgets.sh` builds each platform of
+`.goreleaser.yaml` and holds it to the README's 11 MiB. **An Intel Mac's binary is the largest**: it was 200 KB over the promise since v1.3.7, unseen, and has 43,344 bytes left now (Linux
+249,694). Full `make check` GREEN on Linux (6,189 tests). Published tags untouched. **Next:** `/undo task` adds a message to the conversation, and the `/undo` after it takes out that message
+alone (read, not yet run).
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

@@ -5,7 +5,6 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -70,9 +69,13 @@ func NewSystemProber(modelDir string) Prober {
 	}
 }
 
-// cardName matches a real DRM card, not its connectors (card0-DP-1) or its
-// render node (renderD128), which would otherwise be counted as accelerators.
-var cardName = regexp.MustCompile(`^card[0-9]+$`)
+// isCard reports whether name is a real DRM card, not one of its connectors
+// (card0-DP-1) or its render node (renderD128), which would otherwise be counted
+// as accelerators.
+func isCard(name string) bool {
+	number, card := strings.CutPrefix(name, "card")
+	return card && number != "" && strings.Trim(number, "0123456789") == ""
+}
 
 // vendorNames covers the three vendors whose consumer GPUs can run a local
 // model. An unrecognised ID is reported by its raw value rather than dropped.
@@ -236,7 +239,7 @@ func (p Prober) accelerators() []Accelerator {
 	}
 	names := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		if cardName.MatchString(entry.Name()) {
+		if isCard(entry.Name()) {
 			names = append(names, entry.Name())
 		}
 	}

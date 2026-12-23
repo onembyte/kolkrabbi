@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -48,17 +47,15 @@ type Runtime struct {
 	Models  []string
 }
 
-// endpointName is one plain word, because the name is the model-id prefix.
-var endpointName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,23}$`)
-
 // reservedEndpointNames cannot be taken: "ollama" is this machine's own
 // server, which needs no record, and "here" is what `use` calls it.
 var reservedEndpointNames = map[string]bool{"ollama": true, "here": true}
 
-// ValidEndpointName reports whether a name may be given to an endpoint.
+// ValidEndpointName reports whether a name may be given to an endpoint. It is one
+// plain word, because the name is the model-id prefix.
 func ValidEndpointName(name string) error {
 	switch {
-	case !endpointName.MatchString(name):
+	case name == "" || len(name) > 24 || name[0] == '-' || strings.Trim(name, "abcdefghijklmnopqrstuvwxyz0123456789-") != "":
 		return fmt.Errorf("an endpoint name is one word of lowercase letters, digits and dashes, up to 24 characters; %q is not", name)
 	case reservedEndpointNames[name]:
 		return fmt.Errorf("%q is kolk's own name for this machine's server; pick another", name)

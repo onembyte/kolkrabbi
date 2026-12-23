@@ -11033,3 +11033,31 @@ The Linux binary went up by one step of 16 KB, to 11,530,402 bytes. That is 3,93
 
 Gates, on Linux: two shuffled `-race` runs of checkpoint, cli, engine and session, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,185 tests; sandbox overhead min 2.7 ms).
 Published tags untouched.
+
+## 2026-12-22 — 240 KB back, and the size of every binary
+
+GitHub had nothing new. The Linux binary had 3,934 bytes left under the 11 MiB of the README, so this came before anything else.
+
+What is in it, by symbol, in KB: the runtime 725, function tables 701, kolk's own packages some 2,000, `net/http` 430, TLS and its cryptography some 800, `slices` 109, and `regexp` with its parser 92 before the
+Unicode tables that only it used. Nothing in the standard library needs `regexp` here. kolk had six patterns: two spellings of a Claude model's id, a slash command's name, a graphics card's
+name, an endpoint's name, and the release number of a Jetson.
+
+| binary | v1.3.7 | before this | now | left under 11 MiB |
+| --- | --- | --- | --- | --- |
+| darwin/amd64 | 11,384,256 | **11,738,928** | 11,490,992 | 43,344 |
+| darwin/arm64 | 10,444,946 | 10,765,234 | 10,511,250 | 1,023,086 |
+| linux/amd64 | 11,174,050 | 11,530,402 | 11,284,642 | 249,694 |
+| linux/arm64 | 10,223,778 | 10,551,458 | 10,289,314 | 1,245,022 |
+
+The bold one is 204,592 bytes over the promise. The gate built for the machine it ran on, Linux in CI and an Apple Mac here, and the largest is an Intel Mac's. It now builds all that
+`.goreleaser.yaml` names. Run on the code before this, it fails for that one and no other.
+
+- The tests keep the patterns and compare the plain code with them, over every text of a few pieces: letters, digits, signs, a line break, an Arabic digit, a broken byte.
+- An architecture rule refuses `regexp`, `text/template` and `html/template` outside tests.
+- `kolk help` takes 2.65 ms instead of 2.77 ms, the median of 400 runs in turn.
+- Leaving HTTP/2 out would give another 540 KB. That changes how kolk talks to providers, so it was measured and not done.
+
+24 deliberate breaks; an id without its prefix got through until a case was added.
+
+Gates, on Linux: two shuffled `-race` runs of local, cli, agentcli and arch, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,189 tests; sandbox overhead min 3.0 ms).
+Published tags untouched. Next: `/undo task` adds a message to the conversation, and the `/undo` after it seems to take out that message alone.

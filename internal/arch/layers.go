@@ -183,6 +183,14 @@ var osOwner = map[string]string{
 	"os.UserCacheDir":  "internal/paths",
 }
 
+// costlyImports are packages whose weight in the binary is out of proportion to
+// what they would be used for here. Tests may use them.
+var costlyImports = map[string]string{
+	"regexp":        "it was 240 KB of the program for six short patterns; package strings reads those",
+	"text/template": "it calls methods by name, so the linker keeps every exported method of every type",
+	"html/template": "it calls methods by name, so the linker keeps every exported method of every type",
+}
+
 // forbiddenImports records negative package capabilities that are more exact
 // than layer membership. secret values may be used by domain code, so secret
 // itself must remain unable to read the environment or filesystem.
@@ -191,7 +199,6 @@ var forbiddenImports = map[string][]string{
 		"github.com/onembyte/kolkrabbi/internal/keystore",
 		"github.com/onembyte/kolkrabbi/internal/secret",
 	},
-	"internal/redact": {"regexp"},
 	"internal/secret": {"io/fs", "os", "os/exec", "path/filepath", "syscall"},
 	"internal/config": {
 		"github.com/onembyte/kolkrabbi/internal/keystore",

@@ -3,7 +3,6 @@ package local
 import (
 	"fmt"
 	"io/fs"
-	"regexp"
 	"strings"
 )
 
@@ -24,7 +23,24 @@ var runtimeCompanions = map[string]map[string]runtimePlatform{
 // companion, as the official installer does: R36 is JetPack 6, R35 JetPack 5.
 var jetpackBundles = map[string]string{"36": "jetpack6", "35": "jetpack5"}
 
-var tegraRelease = regexp.MustCompile(`\bR([0-9]+)\b`)
+// l4tRelease reads the major release out of /etc/nv_tegra_release, which begins
+// "# R36 (release)": the number after the first R that stands as a word.
+func l4tRelease(text string) string {
+	inWord := func(c byte) bool {
+		return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+	}
+	for i := range len(text) {
+		if text[i] != 'R' || i > 0 && inWord(text[i-1]) {
+			continue
+		}
+		after := strings.TrimLeft(text[i+1:], "0123456789")
+		number := text[i+1 : len(text)-len(after)]
+		if number != "" && (after == "" || !inWord(after[0])) {
+			return number
+		}
+	}
+	return ""
+}
 
 // runtimeCompanionNeed is the companion this machine needs over the standard
 // bundle, and why. Note describes accelerator hardware no official bundle
@@ -48,10 +64,7 @@ func detectRuntimeCompanion(platform string, root fs.FS) runtimeCompanionNeed {
 		return runtimeCompanionNeed{}
 	}
 	if data, err := fs.ReadFile(root, "etc/nv_tegra_release"); err == nil && offersJetpack(offered) {
-		release := ""
-		if match := tegraRelease.FindSubmatch(data); match != nil {
-			release = string(match[1])
-		}
+		release := l4tRelease(string(data))
 		if name := jetpackBundles[release]; name != "" {
 			if _, ok := offered[name]; ok {
 				return runtimeCompanionNeed{Name: name, Reason: "NVIDIA Jetson, L4T R" + release}

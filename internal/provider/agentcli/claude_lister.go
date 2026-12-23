@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,13 +41,6 @@ type ClaudePreviewLister struct {
 // claudeFamilies is the order the vendor's own picker ranks them, strongest
 // first — the same order as the engine's ladder. Rank 1 is the top.
 var claudeFamilies = []string{"fable", "opus", "sonnet", "haiku"}
-
-// Both spellings Anthropic has used: `claude-<family>-<version>` today and
-// `claude-<version>-<family>` for the 3.x generation.
-var (
-	claudeModern = regexp.MustCompile(`^anthropic/claude-(fable|opus|sonnet|haiku)-([0-9][0-9.]*)$`)
-	claudeLegacy = regexp.MustCompile(`^anthropic/claude-([0-9][0-9.]*)-(fable|opus|sonnet|haiku)$`)
-)
 
 func (l ClaudePreviewLister) Discover(context.Context) (provider.VendorCatalog, error) {
 	if len(l.Gateway) == 0 {
@@ -127,15 +120,24 @@ func (l ClaudePreviewLister) Discover(context.Context) (provider.VendorCatalog, 
 	return catalog, nil
 }
 
-// claudeFamily reads the family and the version out of a gateway id.
+// claudeFamily reads the family and the version out of a gateway id. Anthropic has
+// used both spellings: `claude-<family>-<version>` today, and
+// `claude-<version>-<family>` for the 3.x generation.
 func claudeFamily(id string) (family string, version float64, ok bool) {
-	if m := claudeModern.FindStringSubmatch(id); m != nil {
-		return m[1], parseVersion(m[2]), true
+	name, _ := strings.CutPrefix(id, "anthropic/claude-")
+	first, second, _ := strings.Cut(name, "-")
+	if isVersion(first) {
+		first, second = second, first
 	}
-	if m := claudeLegacy.FindStringSubmatch(id); m != nil {
-		return m[2], parseVersion(m[1]), true
+	if name == id || !slices.Contains(claudeFamilies, first) || !isVersion(second) {
+		return "", 0, false
 	}
-	return "", 0, false
+	return first, parseVersion(second), true
+}
+
+// isVersion reports whether text is digits and dots, and begins with a digit.
+func isVersion(text string) bool {
+	return text != "" && text[0] != '.' && strings.Trim(text, "0123456789.") == ""
 }
 
 // parseVersion orders `5`, `4.8`, `4.5`, `3.5` as numbers. A second dot
