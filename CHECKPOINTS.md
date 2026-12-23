@@ -1494,6 +1494,13 @@ the shared full gate is GREEN.
   first; each piece of advice followed in the built program, to a paired device; ten
   deliberate breaks, all caught; two shuffled `-race` runs; both vets; `make check` exit 0
   (7,042 tests). Published tags untouched. Next: bytes; an Intel Mac has 3,040 left.
+- [x] **A release compiles kolk 340 KB smaller, 2026-12-23.** Small functions are called and
+  not copied into their callers, except in `diff`, `redact`, `tui` and `zstd`. Evidence:
+  29 benchmarks both ways; the whole suite compiled that way; the built program before and
+  after in a terminal; the release checks red first, and six deliberate breaks of them and
+  of the size gate; `make check` exit 0 (7,042 tests); an Intel Mac has 341,648 bytes left.
+  GoReleaser itself has not run with it: only the release workflow has it. Published tags
+  untouched. Next: `kolk serve` on a socket.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -11541,3 +11541,34 @@ Found on the way: Go said "(cached)" of the test of `kolkd` after `main.go` had 
 Seen and left: `kolk serve --addr unix:<path>` needs a token as well, although no other machine can reach a socket, and it prints `http://` with the path as the address.
 
 Ten deliberate breaks, all caught; the one in `kolkd` had to be tried without the cache. Gates, on Linux: two shuffled `-race` runs of serve, kolkd and netaddr, and of the serve, pairing, device and help tests of cli, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (7,042 tests; sandbox overhead min 2.9 ms; Intel Mac 3,040 bytes left, Linux 212,830).
+
+## 2026-12-23: 340 KB that were copies
+
+An Intel Mac's binary had 3,040 bytes left under the 11 MiB of the README, and the last five leaves had each looked for a few kilobytes. The compiler copies a small function into each place that calls it. That saves a call and costs the bytes of each copy. Compiled with `-l` it does not, and the flag can be given for some packages and not for others.
+
+| packages with `-l` | Intel Mac, bytes | left |
+| --- | --- | --- |
+| none | 11,531,296 | 3,040 |
+| all of kolk's | 11,123,152 | 411,184 |
+| all but `diff` and `redact` | 11,127,264 | 407,072 |
+| and but `zstd` | 11,147,744 | 386,592 |
+| and but `tui` | 11,192,688 | 341,648 |
+
+What it costs in time was measured on Linux with the benchmarks there are and three written for this, each compiled both ways and run in turn, the best of four or five:
+
+| | with `-l`, compared with without |
+| --- | --- |
+| a diff of 2,000 lines | 1.69 |
+| unpacking a file with `zstd` | 1.46 |
+| scrubbing keys out of text and events | 1.19 to 1.45 |
+| drawing the screen after a word | 1.10 |
+| publishing an event, one token or a large one | 1.02 to 1.06 |
+| reading a stream, saving a session, finding the last one, ratings, starting a turn | 0.91 to 1.09 |
+
+The first four are loops over every byte, cell or line. Those packages keep the copies. For the rest a call more or less is lost in the disk and the network.
+
+GoReleaser gives each line of `gcflags` to Go as it is, in the order of the file, and Go takes the last one that fits a package; read in the source of the version that the workflow pins. The size gate reads the same lines, so it measures what a release ships. A line for a package that was renamed would do nothing and say nothing; the release checks look for that.
+
+The whole suite passed compiled this way. In a terminal, with a stand-in model and two subagents, the program before and after said the same. GoReleaser is not installed where this was built, so the release workflow will be the first to run it, and its rehearsal comes before anything is published.
+
+`make check` exit 0 (7,042 tests; sandbox overhead min 3.4 ms; Intel Mac 341,648 bytes left, Linux 552,798).

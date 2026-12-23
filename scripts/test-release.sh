@@ -33,6 +33,19 @@ contains 'main: ./cmd/kolk' "release does not build cmd/kolk"
 contains 'binary: kolk' "archive binary is not named kolk"
 contains 'CGO_ENABLED=0' "release build does not disable cgo"
 contains '- -trimpath' "release build does not remove host paths"
+# Functions are not copied into their callers, except in the packages whose loops need
+# it: that is 340 KB of the README's 11 MiB. The last line that fits a package counts, so
+# the general one comes first. A package that is renamed would lose its line unseen.
+compiled="$(awk '/^ *gcflags:/{on=1; next} on && /^ *#/{next} on && /^ *- /{print $2; next} on{exit}' "$CONFIG")"
+all='github.com/onembyte/kolkrabbi/...=-l'
+if [ "$(printf '%s\n' "$compiled" | head -1)" = "$all" ]; then pass; else fail "release build copies functions into their callers everywhere"; fi
+for package in diff redact tui zstd; do
+  if printf '%s\n' "$compiled" | grep -Fxq "github.com/onembyte/kolkrabbi/internal/$package="; then pass; else fail "internal/$package is compiled without copying functions, and is slower for it"; fi
+done
+for line in $(printf '%s\n' "$compiled" | tail -n +2); do
+  folder="${line#github.com/onembyte/kolkrabbi/}"
+  if [ -d "$ROOT/${folder%=}" ]; then pass; else fail "release build has a line for $line, which is no package"; fi
+done
 contains 'internal/buildinfo.version={{.Version}}' "release version is not stamped"
 contains 'internal/buildinfo.commit={{.FullCommit}}' "release commit is not stamped"
 contains 'internal/buildinfo.date={{.Date}}' "release date is not stamped"
@@ -50,6 +63,7 @@ contains 'artifacts: checksum' "signature is not bound to the checksum manifest"
 contains 'version_template: "1.3.7-dev.{{ .ShortCommit }}"' "snapshot version does not match the current release line"
 contains 'draft: false' "release would be left as a draft"
 contains_file "$MAKEFILE" 'release-check:' "Makefile has no release-check target"
+contains_file "$ROOT/scripts/check-budgets.sh" 'compile "$out/shipped"' "the size check does not compile kolk as a release does"
 contains_file "$CI" 'run: make release-check' "CI does not enforce the release contract"
 
 if [ "$failures" -ne 0 ]; then

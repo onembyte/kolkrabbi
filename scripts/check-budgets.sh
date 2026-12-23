@@ -18,6 +18,7 @@ cd "$(dirname "$0")/.."
 # The V43 bytes buy durable recovery, managed runtimes and readable work logs;
 # docs/build-log.md records the failed old ratchet and the current size map.
 #   CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o kolk ./cmd/kolk
+#   (without the compiler flags that .goreleaser.yaml has since 2026-12-23)
 #   10,760,376 bytes = 10.26 MiB
 BIN_BASELINE=10760376            # 10.26 MiB, measured 2026-10-07
 BIN_HARD=$(( BIN_BASELINE * 110 / 100 ))
@@ -37,8 +38,18 @@ filesize() { # portable stat
   if stat -f%z "$1" >/dev/null 2>&1; then stat -f%z "$1"; else stat -c%s "$1"; fi
 }
 
+# kolk is compiled here as a release compiles it, so the list of compiler flags is read
+# from .goreleaser.yaml too.
+compiled=()
+while IFS= read -r line; do compiled+=("-gcflags=$line"); done < <(
+  awk '/^ *gcflags:/{on=1; next} on && /^ *#/{next} on && /^ *- /{print $2; next} on{exit}' .goreleaser.yaml)
+if [ "${#compiled[@]}" -eq 0 ]; then
+  echo "::error::.goreleaser.yaml does not say how a release compiles kolk"; exit 1
+fi
+compile() { CGO_ENABLED=0 go build -trimpath "${compiled[@]}" -ldflags "-s -w" -o "$1" ./cmd/kolk; }
+
 echo "── binary size ──"
-CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$out/kolk" ./cmd/kolk
+compile "$out/kolk"
 size="$(filesize "$out/kolk")"
 printf 'kolk: %s bytes (%.2f MiB)\n' "$size" "$(echo "$size" | awk '{print $1/1048576}')"
 printf 'ratchet: %s bytes (baseline %s + 10%%), ceiling %s bytes\n' "$BIN_HARD" "$BIN_BASELINE" "$BIN_CEILING"
@@ -65,7 +76,7 @@ else
   fi
   for goos in $systems; do
     for goarch in $machines; do
-      CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags "-s -w" -o "$out/shipped" ./cmd/kolk
+      GOOS="$goos" GOARCH="$goarch" compile "$out/shipped"
       size="$(filesize "$out/shipped")"
       left=$(( claim_mib * 1024 * 1024 - size ))
       echo "$goos/$goarch: $size bytes, $left left under the public ${claim_mib} MiB"

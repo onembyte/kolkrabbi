@@ -20,6 +20,17 @@ builds:
       - CGO_ENABLED=0
     flags:
       - -trimpath
+    # -l: a small function is called and not copied into each place that calls it. An
+    # Intel Mac's binary is 340 KB smaller, and turns, events and sessions take 0 to 9 %
+    # longer, measured. The packages with a loop over every byte or line would take 10 to
+    # 70 % longer, so they are compiled as usual. The last line that fits counts.
+    # scripts/check-budgets.sh reads this list.
+    gcflags:
+      - github.com/onembyte/kolkrabbi/...=-l
+      - github.com/onembyte/kolkrabbi/internal/diff=
+      - github.com/onembyte/kolkrabbi/internal/redact=
+      - github.com/onembyte/kolkrabbi/internal/tui=
+      - github.com/onembyte/kolkrabbi/internal/zstd=
     ldflags:
       - -s -w
       - -X github.com/onembyte/kolkrabbi/internal/buildinfo.version={{.Version}}
