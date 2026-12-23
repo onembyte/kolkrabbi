@@ -80,6 +80,20 @@ func git(ctx context.Context, dir string, stdin []byte, extra []string, args ...
 	return out.Bytes(), nil
 }
 
+// ObjectDir is where the repository that dir is in has its objects. For a linked
+// worktree that is the repository it was made from.
+func ObjectDir(ctx context.Context, dir string) (string, error) {
+	out, err := git(ctx, dir, nil, nil, "rev-parse", "--git-path", "objects")
+	if err != nil {
+		return "", err
+	}
+	objects := strings.TrimSuffix(string(out), "\n")
+	if !filepath.IsAbs(objects) {
+		objects = filepath.Join(dir, objects)
+	}
+	return objects, nil
+}
+
 // TreePatch is the difference between a working tree and its HEAD — staged,
 // unstaged and untracked, as one binary patch — with the ignored files and the
 // repositories inside it left out. It stages nothing: the tree is added to a

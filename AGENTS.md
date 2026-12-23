@@ -918,6 +918,10 @@ tests). An Intel Mac's binary has 52,272 bytes left. Published tags untouched. *
 link has changed when it is on another commit (`--ignore-submodules=dirty`). No snapshot has the files in one, so an undo of all leaves it too, and names it in `kept` with `RepositoryInside`; that leaves nothing to finish. A file that git cannot read still stops the snapshots, on purpose: putting everything back removes what no snapshot has. Full `make check` GREEN on Linux (6,594 tests).
 An Intel Mac's binary has 52,256 bytes left. Published tags untouched. **Next:** the same `git add -A` starts a subagent's tree: see what an unreadable file, or a tracked folder that became a repository, does there.
 
+**The snapshots find a repository's objects where `.git` is a file, 2026-12-23 (same session).** In a linked worktree, a submodule or a clone with `--separate-git-dir`, `alternates` named a folder that does not exist, so since 1.2.2 every session there copied the whole project: 3,000 files took 710 ms and 24 MB where 118 ms and 320 KB do. Ask `shell.ObjectDir`; do not
+join `.git` and a name, unless `.git` is known to be a folder. The question from the leaf above has its answer: a repository inside the project does a subagent's tree no harm, and a file git cannot read makes the writers share the one tree, or leaves the work in its tree and names it. Full `make check` GREEN on Linux (6,602 tests). An Intel Mac's
+binary has 48,160 bytes left. Published tags untouched. **Next:** `/undo` should say which files that git ignores a command changed or deleted, because it cannot bring those back.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

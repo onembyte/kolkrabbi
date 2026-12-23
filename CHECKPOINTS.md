@@ -1424,6 +1424,13 @@ the shared full gate is GREEN.
   built program before and after; the source of 1.3.7 does the same as before; eighteen
   deliberate breaks; two shuffled `-race` runs; both vets; `make check` exit 0 (6,594
   tests). Published tags untouched. Next: the same command in a subagent's tree.
+- [x] **The snapshots share the objects of a repository that is elsewhere, 2026-12-23.**
+  Where `.git` is a file, each session copied the whole project. `shell.ObjectDir` asks
+  git where the objects are. Nothing had to change for a subagent's tree, tried with
+  fourteen odd states of the project. Evidence: tests red first; 710 to 118 ms and 24 MB
+  to 320 KB with 3,000 files; six deliberate breaks, one of them without effect; two
+  shuffled `-race` runs; both vets; `make check` exit 0 (6,602 tests). Published tags
+  untouched. Next: what `/undo` says of files git ignores.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

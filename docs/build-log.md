@@ -11328,3 +11328,21 @@ A file that git cannot read makes `git add -A` fail in the same way. There the s
 Eighteen deliberate breaks. One showed that a call to git was not needed, and it is gone. One passed until a check asked for it. One changes nothing: a file that is linked by mistake is replaced when git adds everything again. In the built program, with one there before the turn, `/undo` said "no file changes" before and lists the four files now.
 
 Gates, on Linux: two shuffled `-race` runs of checkpoint and engine, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,594 tests; sandbox overhead min 2.6 ms; Intel Mac 52,256 bytes left, Linux 257,886).
+
+## 2026-12-23: where `.git` is a file
+
+The question was whether a subagent's tree fails like the snapshots did. Fourteen states of the project were tried: repositories inside it with and without a commit, a tracked folder that became one, files that cannot be read, before the subagent starts and made by it. Repositories do no harm there. With a file that git cannot read the writers take turns in the one tree, and a subagent that makes one keeps its tree, which is named. No work was lost, so no code changed. The README now says that other repositories inside the project are not in a worktree; the subagent was told already.
+
+Reading how the store starts showed another fault. It borrows the objects of the project from `.git/objects`, so that a snapshot copies only what changed. In a linked worktree, a submodule or a clone with its git folder elsewhere, `.git` is a file, and that folder does not exist. Git says nothing about it and copies. `/undo` was right all the time, so nobody saw it. With 3,000 files of 8 KB:
+
+| the project is | first snapshot, before | now | store, before | now |
+| --- | --- | --- | --- | --- |
+| a linked worktree | 710 ms | 118 ms | 24.4 MB | 320 KB |
+| a submodule | 716 ms | 115 ms | 24.4 MB | 320 KB |
+| a clone with its git folder elsewhere | 704 ms | 115 ms | 24.4 MB | 320 KB |
+
+The store belongs to a session, so each session made that copy, since 1.2.2. Git is asked for the folder now, only where `.git` is a file. When it does not know, as in a worktree whose repository was moved, the snapshots copy as before. What earlier sessions copied goes when they are deleted.
+
+Six deliberate breaks. One changes nothing: with no folder to borrow from, git copies. In the first run some were tried against the wrong package and passed; they were run again.
+
+Gates, on Linux: two shuffled `-race` runs of checkpoint and shell, no race; `GOOS=windows` and `GOOS=darwin go vet`; `make check` exit 0 (6,602 tests; sandbox overhead min 2.5 ms; Intel Mac 48,160 bytes left, Linux 257,886).

@@ -372,8 +372,9 @@ The reasoning for each, and the condition that would change it, is in
   After a turn that changed no files, `/rewind` says there that there is nothing to
   rewind; the next `/rewind` is for the turn before it.
 - Each subagent that writes gets a git worktree of its own; where git cannot do
-  that, writers take turns in the one tree. Files git ignores are not in a worktree
-  and are not brought back from it; kolk names those a subagent made. Up to 1.3.7
+  that, writers take turns in the one tree. Files git ignores and other repositories
+  inside your project are not in a worktree and are not brought back from it; kolk
+  names those a subagent made. Up to 1.3.7
   what a subagent committed there was lost, and all this held only for the vendors' own
   programs: other models' subagents all wrote in your tree, unless
   `/config set isolation shared` made them take turns. A dedicated critic is not

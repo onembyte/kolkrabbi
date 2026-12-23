@@ -58,8 +58,8 @@ func (s *Shadow) git(ctx context.Context, command string) (shell.Result, error) 
 // probe is the operation itself, which cannot be wrong about the machine it is
 // running on.
 func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
-	projectGit := filepath.Join(workTree, ".git")
-	if _, err := os.Stat(projectGit); err != nil {
+	projectGit, err := os.Stat(filepath.Join(workTree, ".git"))
+	if err != nil {
 		return nil, fmt.Errorf("checkpoint: %s is not a git repository", workTree)
 	}
 
@@ -83,6 +83,13 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 		return nil, err
 	}
 	objects := filepath.Join(workTree, ".git", "objects")
+	if !projectGit.IsDir() {
+		// It says where the repository is. When git does not find one there, the
+		// snapshots do without: they copy the tree.
+		if elsewhere, err := shell.ObjectDir(ctx, workTree); err == nil {
+			objects = elsewhere
+		}
+	}
 	if err := os.WriteFile(filepath.Join(altDir, "alternates"), []byte(objects+"\n"), 0o600); err != nil {
 		return nil, err
 	}

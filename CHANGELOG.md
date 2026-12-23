@@ -76,6 +76,9 @@ Written by hand, from what was built and tested after 1.3.7.
   kolk's own edits for the rest of the session, and the turn that made the repository
   could not be taken back once another had begun. `/undo all` and `/rewind all` name such a folder as left; 1.3.7
   listed it as restored, and it was still there.
+- In a linked git worktree, a submodule or a clone with its git folder elsewhere, a
+  session no longer keeps a full copy of the project for `/undo`, and its first turn
+  starts sooner. 1.2.2 to 1.3.7 made that copy in every session.
 - `/rewind` is for the last turn that changed files. In a git repository, up to 1.3.7,
   it said "nothing to rewind." after a question, and took back the edits when it was
   typed again. It also says when the conversation has turns after those edits.
