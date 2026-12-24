@@ -201,6 +201,11 @@ Written by hand, from what was built and tested after 1.3.7.
   taken for checked work. The next attempt takes them back with the rest, and names them. One
   that goes on after a limit has them checked with the rest. If you commit on top of them, push
   them or change to a new branch, they stay.
+- What you had changed or staged, and what git ignores, no longer ends up in a commit that a
+  chapter's model makes by itself, with `git add -A` for example. Up to 1.3.7 your `.env` could
+  be in one, and nothing said so. The chapter's work is committed again without your files, and
+  kolk names those and the old commits, which git keeps for some weeks. Commits that are pushed
+  already, or on another branch, stay as they are, and kolk says which files of yours they have.
 - A saga leaves out of its commits what git ignored when the chapter began, your `.env` for
   one, and names it. Up to 1.3.7 a chapter that took a rule out of `.gitignore` had such files
   in its commit. When it had staged everything and then failed, they were deleted.

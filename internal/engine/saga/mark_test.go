@@ -138,8 +138,10 @@ func TestAChapterCanBeTheFirstCommit(t *testing.T) {
 	t.Parallel()
 	for name, own := range beforeTheFirst {
 		for did, chapter := range map[string]string{
-			"files":  "echo by > made.txt; echo by > tracked.txt",
-			"staged": "echo by > made.txt; echo by > tracked.txt; git add -A",
+			"files":               "echo by > made.txt; echo by > tracked.txt",
+			"staged":              "echo by > made.txt; echo by > tracked.txt; git add -A",
+			"committed elsewhere": "git symbolic-ref HEAD refs/heads/other$$; echo by > made.txt; echo by > tracked.txt; git add -A; git commit -qm its",
+			"committed":           "echo by > made.txt; echo by > tracked.txt; git add -A; git commit -qm its",
 		} {
 			t.Run(name+", "+did, func(t *testing.T) {
 				t.Parallel()
@@ -165,20 +167,24 @@ func TestAChapterCanBeTheFirstCommit(t *testing.T) {
 				}
 
 				runs(t, dir, chapter)
-				if moved, err := checkpointer.HeadMoved(dir, mark); err != nil || moved {
+				if moved, err := checkpointer.HeadMoved(dir, mark); err != nil || moved != strings.HasPrefix(did, "committed") {
 					t.Errorf("moved: %v, %v", moved, err)
 				}
 				if commit, err := checkpointer.CommitChapter(dir, 1, "one", mark); err != nil || commit == "" {
 					t.Fatalf("the commit is %q, %v", commit, err)
 				}
-				if got := gitOut(t, dir, "show", "--root", "--format=%s", "--name-only", "HEAD"); got != "saga(chapter 1): one\n\nSAGA.md\nmade.txt\ntracked.txt\n" {
-					t.Errorf("the commit has %q", got)
+				first := "saga(chapter 1): one\n\nSAGA.md\nmade.txt\ntracked.txt\n"
+				if strings.HasPrefix(did, "committed") && (name == "nothing" || name == "a staged file, removed") {
+					first = "its\n\nSAGA.md\nmade.txt\ntracked.txt\n" // which has nothing of the person's
+				}
+				if got := gitOut(t, dir, "log", "--root", "--format=%s", "--name-only"); got != first {
+					t.Errorf("the commits have %q", got)
+				}
+				if after := tree(t, dir, "made.txt", "tracked.txt"); after != before {
+					t.Errorf("the person had\n%s\nand has\n%s", before, after)
 				}
 				if moved, err := checkpointer.HeadMoved(dir, mark); err != nil || !moved {
 					t.Errorf("moved after the commit: %v, %v", moved, err)
-				}
-				if got := readFile(t, dir, "user.txt") + readFile(t, dir, "own.txt"); !strings.Contains(before, "user.txt: "+readFile(t, dir, "user.txt")) && got != "<missing><missing>" && !strings.Contains(before, "own.txt: "+readFile(t, dir, "own.txt")) {
-					t.Errorf("the files are %q", got)
 				}
 			})
 		}

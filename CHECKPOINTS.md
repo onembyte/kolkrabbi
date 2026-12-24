@@ -1666,6 +1666,15 @@ the shared full gate is GREEN.
   commit stayed; 32 deliberate breaks, all caught in the end; two shuffled `-race` runs of two
   packages; both vets; `make check` exit 0 (9,758 tests). Published tags untouched. Next: what
   of the person's is in a commit that a chapter made by itself.
+- [x] **A chapter's own commits have nothing of the person's, 2026-12-24.** Evidence: the twenty
+  states of a person's files, each with eleven things that a chapter does, seven of them
+  commits; the eight in a project without a commit, on its branch and on another; what a chapter
+  that went on after a limit commits; eleven chapters with commits that are made again or need
+  not be, with what is said of them, and four whose commits have to stay; a hook that refuses,
+  and kolk stopped before and after each step; six real sessions with a mock model, on 1.3.7's
+  code as well, where `.env` and the notes were in a commit; 37 deliberate breaks, all caught;
+  two shuffled `-race` runs of two packages; both vets; `make check` exit 0 (10,095 tests).
+  Published tags untouched. Next: a chapter that takes the person's last commit off the branch.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -12077,3 +12077,30 @@ One case had to be kept out of this. When kolk is stopped while it makes a chapt
 Of the deliberate breaks, six were not caught at first, and each led to a test: a commit of the person's on the branch that the attempt had changed to; something of theirs that the attempt had staged, while they staged something else; a file that the chapter had committed and then put back as the person had it; what is staged after a commit during which kolk was stopped; an attempt that only changed to another branch; and a stop before git had made the commit. Two more changed nothing at all, and showed code that was not needed. It is gone, and 32 are left.
 
 `make check` exit 0 (9,758 tests; sandbox overhead min 2.9 ms; Intel Mac 143,136 bytes left, Linux 352,094).
+
+## 2026-12-24: a chapter's own commits have nothing of the person's
+
+kolk makes a chapter's commit with care: only what the chapter changed, and nothing that the person had changed, staged or had git ignore. A model that commits by itself takes none. `git add -A` and `git commit` is what most of them do, and then the person's notes, their half-done edit, and `.env` when the chapter had touched `.gitignore`, are in the history. The gates pass, because nothing is wrong with the code. kolk then took those files out of the index, which left a staged deletion of each and no word on why.
+
+In real sessions with a mock model:
+
+| before the chapter | 1.3.7 | now |
+| --- | --- | --- |
+| all clean, `.env` ignored, and the chapter removes the rule | `.env` in the commit, nothing said | not in it, named |
+| a new `notes.txt` and an edit | both in the commit, and the chapter counts as failed | neither, both named |
+| an edit that is staged, and a plain `git commit` | in the commit, nothing said | still staged, named |
+| `notes.txt`, and the model pushed | in the commit, nothing said | in the commit, named |
+
+**Why the commit is made again.** The other way was to leave it and say so. But a key in the history is a key that goes out with the next push, and the person would have to know how to take it out. kolk already takes a failed chapter's commits off the branch and names them. This is the same step, and then one commit with the chapter's work. What the model had made of it, three commits with messages of their own for one, is lost from the branch and kept in git for some weeks. That only happens when something of the person's is in there; otherwise the model's commits stay as they are.
+
+**When it is not.** What is pushed is out, and another history here would only make the two differ. A branch that was there before has commits that are not the chapter's. In those cases nothing is touched, and kolk says which files of theirs are in there. To tell an older commit from one of the chapter's, a mark has the time it was taken.
+
+**A file for a while.** A second commit that removes `.env` again does not help, because the first one still has it. So every commit is looked at, and not only the last.
+
+**The index.** After a commit the person's index is now what it was at the mark, for every file that is not the chapter's. Before, only files that were not in git at all were taken out again, and an edit that the chapter had staged stayed staged. Two older tests had an exception for that, and do not any more.
+
+Found on the way: the leaf before this one put the last commit of a mark into a command as it was written in `SAGA.md`. That file comes with a project. With a mark written for it, a line of it was run. It was never released, and a test holds it now.
+
+Of the deliberate breaks, seven were not caught at first. One was a guard for marks of 1.3.7, which never get here, and the guard is gone. One was aimed at a test without the case, and another test had caught the same break. The other five led to tests: `SAGA.md` that was there before, a first commit on another branch, a file that the person made while the chapter waited, and a mark that somebody has written, in two places. Reading the code again found a chapter that only goes back to an older commit: it would have been told that it had committed something of the person's. All 37 are caught now. Two shuffled `-race` runs of saga (344 s) and cli (63 s), no race; `GOOS=windows` and `GOOS=darwin go vet`. After those runs one line changed, because the linter had found an error that was dropped; the tests of what a chapter commits ran twice more under `-race`, and all of `make check`.
+
+`make check` exit 0 (10,095 tests; sandbox overhead min 3.0 ms; Intel Mac 130,848 bytes left, Linux 339,806).

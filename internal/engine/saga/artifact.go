@@ -99,6 +99,8 @@ type ChapterMark struct {
 	Head string `json:"head,omitempty"`
 	// Branch is the one that the person was on, by its full name, or noBranch.
 	Branch string `json:"branch,omitempty"`
+	// At is when the mark was taken, in seconds. A commit from before is not the chapter's.
+	At int64 `json:"at,omitempty"`
 	// Exact says that Untracked has every name as it is. In a mark of 1.3.7 or before
 	// the names have no spaces around them, and the list can end at a megabyte.
 	Exact bool `json:"exact,omitempty"`
@@ -117,7 +119,7 @@ type ChapterMark struct {
 	// chapter has git see them. There can be very many, so they are in no file: when an
 	// attempt has ended they are not in After, which says the same to the next one.
 	ignored []string
-	// waited are the files that the person may have changed while this chapter waited, when
+	// waited are the chapter's files that the person may have changed while it waited, when
 	// it had made commits before that. Those files can be in them.
 	waited map[string]bool
 }

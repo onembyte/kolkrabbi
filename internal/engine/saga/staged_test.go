@@ -122,8 +122,16 @@ func TestAChapterCommitLeavesWhatThePersonStaged(t *testing.T) {
 		"its files staged":  "echo by > tracked.txt; echo by > made.txt; git add tracked.txt made.txt",
 		"everything staged": "echo by > tracked.txt; echo by > made.txt; git add -A",
 		"one that is gone":  "echo by > tracked.txt; echo by > made.txt; echo by > gone.txt; git add gone.txt; rm gone.txt",
+		// A chapter can have made commits by itself, with what is the person's in them.
+		"everything committed":       "echo by > tracked.txt; echo by > made.txt; git add -A 2>/dev/null; git commit -qm its",
+		"what is staged committed":   "echo by > tracked.txt; echo by > made.txt; git add tracked.txt made.txt; git commit -qm its",
+		"what is in git committed":   "echo by > made.txt; git add made.txt; echo by > tracked.txt; git commit -qam its",
+		"committed, and then more":   "echo by > tracked.txt; git add -A 2>/dev/null; git commit -qm its; echo by > made.txt; git add made.txt",
+		"committed on a branch":      "git checkout -q -b other; echo by > tracked.txt; echo by > made.txt; git add -A 2>/dev/null; git commit -qm its",
+		"committed with the last":    "echo by > tracked.txt; echo by > made.txt; git add -A 2>/dev/null; git commit -q --amend -m its",
+		"committed, and then unmade": "echo by > tracked.txt; echo by > made.txt; git add -A 2>/dev/null; git commit -qm its; git reset -q --soft HEAD~1; git commit -qm again",
 	}, func(t *testing.T, dir, chapter string, checkpointer GitCheckpointer) {
-		want := tree(t, dir, "tracked.txt", "made.txt")
+		want, at := tree(t, dir, "tracked.txt", "made.txt"), strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD"))
 		mark, err := checkpointer.MarkChapter(dir)
 		if err != nil {
 			t.Fatal(err)
@@ -136,24 +144,16 @@ func TestAChapterCommitLeavesWhatThePersonStaged(t *testing.T) {
 		if _, err := checkpointer.CommitChapter(dir, 1, "one", &mark); err != nil {
 			t.Fatal(err)
 		}
-		if got := gitOut(t, dir, "show", "--format=", "--name-status", "HEAD"); got != "A\tSAGA.md\nA\tmade.txt\nM\ttracked.txt\n" {
-			t.Errorf("the commit has %q", got)
+		if got := gitOut(t, dir, "diff", "--name-status", at, "HEAD"); got != "A\tSAGA.md\nA\tmade.txt\nM\ttracked.txt\n" {
+			t.Errorf("the commits have %q", got)
+		}
+		if log := gitOut(t, dir, "log", "--format=", "--name-only", at+"..HEAD"); strings.Contains(log, "user.txt") && !strings.Contains(chapter, "--amend") || strings.Contains(log, "own") || strings.Contains(log, "two.txt") {
+			t.Errorf("one of the commits has something of the person's: %q", log)
 		}
 		if status := gitOut(t, dir, "status", "--porcelain", "--", "tracked.txt", "made.txt", sagaArtifactName); status != "" {
 			t.Errorf("of the chapter's files there is %q", status)
 		}
-		got := tree(t, dir, "tracked.txt", "made.txt")
-		if chapter[len(chapter)-2:] == "-A" {
-			// The chapter staged the person's edits itself; they are theirs all the same. What was
-			// not in git is not in it now.
-			for _, line := range strings.Split(want, "\n") {
-				if strings.HasPrefix(line, "?? ") && !strings.Contains(got, line+"\n") {
-					t.Errorf("there was %q, and is\n%s", line, got)
-				}
-			}
-			return
-		}
-		if got != want {
+		if got := tree(t, dir, "tracked.txt", "made.txt"); got != want {
 			t.Errorf("the person had\n%s\nand has\n%s", want, got)
 		}
 		if extra, _ := filepath.Glob(filepath.Join(dir, ".git", "kolk*")); len(extra) != 0 {

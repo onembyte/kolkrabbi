@@ -90,6 +90,10 @@ stateDiagram-v2
    - The gates also run on what the chapter has committed by itself. A rollback puts the branch
      back to where it was, and the person on it. The commits are named, and none is deleted. When
      the gates pass they stay as they are, and `saga(chapter N)` has only what is left.
+   - Unless they have something of the person's, by `git add -A` for one. Then the branch goes
+     back all the same, and `saga(chapter N)` has all of the chapter's work and nothing else.
+     Commits that are pushed, on a branch that was elsewhere, or mixed with older ones are left
+     as they are, and the files are named.
 4. **Checkpoint & Durable Commit**:
    - If quality gates pass, a git commit is created: `git commit -m "saga(chapter N): <summary>"`.
    - It has what the chapter changed and `SAGA.md`, and nothing the person had changed or staged.

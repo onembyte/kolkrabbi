@@ -328,16 +328,15 @@ func (c commandCheckpointer) without(repoDir string, mark, old *ChapterMark) (ke
 	from := mark
 	if left {
 		// Its commits are the chapter's as well, to check and to take back.
-		from, mark.Head, mark.Branch, mark.waited = old, old.Head, old.Branch, last.since
+		from, mark.Head, mark.Branch, mark.At, mark.waited = old, old.Head, old.Branch, old.At, map[string]bool{}
+		for name := range last.did {
+			mark.waited[name] = last.since[name]
+		}
 		for _, name := range kept {
 			mark.waited[strings.TrimSuffix(name, "/")] = true
 		}
 	}
-	head := from.Head
-	if head == noCommitYet {
-		head = from.Snapshot + "^1"
-	}
-	out, err := c.output(fmt.Sprintf(commitScript, head, staged, files), repoDir, "going on")
+	out, err := c.output(fmt.Sprintf(commitScript, from.began(), staged, files), repoDir, "going on")
 	if err != nil {
 		return nil, err
 	}

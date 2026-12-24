@@ -180,13 +180,13 @@ func TestAChapterThatGoesOnLeavesWhatThePersonStaged(t *testing.T) {
 	for name, person := range theirs {
 		for _, when := range []string{"before", "while it waits", "in a new project", "before, and they stage more"} {
 			for _, gate := range []string{"true", "false"} {
-				for stage, first := range map[string]string{"": first, ", and stages it": first + "; git add -A", ", and commits it": first + "; git add tracked.txt made.txt; git commit -qm its -- tracked.txt made.txt"} {
+				for stage, first := range map[string]string{"": first, ", and stages it": first + "; git add -A", ", and commits it": first + "; git add tracked.txt made.txt; git commit -qm its -- tracked.txt made.txt", ", and commits everything": first + "; git add -A 2>/dev/null; git commit -qm its"} {
 					t.Run(name+" "+when+", "+gate+stage, func(t *testing.T) {
 						t.Parallel()
 						before, between := person, "true"
 						switch when {
 						case "before, and they stage more":
-							if stage != ", and stages it" || gate != "false" {
+							if stage == "" || stage == ", and commits it" {
 								t.Skip("the others are enough for this")
 							}
 							between = "echo more > more.txt; git add more.txt"
@@ -230,11 +230,11 @@ func TestAChapterThatGoesOnLeavesWhatThePersonStaged(t *testing.T) {
 							}
 							return
 						}
-						if got := committed(t, dir); got != "made.txt second.txt tracked.txt" && (stage != ", and commits it" || got != "second.txt") {
+						if got := committed(t, dir); got != "made.txt second.txt tracked.txt" && (!strings.Contains(stage, "commits") || got != "second.txt") {
 							t.Errorf("the commit has %s", got)
 						}
-						if stage == ", and stages it" && when != "while it waits" {
-							return // the chapter staged the person's files itself; they are theirs all the same
+						if log := gitOut(t, dir, "log", "--format=", "--name-only", "-n", "2"); strings.Contains(stage, "commits") && (strings.Contains(log, "own") || strings.Contains(log, "user.txt") && gitOut(t, dir, "rev-list", "--count", "HEAD") != "2\n") {
+							t.Errorf("the commits have something of the person's: %q", log)
 						}
 						if got := tree(t, dir, its...); got != want {
 							t.Errorf("the person had\n%s\nand has\n%s", want, got)
@@ -355,6 +355,38 @@ func TestAChapterThatCannotGoOnBeginsAnew(t *testing.T) {
 		}
 		if name != "the request" != strings.Contains(said, "cannot tell") || strings.Contains(said, "taken back") != (name == "the request") {
 			t.Errorf("%s: it says %q", name, said)
+		}
+	}
+}
+
+// A mark is read from a file that comes with the project, and nothing in it is run.
+func TestNothingInAMarkIsRun(t *testing.T) {
+	t.Parallel()
+	for name, set := range map[string]func(*ChapterMark, string){
+		"the last commit": func(m *ChapterMark, run string) { m.Head += run },
+		"the branch":      func(m *ChapterMark, run string) { m.Branch += run },
+	} {
+		for _, run := range []string{"; touch pwned;", "$(touch pwned)", "'; touch pwned; '"} {
+			dir := gitRepo(t)
+			runs(t, dir, "echo own > user.txt")
+			said, err := pausedOnce(t, dir, "echo by > first.txt; git add first.txt; git commit -qm its -- first.txt", "true", "echo by > second.txt", "true", func(s *SagaState) {
+				mark := s.Chapters[0].Mark
+				set(mark, run)
+				// Whoever writes such a mark can write what goes with it as well.
+				place, err := commandCheckpointer{ctx: context.Background(), runner: realRunner{}}.place(dir, mark)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if place != "" {
+					mark.Ended = place
+				}
+				if err := os.Remove(filepath.Join(dir, "pwned")); err == nil {
+					t.Errorf("%s, %s: it was run", name, run)
+				}
+			})
+			if got := readFile(t, dir, "pwned"); got != "<missing>" {
+				t.Errorf("%s, %s: it was run. It ends with %v, and says %q", name, run, err, said)
+			}
 		}
 	}
 }

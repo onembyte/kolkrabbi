@@ -119,7 +119,11 @@ func TestAChapterThatCommittedItselfIsCommitted(t *testing.T) {
 					t.Errorf("the commit is %s, and HEAD %s", commit, got)
 				}
 				subject := gitOut(t, dir, "log", "-1", "--format=%s")
-				if all := name != "two, and more" && name != "none, elsewhere" && name != "a new beginning"; (subject != "saga(chapter 1): one\n") != all {
+				all := name != "two, and more" && name != "none, elsewhere" && name != "a new beginning"
+				if before == "a staged edit" && name == "the last one" || strings.HasSuffix(before, " edit") && name == "everything" {
+					all = false // it had something of the person's
+				}
+				if (subject != "saga(chapter 1): one\n") != all {
 					t.Errorf("the last commit is %q", subject)
 				}
 				if got := gitOut(t, dir, "status", "--porcelain"); got != "" && got != " M user.txt\n" && got != "M  user.txt\n" {
@@ -270,7 +274,7 @@ func TestWhatTheChapterPutBackIsNotCommitted(t *testing.T) {
 	if _, err := checkpointer.CommitChapter(dir, 1, "one", saved(t, mark)); err != nil {
 		t.Fatal(err)
 	}
-	if got := gitOut(t, dir, "show", "HEAD:user.txt") + readFile(t, dir, "user.txt") + statusOf(t, dir); got != "committed\nby\nown\n M user.txt" {
+	if got := gitOut(t, dir, "show", "HEAD:user.txt") + readFile(t, dir, "user.txt") + statusOf(t, dir); got != "committed\nown\n M user.txt" {
 		t.Errorf("it is %q", got)
 	}
 }
@@ -319,7 +323,7 @@ func TestACommitThatWasMadeCounts(t *testing.T) {
 			defer cancel()
 			state := &SagaState{Goal: "g", Status: SagaStatusInProgress, MaxStrikes: 5, Chapters: []Chapter{{Number: 1, Title: "one", Status: StatusPending}}}
 			runner := &SagaRunner{Runner: stopsAfter{command: strings.TrimPrefix(command, "not "), before: !passes, stop: cancel}, Write: os.WriteFile, Detector: noGates{}, Worker: &worksAgain{do: []func() error{
-				func() error { runs(t, dir, "echo by > made.txt; git add -A -- . ':!user.txt'"); return nil },
+				func() error { runs(t, dir, "echo by > made.txt; git add -A"); return nil },
 			}}}
 			err := runner.RunChapter(ctx, dir, state, 0)
 			chapter := state.Chapters[0]

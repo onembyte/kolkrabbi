@@ -48,11 +48,17 @@ func (c commandCheckpointer) evenIfStopped() (commandCheckpointer, context.Cance
 	return c, done
 }
 
+// isPlace reports that a mark says where the person was. It can be read from a file, and what
+// is in there goes into a command.
+func (m *ChapterMark) isPlace() bool {
+	return (m.Head == noCommitYet || isHex(m.Head)) && (m.Branch == noBranch || strings.HasPrefix(m.Branch, "refs/heads/"))
+}
+
 // place says where the person is, in one word to compare: the last commit, their branch,
 // what the mark's branch has, and which branches elsewhere have that commit. It is empty when
 // the mark was taken there.
 func (c commandCheckpointer) place(repoDir string, mark *ChapterMark) (string, error) {
-	if mark.Head == "" || mark.Branch == "" {
+	if !mark.isPlace() {
 		return "", nil
 	}
 	head, err := c.head(repoDir)
@@ -125,7 +131,7 @@ func (c commandCheckpointer) takeBackCommits(repoDir string, mark *ChapterMark) 
 	if head == mark.Head && !switched {
 		return nil
 	}
-	if mark.Head != noCommitYet && !isHex(mark.Head) || mark.Branch != noBranch && !strings.HasPrefix(mark.Branch, "refs/heads/") {
+	if !mark.isPlace() {
 		return fmt.Errorf("saga: %q on %q is not a place to go back to", mark.Head, mark.Branch)
 	}
 
@@ -155,11 +161,26 @@ func (c commandCheckpointer) takeBackCommits(repoDir string, mark *ChapterMark) 
 		}
 		c.say("The chapter had switched to another branch. You are back %s.", back)
 	}
-	if len(commits) == 0 {
+	return c.nameCommits(repoDir, name, commits)
+}
+
+// nameCommits says which commits are not on a branch any more, and where they still are. No
+// name is for the branch that the person is on.
+func (c commandCheckpointer) nameCommits(repoDir, name string, commits []string) error {
+	if len(commits) == 0 || c.say == nil {
 		return nil
 	}
+	if name == "" {
+		branch, err := c.output(readBranch, repoDir, "reading the branch")
+		if err != nil {
+			return err
+		}
+		if name = strings.TrimPrefix(strings.TrimSpace(branch), "refs/heads/"); name == noBranch {
+			name = "your branch"
+		}
+	}
 	hash, _, _ := strings.Cut(commits[0], " ")
-	refs, err := c.output("git for-each-ref --format='%(refname)' --contains "+hash, repoDir, what)
+	refs, err := c.output("git for-each-ref --format='%(refname)' --contains "+hash, repoDir, "reading the branches")
 	if err != nil {
 		return err
 	}
@@ -172,9 +193,7 @@ func (c commandCheckpointer) takeBackCommits(repoDir string, mark *ChapterMark) 
 		}
 		where = "still on " + engine.SomeNames(on)
 	}
-	if c.say != nil {
-		c.say("The chapter had made commits. They are not on %s now, and %s: %s", name, where, engine.SomeNames(commits))
-	}
+	c.say("The chapter had made commits. They are not on %s now, and %s: %s", name, where, engine.SomeNames(commits))
 	return nil
 }
 

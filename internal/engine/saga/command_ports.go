@@ -164,9 +164,16 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	if err != nil {
 		return err
 	}
-	begin, err := c.headTree(repoDir)
+	mixed, stay, err := c.mixed(repoDir, mark, changed)
 	if err != nil {
 		return err
+	}
+	again := len(mixed) > 0 && stay == ""
+	begin := mark.began()
+	if !again {
+		if begin, err = c.headTree(repoDir); err != nil {
+			return err
+		}
 	}
 	own, done, err := c.indexOf(repoDir, begin)
 	if err != nil {
@@ -178,40 +185,34 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 			return err
 		}
 	}
-	// What the chapter has staged of the person's, with git add -A or by force, is not staged
-	// any more afterwards. It would be in their own next commit, and it can be a key.
-	indexed, folder, err := c.indexed(repoDir, "commit")
+	// What the chapter has staged of the person's is not staged any more afterwards, and what
+	// it has taken out is. It would be in their own next commit, and it can be a key.
+	base, staged, err := mark.compareWith()
 	if err != nil {
 		return err
 	}
-	made, _ = mark.madeSince(repoDir, indexed)
-	theirs := slices.DeleteFunc(subtract(indexed, append(made, there...)), func(name string) bool {
-		return folder(name) || mark.waited[name]
+	stray, err := c.names("git diff-index --cached -z --name-only --no-renames --ignore-submodules=dirty "+staged, repoDir, "commit")
+	if err != nil {
+		return err
+	}
+	stray = slices.DeleteFunc(subtract(stray, append(gone, there...)), func(name string) bool {
+		return mark.waited[name] || !again && slices.Contains(mixed, name)
 	})
-	// Nor is what it has staged and is not there any more.
-	lost, err := c.names("git diff-index --cached -z --name-only --no-renames --ignore-submodules=dirty --diff-filter=A "+mark.staged(), repoDir, "commit")
+	inBase, err := c.names("git ls-tree -r -z --name-only "+base, repoDir, "commit")
 	if err != nil {
 		return err
 	}
-	// What is gone from a commit of the chapter's is the person's doing.
-	inHead, err := c.names("git ls-tree -r -z --name-only "+begin, repoDir, "commit")
+	announced, err := c.announced(repoDir, mark, subtract(stray, subtract(stray, inBase)))
 	if err != nil {
 		return err
 	}
-	lost = slices.DeleteFunc(subtract(lost, append(inHead, there...)), func(name string) bool {
-		_, is := onDisk(repoDir, name)
-		return is
-	})
 	untracked, err := c.names("git ls-files -z --others --exclude-standard", repoDir, "commit")
 	if err != nil {
 		return err
 	}
-	if all, err := c.allCommitted(repoDir, mark, own.use); err != nil {
+	old, err := c.commitAs(own, commit, repoDir, mark, again)
+	if err != nil {
 		return err
-	} else if !all {
-		if err := c.makeCommit(own.use+commit, repoDir); err != nil {
-			return err
-		}
 	}
 	c, stop := c.evenIfStopped()
 	defer stop()
@@ -219,13 +220,20 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	// made, so this may fail, on an editor that has locked their index: it has the
 	// chapter's files already, as they were before the hook.
 	_ = c.inParts("git --literal-pathspecs reset -q -- ", append(gone, there...), repoDir, "commit")
-	_ = c.put(ownIndex{}, append(lost, theirs...), nil, repoDir)
-	left := append(theirs, untracked...)
+	_ = c.inParts("git --literal-pathspecs reset -q "+staged+" -- ", stray, repoDir, "commit")
+	_ = c.inParts("git --literal-pathspecs add "+c.outside(repoDir)+"-N -f -- ", announced, repoDir, "commit")
+	left := subtract(append(stray, untracked...), mixed)
 	_, around := mark.madeSince(repoDir, left)
 	ignored := outsideOf(mark.ignored)
 	seen := slices.DeleteFunc(left, func(name string) bool { return !ignored.has(name) })
 	c.tell("Not in the commit, because git ignored it when the chapter began: %s", seen)
 	c.tell("Not in the commit, because there are files of yours in it: %s", around)
+	if !again {
+		c.tell("The chapter has committed changes of yours as well, and kolk leaves its commits as they are "+stay+": %s", mixed)
+		return nil
+	}
+	c.tell("The chapter had committed changes of yours as well: %s. Its work is committed again, without them.", mixed)
+	_ = c.nameCommits(repoDir, "", old) // the commit is made, whatever comes of this
 	return nil
 }
 
@@ -253,11 +261,7 @@ func (c commandCheckpointer) undone(repoDir string, mark *ChapterMark) ([]string
 	if moved, err := c.HeadMoved(repoDir, mark); err != nil || !moved || mark.Branch == "" {
 		return nil, err
 	}
-	then := mark.Head
-	if then == noCommitYet {
-		then = mark.Snapshot + "^1"
-	}
-	theirs, err := c.names(diffTrees+then+" "+mark.base(), repoDir, "commit")
+	theirs, err := c.edited(repoDir, mark)
 	if err != nil {
 		return nil, err
 	}
