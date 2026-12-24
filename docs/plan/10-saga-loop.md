@@ -89,6 +89,9 @@ stateDiagram-v2
    - If still failing, the entire chapter's changes are rolled back (`git checkout .`).
 4. **Checkpoint & Durable Commit**:
    - If quality gates pass, a git commit is created: `git commit -m "saga(chapter N): <summary>"`.
+   - It has what the chapter changed and `SAGA.md`, and nothing the person had changed or staged.
+     A rollback puts back the files and what was staged. Neither happens while a merge, a
+     cherry-pick or a revert is under way.
    - A turn snapshot checkpoint is stored in `.kolk/checkpoints/` for independent `/rewind`.
 5. **Chapter Log & Stop Decision**:
    - The chapter's result, modified files, cost, and remaining tasks are appended to `SAGA.md`.

@@ -1556,6 +1556,12 @@ the shared full gate is GREEN.
   ways to move or remove a file; 2,000 files on each side; a mark as 1.3.7 wrote it; 27
   deliberate breaks, all caught; two shuffled `-race` runs; both vets; `make check` exit 0
   (7,483 tests). Published tags untouched. Next: what the person had staged.
+- [x] **A saga leaves alone what the person has staged, and their new files, 2026-12-24.**
+  Evidence: 12 states of the person's tree against 6 chapters that are rolled back and 3
+  that are committed, 63 of them failing first; 1.3.7's own code, which deletes the file;
+  four kinds of merge; hooks; a locked index; 20 deliberate breaks, all caught; two
+  shuffled `-race` runs; both vets; `make check` exit 0 (7,599 tests). Published tags
+  untouched. Next: files that kolk may read and not remove.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

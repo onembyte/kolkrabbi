@@ -3,8 +3,9 @@ package saga
 import (
 	"context"
 	"fmt"
-	"github.com/onembyte/kolkrabbi/internal/shell"
 	"strings"
+
+	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
 // The saga's quality gates and git checkpoints, expressed over the one command
@@ -84,30 +85,17 @@ func NewCommandCheckpointer(ctx context.Context, runner CommandRunner) GitCheckp
 
 // CommitChapter stages what the chapter changed and commits it, returning the short hash.
 func (c commandCheckpointer) CommitChapter(repoDir string, chapterNum int, summary string, mark *ChapterMark) (string, error) {
-	message := shell.Quote(fmt.Sprintf("saga(chapter %d): %s", chapterNum, summary))
-	commit := "git commit -m " + message
-	if mark.overDirtyTree() {
-		changed, made, err := c.chapterPaths(repoDir, mark)
-		if err != nil {
-			return "", err
-		}
-		// What the chapter removed with git is gone from the index already, and git
-		// add fails on a name that it does not know.
-		indexed, err := c.names("git ls-files -z", repoDir, "commit")
-		if err != nil {
-			return "", err
-		}
-		gone := subtract(changed, indexed)
-		// The artifact rides with every chapter commit, as it always has; a
-		// path that did not change is a no-op to add.
-		owned := append(append(subtract(changed, gone), made...), sagaArtifactName)
-		if err := c.inParts("git --literal-pathspecs add -A -- ", owned, repoDir, "commit"); err != nil {
-			return "", err
-		}
-	} else {
-		commit = "git add -A && " + commit
+	if err := nothingUnderWay(c.ctx, c.runner, repoDir); err != nil {
+		return "", err
 	}
-	if err := c.mustRun(commit, repoDir, "commit"); err != nil {
+	commit := "git commit -m " + shell.Quote(fmt.Sprintf("saga(chapter %d): %s", chapterNum, summary))
+	var err error
+	if mark.overDirtyTree() {
+		err = c.commitOwn(commit, repoDir, mark)
+	} else {
+		err = c.mustRun("git add -A && "+commit, repoDir, "commit")
+	}
+	if err != nil {
 		return "", err
 	}
 
@@ -125,6 +113,73 @@ func (c commandCheckpointer) CommitChapter(repoDir string, chapterNum int, summa
 		return "", fmt.Errorf("saga: commit identity was empty")
 	}
 	return hash, nil
+}
+
+// commitOwn commits what the chapter changed, and nothing of what the person has changed
+// or staged. The commit is made from an index of its own, which begins as the last commit.
+// Theirs gets the chapter's files too, or those would show up in it as taken back.
+func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark) error {
+	changed, made, err := c.chapterPaths(repoDir, mark)
+	if err != nil {
+		return err
+	}
+	indexed, err := c.names("git ls-files -z", repoDir, "commit")
+	if err != nil {
+		return err
+	}
+	deleted, err := c.names("git ls-files -z --deleted", repoDir, "commit")
+	if err != nil {
+		return err
+	}
+	path, err := c.output("git rev-parse --git-path kolk-chapter-index", repoDir, "commit")
+	if err != nil {
+		return err
+	}
+	index := shell.Quote(strings.TrimSuffix(path, "\n"))
+	defer func() { _ = c.mustRun("rm -f -- "+index, repoDir, "commit") }()
+	if err := c.mustRun("git read-tree --reset --index-output="+index+" HEAD", repoDir, "commit"); err != nil {
+		return err
+	}
+
+	// Git add fails on a name that is neither on disk nor in the index.
+	gone := subtract(changed, subtract(indexed, deleted))
+	// The artifact rides with every chapter commit, as it always has; a
+	// path that did not change is a no-op to add.
+	there := append(append(subtract(changed, gone), made...), sagaArtifactName)
+	own := "GIT_INDEX_FILE=" + index + " "
+	for _, git := range []string{"git --literal-pathspecs ", own + "git --literal-pathspecs "} {
+		if err := c.inParts(git+"rm -q --cached --ignore-unmatch -- ", gone, repoDir, "commit"); err != nil {
+			return err
+		}
+		// They are named because they are the chapter's, also when git ignores them.
+		if err := c.inParts(git+"add -A -f -- ", there, repoDir, "commit"); err != nil {
+			return err
+		}
+	}
+	if err := c.mustRun(own+commit, repoDir, "commit"); err != nil {
+		return err
+	}
+	// A hook can have changed what was committed, a formatter for one. The commit is
+	// made, so this may fail, on an editor that has locked their index: it has the
+	// chapter's files already, as they were before the hook.
+	_ = c.inParts("git --literal-pathspecs reset -q -- ", append(gone, there...), repoDir, "commit")
+	return nil
+}
+
+// nothingUnderWay refuses while the person is in the middle of a merge, a cherry-pick or a
+// revert. The next commit is the end of that, whatever is in it, and a rollback would take
+// back what they have resolved so far.
+func nothingUnderWay(ctx context.Context, runner CommandRunner, repoDir string) error {
+	c := commandCheckpointer{ctx: ctx, runner: runner}
+	found, err := c.output("for head in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do git rev-parse -q --verify $head >/dev/null && echo $head; done; true", repoDir, "reading what is under way")
+	if err != nil {
+		return err
+	}
+	what, is := map[string]string{"MERGE_HEAD": "a merge", "CHERRY_PICK_HEAD": "a cherry-pick", "REVERT_HEAD": "a revert"}[strings.TrimSpace(found)]
+	if !is {
+		return nil
+	}
+	return fmt.Errorf("saga: %s is under way in this repository, which a saga would end or undo; finish it or stop it first", what)
 }
 
 // MarkChapter notes down how the tree is when a chapter begins.
@@ -151,17 +206,21 @@ func (c commandCheckpointer) MarkChapter(repoDir string) (ChapterMark, error) {
 
 // RollbackChapter puts the tree back to the mark: tracked files to their
 // content at chapter start (the user's own edits included, the chapter's
-// gone), files the chapter added to the index unstaged and removed, and
-// untracked files that were not there at the mark removed. Without a mark it
+// gone), files that were not there at the mark removed, and what is staged
+// as it was. Without a mark it
 // does the one thing that cannot destroy the user's files: tracked files back
 // to HEAD, untracked files left where they are.
 func (c commandCheckpointer) RollbackChapter(repoDir string, mark *ChapterMark) error {
-	base := "HEAD"
+	if err := nothingUnderWay(c.ctx, c.runner, repoDir); err != nil {
+		return err
+	}
+	base, staged := "HEAD", "HEAD"
 	if mark != nil && mark.Snapshot != "" {
 		if !isHex(mark.Snapshot) {
 			return fmt.Errorf("saga: rollback mark %q is not a commit hash", mark.Snapshot)
 		}
-		base = mark.Snapshot
+		// The second parent of what git stash makes is the index as it was.
+		base, staged = mark.Snapshot, mark.Snapshot+"^2"
 	}
 	if err := c.mustRun("git checkout "+base+" -- .", repoDir, "rollback"); err != nil {
 		return err
@@ -180,10 +239,9 @@ func (c commandCheckpointer) RollbackChapter(repoDir string, mark *ChapterMark) 
 	// The saga's own artifact is never a chapter's file: it is written after
 	// the mark on the wake that creates it, and a rollback that removed it would
 	// erase the record of the rollback.
-	added := subtract(subtract(indexed, inBase), []string{sagaArtifactName})
-	if err := c.inParts("git --literal-pathspecs rm -q --cached -- ", added, repoDir, "rollback"); err != nil {
-		return err
-	}
+	// A file of the person that was not in git can be in the index by now: a
+	// chapter may have run git add -A.
+	added := mark.madeSince(subtract(subtract(indexed, inBase), []string{sagaArtifactName}))
 	if err := c.inParts("rm -f -- ", added, repoDir, "rollback"); err != nil {
 		return err
 	}
@@ -191,7 +249,10 @@ func (c commandCheckpointer) RollbackChapter(repoDir string, mark *ChapterMark) 
 	if err != nil {
 		return err
 	}
-	return c.inParts("rm -rf -- ", subtract(mark.madeSince(untracked), []string{sagaArtifactName}), repoDir, "rollback")
+	if err := c.inParts("rm -rf -- ", subtract(mark.madeSince(untracked), []string{sagaArtifactName}), repoDir, "rollback"); err != nil {
+		return err
+	}
+	return c.mustRun("git read-tree --reset "+staged, repoDir, "rollback")
 }
 
 func (c commandCheckpointer) output(command, repoDir, what string) (string, error) {
@@ -271,7 +332,8 @@ func (m *ChapterMark) overDirtyTree() bool {
 // chapterPaths lists what the chapter changed: tracked paths that differ from
 // the mark's snapshot (edits, deletions, and files it added to the index) and, in
 // made, untracked files the mark did not list. The user's pre-existing dirty files
-// are in the snapshot as they were, so an unchanged one does not appear.
+// are in the snapshot as they were, so an unchanged one does not appear. One that was
+// untracked is theirs also when the chapter staged it.
 func (c commandCheckpointer) chapterPaths(repoDir string, mark *ChapterMark) (changed, made []string, err error) {
 	base := "HEAD"
 	if mark.Snapshot != "" {
@@ -288,7 +350,7 @@ func (c commandCheckpointer) chapterPaths(repoDir string, mark *ChapterMark) (ch
 	if err != nil {
 		return nil, nil, err
 	}
-	return changed, mark.madeSince(untracked), nil
+	return mark.madeSince(changed), mark.madeSince(untracked), nil
 }
 
 func (c commandCheckpointer) HasChanges(repoDir string, mark *ChapterMark) (bool, error) {

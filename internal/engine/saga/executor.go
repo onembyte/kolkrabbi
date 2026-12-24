@@ -127,6 +127,11 @@ func (r *SagaRunner) step(ctx context.Context, repoDir string, state *SagaState,
 		return r.finishStop(repoDir, state, reason)
 	}
 
+	// Before a model is asked for anything: the chapter could not be committed.
+	if err := nothingUnderWay(ctx, r.Runner, repoDir); err != nil {
+		return StopNone, err
+	}
+
 	index, ok := nextChapter(state)
 	if !ok {
 		planned, err := r.planNext(ctx, state)

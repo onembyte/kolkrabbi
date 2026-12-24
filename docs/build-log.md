@@ -11791,3 +11791,29 @@ Five breaks were not caught at first. Each was a case that was missing in the te
 The note about uncommitted files that a turn begins with has the same lists. It showed `"cl\303\251.txt"`, and `b.txt"` for a file called `a -> b.txt`. Now each is named as it is. A line break in a name is still spelled out there, because the note is one file a line.
 
 `make check` exit 0 (7,483 tests; sandbox overhead min 2.4 ms; Intel Mac 275,584 bytes left, Linux 487,262).
+
+## 2026-12-24: what the person has staged, and a saga
+
+The leaf before this one left two faults to look at: a chapter's commit took what the person had staged, and a rollback staged what they had not. Reading the code for those showed a worse one.
+
+A rollback removes the files that are in the index now and were not in the mark. A model often runs `git add -A`. Then the person's own new files are in the index too. With 1.3.7's own code, a project with a new file `own.txt`, and a chapter that makes `made.txt`, runs `git add -A` and fails:
+
+| | the person had | after the rollback, 1.3.7 | now |
+| --- | --- | --- | --- |
+| a new file | `own.txt`, not in git | **deleted** | there, not in git |
+| an edit | `user.txt`, not staged | staged | not staged |
+| an edit staged in part | two versions | one of them | both |
+
+And when the chapter passes, 1.3.7 commits the person's staged files as the chapter's.
+
+**The commit.** It is made from an index of its own that begins as the last commit and gets the chapter's files. The person's index gets those too. Without that they would show up there as staged for taking back, and the person's next commit would do it. `git commit --only` does nearly this, but it puts a file back that a chapter had taken out of git and left on disk.
+
+**The rollback.** `git stash create`, which makes the mark, also keeps the index, as the second parent. It was there all along and was not used.
+
+**A merge.** With an index of its own a commit in the middle of a merge would be recorded as that merge, with none of it in it. So the saga refuses, for a cherry-pick and a revert too, and before a model is asked. A rollback refuses as well: it would take back the conflicts that the person has resolved. A rebase is let through, because a commit in the middle of one is an ordinary commit.
+
+The tests are a table: what the person had, times what the chapter did. 63 of those failed before. Of 22 breaks, 6 were not caught at first. Two were guards that git does not need, and they are gone. Four were cases that were missing: an index that an editor has locked at that moment, a file added with `git add -f`, a staged file that the chapter deletes, and `SAGA.md` staged by the chapter.
+
+Not fixed: a chapter that commits by itself and then fails. Its files are taken back and its commit stays. The branch cannot simply be moved back, because the person may have committed in the meantime.
+
+`make check` exit 0 (7,599 tests; sandbox overhead min 2.6 ms; Intel Mac 271,488 bytes left, Linux 483,166).

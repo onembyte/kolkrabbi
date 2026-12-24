@@ -446,8 +446,12 @@ func TestAWakePersistsExecutingWithoutAStrikeWhenVerificationIsCancelled(t *test
 	if reason != StopNone || state.Chapters[0].Status != StatusExecuting || state.Strikes != 0 || writes == 0 {
 		t.Fatalf("reason=%q chapter=%q strikes=%d writes=%d; want cancelled executing state without strike", reason, state.Chapters[0].Status, state.Strikes, writes)
 	}
-	// The chapter mark (two read-only git commands, V34.3c) and then the
+	// Whether a merge is under way, the chapter mark (V34.3c) and then the
 	// status check; nothing that writes to the repository before cancellation.
+	if len(runner.asked) == 0 || !strings.Contains(runner.asked[0], "MERGE_HEAD") {
+		t.Fatalf("the first command is not about a merge: %v", runner.asked)
+	}
+	runner.asked = runner.asked[1:]
 	want := "git stash create|git ls-files -z --others --exclude-standard|git rev-parse HEAD|git status --porcelain"
 	if got := strings.Join(runner.asked, "|"); got != want {
 		t.Fatalf("commands before cancellation = %v, want the mark and then only the status check", runner.asked)
