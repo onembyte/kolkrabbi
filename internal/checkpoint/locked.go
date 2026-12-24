@@ -3,11 +3,8 @@ package checkpoint
 import (
 	"context"
 	"os"
-	"path/filepath"
-	"slices"
 	"strings"
 
-	"github.com/onembyte/kolkrabbi/internal/atomicfile"
 	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
@@ -25,59 +22,9 @@ func MayNot(why string) bool { return why == Locked || strings.HasSuffix(why, no
 // chmodFolder is os.Chmod, but for the tests.
 var chmodFolder = os.Chmod
 
-// unlock has kolk write to the folders that these files are in, where it may: a program can
-// make a folder read only that is the person's own. The names are from root, with forward
-// slashes. It returns those that cannot be changed all the same, and what gives the folders
-// their permissions back.
+// unlock has kolk write to the folders that these files are in, where it may.
 func unlock(root string, names ...string) (locked map[string]bool, lock func()) {
-	type folder struct {
-		path string
-		mode os.FileMode
-	}
-	root = shell.RealPath(root) // it can have been given by the name of a link
-	locked = map[string]bool{}
-	var opened []folder
-	free := map[string]bool{} // what is known of each folder
-	open := func(at string) (is, may bool) {
-		if may, known := free[at]; known {
-			return true, may
-		}
-		info, err := os.Lstat(at)
-		if err != nil || !info.IsDir() {
-			return false, false
-		}
-		may = atomicfile.MayWriteIn(at)
-		if mode := info.Mode() & (os.ModePerm | os.ModeSetuid | os.ModeSetgid | os.ModeSticky); !may && chmodFolder(at, mode|0o700) == nil {
-			opened = append(opened, folder{at, mode})
-			may = atomicfile.MayWriteIn(at)
-		}
-		free[at] = may
-		return true, may
-	}
-	for _, name := range names {
-		// The last folder on the way that is there is the one that counts.
-		is, may := open(root)
-		for i, r := range name {
-			if r != '/' {
-				continue
-			}
-			on, this := open(filepath.Join(root, filepath.FromSlash(name[:i])))
-			if !on {
-				break
-			}
-			is, may = on, this
-		}
-		if is && !may || atomicfile.IsLocked(filepath.Join(root, filepath.FromSlash(name))) {
-			locked[name] = true
-		}
-	}
-	return locked, func() {
-		for _, f := range slices.Backward(opened) {
-			if isFolder(f.path) {
-				_ = chmodFolder(f.path, f.mode)
-			}
-		}
-	}
+	return shell.Unlock(chmodFolder, root, names...)
 }
 
 // whyLocked says of each of these files that kolk may not change why it stays. So does a

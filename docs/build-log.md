@@ -11847,3 +11847,29 @@ Of 36 breaks, 10 were shown only by a test that failed for a reason of its own. 
 Not fixed: in a folder with the sticky bit a file of somebody else can be read, and not removed, though the folder can be written to. `access` does not say so (read, not tried). A saga's rollback has its own way of removing files, and stops at a read-only folder still; so does git when it removes a subagent's tree. Those are next.
 
 `make check` exit 0 (7,701 tests; sandbox overhead min 2.8 ms; Intel Mac 246,432 bytes left, Linux 458,590).
+
+## 2026-12-24: a saga's rollback and read-only folders
+
+A chapter that fails is taken back with `git checkout` and `rm`. Both stop at a folder that cannot be written to. Go makes its module cache read only, and a container writes as another user. With 1.3.7's own code, a chapter that changes `sub/a.txt` and `zz.txt`, makes `mod/x` and `zzz.txt`, and leaves `sub` and `mod` read only:
+
+| after the chapter failed | 1.3.7 | now |
+| --- | --- | --- |
+| the rollback | failed: unable to unlink old 'sub/a.txt' | done |
+| `zz.txt` | put back | put back |
+| `sub/a.txt` | as the chapter left it | put back |
+| `mod/x`, `zzz.txt` | still there | gone |
+| what the next chapter takes for the person's | all three | nothing |
+
+The last line is the harm. The next mark notes down what is in the tree, so no later chapter commits those files and none takes them back.
+
+**One way to open folders.** `/undo` had it since the entry above. It is in `internal/shell/unlock.go` now, and does one thing more: a name that ends in a slash is a folder that goes as a whole. A chapter can run `git init`, and git names only the folder of such a repository. When anything in it cannot be removed, all of it stays.
+
+**What git does not say.** For a folder that is closed, git passes over the files in it, and the rollback said nothing. The files of the mark are looked for first now. A closed folder that holds only new files is still not named: git warns, and nobody reads that.
+
+**What stays is said,** after the gates' own words in `SAGA.md`, or when a stopped chapter is taken up again.
+
+Of 27 breaks, two were not caught at first. One showed a wrong reason in a comment: `git diff` does list a file that kolk may not read. The real reason for `git diff-index` is that `git diff` follows the person's settings for reading, and fails when `diff.orderFile` names a file that is gone. That has a test now. The other is about files that macOS locks, and is caught there. Running that test on the Mac also found a fault in its own clean-up.
+
+Found on the way, and next: a chapter whose model fails half-way, because a provider is busy for one, is not rolled back. Its files stay, the next mark takes them for the person's, and the retry commits only what it did itself.
+
+`make check` exit 0 (7,749 tests; sandbox overhead min 2.4 ms; Intel Mac 238,192 bytes left, Linux 454,494).

@@ -90,7 +90,7 @@ func TestAChapterMayMakeAFileOfAnyName(t *testing.T) {
 				if step == "roll back what is staged" {
 					gitOut(t, dir, "add", "-A", "--", ".", ":!user.txt")
 				}
-				if err := checkpointer.RollbackChapter(dir, saved(t, mark)); err != nil {
+				if _, err := checkpointer.RollbackChapter(dir, saved(t, mark)); err != nil {
 					t.Fatal(err)
 				}
 				if step == "roll back an edit" {
@@ -118,7 +118,7 @@ func TestARollbackKeepsThePersonsFileOfAnyName(t *testing.T) {
 				t.Fatal(err)
 			}
 			writeFile(t, dir, "made.txt", "by the chapter\n")
-			if err := checkpointer.RollbackChapter(dir, saved(t, mark)); err != nil {
+			if _, err := checkpointer.RollbackChapter(dir, saved(t, mark)); err != nil {
 				t.Fatal(err)
 			}
 			if names := left(t, dir); !slices.Equal(names, []string{name}) {
@@ -227,7 +227,7 @@ func TestASagaWorksWithVeryManyFiles(t *testing.T) {
 			gitOut(t, dir, "add", "chapter-*")
 			fallthrough
 		default:
-			err = checkpointer.RollbackChapter(dir, saved(t, mark))
+			_, err = checkpointer.RollbackChapter(dir, saved(t, mark))
 		}
 		if err != nil {
 			t.Errorf("%s: %.200v", step, err)
@@ -267,7 +267,7 @@ func TestAMarkOfAnEarlierVersionProtectsWhatItNames(t *testing.T) {
 	}
 	writeFile(t, dir, "made.txt", "by the chapter\n")
 	checkpointer := NewCommandCheckpointer(context.Background(), realRunner{})
-	if err := checkpointer.RollbackChapter(dir, mark); err != nil {
+	if _, err := checkpointer.RollbackChapter(dir, mark); err != nil {
 		t.Fatal(err)
 	}
 	slices.Sort(own)
@@ -281,7 +281,7 @@ func TestAMarkOfAnEarlierVersionProtectsWhatItNames(t *testing.T) {
 		mark.Untracked = append(mark.Untracked, strings.Repeat("n", 200))
 	}
 	mark.Untracked = slices.DeleteFunc(mark.Untracked, func(name string) bool { return name == "plain.txt" })
-	if err := checkpointer.RollbackChapter(dir, mark); err != nil {
+	if _, err := checkpointer.RollbackChapter(dir, mark); err != nil {
 		t.Fatal(err)
 	}
 	if names := left(t, dir); !slices.Contains(names, "plain.txt") || !slices.Contains(names, "made.txt") {

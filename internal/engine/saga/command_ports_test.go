@@ -160,10 +160,15 @@ func TestRollbackWithoutAMarkOnlyRestoresTrackedFiles(t *testing.T) {
 	t.Parallel()
 	runner := &scriptedRunner{}
 
-	if err := NewCommandCheckpointer(context.Background(), runner).RollbackChapter("/repo", nil); err != nil {
+	if _, err := NewCommandCheckpointer(context.Background(), runner).RollbackChapter("/repo", nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(runner.asked) != 2 || !strings.Contains(runner.asked[0], "MERGE_HEAD") || !strings.Contains(runner.asked[1], "git checkout HEAD -- .") {
-		t.Fatalf("rollback ran %v", runner.asked)
+	if len(runner.asked) != 4 || !strings.Contains(runner.asked[0], "MERGE_HEAD") || runner.asked[3] != "git checkout HEAD -- ." {
+		t.Fatalf("rollback ran %q", runner.asked)
+	}
+	for _, asked := range runner.asked {
+		if strings.Contains(asked, "rm ") {
+			t.Errorf("rollback ran %q", asked)
+		}
 	}
 }

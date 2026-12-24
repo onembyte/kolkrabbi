@@ -2,9 +2,15 @@ package saga
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
 	"strings"
 
+	"github.com/onembyte/kolkrabbi/internal/engine"
 	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
@@ -131,11 +137,11 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	if err != nil {
 		return err
 	}
-	path, err := c.output("git rev-parse --git-path kolk-chapter-index", repoDir, "commit")
+	own, err := c.output("git rev-parse --git-path kolk-chapter-index", repoDir, "commit")
 	if err != nil {
 		return err
 	}
-	index := shell.Quote(strings.TrimSuffix(path, "\n"))
+	index := shell.Quote(strings.TrimSuffix(own, "\n"))
 	defer func() { _ = c.mustRun("rm -f -- "+index, repoDir, "commit") }()
 	if err := c.mustRun("git read-tree --reset --index-output="+index+" HEAD", repoDir, "commit"); err != nil {
 		return err
@@ -146,7 +152,7 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	// The artifact rides with every chapter commit, as it always has; a
 	// path that did not change is a no-op to add.
 	there := append(append(subtract(changed, gone), made...), sagaArtifactName)
-	own := "GIT_INDEX_FILE=" + index + " "
+	own = "GIT_INDEX_FILE=" + index + " "
 	for _, git := range []string{"git --literal-pathspecs ", own + "git --literal-pathspecs "} {
 		if err := c.inParts(git+"rm -q --cached --ignore-unmatch -- ", gone, repoDir, "commit"); err != nil {
 			return err
@@ -204,55 +210,126 @@ func (c commandCheckpointer) MarkChapter(repoDir string) (ChapterMark, error) {
 	return mark, nil
 }
 
+// chmodFolder is os.Chmod, but for the tests.
+var chmodFolder = os.Chmod
+
+// unlock has kolk write to the folders that these files are in, where it may. It returns
+// the files that stay locked, those that do not, and what locks the folders again.
+func unlock(repoDir string, names []string) (locked, rest []string, lock func()) {
+	asked := make([]string, len(names))
+	for i, name := range names {
+		asked[i] = name
+		// A folder that is in the place of a file goes, with all that is in it.
+		if info, err := os.Lstat(filepath.Join(repoDir, filepath.FromSlash(name))); err == nil && info.IsDir() {
+			asked[i] = strings.TrimSuffix(name, "/") + "/"
+		}
+	}
+	not, lock := shell.Unlock(chmodFolder, repoDir, asked...)
+	for i, name := range names {
+		if not[asked[i]] {
+			locked = append(locked, name)
+		} else {
+			rest = append(rest, name)
+		}
+	}
+	return locked, rest, lock
+}
+
+// hidden are the files in folders that kolk may not look into. Git passes over those.
+func hidden(repoDir string, names []string) (in []string) {
+	closed := map[string]bool{}
+	for _, name := range names {
+		folder := path.Dir(name)
+		if _, known := closed[folder]; !known {
+			_, err := os.Lstat(filepath.Join(repoDir, filepath.FromSlash(name)))
+			closed[folder] = errors.Is(err, fs.ErrPermission)
+		}
+		if closed[folder] {
+			in = append(in, name)
+		}
+	}
+	return in
+}
+
 // RollbackChapter puts the tree back to the mark: tracked files to their
 // content at chapter start (the user's own edits included, the chapter's
 // gone), files that were not there at the mark removed, and what is staged
 // as it was. Without a mark it
 // does the one thing that cannot destroy the user's files: tracked files back
 // to HEAD, untracked files left where they are.
-func (c commandCheckpointer) RollbackChapter(repoDir string, mark *ChapterMark) error {
+//
+// A chapter can leave folders that are read only. Those that are the person's are opened
+// for as long as this takes; what is in the others stays, and is returned.
+func (c commandCheckpointer) RollbackChapter(repoDir string, mark *ChapterMark) (left []string, err error) {
 	if err := nothingUnderWay(c.ctx, c.runner, repoDir); err != nil {
-		return err
+		return nil, err
 	}
 	base, staged := "HEAD", "HEAD"
 	if mark != nil && mark.Snapshot != "" {
 		if !isHex(mark.Snapshot) {
-			return fmt.Errorf("saga: rollback mark %q is not a commit hash", mark.Snapshot)
+			return nil, fmt.Errorf("saga: rollback mark %q is not a commit hash", mark.Snapshot)
 		}
 		// The second parent of what git stash makes is the index as it was.
 		base, staged = mark.Snapshot, mark.Snapshot+"^2"
 	}
-	if err := c.mustRun("git checkout "+base+" -- .", repoDir, "rollback"); err != nil {
-		return err
+	inBase, err := c.names("git ls-tree -r -z --name-only "+base, repoDir, "rollback")
+	if err != nil {
+		return nil, err
 	}
-	if mark == nil {
-		return nil
+	left, _, lock := unlock(repoDir, hidden(repoDir, inBase))
+	defer lock()
+	// Git diff follows the settings that the person has for reading one, and fails when
+	// such a setting names a file that is gone. This does not. The index is refreshed first
+	// for a file that only looks different.
+	changed, err := c.names("git update-index -q --refresh >/dev/null 2>&1; git diff-index -z --no-renames --name-only --diff-filter=MDT "+base, repoDir, "rollback")
+	if err != nil {
+		return left, err
+	}
+	locked, rest, lock := unlock(repoDir, subtract(changed, left))
+	defer lock()
+	if left = append(left, locked...); len(left) == 0 {
+		err = c.mustRun("git checkout "+base+" -- .", repoDir, "rollback")
+	} else {
+		err = c.inParts("git --literal-pathspecs checkout "+base+" -- ", rest, repoDir, "rollback")
+	}
+	if err != nil || mark == nil {
+		return left, err
+	}
+	remove := func(command string, made []string) error {
+		// The saga's own artifact is never a chapter's file: it is written after
+		// the mark on the wake that creates it, and a rollback that removed it would
+		// erase the record of the rollback.
+		locked, rest, lock := unlock(repoDir, subtract(mark.madeSince(made), []string{sagaArtifactName}))
+		defer lock()
+		left = append(left, locked...)
+		return c.inParts(command, rest, repoDir, "rollback")
 	}
 	indexed, err := c.names("git ls-files -z", repoDir, "rollback")
 	if err != nil {
-		return err
+		return left, err
 	}
-	inBase, err := c.names("git ls-tree -r -z --name-only "+base, repoDir, "rollback")
-	if err != nil {
-		return err
-	}
-	// The saga's own artifact is never a chapter's file: it is written after
-	// the mark on the wake that creates it, and a rollback that removed it would
-	// erase the record of the rollback.
 	// A file of the person that was not in git can be in the index by now: a
 	// chapter may have run git add -A.
-	added := mark.madeSince(subtract(subtract(indexed, inBase), []string{sagaArtifactName}))
-	if err := c.inParts("rm -f -- ", added, repoDir, "rollback"); err != nil {
-		return err
+	if err := remove("rm -f -- ", subtract(indexed, inBase)); err != nil {
+		return left, err
 	}
 	untracked, err := c.names("git ls-files -z --others --exclude-standard", repoDir, "rollback")
 	if err != nil {
-		return err
+		return left, err
 	}
-	if err := c.inParts("rm -rf -- ", subtract(mark.madeSince(untracked), []string{sagaArtifactName}), repoDir, "rollback"); err != nil {
-		return err
+	if err := remove("rm -rf -- ", untracked); err != nil {
+		return left, err
 	}
-	return c.mustRun("git read-tree --reset "+staged, repoDir, "rollback")
+	return left, c.mustRun("git read-tree --reset "+staged, repoDir, "rollback")
+}
+
+// stillThere says what a rollback left. The next mark has it, so no later chapter commits
+// it or takes it back.
+func stillThere(left []string) string {
+	if len(left) == 0 {
+		return ""
+	}
+	return "; still as the chapter left it, because kolk may not change it or the folder it is in: " + engine.SomeNames(left)
 }
 
 func (c commandCheckpointer) output(command, repoDir, what string) (string, error) {

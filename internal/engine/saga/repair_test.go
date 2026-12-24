@@ -47,9 +47,9 @@ func (c *recordingCheckpointer) CommitChapter(string, int, string, *ChapterMark)
 	c.committed++
 	return "abc1234", nil
 }
-func (c *recordingCheckpointer) RollbackChapter(string, *ChapterMark) error {
+func (c *recordingCheckpointer) RollbackChapter(string, *ChapterMark) ([]string, error) {
 	c.rolledBack++
-	return nil
+	return nil, nil
 }
 func (c *recordingCheckpointer) MarkChapter(string) (ChapterMark, error)       { return ChapterMark{}, nil }
 func (c *recordingCheckpointer) HeadMoved(string, *ChapterMark) (bool, error)  { return false, nil }

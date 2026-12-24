@@ -223,10 +223,11 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 			// what is there and finds nothing left to do (V34.3e.3).
 			r.say("chapter %d: resuming; HEAD moved since the chapter began, so its work stands", chapter.Number)
 		} else {
-			if err := checkpointer.RollbackChapter(repoDir, chapter.Mark); err != nil {
+			left, err := checkpointer.RollbackChapter(repoDir, chapter.Mark)
+			if err != nil {
 				return fmt.Errorf("saga: chapter %d: discarding the stopped attempt before retrying: %w", chapter.Number, err)
 			}
-			r.say("chapter %d: resuming; the stopped attempt's changes were discarded", chapter.Number)
+			r.say("chapter %d: resuming; the stopped attempt's changes were discarded%s", chapter.Number, stillThere(left))
 		}
 	}
 

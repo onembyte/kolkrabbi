@@ -120,7 +120,7 @@ func TestRollbackDiscardsTheChapterAndKeepsTheUsersOwnChanges(t *testing.T) {
 	writeFile(t, repo, "staged.txt", "created and staged by the chapter\n")
 	gitOut(t, repo, "add", "staged.txt")
 
-	if err := cp.RollbackChapter(repo, &mark); err != nil {
+	if _, err := cp.RollbackChapter(repo, &mark); err != nil {
 		t.Fatalf("RollbackChapter: %v", err)
 	}
 	if got := readFile(t, repo, "user.txt"); got != "the user's uncommitted edit\n" {

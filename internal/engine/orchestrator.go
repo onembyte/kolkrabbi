@@ -539,7 +539,7 @@ func (a *Agent) runOneTask(ctx context.Context, finished chan<- taskRun, userInp
 		}
 		releasedTree.Do(func() {
 			if stays := a.Isolator.Release(context.WithoutCancel(ctx), a.Root, isolated); len(stays) > 0 {
-				left = strings.TrimPrefix(left+"; moved in from somewhere else, and still in "+isolated+": "+someNames(stays), "; ")
+				left = strings.TrimPrefix(left+"; moved in from somewhere else, and still in "+isolated+": "+SomeNames(stays), "; ")
 			}
 		})
 	}

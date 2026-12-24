@@ -21,10 +21,10 @@ func notBroughtOver(l shell.Landing) string {
 		said = append(said, fmt.Sprintf("its %d commits are not in your history: what they changed is in your files, not committed", l.Commits))
 	}
 	if len(l.Nested) > 0 {
-		said = append(said, fmt.Sprintf("not brought over, because git takes it for another repository: %s (it is still in %s)", someNames(l.Nested), l.Tree))
+		said = append(said, fmt.Sprintf("not brought over, because git takes it for another repository: %s (it is still in %s)", SomeNames(l.Nested), l.Tree))
 	}
 	if len(l.Ignored) > 0 {
-		ignored := "not brought over, because git ignores: " + someNames(l.Ignored)
+		ignored := "not brought over, because git ignores: " + SomeNames(l.Ignored)
 		if l.Tree != "" {
 			ignored += " (still in " + l.Tree + ")"
 		}
@@ -33,9 +33,9 @@ func notBroughtOver(l shell.Landing) string {
 	return strings.Join(said, "; ")
 }
 
-// someNames is a list of names that stays short. Files go first: a file such as .env is
+// SomeNames is a list of names that stays short. Files go first: a file such as .env is
 // more often the work itself, a folder what a build left.
-func someNames(names []string) string {
+func SomeNames(names []string) string {
 	var files, folders []string
 	for _, name := range names {
 		shown := name

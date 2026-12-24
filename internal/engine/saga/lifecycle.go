@@ -103,7 +103,7 @@ func verifyThroughPorts(ctx context.Context, verifier *ChapterVerifier, repoDir 
 		}
 	}
 	if len(failed) == 0 {
-		return "", fmt.Errorf("saga: quality gates failed")
+		return "", fmt.Errorf("saga: quality gates failed%s", stillThere(result.Left))
 	}
-	return "", fmt.Errorf("saga: quality gates failed — %s", strings.Join(failed, "; "))
+	return "", fmt.Errorf("saga: quality gates failed — %s%s", strings.Join(failed, "; "), stillThere(result.Left))
 }

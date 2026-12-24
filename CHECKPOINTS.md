@@ -1569,6 +1569,14 @@ the shared full gate is GREEN.
   1.3.7, with a folder mounted read only; 36 deliberate breaks, all caught; two shuffled
   `-race` runs; both vets; `make check` exit 0 (7,701 tests). Published tags untouched.
   Next: a saga's rollback, and a subagent's tree, with read-only folders in them.
+- [x] **A saga's rollback goes on after what kolk may not change, 2026-12-24.** Evidence:
+  12 things a chapter can do in a folder that is locked in the end, read only and closed,
+  with a folder that kolk may open and one that it may not; 34 of those 36 failing first; without a mark; a repository the chapter made, kept whole; what `SAGA.md` and a
+  resumed chapter say; 1.3.7's own code, whose next mark lists the chapter's files as the
+  person's; 27 deliberate breaks, all caught, one of them on macOS only; two shuffled
+  `-race` runs; both vets; `make check` exit 0 (7,749 tests). Published tags untouched.
+  Next: a chapter whose model fails half-way leaves its work, and the retry commits only
+  the rest. Then a subagent's tree with a read-only folder in it.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

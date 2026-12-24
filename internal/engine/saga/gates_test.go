@@ -141,9 +141,9 @@ func (f *fakeCheckpointer) MarkChapter(_ string) (saga.ChapterMark, error) {
 	return saga.ChapterMark{}, nil
 }
 
-func (f *fakeCheckpointer) RollbackChapter(_ string, _ *saga.ChapterMark) error {
+func (f *fakeCheckpointer) RollbackChapter(_ string, _ *saga.ChapterMark) ([]string, error) {
 	f.rolledBack = true
-	return nil
+	return nil, nil
 }
 
 func (f *fakeCheckpointer) HasChanges(_ string, _ *saga.ChapterMark) (bool, error) {

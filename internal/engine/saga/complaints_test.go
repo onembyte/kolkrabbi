@@ -56,7 +56,7 @@ func TestAChapterIsCommittedAndTakenBackWithAGitThatComplains(t *testing.T) {
 		}
 		writeFile(t, dir, "tracked.txt", "by the chapter\n")
 		writeFile(t, dir, "made.txt", "by the chapter\n")
-		if err := checkpointer.RollbackChapter(dir, &mark); err != nil {
+		if _, err := checkpointer.RollbackChapter(dir, &mark); err != nil {
 			t.Fatalf("rollback: %v", err)
 		}
 		for name, want := range map[string]string{"tracked.txt": "committed\n", "made.txt": "<missing>", "user.txt": before} {
@@ -109,7 +109,7 @@ func TestARollbackReadsAListOfAnyLength(t *testing.T) {
 		writeFile(t, dir, "00000-by-the-chapter", "")
 		runGit(t, dir, "add", "00000-by-the-chapter")
 		writeFile(t, dir, "zzzzz-by-the-chapter", "")
-		if err := checkpointer.RollbackChapter(dir, &mark); err != nil {
+		if _, err := checkpointer.RollbackChapter(dir, &mark); err != nil {
 			t.Errorf("added %v: rollback: %.300v", added, err)
 		}
 		want := files - 10

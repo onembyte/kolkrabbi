@@ -721,9 +721,11 @@ func TestCancellingTheRunStopsIt(t *testing.T) {
 type cancellingCommitter struct{ cancel context.CancelFunc }
 
 func (c *cancellingCommitter) HasChanges(string, *ChapterMark) (bool, error) { return true, nil }
-func (c *cancellingCommitter) RollbackChapter(string, *ChapterMark) error    { return nil }
-func (c *cancellingCommitter) MarkChapter(string) (ChapterMark, error)       { return ChapterMark{}, nil }
-func (c *cancellingCommitter) HeadMoved(string, *ChapterMark) (bool, error)  { return false, nil }
+func (c *cancellingCommitter) RollbackChapter(string, *ChapterMark) ([]string, error) {
+	return nil, nil
+}
+func (c *cancellingCommitter) MarkChapter(string) (ChapterMark, error)      { return ChapterMark{}, nil }
+func (c *cancellingCommitter) HeadMoved(string, *ChapterMark) (bool, error) { return false, nil }
 func (c *cancellingCommitter) CommitChapter(string, int, string, *ChapterMark) (string, error) {
 	c.cancel()
 	return "", errors.New("pre-commit hook exited 1")

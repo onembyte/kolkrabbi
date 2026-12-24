@@ -52,7 +52,8 @@ type GitCheckpointer interface {
 	// chapter was committed and only its record was lost, so a resume must not
 	// roll back to the mark.
 	HeadMoved(repoDir string, mark *ChapterMark) (bool, error)
-	RollbackChapter(repoDir string, mark *ChapterMark) error
+	// It goes on after what kolk may not change, and returns the names of that.
+	RollbackChapter(repoDir string, mark *ChapterMark) (left []string, err error)
 
 	// HasChanges reports whether the working tree has uncommitted modifications.
 	HasChanges(repoDir string, mark *ChapterMark) (bool, error)

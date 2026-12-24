@@ -90,7 +90,7 @@ func TestARollbackPutsBackWhatWasStagedToo(t *testing.T) {
 		}
 		writeFile(t, dir, sagaArtifactName, "the saga\n")
 		runs(t, dir, chapter)
-		if err := checkpointer.RollbackChapter(dir, saved(t, mark)); err != nil {
+		if _, err := checkpointer.RollbackChapter(dir, saved(t, mark)); err != nil {
 			t.Fatal(err)
 		}
 		if got := readFile(t, dir, sagaArtifactName); got != "the saga\n" {
@@ -279,7 +279,7 @@ func TestASagaLeavesAMergeOfThePersonAlone(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "under way") {
 			t.Errorf("%s: a commit is %q, %v", name, commit, err)
 		}
-		if err := checkpointer.RollbackChapter(dir, mark); err == nil || !strings.Contains(err.Error(), "under way") {
+		if _, err := checkpointer.RollbackChapter(dir, mark); err == nil || !strings.Contains(err.Error(), "under way") {
 			t.Errorf("%s: a rollback: %v", name, err)
 		}
 		planner := &plannerSpy{titles: []string{"one"}}

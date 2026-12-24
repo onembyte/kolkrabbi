@@ -35,6 +35,7 @@ type VerifyResult struct {
 	Commit   string // short hash if committed; empty on failure
 	Strikes  int    // how many consecutive failures the caller should add
 	GateRuns []GateResult
+	Left     []string // files that the rollback could not put back or remove
 }
 
 // Verify runs the full verify → commit / rollback cycle for a chapter.
@@ -125,7 +126,8 @@ func (cv *ChapterVerifier) Verify(ctx context.Context, repoDir string, chapter C
 	if cancelErr := sagaCancellation(ctx, nil); cancelErr != nil {
 		return nil, cancelErr
 	}
-	if err := cv.Checkpointer.RollbackChapter(repoDir, chapter.Mark); err != nil {
+	left, err := cv.Checkpointer.RollbackChapter(repoDir, chapter.Mark)
+	if err != nil {
 		if cancelErr := sagaCancellationResult(ctx, err); cancelErr != nil {
 			return nil, cancelErr
 		}
@@ -136,6 +138,7 @@ func (cv *ChapterVerifier) Verify(ctx context.Context, repoDir string, chapter C
 		Passed:   false,
 		Strikes:  1,
 		GateRuns: results,
+		Left:     left,
 	}, nil
 }
 
