@@ -250,7 +250,7 @@ func (s *Shadow) openFolders(files []heldFile) (opened bool) {
 			}
 			folder := s.absolute(f.name[:i])
 			if info, err := os.Lstat(folder); err == nil && info.IsDir() && info.Mode().Perm()&0o500 != 0o500 {
-				opened = os.Chmod(folder, info.Mode().Perm()|0o700) == nil || opened
+				opened = chmodFolder(folder, info.Mode().Perm()|0o700) == nil || opened
 			}
 		}
 	}

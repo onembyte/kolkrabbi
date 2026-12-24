@@ -435,12 +435,17 @@ func (a *app) printLeft(result engine.UndoResult, command string, all bool) {
 		return
 	}
 	a.printKept("left as they are, with what the turn did to them still in them:", kept)
-	helps := false
+	helps, mayNot := false, false
 	for _, why := range kept {
-		helps = helps || why != checkpoint.RepositoryInside && !checkpoint.Settled(why)
+		mayNot = mayNot || checkpoint.MayNot(why)
+		helps = helps || why != checkpoint.RepositoryInside && !checkpoint.Settled(why) && !checkpoint.MayNot(why)
 	}
-	if helps {
-		fmt.Fprintf(a.stdout, "\033[2mnote: `/%s all` puts everything back to where the turn began, your own changes too.\033[0m\n", command)
+	when := ""
+	if mayNot && !helps {
+		when = "once kolk may change them, "
+	}
+	if helps || mayNot {
+		fmt.Fprintf(a.stdout, "\033[2mnote: %s`/%s all` puts everything back to where the turn began, your own changes too.\033[0m\n", when, command)
 	}
 }
 
@@ -464,27 +469,27 @@ func (a *app) printLost(lost []string) {
 }
 
 // printKept names the files an undo left alone, and why. When more than ten in a folder
-// came from elsewhere, the folder stands for them.
+// came from elsewhere, or may not be changed, the folder stands for them.
 func (a *app) printKept(heading string, kept map[string]string) {
 	if len(kept) > 0 {
 		fmt.Fprintln(a.stdout, heading)
 	}
-	many := map[string]int{}
+	many := map[[2]string]int{} // by the folder and why
 	for name, why := range kept {
-		if folder, _, _ := strings.Cut(name, "/"); why == checkpoint.Elsewhere {
-			many[folder]++
+		if folder, _, _ := strings.Cut(name, "/"); why == checkpoint.Elsewhere || why == checkpoint.Locked {
+			many[[2]string{folder, why}]++
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(kept)) {
 		shown := shownName(name)
-		if folder, _, _ := strings.Cut(name, "/"); kept[name] == checkpoint.Elsewhere && many[folder] != 0 {
-			if many[folder] < 0 { // said already
-				continue
-			}
-			if many[folder] > 10 {
-				shown = fmt.Sprintf("%s (%d files)", shownName(folder+"/"), many[folder])
-				many[folder] = -1
-			}
+		folder, _, _ := strings.Cut(name, "/")
+		of := [2]string{folder, kept[name]}
+		if many[of] < 0 { // said already
+			continue
+		}
+		if many[of] > 10 {
+			shown = fmt.Sprintf("%s (%d files)", shownName(folder+"/"), many[of])
+			many[of] = -1
 		}
 		fmt.Fprintf(a.stdout, "  %s: %s\n", shown, kept[name])
 	}

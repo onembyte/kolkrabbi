@@ -170,15 +170,20 @@ func (s *Store) bringBack(turn int, moved []movedFile, all bool, later map[strin
 		}
 		changed := now != m.Now || now == folder && under(name, later)
 		free := there == missing || there != folder && now != folder && (all || there == m.Left)
-		if changed || !free || !s.shadow.giveName(at, m.From, m.Mode) {
+		locked, lock := unlock(s.shadow.workTree, strings.TrimSuffix(name, "/"), strings.TrimSuffix(m.From, "/"))
+		if changed || !free || len(locked) > 0 || !s.shadow.giveName(at, m.From, m.Mode) {
 			stays[name] = "what " + m.From + " was before the turn"
 			if there == folder && now == folder {
 				stays[name] += nameTaken
+			} else if len(locked) > 0 {
+				stays[name] += notAllowed
 			}
+			lock()
 			continue
 		}
 		back = append(back, m.From)
 		s.shadow.dropEmptyFolders(strings.TrimSuffix(name, "/"))
+		lock()
 		for t := turn; t <= s.turn; t++ {
 			for _, span := range s.spans[t] {
 				delete(span.Ignored, m.From)

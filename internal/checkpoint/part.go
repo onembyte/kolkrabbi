@@ -18,6 +18,11 @@ import (
 // nothing and returns why. The file is read, changed and written in one go, so that
 // a change made during a long undo is not written over.
 func (s *Shadow) takeOut(ctx context.Context, name string, steps []heldFile) (why string, err error) {
+	locked, lock := unlock(s.workTree, name)
+	defer lock()
+	if locked[name] {
+		return Locked, nil
+	}
 	at := s.absolute(name)
 	info, err := os.Lstat(at)
 	if err != nil {

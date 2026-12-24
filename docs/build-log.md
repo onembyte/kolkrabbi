@@ -11817,3 +11817,33 @@ The tests are a table: what the person had, times what the chapter did. 63 of th
 Not fixed: a chapter that commits by itself and then fails. Its files are taken back and its commit stays. The branch cannot simply be moved back, because the person may have committed in the meantime.
 
 `make check` exit 0 (7,599 tests; sandbox overhead min 2.6 ms; Intel Mac 271,488 bytes left, Linux 483,166).
+
+## 2026-12-24: an undo and what kolk may not change
+
+A container often runs as another user. What it writes into the project is then in folders that kolk may read and not write to. Go makes its module cache read only too, and that can be inside a project. An undo went through the files one by one and stopped at the first it could not change. A turn changes `a.txt` and `data/db`, makes `made/m` and `zz.txt`, and `data` cannot be written afterwards. With the built programs:
+
+| after `/undo` | 1.3.7 | now |
+| --- | --- | --- |
+| what it says | undo failed | 3 files restored, 2 left and named |
+| `a.txt` | put back | put back |
+| `made/m`, `zz.txt` | still there | gone |
+| `data/db` | as the turn left it | the same, and named |
+| the conversation | still has the turn | without it |
+
+When the folder is the person's own and only read only, 1.3.7 fails in the same way, and now all of it is put back and the folder is read only again.
+
+**Asking first.** `access` says whether a folder can be written to, and `chmod` whether that can be changed. Both are asked before anything is touched, so the undo knows what stays before it begins. Trying and looking at the error would not do: git writes the files, says that something failed, and a full disk looks the same.
+
+**An undo of all** is a `git reset --hard`, which stops at the first file too. It goes to a snapshot of its own now, which has the locked files as they are, so git has nothing to do there.
+
+**The only copy.** When a turn moved `data/db` to `moved` and `data` is locked then, `moved` was made by the turn and would go, and `data/db` cannot come back. So `moved` stays and is named, as with files that git ignores.
+
+Two older tests made an undo fail by having a folder read only. It does not fail any more. They take a text out of the store now, which is what a damaged disk does.
+
+The tests found three faults in the first version. The index was old when the person had changed a file after the turn. A file that can neither be read nor replaced looked new, and the undo tried to remove it. And a closed folder was named twice, once by itself and once by each file in it.
+
+Of 36 breaks, 10 were shown only by a test that failed for a reason of its own. With that repaired and five cases more, all are caught. One branch could never be reached, and is gone.
+
+Not fixed: in a folder with the sticky bit a file of somebody else can be read, and not removed, though the folder can be written to. `access` does not say so (read, not tried). A saga's rollback has its own way of removing files, and stops at a read-only folder still; so does git when it removes a subagent's tree. Those are next.
+
+`make check` exit 0 (7,701 tests; sandbox overhead min 2.8 ms; Intel Mac 246,432 bytes left, Linux 458,590).

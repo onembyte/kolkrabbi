@@ -1562,6 +1562,13 @@ the shared full gate is GREEN.
   four kinds of merge; hooks; a locked index; 20 deliberate breaks, all caught; two
   shuffled `-race` runs; both vets; `make check` exit 0 (7,599 tests). Published tags
   untouched. Next: files that kolk may read and not remove.
+- [x] **An undo goes on after what kolk may not change, 2026-12-24.** Evidence: 14 things
+  a turn can do in a folder that is locked in the end, with a folder that kolk may open
+  and one that it may not, for `/undo`, `/undo all` and `/undo task`; 81 of those failing
+  first; copies, a locked project, files that macOS locks; the built program beside
+  1.3.7, with a folder mounted read only; 36 deliberate breaks, all caught; two shuffled
+  `-race` runs; both vets; `make check` exit 0 (7,701 tests). Published tags untouched.
+  Next: a saga's rollback, and a subagent's tree, with read-only folders in them.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

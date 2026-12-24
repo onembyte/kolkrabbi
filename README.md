@@ -377,6 +377,10 @@ The reasoning for each, and the condition that would change it, is in
   or deleted it; what changed inside a folder that kolk may not look into is not named.
   Up to 1.3.7 one such file stops the snapshots, and when a command opens such a folder,
   `/undo` deletes what is in it.
+- `/undo` leaves what kolk may read and not change, such as a folder that a container
+  made as another user, names it, and puts back the rest. A folder of your own that is
+  read only it opens for the moment. Up to 1.3.7 it stops at the first such file, with
+  part of the files put back.
 - Up to 1.3.7 `/undo` and `/rewind` also put back what you changed yourself after
   the turn, in a git repository, and keep no copy. Commit your own edits first.
   After a turn that changed no files, `/rewind` says there that there is nothing to

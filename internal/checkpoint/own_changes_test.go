@@ -714,9 +714,9 @@ func TestNothingIsRemovedThroughALink(t *testing.T) {
 	}
 	link(t, elsewhere, project, "linked")
 	made := []heldFile{{name: "linked/made.txt", kind: Created}, {name: "linked/empty/gone.txt", kind: Created}}
-	done, blocked, err := store.shadow.putBack(context.Background(), store.snapshots[1], made, nil)
-	if err != nil || len(done) != 0 || !slices.Equal(blocked, []string{"linked/made.txt", "linked/empty/gone.txt"}) {
-		t.Errorf("done %q, blocked %q, %v", done, blocked, err)
+	done, left, err := store.shadow.putBack(context.Background(), store.snapshots[1], made, nil)
+	if err != nil || len(done) != 0 || !maps.Equal(left, map[string]string{"linked/made.txt": inTheWay, "linked/empty/gone.txt": inTheWay}) {
+		t.Errorf("done %q, left %q, %v", done, left, err)
 	}
 	holds(t, project, map[string]string{"linked": "-> " + elsewhere})
 	holds(t, elsewhere, map[string]string{"made.txt": "theirs\n"})

@@ -184,7 +184,7 @@ func (s *Store) rewindTurn(ctx context.Context, turn int, all bool) (restored, p
 	case all && snapshot:
 		restored, kept, err = s.rewindSnapshot(ctx, turn, copies, s.movedIn(turn), commit)
 	case all:
-		restored, err = s.restoreEntries(copies, nil)
+		restored, kept, err = s.restoreCopies(copies)
 	case !s.ended(turn):
 		err = s.inQuestion(ctx, turn)
 	default:
@@ -210,6 +210,16 @@ func (s *Store) rewindTurn(ctx context.Context, turn int, all bool) (restored, p
 func unreadable(turn int) error {
 	return fmt.Errorf("checkpoint: turn %d was captured as a whole-tree snapshot, "+
 		"and this session can no longer read the store that holds it", turn)
+}
+
+// restoreCopies puts back every file that has a copy among these, where that is all there is.
+func (s *Store) restoreCopies(copies []Entry) (restored []string, kept map[string]string, err error) {
+	restored, locked, err := s.restoreEntries(copies, nil)
+	kept = map[string]string{}
+	for _, path := range locked {
+		kept[path] = Locked
+	}
+	return restored, kept, err
 }
 
 // forget drops the record of a turn that has been taken back, its subagents'
@@ -249,7 +259,7 @@ func (s *Store) finish(ctx context.Context) (restored []string, kept map[string]
 	left := s.left
 	switch {
 	case left.Commit == "":
-		restored, err = s.restoreEntries(left.Entries, nil)
+		restored, kept, err = s.restoreCopies(left.Entries)
 	case s.shadow == nil:
 		err = unreadable(left.Turn)
 	default:

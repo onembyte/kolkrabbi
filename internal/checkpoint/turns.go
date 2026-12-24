@@ -227,7 +227,7 @@ func (s *Store) takeBack(ctx context.Context, turn int) (restored, parted []stri
 			return back, nil, kept, err
 		}
 	}
-	copied, err := s.restoreEntries(s.copiesOf(turn), func(e Entry) bool {
+	copied, locked, err := s.restoreEntries(s.copiesOf(turn), func(e Entry) bool {
 		name := s.nameOf(e.Path)
 		if changes.covers(name) || slices.Contains(back, name) {
 			return false
@@ -240,6 +240,9 @@ func (s *Store) takeBack(ctx context.Context, turn int) (restored, parted []stri
 		// fingerprint to be equal to.
 		if now := fingerprint(e.Path); now != missing && now != e.After {
 			kept[s.shownAs(turn, e.Path)] = changedLater
+			if isClosed(e.Path) {
+				kept[s.shownAs(turn, e.Path)] = Closed
+			}
 			return false
 		}
 		return true
@@ -247,6 +250,9 @@ func (s *Store) takeBack(ctx context.Context, turn int) (restored, parted []stri
 	restored = back
 	for _, path := range copied {
 		restored = append(restored, s.shownAs(turn, path))
+	}
+	for _, path := range locked {
+		kept[s.shownAs(turn, path)] = Locked
 	}
 	if err != nil {
 		return restored, parted, kept, err
@@ -290,11 +296,9 @@ func (s *Store) takeBack(ctx context.Context, turn int) (restored, parted []stri
 	maps.Copy(kept, elsewhere)
 	differ = slices.DeleteFunc(differ, func(f heldFile) bool { return elsewhere[f.name] != "" })
 	if len(differ) > 0 {
-		done, blocked, err := s.shadow.putBack(ctx, s.spans[turn][0].From, differ, changes.removed)
+		done, left, err := s.shadow.putBack(ctx, s.spans[turn][0].From, differ, changes.removed)
 		restored = append(restored, done...)
-		for _, name := range blocked {
-			kept[name] = inTheWay
-		}
+		maps.Copy(kept, left)
 		if err != nil {
 			return restored, parted, kept, err
 		}

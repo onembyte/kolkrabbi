@@ -1,11 +1,12 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -363,6 +364,36 @@ func TestUndoNamesWhatCameFromElsewhere(t *testing.T) {
 	}
 }
 
+// What kolk may not change is named, by its folder when it is much, and with what to do
+// about it. An undo of all that left something cannot do more by itself.
+func TestUndoNamesWhatItMayNotChange(t *testing.T) {
+	t.Parallel()
+	const why = ": kolk may not change it, or the folder it is in\n"
+	const left = "left as they are, with what the turn did to them still in them:\n"
+	const all = "`/undo all` puts everything back to where the turn began, your own changes too.\033[0m\n"
+	many := map[string]string{"out/link": checkpoint.RepositoryInside}
+	for i := range 12 {
+		many["out/"+strconv.Itoa(i)] = checkpoint.Locked
+	}
+	for name, c := range map[string]struct {
+		kept map[string]string
+		all  bool
+		want string
+	}{
+		"two":     {map[string]string{"out/1": checkpoint.Locked, "out/2": checkpoint.Locked}, false, left + "  out/1" + why + "  out/2" + why + "\033[2mnote: once kolk may change them, " + all},
+		"all":     {map[string]string{"out/1": checkpoint.Locked}, true, "left as they are:\n  out/1" + why},
+		"many":    {many, false, left + "  out/ (12 files)" + why + "  out/link: " + checkpoint.RepositoryInside + "\n\033[2mnote: once kolk may change them, " + all},
+		"another": {map[string]string{"out/1": checkpoint.Locked, "a": checkpoint.Closed}, false, left + "  a: " + checkpoint.Closed + "\n  out/1" + why + "\033[2mnote: " + all},
+		"moved":   {map[string]string{"a": "what out/1 was before the turn, and kolk may not put it back"}, false, left + "  a: what out/1 was before the turn, and kolk may not put it back\n\033[2mnote: once kolk may change them, " + all},
+	} {
+		var out bytes.Buffer
+		(&app{stdout: &out}).printLeft(engine.UndoResult{Kept: c.kept}, "undo", c.all)
+		if out.String() != c.want {
+			t.Errorf("%s: %q\nwant %q", name, out.String(), c.want)
+		}
+	}
+}
+
 // What /rewind says to do next is about the same turn.
 func TestUndoAfterRewindTakesTheSameTurnOut(t *testing.T) {
 	t.Parallel()
@@ -382,36 +413,52 @@ func TestUndoAfterRewindTakesTheSameTurnOut(t *testing.T) {
 	onDisk(t, project, map[string]string{"early.txt": "by kolk\n", "kept.txt": "one\n"})
 }
 
+// loses takes a text out of the snapshots beside a project, as a damaged disk does, and
+// returns what puts it there again.
+func loses(t *testing.T, project, text string) (again func()) {
+	t.Helper()
+	cmd := exec.Command("git", "hash-object", "--stdin")
+	cmd.Stdin = strings.NewReader(text)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	blob := strings.TrimSpace(string(out))
+	at := filepath.Join(storeBeside(project), "shadow.git", "objects", blob[:2], blob[2:])
+	move := func(from, to string) {
+		if err := os.Rename(from, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	move(at, at+".lost")
+	return func() { move(at+".lost", at) }
+}
+
 // An undo that stops half-way names all it has changed by then.
 func TestAnUndoThatStopsSaysWhatItDid(t *testing.T) {
 	t.Parallel()
-	if runtime.GOOS == "windows" || os.Getuid() == 0 {
-		t.Skip("folders that cannot be written")
-	}
 	run, store, project, _ := repositoryAgent(t)
-	closed := filepath.Join(project, "closed")
-	if err := os.Mkdir(closed, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	files := []string{"both.txt", "closed/both.txt"}
+	files := []string{"both.txt", "last.txt"}
 	for _, name := range files {
-		put(t, project, name, "1\n2\n3\n")
+		put(t, project, name, name+"\n2\n3\n")
 	}
 	store.BeginTurn(context.Background())
 	kolkEdits(t, store, project, "kept.txt", "by kolk\n")
 	for _, name := range files {
-		put(t, project, name, "by a command\n2\n3\n")
+		put(t, project, name, "by a command: "+name+"\n2\n3\n")
+	}
+	store.EndTurn(context.Background())
+	store.ResumeTurn(context.Background())
+	for _, name := range files {
+		put(t, project, name, "by another: "+name+"\n2\n3\n")
 	}
 	store.EndTurn(context.Background())
 	for _, name := range files {
-		put(t, project, name, "by a command\n2\nMINE\n")
+		put(t, project, name, "by another: "+name+"\n2\nMINE\n")
 	}
-	if err := os.Chmod(closed, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(closed, 0o700) })
+	loses(t, project, "by a command: last.txt\n2\n3\n")
 	stdout, stderr, _ := run("/undo")
-	if stdout != "" || !strings.HasPrefix(stderr, "undo failed: ") || !strings.Contains(stderr, "closed/both.txt") ||
+	if stdout != "" || !strings.HasPrefix(stderr, "undo failed: ") || !strings.Contains(stderr, "last.txt") ||
 		!strings.HasSuffix(stderr, "some files were restored before it stopped; the conversation is unchanged.\n  kept.txt\n  both.txt\n") {
 		t.Errorf("/undo = %q, stderr %q", stdout, stderr)
 	}
@@ -561,35 +608,25 @@ func TestUndoTaskSaysThatNothingIsLeftToTakeBack(t *testing.T) {
 // One that stops half-way says what is back by then, to the model as well.
 func TestUndoTaskThatStopsSaysWhatItDid(t *testing.T) {
 	t.Parallel()
-	if runtime.GOOS == "windows" || os.Getuid() == 0 {
-		t.Skip("folders that cannot be written")
-	}
 	run, store, project, ag := repositoryAgent(t)
-	closed := filepath.Join(project, "closed")
-	if err := os.Mkdir(closed, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	put(t, project, "b.txt", "before the task\n")
 	store.BeginTurn(context.Background())
 	task := store.BeginTask(context.Background(), "one")
 	put(t, project, "a.txt", "by the task\n")
-	put(t, project, "closed/b.txt", "by the task\n")
+	put(t, project, "b.txt", "by the task\n")
 	store.EndTask(context.Background(), task)
 	store.EndTurn(context.Background())
-	if err := os.Chmod(closed, 0o500); err != nil {
-		t.Fatal(err)
-	}
+	again := loses(t, project, "before the task\n")
 	stdout, stderr, _ := run("/undo task 1")
-	if err := os.Chmod(closed, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if stdout != "restored before it stopped:\n  a.txt\n" || !strings.HasPrefix(stderr, "undo failed: ") || !strings.Contains(stderr, "closed/b.txt") {
+	again()
+	if stdout != "restored before it stopped:\n  a.txt\n" || !strings.HasPrefix(stderr, "undo failed: ") || !strings.Contains(stderr, "b.txt") {
 		t.Errorf("stdout %q, stderr %q", stdout, stderr)
 	}
 	told := ag.Sess.GetMessages()
 	if len(told) == 0 || !strings.Contains(told[len(told)-1].Content, "Its changes to a.txt are gone") {
 		t.Errorf("the model was told %+v", told)
 	}
-	want := "took back subagent 1 (one), 1 file(s) restored:\n  closed/b.txt\n"
+	want := "took back subagent 1 (one), 1 file(s) restored:\n  b.txt\n"
 	if stdout, stderr, _ := run("/undo task 1"); stdout != want || stderr != "" {
 		t.Errorf("again: stdout %q, want %q; stderr %q", stdout, want, stderr)
 	}

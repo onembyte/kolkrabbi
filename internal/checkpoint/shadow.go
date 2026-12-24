@@ -369,8 +369,9 @@ func (s *Shadow) ChangedSince(ctx context.Context, commit string) ([]string, err
 //
 // Git has to be told of those among them that a later snapshot holds: it removes what
 // it knows and the snapshot does not have. Those that the ignore rules hid for a while
-// are in leave. In stays are the files that are not the snapshot's and stay all the same.
-func (s *Shadow) RestoreTo(ctx context.Context, commit string, leave, stays []string) error {
+// are in leave. In stays are the files that are not the snapshot's and stay all the same,
+// and in asTheyAre those that are and are left all the same.
+func (s *Shadow) RestoreTo(ctx context.Context, commit string, leave, stays, asTheyAre []string) error {
 	closed, err := s.closedSince(ctx, commit)
 	if err != nil {
 		return err
@@ -386,10 +387,16 @@ func (s *Shadow) RestoreTo(ctx context.Context, commit string, leave, stays []st
 	if _, err := s.fields(ctx, "git update-index --force-remove -z --stdin", zeroEnded(leave)); err != nil {
 		return fmt.Errorf("checkpoint: leaving out the files that stay: %w", err)
 	}
+	if len(asTheyAre) > 0 {
+		if commit, err = s.but(ctx, commit, asTheyAre); err != nil {
+			return fmt.Errorf("checkpoint: leaving what kolk may not change: %w", err)
+		}
+	}
 	if result, err := s.git(ctx, "git reset --hard --quiet "+shell.Quote(commit)); err != nil || !result.OK() {
 		return fmt.Errorf("checkpoint: restoring the snapshot: %s", failure(result, err))
 	}
-	if err := s.removeMade(ctx, stays, closed); err != nil {
+	// Git does not have those that are closed, so they look new.
+	if err := s.removeMade(ctx, append(asTheyAre, stays...), closed); err != nil {
 		return fmt.Errorf("checkpoint: removing files created since the snapshot: %w", err)
 	}
 	return nil
@@ -460,7 +467,17 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, copies []Entry, mo
 	if err != nil {
 		return back, nil, err
 	}
-	var stays []string
+	names := make([]string, len(since))
+	for i, f := range since {
+		names[i] = f.name
+	}
+	locked, lock := unlock(s.shadow.workTree, names...)
+	defer lock()
+	why, err := s.shadow.whyLocked(ctx, since, locked)
+	if err != nil {
+		return back, nil, err
+	}
+	var stays, asTheyAre []string
 	changed = slices.Clone(back)
 	leave := slices.Sorted(maps.Keys(revealed))
 	for _, f := range since {
@@ -470,6 +487,15 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, copies []Entry, mo
 			if !moved {
 				kept[f.name] = Elsewhere
 			}
+		} else if why[f.name] != "" && (locked[f.name] || !inTheWayOf(since, f.name)) {
+			if !isOrIn(f.name, folders) { // then the folder is named
+				kept[f.name] = why[f.name]
+			}
+			if f.kind != Created {
+				asTheyAre = append(asTheyAre, f.name)
+			} else {
+				stays = append(stays, f.name)
+			}
 		} else if f.mode == "160000" || isRepository(s.shadow.absolute(f.name)) {
 			kept[f.name] = RepositoryInside
 		} else {
@@ -477,7 +503,7 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, copies []Entry, mo
 			maps.DeleteFunc(kept, func(name, _ string) bool { return isOrIn(f.name, []string{name}) })
 		}
 	}
-	copied, err := s.restoreEntries(copies, func(e Entry) bool { return !slices.Contains(back, s.nameOf(e.Path)) })
+	copied, lockedCopies, err := s.restoreEntries(copies, func(e Entry) bool { return !slices.Contains(back, s.nameOf(e.Path)) })
 	for _, path := range copied {
 		if name, inside := s.inProject(shell.RealPath(path)); inside {
 			path = name
@@ -489,8 +515,11 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, copies []Entry, mo
 	if err != nil {
 		return copied, nil, err
 	}
+	for _, path := range lockedCopies {
+		kept[s.nameOf(path)] = Locked
+	}
 	modes := s.shadow.modesOf(changed)
-	if err := s.shadow.RestoreTo(ctx, commit, leave, stays); err != nil {
+	if err := s.shadow.RestoreTo(ctx, commit, leave, stays, asTheyAre); err != nil {
 		return copied, nil, err
 	}
 	s.shadow.reapplyModes(modes)

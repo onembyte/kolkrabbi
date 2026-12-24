@@ -177,10 +177,10 @@ func (s *Store) Record(ctx context.Context, tool, path string) error {
 // and returns their paths, each once. A file that is as the oldest of its copies
 // says is back already: nothing is written to it, and it is not among those paths.
 // One that wanted refuses is left alone; it is asked before anything is written to
-// the file, with its newest entry. It forgets nothing: when it is refused half-way,
+// the file, with its newest entry. So is one that kolk may not change, and those are
+// returned too. It forgets nothing: when it is refused half-way,
 // or what comes after it fails, the same rewind can be run again.
-func (s *Store) restoreEntries(copies []Entry, wanted func(Entry) bool) ([]string, error) {
-	var restored []string
+func (s *Store) restoreEntries(copies []Entry, wanted func(Entry) bool) (restored, locked []string, err error) {
 	back := map[string]bool{}
 	for _, e := range slices.Backward(copies) {
 		want, asked := back[e.Path]
@@ -190,6 +190,13 @@ func (s *Store) restoreEntries(copies []Entry, wanted func(Entry) bool) ([]strin
 				want = !modeAsRecorded(first)
 			} else {
 				want = wanted == nil || wanted(e)
+			}
+			if name, inside := s.inProject(shell.RealPath(e.Path)); want && inside {
+				may, lock := unlock(s.root, name)
+				defer lock()
+				if want = !may[name]; !want {
+					locked = append(locked, e.Path)
+				}
 			}
 			back[e.Path] = want
 			if want {
@@ -201,19 +208,19 @@ func (s *Store) restoreEntries(copies []Entry, wanted func(Entry) bool) ([]strin
 		}
 		if !e.Existed {
 			if err := removeCreated(e); err != nil {
-				return withoutPath(restored, e.Path), err
+				return withoutPath(restored, e.Path), locked, err
 			}
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(s.dir, e.Backup))
 		if err != nil {
-			return withoutPath(restored, e.Path), fmt.Errorf("missing backup for %s: %w", e.Path, err)
+			return withoutPath(restored, e.Path), locked, fmt.Errorf("missing backup for %s: %w", e.Path, err)
 		}
 		if err := s.restore(e, data); err != nil {
-			return withoutPath(restored, e.Path), err
+			return withoutPath(restored, e.Path), locked, err
 		}
 	}
-	return restored, nil
+	return restored, locked, nil
 }
 
 // modeAsRecorded reports whether a file has the permissions it had when it was

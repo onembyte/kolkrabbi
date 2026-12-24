@@ -13,10 +13,21 @@ import (
 
 // putBack makes each of files what the snapshot holds of it, and touches nothing
 // else: not another file, not the project's index, and nothing beyond a link. It
-// returns what is back, and what has something else in its place.
-func (s *Shadow) putBack(ctx context.Context, commit string, files []heldFile, removed map[string]bool) (done, blocked []string, err error) {
-	var held, made []string
+// returns what is back, and why the others are not.
+func (s *Shadow) putBack(ctx context.Context, commit string, files []heldFile, removed map[string]bool) (done []string, left map[string]string, err error) {
+	var held, made, names []string
 	for _, f := range files {
+		names = append(names, f.name)
+	}
+	locked, lock := unlock(s.workTree, names...)
+	defer lock()
+	if left, err = s.whyLocked(ctx, files, locked); err != nil {
+		return nil, left, err
+	}
+	for _, f := range files {
+		if left[f.name] != "" {
+			continue
+		}
 		if f.kind == Created {
 			made = append(made, f.name)
 		} else {
@@ -26,11 +37,11 @@ func (s *Shadow) putBack(ctx context.Context, commit string, files []heldFile, r
 	// First what the turn made: a folder of it can stand where a file was.
 	for _, name := range made {
 		if !s.reachable(name) || isFolder(s.absolute(name)) {
-			blocked = append(blocked, name)
+			left[name] = inTheWay
 			continue
 		}
 		if err := os.Remove(s.absolute(name)); err != nil && !os.IsNotExist(err) {
-			return done, blocked, fmt.Errorf("checkpoint: removing %s: %w", name, err)
+			return done, left, fmt.Errorf("checkpoint: removing %s: %w", name, err)
 		}
 		done = append(done, name)
 	}
@@ -39,7 +50,7 @@ func (s *Shadow) putBack(ctx context.Context, commit string, files []heldFile, r
 		if s.roomFor(name, removed[name]) {
 			back = append(back, name)
 		} else {
-			blocked = append(blocked, name)
+			left[name] = inTheWay
 		}
 	}
 	if len(back) > 0 {
@@ -48,7 +59,7 @@ func (s *Shadow) putBack(ctx context.Context, commit string, files []heldFile, r
 			return git.run(ctx, "git checkout-index -f -z --stdin", strings.Join(back, "\x00")+"\x00")
 		})
 		if err != nil {
-			return done, blocked, fmt.Errorf("checkpoint: restoring the snapshot: %w", err)
+			return done, left, fmt.Errorf("checkpoint: restoring the snapshot: %w", err)
 		}
 		s.reapplyModes(modes)
 		done = append(done, back...)
@@ -59,7 +70,7 @@ func (s *Shadow) putBack(ctx context.Context, commit string, files []heldFile, r
 	// The store's index goes on from the tree as it is. Without this a file the
 	// turn deleted, and that is back, is one git has to be asked about each time.
 	_, _ = s.git(ctx, "git add -A --ignore-errors")
-	return done, blocked, nil
+	return done, left, nil
 }
 
 // reachable reports whether every folder on the way to a file is a folder of the

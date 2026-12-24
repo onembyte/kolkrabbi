@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -229,34 +230,50 @@ func TestAFileWithoutTheTurnsPartIsNotWritten(t *testing.T) {
 	}
 }
 
-// An undo that cannot write says so and can be run again: nothing is forgotten.
-func TestAnUndoThatCouldNotWriteCanBeRunAgain(t *testing.T) {
-	t.Parallel()
-	if runtime.GOOS == "windows" || os.Getuid() == 0 {
-		t.Skip("folders that cannot be written")
+// loses takes a text out of the store's snapshots, as a damaged disk does, and returns
+// what puts it there again.
+func loses(t *testing.T, store *Store, text string) (again func()) {
+	t.Helper()
+	cmd := exec.Command("git", "hash-object", "--stdin")
+	cmd.Stdin = strings.NewReader(text)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
 	}
+	blob := strings.TrimSpace(string(out))
+	at := filepath.Join(store.shadow.dir, "objects", blob[:2], blob[2:])
+	move := func(from, to string) {
+		if err := os.Rename(from, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	move(at, at+".lost")
+	return func() { move(at+".lost", at) }
+}
+
+// An undo that stops half-way says so and can be run again: nothing is forgotten.
+func TestAnUndoThatStoppedCanBeRunAgain(t *testing.T) {
+	t.Parallel()
 	gitOr(t, "git is required for the shadow store")
 	store, project := freshProject(t)
 	put(t, project, "a/both.txt", nine)
-	put(t, project, "b/both.txt", nine)
+	other := with(nine, "5", "five")
+	put(t, project, "b/both.txt", other)
 	store.BeginTurn(context.Background())
 	put(t, project, "a/both.txt", with(nine, "2", "kolk"))
-	put(t, project, "b/both.txt", with(nine, "2", "kolk"))
+	put(t, project, "b/both.txt", with(other, "2", "kolk"))
+	store.EndTurn(context.Background())
+	store.ResumeTurn(context.Background())
+	put(t, project, "b/both.txt", with(other, "2", "kolk", "3", "again"))
 	store.EndTurn(context.Background())
 	put(t, project, "a/both.txt", with(nine, "2", "kolk", "8", "MINE"))
-	put(t, project, "b/both.txt", with(nine, "2", "kolk", "8", "MINE"))
-	closed := filepath.Join(project, "b")
-	if err := os.Chmod(closed, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(closed, 0o700) })
+	put(t, project, "b/both.txt", with(other, "2", "kolk", "3", "again", "8", "MINE"))
+	again := loses(t, store, with(other, "2", "kolk"))
 	_, parted, _, err := store.RewindLastTurn(context.Background(), false)
 	if err == nil || !strings.Contains(err.Error(), "b/both.txt") || !slices.Equal(parted, []string{"a/both.txt"}) {
 		t.Fatalf("parted %q, %v", parted, err)
 	}
-	if err := os.Chmod(closed, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	again()
 	takesPart(t, store, nil, []string{"a/both.txt", "b/both.txt"}, nil)
-	holds(t, project, map[string]string{"a/both.txt": with(nine, "8", "MINE"), "b/both.txt": with(nine, "8", "MINE")})
+	holds(t, project, map[string]string{"a/both.txt": with(nine, "8", "MINE"), "b/both.txt": with(other, "8", "MINE")})
 }

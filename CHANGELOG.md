@@ -174,6 +174,9 @@ Written by hand, from what was built and tested after 1.3.7.
 - `/undo`, `/changes` and `/diff` work when git has a warning before each answer. It has one
   for the old setting `core.fsyncObjectFiles`, for example. With it, 1.2.2 to 1.3.7 said "no
   file changes" and could undo nothing in a repository.
+- `/undo` and `/rewind` no longer stop half-way at a file that kolk may not change, such as
+  one in a folder that a container made as another user. They leave it, name it, and put
+  back the rest. A folder of your own that is read only is opened for the moment.
 - A saga no longer deletes new files of yours when a chapter fails that had run
   `git add -A`. 1.3.1 to 1.3.7 took them for the chapter's, and nothing else had a copy.
 - A saga's commit has only what its chapter changed. Files you had staged were committed with
