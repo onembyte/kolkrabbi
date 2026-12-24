@@ -87,6 +87,9 @@ stateDiagram-v2
      - Make: `make test` or `make check`
    - If tests fail, the chapter receives one internal repair turn to fix the regression.
    - If still failing, the entire chapter's changes are rolled back, and nothing of the person's.
+   - The gates also run on what the chapter has committed by itself. A rollback puts the branch
+     back to where it was, and the person on it. The commits are named, and none is deleted. When
+     the gates pass they stay as they are, and `saga(chapter N)` has only what is left.
 4. **Checkpoint & Durable Commit**:
    - If quality gates pass, a git commit is created: `git commit -m "saga(chapter N): <summary>"`.
    - It has what the chapter changed and `SAGA.md`, and nothing the person had changed or staged.

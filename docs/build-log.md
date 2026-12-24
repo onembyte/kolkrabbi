@@ -12045,3 +12045,19 @@ After a commit, what the chapter had staged of the person's is taken out of the 
 Of the 71 deliberate breaks, five were not caught at first. One was a slip in a test of mine, whose tree was never clean, and one a sentence that no test read. The other three were states that a person can be in and that no test had: a new file that they edit, or make anew, while a chapter waits, and a repository that a chapter stages in its first half and unstages in its second. The tests for those found the file that was staged and gone.
 
 `make check` exit 0 (8,866 tests; sandbox overhead min 2.9 ms; Intel Mac 163,680 bytes left, Linux 376,670).
+
+## 2026-12-24: a chapter that commits by itself
+
+The note said: a chapter whose model commits by itself and then fails leaves its commit in the history. Trying it in a real session showed something worse. The chapter did not fail. A chapter without changes needs no check, and kolk looked for changes in what is not committed. A model that had tidily committed all of its work had none, so the gates never ran, and the chapter was marked as passed. The gate in that trial was `false`. 1.3.7 does the same. It had not come up in the package's tests, because there the saga writes `SAGA.md` for the first time after the mark, and that is a change.
+
+So a commit since the mark is a change. The gates run, and what happens then had to be right in both ways. When they pass there may be nothing left for kolk to commit, which was an error and a strike; now the model's commit is the chapter's. When they fail, the branch goes back as well. The plan has always said that the entire chapter is rolled back. No commit is deleted, and they are named with their hashes, so that work which failed for a small reason can be had back.
+
+A model can do more to a branch than add to it. It can amend the person's last commit, reset to an older one, change to a new branch, rename the one that it is on, or make the first commit of a project. A mark notes which branch the person was on, next to its commit, and a rollback restores both, whatever was done in between.
+
+The race run failed once in a test of a sparse checkout. That was not this change: the test failed in 3 of 25 runs without it and in 1 of 25 with it. It let `git status` decide whether a file counts as checked out, and whether git writes that down depends on the clock. The test says it itself now, and passed 80 times in a row.
+
+What kolk cannot know is who made a commit. If the person commits on that branch while a chapter works, and the chapter fails, their commit is taken off the branch and named like the others. Their edits in that time have always gone the same way.
+
+Of the 24 deliberate breaks, three were not caught at first. Each led to a row in a test: a chapter that did nothing, for which the last commit is not its own; a person who has staged something else; and a chapter that commits on the person's branch and then leaves it.
+
+`make check` exit 0 (9,146 tests; sandbox overhead min 2.7 ms; Intel Mac 155,456 bytes left, Linux 364,382).

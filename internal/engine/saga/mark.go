@@ -39,13 +39,14 @@ files=$(
 	git add -u && git diff-files -z --name-only --ignore-submodules=dirty >"$own-names" &&
 		git update-index -z --remove --stdin <"$own-names" && git write-tree
 ) || exit
+branch=$(` + readBranch + `)
 if head=$(git rev-parse -q --verify HEAD); then
-	echo "$head"
+	echo "$head $branch"
 	last=$(git rev-parse "$head^{tree}") || exit
 	if test "$staged" = "$last" && test "$files" = "$last"; then exit 0; fi
 else
 	git symbolic-ref -q HEAD >/dev/null || exit
-	echo none
+	echo "none $branch"
 	head=$(git mktree </dev/null) && head=$(git commit-tree -m none "$head") || exit
 fi
 staged=$(git commit-tree -m staged -p "$head" "$staged") && git commit-tree -m files -p "$head" -p "$staged" "$files"`
@@ -83,7 +84,8 @@ func (c commandCheckpointer) MarkChapter(repoDir string) (ChapterMark, error) {
 	if err != nil {
 		return ChapterMark{}, err
 	}
-	mark := ChapterMark{Snapshot: snapshot, Head: head, Exact: true, ignored: ignored}
+	head, branch, _ := strings.Cut(head, " ")
+	mark := ChapterMark{Snapshot: snapshot, Head: head, Branch: branch, Exact: true, ignored: ignored}
 	mark.remember(untracked)
 	return mark, nil
 }

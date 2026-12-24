@@ -42,7 +42,8 @@ type GitCheckpointer interface {
 	// mark shows the tree was clean at chapter start, and otherwise only what
 	// differs from the mark plus the saga artifact, so the user's pre-existing
 	// uncommitted work stays theirs (V34.3e.2). HasChanges answers over the
-	// same set. Returns the short commit hash. Without a mark it does nothing.
+	// same set. Returns the short commit hash, which is the chapter's own when that has
+	// committed all of its work by itself. Without a mark it does nothing.
 	CommitChapter(repoDir string, chapterNum int, summary string, mark *ChapterMark) (string, error)
 
 	// HeadMoved reports that HEAD is not the commit the mark was taken on: the
@@ -50,10 +51,10 @@ type GitCheckpointer interface {
 	// roll back to the mark.
 	HeadMoved(repoDir string, mark *ChapterMark) (bool, error)
 
-	// RollbackChapter puts the tree back to the mark. It goes on after what kolk may
+	// RollbackChapter puts the tree back to the mark, and the branch. It goes on after what kolk may
 	// not change, and returns the names of that. Without a mark it does nothing.
 	RollbackChapter(repoDir string, mark *ChapterMark) (left []string, err error)
 
-	// HasChanges reports whether the working tree has uncommitted modifications.
+	// HasChanges reports whether the chapter has changed anything, committed or not.
 	HasChanges(repoDir string, mark *ChapterMark) (bool, error)
 }

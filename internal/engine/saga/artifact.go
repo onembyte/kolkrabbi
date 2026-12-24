@@ -97,6 +97,8 @@ type ChapterMark struct {
 	// record was lost; rolling back to the snapshot then would revert the
 	// committed work in the worktree (V34.3e.3).
 	Head string `json:"head,omitempty"`
+	// Branch is the one that the person was on, by its full name, or noBranch.
+	Branch string `json:"branch,omitempty"`
 	// Exact says that Untracked has every name as it is. In a mark of 1.3.7 or before
 	// the names have no spaces around them, and the list can end at a megabyte.
 	Exact bool `json:"exact,omitempty"`

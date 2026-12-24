@@ -193,6 +193,10 @@ Written by hand, from what was built and tested after 1.3.7.
   was blocked. The same happened after a model had failed, when the next `/saga` had a note.
   With the same words the model went on in the middle, and what it had written before was not
   in the commit. Now the next attempt begins anew, and `/saga` waits while something else does.
+- A saga checks a chapter whose model commits by itself. Up to 1.3.7 there was nothing left to
+  commit then, so your project's checks did not run and the chapter passed. When the checks
+  fail, those commits are taken back with the rest: you are on the branch you were on, where
+  it was. kolk names the commits, and git keeps them for some weeks.
 - A saga leaves out of its commits what git ignored when the chapter began, your `.env` for
   one, and names it. Up to 1.3.7 a chapter that took a rule out of `.gitignore` had such files
   in its commit. When it had staged everything and then failed, they were deleted.

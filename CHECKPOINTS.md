@@ -1648,6 +1648,14 @@ the shared full gate is GREEN.
   deliberate breaks, all caught in the end; two shuffled `-race` runs of two packages; both
   vets; `make check` exit 0 (8,866 tests). Published tags untouched. Next: a chapter that
   commits by itself and then fails.
+- [x] **A chapter that commits by itself is checked, and taken back, 2026-12-24.** Evidence:
+  eleven ways to commit or to change the branch, each over the twenty states that a person's
+  files can be in; the same for a chapter that passes; eleven more places that a person or a
+  chapter can be, such as on no branch, before the first commit or on a branch with a strange
+  name; eight real sessions with a mock model, on 1.3.7's code as well, where a gate that always
+  fails let the chapter pass; 24 deliberate breaks, all caught in the end; two shuffled `-race`
+  runs of two packages; both vets; `make check` exit 0 (9,146 tests). Published tags untouched.
+  Next: a chapter that has committed something and was then stopped.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

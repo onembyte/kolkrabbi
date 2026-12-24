@@ -108,7 +108,13 @@ func (c commandCheckpointer) CommitChapter(repoDir string, chapterNum int, summa
 	if mark.overDirtyTree() {
 		err = c.commitOwn(commit, repoDir, mark)
 	} else {
-		err = c.mustRun("git add "+c.outside(repoDir)+"-A && "+commit, repoDir, "commit")
+		if err = c.mustRun("git add "+c.outside(repoDir)+"-A", repoDir, "commit"); err != nil {
+			return "", err
+		}
+		var all bool
+		if all, err = c.allCommitted(repoDir, mark, ""); err == nil && !all {
+			err = c.mustRun(commit, repoDir, "commit")
+		}
 	}
 	if err != nil {
 		return "", err
@@ -186,8 +192,12 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	if err != nil {
 		return err
 	}
-	if err := c.mustRun(own.use+commit, repoDir, "commit"); err != nil {
+	if all, err := c.allCommitted(repoDir, mark, own.use); err != nil {
 		return err
+	} else if !all {
+		if err := c.mustRun(own.use+commit, repoDir, "commit"); err != nil {
+			return err
+		}
 	}
 	// A hook can have changed what was committed, a formatter for one. The commit is
 	// made, so this may fail, on an editor that has locked their index: it has the
@@ -324,6 +334,9 @@ func hidden(repoDir string, names []string) (in []string) {
 // for as long as this takes; what is in the others stays, and is returned.
 func (c commandCheckpointer) RollbackChapter(repoDir string, mark *ChapterMark) (left []string, err error) {
 	back, err := c.takeBack(repoDir, mark, nil)
+	if err == nil {
+		err = c.takeBackCommits(repoDir, mark)
+	}
 	return back.locked, err
 }
 
@@ -341,6 +354,9 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 		return back, err
 	}
 	base, staged := "HEAD", "HEAD"
+	if mark.Branch != "" && isHex(mark.Head) {
+		base, staged = mark.Head, mark.Head // the chapter may have made commits since
+	}
 	if mark.Snapshot != "" {
 		if !isHex(mark.Snapshot) {
 			return back, fmt.Errorf("saga: rollback mark %q is not a commit hash", mark.Snapshot)
@@ -617,8 +633,12 @@ func (c commandCheckpointer) chapterPaths(repoDir string, mark *ChapterMark) (ch
 	return changed, made, nil
 }
 
-// HasChanges reports whether the working tree has anything to commit.
+// HasChanges reports whether there is anything to check: files that are different, or what
+// the chapter has committed by itself.
 func (c commandCheckpointer) HasChanges(repoDir string, mark *ChapterMark) (bool, error) {
+	if moved, err := c.HeadMoved(repoDir, mark); err != nil || moved {
+		return moved, err
+	}
 	if mark.overDirtyTree() {
 		changed, made, err := c.chapterPaths(repoDir, mark)
 		return len(changed)+len(made) > 0, err
