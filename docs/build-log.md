@@ -11630,7 +11630,7 @@ The built program, with one command in one turn on `one,1` and `two,2` with CRLF
 | only the endings changed, `/undo` | "no file changes" | as it was |
 | a filter for `git-lfs`, which is not installed | "no file changes" | as it was |
 
-Thirteen kinds of conversion are in the tests, among them `ident`, which wrote a version's name over the text of another tool, and UTF-16 with a mark that git does not want, which stopped the snapshots.
+Twelve kinds of conversion are in the tests, among them `ident`, which wrote a version's name over the text of another tool, and UTF-16 with a mark that git does not want, which stopped the snapshots.
 
 What it costs. A file that git keeps in another form is no longer shared with the repository's objects, so it is copied into the store. First snapshot, time and size of the store:
 
@@ -11651,3 +11651,34 @@ One of the 16 breaks changes nothing: git takes `-working-tree-encoding` as well
 Not tried: the real `git-lfs`, which is on neither machine.
 
 `make check` exit 0 (7,108 tests; sandbox overhead min 3.8 ms; Intel Mac 333,424 bytes left, Linux 544,606).
+
+## 2026-12-23: the bytes of the person
+
+A subagent's tree is a worktree of the person's repository. Git wrote its files, a patch of what was not committed was applied to it, and at the end another patch was applied to the project. Each of these converts, as `.gitattributes` say. 1.3.7's own code, with a task that did one thing:
+
+| the task | the person had | the task found | the person has after 1.3.7 |
+| --- | --- | --- | --- |
+| edits a line, `* text=auto` | CRLF | LF | the whole file with LF |
+| changes CRLF to LF | CRLF | LF | CRLF, and "completed" |
+| adds a line, behind a filter that takes the output out | code and output | code | code and the line: the output is gone |
+| writes `*.txt text` into `.gitattributes` | CRLF | CRLF | LF, in every `.txt` file |
+
+The last one was found by its test. The task changed one line in one file.
+
+For the snapshots it was enough to give kolk's own store its own `info/attributes`. A worktree shares that file with the person's repository. `core.attributesFile` comes after what the project says, and `--attr-source` needs git 2.41. So there is a second, very small repository beside the tree's own files, `kolk/` in the folder that git keeps for the worktree. It has the bytes of the start and the end, and the patch is applied from it. Git removes it with the tree, and nothing of it is in the person's objects.
+
+Two things that the tests taught. Git calls a file changed when its size is not the one it noted, without a look at the text, so the bytes have to be there before the tree's `git add`. And `git-lfs` had to be kept out: from the small repository a patch would write the three lines that name a large file in the place of that file.
+
+| 10,000 files | tree before | now | landing before | now |
+| --- | --- | --- | --- | --- |
+| nothing is converted | 0.32 s | 0.42 s | 0.22 s | 0.28 s |
+| `* text=auto` | 0.34 s | 0.82 s | 0.26 s | 0.50 s |
+| `* text=auto eol=crlf` | 0.42 s | 1.19 s | 0.29 s | 0.50 s |
+
+Of the 28 breaks one did not build at first and six were not caught: `eol` without `text`, a second copy of a large file, the settings of the person's disk, a file made executable, objects left with the person, and a write through a link. Each has a test now.
+
+What stays: a file that has another encoding and a wrong mark at its start is refused by git, and its tree is kept and named. The stand-in for `git-lfs` does what its manual says; the real one is on neither machine.
+
+One thing about the leaf before this one was not written down. A file that a filter encrypts for git, as git-crypt does, is in the snapshots as it is on the disk, in kolk's private folder until the session is deleted. Before, such a filter had to run in kolk's own store, where it has no key.
+
+`make check` exit 0 (7,145 tests; sandbox overhead min 9.6 ms; Intel Mac 316,960 bytes left, Linux 528,222).

@@ -126,11 +126,6 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 	return s, nil
 }
 
-// asItIs turns off all that git can do to a file on its way in and out: other line
-// endings, a version's name in $Id$, another encoding, and a filter, which takes the
-// output out of a notebook or puts a large file somewhere else.
-const asItIs = "* -text -ident -filter !working-tree-encoding\n"
-
 // keepBytes has a new store keep each file byte for byte, whatever the project's
 // .gitattributes say: this file of the store comes before those. A store that is there
 // already holds what git made of the files, and is read the way it was written.
@@ -141,7 +136,7 @@ func keepBytes(dir string) error {
 	if err := os.MkdirAll(filepath.Join(dir, "info"), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "info", "attributes"), []byte(asItIs), 0o600)
+	return os.WriteFile(filepath.Join(dir, "info", "attributes"), []byte(shell.NoConversion), 0o600)
 }
 
 // Snapshot records the whole work tree as it is now and returns the commit.

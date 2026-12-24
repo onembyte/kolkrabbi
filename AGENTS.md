@@ -969,6 +969,10 @@ again when kolk uses a new git command. Full `make check` GREEN on Linux (7,060 
 converted files: keep `core.autocrlf` and `git cat-file --filters` for those. Such files are copied now and not shared with the repository, so the store does not compress. `/diff` says "only the line endings changed" where it would show each line twice. Full `make check` GREEN on Linux (7,108 tests). An Intel Mac's binary has 333,424 bytes left. Published tags untouched. **Next:** the same in a subagent's own tree (read, not yet run): with `* text=auto` a file with CRLF is there with LF, and is
 written with LF in the project when the work is brought over; a task that changes only the endings brings nothing.
 
+**A subagent has the person's files byte for byte, 2026-12-23 (same session).** Where git converts files, its tree had what git makes of them, and landing converted again: since 1.3.1 an edited file with CRLF came back with LF, a notebook lost its output, a change of endings alone was dropped, and a `.gitattributes` that a task wrote changed all the files it names. `internal/shell/worktree_bytes.go` gives the tree the real bytes and notes start and end unconverted in `<the worktree's git folder>/kolk`;
+the patch is applied with that folder as `GIT_DIR`. Files of `git-lfs` are not in it: their part of the patch goes through the person's repository (`largeFilesApart`). Write bytes into a tree before its `git add`, or `git status` calls each file changed. `shell.NoConversion` is the one list of attributes, for the snapshots too. In a project where a filter encrypts files for git, both hold them as they are on disk. Full `make check` GREEN on Linux (7,145 tests). An Intel Mac's binary has 316,960 bytes left. Published
+tags untouched. **Next:** ignore rules outside `.gitignore` (`.git/info/exclude`): the snapshots are taken with a git folder of kolk's own, which does not have them (read, not yet run).
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

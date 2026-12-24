@@ -202,7 +202,8 @@ without `git` and gained it halfway through rewinds each turn the way that turn 
   point `objects/info/alternates` at the project's object store, snapshot at `BeginTurn`. Since
   2026-12-23 a new store also has `info/attributes`, which turns off every conversion that the
   project's `.gitattributes` ask for: a snapshot holds the bytes of the tree. Files that git keeps in
-  another form are therefore copied, and not shared with the project's object store.
+  another form are therefore copied, and not shared with the project's object store. A file that a
+  filter encrypts for git is in the store as it is in the tree, readable for who can read the tree.
 - **L32.2 strategy selection and fail-closed** — repository test, `git` presence and version test,
   and the one-way switch to the copy store on any shadow error.
 - **L32.3 rewind from either store** — the manifest records which strategy captured each turn.

@@ -77,10 +77,8 @@ func TestGitSettingsOfThePersonDoNotChangeWhatLands(t *testing.T) {
 
 				o := ownTree{repo: repo, iso: NewWorktreeIsolator(filepath.Join(t.TempDir(), "trees"))}
 				o.isolate(t)
-				if c.attributes != "*.txt text eol=crlf\n" { // git writes those the way it is told to
-					if got := filesOf(t, o.dir); !equalFiles(got, before) {
-						t.Errorf("the task starts with %q, the person has %q", got, before)
-					}
+				if got := filesOf(t, o.dir); !equalFiles(got, before) {
+					t.Errorf("the task starts with %q, the person has %q", got, before)
 				}
 				o.does(t, `printf 'one\n\nthree\nfour  \n' > sub/same.txt; printf 'ONE\n\nthree\n' > sub/other.txt; printf 'a\0b' > sub/new.bin
 					echo new > sub/new.txt; echo top > top.txt; mv sub/moves.txt sub/moved.txt`)
@@ -88,15 +86,7 @@ func TestGitSettingsOfThePersonDoNotChangeWhatLands(t *testing.T) {
 				if _, err := o.iso.Land(context.Background(), repo, o.dir); err != nil {
 					t.Fatal(err)
 				}
-				got := filesOf(t, repo)
-				if c.settings != nil && c.settings[0][0] == "core.safecrlf" {
-					for _, files := range []map[string]string{got, want} {
-						for name, text := range files {
-							files[name] = strings.ReplaceAll(text, "\r\n", "\n")
-						}
-					}
-				}
-				if !equalFiles(got, want) {
+				if got := filesOf(t, repo); !equalFiles(got, want) {
 					t.Errorf("the task left %q\nthe person has %q", want, got)
 				}
 			})

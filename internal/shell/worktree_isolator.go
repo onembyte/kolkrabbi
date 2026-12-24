@@ -131,8 +131,18 @@ func (w WorktreeIsolator) Land(ctx context.Context, root, dir string) (Landing, 
 	// the repository in it has a HEAD of its own, and nothing to compare with.
 	commits, err := git(ctx, dir, nil, nil, "rev-list", "--count", seedRef+"..HEAD")
 	var work treeWork
+	base, apply := seedRef, ApplyPatch
+	var own ownBytes
 	if err == nil {
-		work, err = takeTree(ctx, dir, seedRef)
+		own, err = bytesOf(ctx, dir)
+	}
+	if err == nil {
+		if start, err := os.ReadFile(own.start()); err == nil {
+			base, apply = strings.TrimSpace(string(start)), own.apply
+		} else {
+			own = "" // an earlier version made the tree, with what git makes of the files
+		}
+		work, err = takeTree(ctx, dir, base, own)
 	}
 	if err != nil {
 		return Landing{Tree: dir}, fmt.Errorf("%w; the task's work is still in %s", err, dir)
@@ -147,7 +157,7 @@ func (w WorktreeIsolator) Land(ctx context.Context, root, dir string) (Landing, 
 	for i, name := range moved {
 		before[i] = written(filepath.Join(root, name))
 	}
-	if err := ApplyPatch(ctx, root, work.patch); err != nil {
+	if err := apply(ctx, root, work.patch); err != nil {
 		kept := filepath.Join(w.store, filepath.Base(dir)+".patch")
 		if writeErr := os.WriteFile(kept, work.patch, 0o600); writeErr != nil {
 			left.Tree = dir

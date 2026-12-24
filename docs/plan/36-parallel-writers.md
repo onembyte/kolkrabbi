@@ -87,6 +87,15 @@ no hook runs, `post-checkout` included: one that failed kept the task from its o
 wrote arrived as the task's work. Someone who prepares worktrees with that hook has to do it in
 another way for a subagent's.
 
+**Byte for byte, since 2026-12-23.** `.gitattributes` and `core.autocrlf` have git hold a file in
+another form than the tree has it. The tree gets the bytes that the person's files have, before its
+own `git add`. What the task began with is noted down unconverted in `kolk/`, in the folder that git
+keeps for the worktree and removes with it, and so is what it left. The patch between the two is
+applied with that folder as the repository, because its `info/attributes` turn every conversion off,
+and those of the person's repository are theirs. A file of `git-lfs` stays the few lines that name
+it, and its part of the patch is applied in the person's repository, where `git-lfs` finds the file.
+A worktree without that note is from an earlier version, and lands as it did there.
+
 ### 3. The setting
 
 `orchestration.isolation`: `worktree` (default) or `shared`. `shared` is today's behaviour, for a

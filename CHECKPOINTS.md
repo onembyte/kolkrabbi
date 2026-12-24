@@ -1520,11 +1520,18 @@ the shared full gate is GREEN.
   untouched. Next, and urgent: snapshots that hold the line endings of every file.
 - [x] **A snapshot holds each file byte for byte, 2026-12-23.** An undo gives back line
   endings, a notebook's output and a file in another encoding as they were, and a missing
-  `git-lfs` does not stop the snapshots. Evidence: thirteen kinds of conversion, each with
+  `git-lfs` does not stop the snapshots. Evidence: twelve kinds of conversion, each with
   `/undo`, `/undo all` and `/undo task`, red first; the built program against 1.3.7, which
   got all four cases wrong; 16 deliberate breaks, of which one changes nothing and one led
   to a better test; two shuffled `-race` runs; both vets; `make check` exit 0 (7,108
   tests). Published tags untouched. Next: the same in the trees of subagents.
+- [x] **A subagent has the person's files byte for byte, 2026-12-23.** The tree begins with
+  the bytes of the project, and what the task did lands without a conversion: endings, a
+  notebook's output, a change that git does not see. Evidence: eleven kinds of conversion,
+  committed and not, red first; 1.3.7's own code with four cases, all wrong; two subagents
+  in the built program, before and after; 28 deliberate breaks, seven of which asked for
+  better tests; the tests on git 2.39 and 2.48; two shuffled `-race` runs; both vets; `make
+  check` exit 0 (7,145 tests). Published tags untouched. Next: `.git/info/exclude`.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

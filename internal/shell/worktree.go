@@ -87,15 +87,20 @@ func git(ctx context.Context, dir string, stdin []byte, extra []string, args ...
 // ObjectDir is where the repository that dir is in has its objects. For a linked
 // worktree that is the repository it was made from.
 func ObjectDir(ctx context.Context, dir string) (string, error) {
-	out, err := git(ctx, dir, nil, nil, "rev-parse", "--git-path", "objects")
+	return gitPath(ctx, dir, "objects")
+}
+
+// gitPath is where git keeps something for the repository, or the worktree, at dir.
+func gitPath(ctx context.Context, dir, what string) (string, error) {
+	out, err := git(ctx, dir, nil, nil, "rev-parse", "--git-path", what)
 	if err != nil {
 		return "", err
 	}
-	objects := strings.TrimSuffix(string(out), "\n")
-	if !filepath.IsAbs(objects) {
-		objects = filepath.Join(dir, objects)
+	path := strings.TrimSuffix(string(out), "\n")
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
 	}
-	return objects, nil
+	return path, nil
 }
 
 // TreePatch is the difference between a working tree and its HEAD — staged,
@@ -108,7 +113,7 @@ func ObjectDir(ctx context.Context, dir string) (string, error) {
 // directory has nothing at all; both are errors, and the caller's answer to
 // either is to not isolate.
 func TreePatch(ctx context.Context, dir string) ([]byte, error) {
-	taken, err := takeTree(ctx, dir, "HEAD")
+	taken, err := takeTree(ctx, dir, "HEAD", "")
 	return taken.patch, err
 }
 
@@ -122,35 +127,27 @@ type treeWork struct {
 
 // takeTree reads a working tree through an index that begins as base. One that
 // began empty would leave out the tracked files that an ignore rule covers, and
-// the patch would delete them.
-func takeTree(ctx context.Context, dir, base string) (treeWork, error) {
-	index, err := os.CreateTemp("", "kolk-index-*")
+// the patch would delete them. With own the files are taken byte for byte, as base
+// has them then.
+func takeTree(ctx context.Context, dir, base string, own ownBytes) (treeWork, error) {
+	var env []string
+	if own != "" {
+		env = own.env()
+	}
+	index, err := newOwnIndex(dir, env)
 	if err != nil {
 		return treeWork{}, err
 	}
-	indexPath := index.Name()
-	_ = index.Close()
-	// git wants to create the index itself; an empty existing file reads as a
-	// corrupt one.
-	_ = os.Remove(indexPath)
-	defer func() { _ = os.Remove(indexPath) }()
-	feed := func(stdin []byte, args ...string) []byte {
-		if err != nil {
-			return nil
-		}
-		var out []byte
-		out, err = git(ctx, dir, stdin, []string{"GIT_INDEX_FILE=" + indexPath}, args...)
-		return out
-	}
-	run := func(args ...string) []byte { return feed(nil, args...) }
+	defer index.remove()
+	run := func(args ...string) []byte { return index.git(ctx, nil, args...) }
 	var taken treeWork
 	run("read-tree", base)
 	sparse := isSparse(ctx, dir)
-	if sparse && err == nil {
+	if sparse && index.err == nil {
 		// The files that a sparse checkout leaves out are not on disk, and not deleted.
 		var known []byte
-		known, err = git(ctx, dir, nil, nil, "ls-files", "-t", "-z")
-		feed(leftOut(run("ls-files", "--deleted", "-z"), known), "update-index", "--skip-worktree", "-z", "--stdin")
+		known, index.err = git(ctx, dir, nil, nil, "ls-files", "-t", "-z")
+		index.git(ctx, leftOut(run("ls-files", "--deleted", "-z"), known), "update-index", "--skip-worktree", "-z", "--stdin")
 	}
 	add := addAll(sparse)
 	// Git lists a file by its name, and a repository it will not look into by the
@@ -170,12 +167,15 @@ func takeTree(ctx context.Context, dir, base string) (treeWork, error) {
 		}
 	}
 	run(add...)
+	if own != "" {
+		index.takeBytes(ctx)
+	}
 	taken.ignored = zeroTerminated(run("ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "--no-empty-directory", "-z"))
 	// Not "git diff", which is for reading: it writes what the person has set for that,
 	// names without their a/ and b/ or a text converted from the file, and git apply
 	// takes some of those for changes to other files.
 	taken.patch = run("diff-index", "--cached", "--patch", "--binary", "--find-renames", "--no-color", "--no-ext-diff", "--no-textconv", base, "--")
-	return taken, err
+	return taken, index.err
 }
 
 // addAll adds every change of a tree. In a sparse checkout git refuses a file outside
@@ -233,6 +233,7 @@ func ApplyPatch(ctx context.Context, dir string, patch []byte) error {
 // the seed patch and commits it there, so that what the worktree is compared
 // with later has the seed in it, and only the work is a difference. The commit
 // is on a detached HEAD in the worktree alone; no branch of the user's moves.
+// The files that git converts then get the bytes they have in repo.
 //
 // dir must not exist. A failure after the checkout removes what was made:
 // a half-seeded worktree is worse than none, because a subagent in it would
@@ -247,22 +248,34 @@ func AddWorktree(ctx context.Context, repo, dir string, seed []byte) error {
 	if _, err := git(ctx, repo, nil, nil, "worktree", "add", "--detach", "--quiet", dir, "HEAD"); err != nil {
 		return err
 	}
-	if err := seedWorktree(ctx, dir, seed); err != nil {
+	err := seedWorktree(ctx, repo, dir, seed)
+	if err == nil {
+		err = noteStart(ctx, repo, dir)
+	}
+	if err != nil {
 		_ = RemoveWorktree(ctx, repo, dir)
 		return err
 	}
 	return nil
 }
 
-func seedWorktree(ctx context.Context, dir string, seed []byte) error {
-	if len(bytes.TrimSpace(seed)) == 0 {
-		return markSeed(ctx, dir)
-	}
+func seedWorktree(ctx context.Context, repo, dir string, seed []byte) error {
 	if err := ApplyPatch(ctx, dir, seed); err != nil {
 		return fmt.Errorf("seeding the worktree: %w", err)
 	}
-	if _, err := git(ctx, dir, nil, nil, addAll(isSparse(ctx, dir))...); err != nil {
-		return err
+	// Before git adds the files: it takes one of another size than it knows for changed.
+	given, err := giveBytes(ctx, repo, dir)
+	if err != nil {
+		return fmt.Errorf("seeding the worktree: %w", err)
+	}
+	seeded := len(bytes.TrimSpace(seed)) > 0
+	if seeded || given {
+		if _, err := git(ctx, dir, nil, nil, addAll(isSparse(ctx, dir))...); err != nil {
+			return err
+		}
+	}
+	if !seeded {
+		return markSeed(ctx, dir)
 	}
 	if _, err := git(ctx, dir, nil, gitIdentity, "commit", "--quiet", "--allow-empty",
 		"-m", "kolk: the user's uncommitted tree, as this task found it"); err != nil {

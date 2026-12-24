@@ -160,6 +160,12 @@ Written by hand, from what was built and tested after 1.3.7.
   a filter could not run, for example without `git-lfs`, there were no snapshots at
   all. When only the line endings of a file changed, `/diff` says that. A session that
   an earlier version began keeps the old behaviour until it ends.
+- A subagent in its own worktree has your files byte for byte, and its work arrives
+  that way. Where git converts files, 1.3.1 to 1.3.7 gave a Claude, Codex or Copilot
+  subagent what git made of them: a file with CRLF line endings that it edited came
+  back with LF, a notebook that git keeps without its output lost it, and a change of
+  line endings alone was dropped, with the task called completed. One that wrote
+  `*.txt text` into `.gitattributes` changed the line endings of all your `.txt` files.
 - Your git settings no longer change what a subagent's work becomes in your files.
   With `diff.noprefix` set, 1.3.1 to 1.3.7 could make a change to `sub/a.txt` in
   the `a.txt` above it, or a new file one folder too high, and call the task
