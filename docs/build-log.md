@@ -11736,3 +11736,33 @@ The package's tests also pass on macOS. From here on the build machine gives a r
 With 10,000 files a snapshot takes 36 to 40 ms as before, and 94 to 102 ms when something is closed.
 
 `make check` exit 0 (7,300 tests; sandbox overhead min 2.3 ms; Intel Mac 283,904 bytes left, Linux 495,454).
+
+## 2026-12-23: red CI, and what git says on the side
+
+CI failed for `52cf204` in three Linux jobs, and the same tests passed here. The machines there have git 2.56.1.
+
+**The first failure** was an undo in a worktree whose repository is gone: `fatal: bad revision 'error: unable to normalize alternate object path: ...`. The snapshots borrow objects from the project's repository, and the file that says where named a folder that did not exist. Older gits complain about that only when they need an object. This one does it with every command, and kolk read the name of the commit from everything the command had written.
+
+That looked like a matter of one new git and one odd folder. It is not. `core.fsyncObjectFiles` was good advice for years, and since git 2.36 a warning about it comes before every answer. With that one line in `~/.gitconfig`, one turn that changes `a.txt` and makes `note.txt`:
+
+| | 1.3.7 | now |
+| --- | --- | --- |
+| `/changes` | no file changes recorded this session | both files |
+| `/undo` | fails: `invalid object name 'warning'` | both put back |
+| `/commit`, nothing staged | a model drafts a message for the warning | nothing is staged |
+| what the model is told of uncommitted files | `ning: core.fsyncObjectFiles is deprecated; ...` | nothing |
+| a folder kolk may not open, no setting | `/undo` fails | put back |
+
+A saga had one for the mark that it goes back to.
+
+**A list that is cut.** The saga read its lists of files from the same place, which stops at one megabyte. A rollback removes what is in the list of now and was not in the list of before. When the chapter takes away some files at the front, the list of now goes on where the other was cut, and what is there looks new. In a test with 6,000 untracked files of the person, 10 were deleted. Where the files were committed, the rollback failed on half a name instead.
+
+Now everything that kolk reads itself is what git wrote to its standard output, all of it. What a quality gate prints, and what a person is shown, is still both streams in their order, up to a megabyte. A staged diff is read up to a megabyte too, because a draft is made from the first 24 KB.
+
+**The second failure** was a test that lists every file in the project before and after an undo. After a commit git tidies up in the background, and 2.56 holds a lock file while it does. The test turns that off. What it means for the snapshots' own store, and for the person's repository when kolk commits in a subagent's tree, has not been looked at.
+
+**How it was checked.** A script called `git` that writes a complaint and then runs the real one was put first in `PATH`, and six packages were run that way. Before, 1 of them passed. Now 2 do, and the 11 tests that fail in the others were read one by one. Ten run git themselves and take both streams together. The other looks for a reason in the notice that the snapshots have stopped, which has only the first line of what git said: with such a git that is the complaint. That one is as it was.
+
+One break was not caught at first, because only the new tests were run for it: a command that fails and counts as an answer. The package's other tests catch it. One did not build and was written again.
+
+`make check` exit 0 (7,374 tests; sandbox overhead min 2.5 ms; Intel Mac 279,696 bytes left, Linux 491,358).

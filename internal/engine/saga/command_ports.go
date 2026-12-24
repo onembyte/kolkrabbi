@@ -99,7 +99,7 @@ func (c commandCheckpointer) CommitChapter(repoDir string, chapterNum int, summa
 		return "", err
 	}
 
-	result, err := c.runner.Run(c.ctx, "git rev-parse --short HEAD", repoDir)
+	result, err := c.runner.Answer(c.ctx, "git rev-parse --short HEAD", repoDir)
 	if err != nil {
 		return "", fmt.Errorf("saga: commit identity could not run: %w", err)
 	}
@@ -185,7 +185,7 @@ func (c commandCheckpointer) RollbackChapter(repoDir string, mark *ChapterMark) 
 }
 
 func (c commandCheckpointer) output(command, repoDir, what string) (string, error) {
-	result, err := c.runner.Run(c.ctx, command, repoDir)
+	result, err := c.runner.Answer(c.ctx, command, repoDir)
 	if err != nil {
 		return "", fmt.Errorf("saga: %s could not run: %w", what, err)
 	}
@@ -271,7 +271,7 @@ func (c commandCheckpointer) HasChanges(repoDir string, mark *ChapterMark) (bool
 		}
 		return len(owned) > 0, nil
 	}
-	result, err := c.runner.Run(c.ctx, "git status --porcelain", repoDir)
+	result, err := c.runner.Answer(c.ctx, "git status --porcelain", repoDir)
 	if err != nil {
 		return false, fmt.Errorf("saga: reading the worktree could not run: %w", err)
 	}

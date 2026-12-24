@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -28,16 +29,7 @@ const pullRequestDraftSystem = `You write pull request descriptions. Given a lis
 // user this project does not have, and anyone who wants them can run their own
 // CLI through `bash` — which is exactly what Kolkrabbi would be doing for them.
 func (a *app) runPullRequestDraft(ctx context.Context, ag *engine.Agent) {
-	root := projectRoot()
-	sh := shell.New()
-
-	run := func(command string) (string, bool) {
-		result, err := sh.Run(ctx, shell.Cmd{Command: command, Dir: root})
-		if err != nil || !result.OK() || result.ExitCode != 0 {
-			return "", false
-		}
-		return strings.TrimSpace(result.Output), true
-	}
+	run := answersIn(ctx, projectRoot())
 
 	if _, ok := run("command -v gh"); !ok {
 		a.reportMissingGh()
@@ -71,6 +63,20 @@ func (a *app) runPullRequestDraft(ctx context.Context, ag *engine.Agent) {
 	}
 	title, body, _ := strings.Cut(strings.TrimSpace(draft), "\n")
 	a.showPullRequestDraft(base, strings.TrimSpace(title), strings.TrimSpace(body))
+}
+
+// answersIn asks what a command writes to its standard output in root, and whether it
+// succeeded. What git says on the side is no part of a branch's name.
+func answersIn(ctx context.Context, root string) func(command string) (string, bool) {
+	sh := shell.New()
+	return func(command string) (string, bool) {
+		var out bytes.Buffer
+		result, err := sh.Run(ctx, shell.Cmd{Command: command, Dir: root, Stdout: &out})
+		if err != nil || !result.OK() || result.ExitCode != 0 {
+			return "", false
+		}
+		return strings.TrimSpace(out.String()), true
+	}
 }
 
 // defaultBase asks the remote what it considers the default branch, and falls

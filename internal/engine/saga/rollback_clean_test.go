@@ -1,6 +1,7 @@
 package saga
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -12,18 +13,33 @@ import (
 
 // realRunner runs saga commands through sh in the repository, the way the CLI
 // adapter does, so the checkpointer's git is real git against a real tree.
+// Like that adapter it keeps the first megabyte of what a command prints, and all of an
+// answer.
 type realRunner struct{}
 
 func (realRunner) Run(ctx context.Context, command, dir string) (CommandResult, error) {
 	cmd := exec.CommandContext(ctx, "sh", "-c", command)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
-	result := CommandResult{Output: string(out)}
+	return ranAs(out[:min(len(out), 1<<20)], out, err)
+}
+
+func (realRunner) Answer(ctx context.Context, command, dir string) (CommandResult, error) {
+	cmd := exec.CommandContext(ctx, "sh", "-c", command)
+	cmd.Dir = dir
+	var said bytes.Buffer
+	cmd.Stderr = &said
+	out, err := cmd.Output()
+	return ranAs(out, said.Bytes(), err)
+}
+
+func ranAs(output, said []byte, err error) (CommandResult, error) {
+	result := CommandResult{Output: string(output)}
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) {
 			result.ExitCode = exit.ExitCode()
-			result.Failure = strings.TrimSpace(string(out))
+			result.Failure = strings.TrimSpace(string(said))
 			if result.Failure == "" {
 				result.Failure = err.Error()
 			}

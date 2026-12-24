@@ -100,7 +100,12 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 			objects = elsewhere
 		}
 	}
-	if err := os.WriteFile(filepath.Join(altDir, "alternates"), []byte(objects+"\n"), 0o600); err != nil {
+	// Git complains with every answer about a folder that is gone.
+	borrowed := ""
+	if info, err := os.Stat(objects); err == nil && info.IsDir() {
+		borrowed = objects + "\n"
+	}
+	if err := os.WriteFile(filepath.Join(altDir, "alternates"), []byte(borrowed), 0o600); err != nil {
 		return nil, err
 	}
 
@@ -167,11 +172,11 @@ func (s *Shadow) Snapshot(ctx context.Context, turn int) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("checkpoint: recording the snapshot: %w", err)
 	}
-	head, err := s.git(ctx, "git rev-parse HEAD")
-	if err != nil || !head.OK() {
-		return "", fmt.Errorf("checkpoint: reading the snapshot: %s", failure(head, err))
+	head, err := s.answer(ctx, "git rev-parse HEAD", nil)
+	if err != nil {
+		return "", fmt.Errorf("checkpoint: reading the snapshot: %w", err)
 	}
-	commit := strings.TrimSpace(head.Output)
+	commit := strings.TrimSpace(head)
 	s.closed[commit] = closed
 	return commit, nil
 }
@@ -186,14 +191,14 @@ func (s *Shadow) linkRepositories(ctx context.Context) bool {
 	if err != nil {
 		return false
 	}
-	nothing, err := s.git(ctx, "git hash-object --stdin")
-	if err != nil || !nothing.OK() {
+	nothing, err := s.answer(ctx, "git hash-object --stdin", nil)
+	if err != nil {
 		return false
 	}
 	var links strings.Builder
 	for _, name := range names {
 		if folder, is := strings.CutSuffix(name, "/"); is {
-			fmt.Fprintf(&links, "160000 %s\t%s\x00", strings.TrimSpace(nothing.Output), folder)
+			fmt.Fprintf(&links, "160000 %s\t%s\x00", strings.TrimSpace(nothing), folder)
 		}
 	}
 	if links.Len() == 0 {

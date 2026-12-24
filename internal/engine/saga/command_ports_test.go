@@ -25,6 +25,10 @@ func (r *scriptedRunner) Run(_ context.Context, command, _ string) (CommandResul
 	return CommandResult{}, nil
 }
 
+func (r *scriptedRunner) Answer(ctx context.Context, command, dir string) (CommandResult, error) {
+	return r.Run(ctx, command, dir)
+}
+
 func TestGateRunnerReportsEachGateSeparately(t *testing.T) {
 	t.Parallel()
 	runner := &scriptedRunner{replies: map[string]CommandResult{

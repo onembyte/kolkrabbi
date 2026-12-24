@@ -24,6 +24,10 @@ func (r *recordingRunner) Run(_ context.Context, command, _ string) (saga.Comman
 	return r.results[command], nil
 }
 
+func (r *recordingRunner) Answer(ctx context.Context, command, dir string) (saga.CommandResult, error) {
+	return r.Run(ctx, command, dir)
+}
+
 // fixedGates is the detector a lifecycle test injects so the gates under test
 // are the ones it named, not whatever markers a temp directory happens to have.
 type fixedGates []saga.QualityGate

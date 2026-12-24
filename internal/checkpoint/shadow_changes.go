@@ -168,15 +168,22 @@ func heldAs(raw, name string) heldFile {
 // fields runs a git command that ends each field with a zero byte, the only one
 // that cannot be in a file's name. What git says on the side is kept out of it.
 func (s *Shadow) fields(ctx context.Context, command string, stdin io.Reader) ([]string, error) {
+	out, err := s.answer(ctx, command, stdin)
+	if err != nil || out == "" {
+		return nil, err
+	}
+	return strings.Split(strings.TrimSuffix(out, "\x00"), "\x00"), nil
+}
+
+// answer is what a git command wrote to its standard output, and nothing of what it said
+// on the side: with some settings git has a complaint before every answer.
+func (s *Shadow) answer(ctx context.Context, command string, stdin io.Reader) (string, error) {
 	var out bytes.Buffer
 	result, err := s.sh.Run(ctx, shell.Cmd{Command: command, Dir: s.workTree, Env: s.gitEnv(), Stdin: stdin, Stdout: &out})
 	if err != nil || !result.OK() {
-		return nil, errors.New(failure(result, err))
+		return "", errors.New(failure(result, err))
 	}
-	if out.Len() == 0 {
-		return nil, nil
-	}
-	return strings.Split(strings.TrimSuffix(out.String(), "\x00"), "\x00"), nil
+	return out.String(), nil
 }
 
 // version reads what a snapshot holds of one file, as a checkout would write it.

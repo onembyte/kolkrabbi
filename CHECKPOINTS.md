@@ -1544,6 +1544,13 @@ the shared full gate is GREEN.
   against 1.3.7, which lost a folder's files in two of eight cases, restored nothing in
   three and failed in two; 37 deliberate breaks, all caught; two shuffled `-race` runs;
   both vets; `make check` exit 0 (7,300 tests). Published tags untouched. Next: red CI.
+- [x] **What git complains about is no part of its answer, 2026-12-23.** CI was red on
+  git 2.56 only. Evidence: both failures read in the logs of three jobs; the built program
+  against 1.3.7 with an old git setting, where 1.3.7 undoes nothing; a saga's rollback that
+  deleted 10 of 6,000 untracked files, seen failing first; six packages run under a git
+  that complains before each answer; 17 deliberate breaks, all caught; two shuffled
+  `-race` runs; both vets; `make check` exit 0 (7,374 tests). Not yet seen by CI. Published
+  tags untouched. Next: names with an accent in a saga.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

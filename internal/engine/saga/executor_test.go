@@ -53,6 +53,10 @@ func (r *cancellingStatusRunner) Run(_ context.Context, command, _ string) (Comm
 	return CommandResult{}, nil
 }
 
+func (r *cancellingStatusRunner) Answer(ctx context.Context, command, dir string) (CommandResult, error) {
+	return r.Run(ctx, command, dir)
+}
+
 func (w *workerSpy) Work(_ context.Context, chapter Chapter, _ string) (WorkResult, error) {
 	w.worked = append(w.worked, chapter.Title)
 	if w.err != nil {

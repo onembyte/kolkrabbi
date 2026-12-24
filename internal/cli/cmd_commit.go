@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -30,25 +31,45 @@ const commitDraftSystem = `You write git commit messages. Given a diff, reply wi
 // everything would surprise anyone who was staging deliberately — which is
 // exactly the person who typed `/commit`.
 func (a *app) runCommitDraft(ctx context.Context, ag *engine.Agent) {
-	root := projectRoot()
-	sh := shell.New()
-
-	result, err := sh.Run(ctx, shell.Cmd{Command: "git diff --cached", Dir: root})
-	if err != nil || !result.OK() || result.ExitCode != 0 {
+	diff, err := stagedDiff(ctx, projectRoot())
+	if err != nil {
 		fmt.Fprintln(a.stdout, "could not read the staged diff — is this a git repository?")
 		return
 	}
-	if strings.TrimSpace(result.Output) == "" {
+	if strings.TrimSpace(diff) == "" {
 		a.reportNothingStaged()
 		return
 	}
 
-	draft, err := ag.FastLaneChat(ctx, commitDraftSystem, prepareDiffForDrafting(result.Output))
+	draft, err := ag.FastLaneChat(ctx, commitDraftSystem, prepareDiffForDrafting(diff))
 	if err != nil {
 		fmt.Fprintf(a.stdout, "could not draft a message: %v\n", err)
 		return
 	}
 	a.showCommitDraft(strings.TrimSpace(draft))
+}
+
+// stagedDiff is the start of what is staged in root, which is all that a draft is made
+// from. What git says on the side is kept out of it.
+func stagedDiff(ctx context.Context, root string) (string, error) {
+	var diff opening
+	result, err := shell.New().Run(ctx, shell.Cmd{Command: "git diff --cached", Dir: root, Stdout: &diff})
+	if err == nil && !result.OK() {
+		err = errors.New(result.Failure)
+	}
+	return diff.String(), err
+}
+
+// opening keeps the first megabyte of what is written to it. That is far more than a
+// draft is made from, because secrets are taken out before the draft's part is cut: one
+// that is cut itself could not be recognised.
+type opening struct{ strings.Builder }
+
+func (o *opening) Write(p []byte) (int, error) {
+	if room := 1<<20 - o.Len(); room > 0 {
+		o.Builder.Write(p[:min(room, len(p))])
+	}
+	return len(p), nil
 }
 
 // reportNothingStaged answers the common mistake without calling it an error.

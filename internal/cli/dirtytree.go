@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"strings"
 
@@ -22,12 +23,13 @@ import (
 func uncommittedFiles(root string) func(context.Context) []string {
 	sh := shell.New()
 	return func(ctx context.Context) []string {
-		result, err := sh.Run(ctx, shell.Cmd{Command: "git status --porcelain", Dir: root})
+		var out bytes.Buffer // git also warns, about a folder it may not open for one
+		result, err := sh.Run(ctx, shell.Cmd{Command: "git status --porcelain", Dir: root, Stdout: &out})
 		if err != nil || !result.OK() || result.ExitCode != 0 {
 			return nil
 		}
 		var files []string
-		for _, line := range strings.Split(result.Output, "\n") {
+		for _, line := range strings.Split(out.String(), "\n") {
 			if len(line) < 4 {
 				continue
 			}
