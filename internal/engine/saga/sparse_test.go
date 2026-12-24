@@ -32,7 +32,7 @@ func TestAChapterOutsideOfTheSparseCheckout(t *testing.T) {
 			"works inside":     {"echo by > in/d.txt", "in/d.txt"},
 			"edits and stages": {"mkdir -p out; echo by > out/a.txt; git add --sparse out/a.txt", "out/a.txt"},
 			"nothing to c.txt": {"git sparse-checkout add out; git rm -q --cached out/c.txt", ""}, // it is still there
-			"writes, then not": {"mkdir -p out; echo by > out/a.txt; git status >/dev/null; rm out/a.txt", "out/a.txt"},
+			"writes, then not": {"mkdir -p out; echo by > out/a.txt; git update-index --no-skip-worktree out/a.txt; rm out/a.txt", "out/a.txt"},
 		} {
 			for _, end := range []string{"commit", "rollback"} {
 				t.Run(own+", "+did+", "+end, func(t *testing.T) {
