@@ -188,6 +188,11 @@ Written by hand, from what was built and tested after 1.3.7.
   `git add -N` is no trouble any more either.
 - When git refuses something in a saga, such as a commit that a hook stops, you read what was
   said. Up to 1.3.7 that was only "exit status 1".
+- A limit no longer ends a saga. When a chapter's model paused at one, that was a strike, and
+  so was each `/saga` until the limit lifted, although no model was asked: at three the saga
+  was blocked. The same happened after a model had failed, when the next `/saga` had a note.
+  With the same words the model went on in the middle, and what it had written before was not
+  in the commit. Now the next attempt begins anew, and `/saga` waits while something else does.
 - A saga asks git for your name and address before it asks a model for anything. Without
   them a chapter was done and paid for, its commit failed, and it counted as a strike.
 - A saga works in a sparse checkout. When a chapter wrote files outside of what is checked

@@ -100,6 +100,9 @@ stateDiagram-v2
    - A chapter that was stopped, or whose model failed, leaves its work in the tree. How it left
      it is noted down. The next attempt takes that back first, and nothing that is different
      since. After a kill nothing is known, so all of it stays and is named.
+   - A model that waits for a limit has not failed. The chapter stays open and there is no
+     strike. No chapter begins while the session waits, or has a request of the person's own that
+     is not done. A chapter's own request, left by an attempt, is dropped when the next begins.
    - A turn snapshot checkpoint is stored in `.kolk/checkpoints/` for independent `/rewind`.
 5. **Chapter Log & Stop Decision**:
    - The chapter's result, modified files, cost, and remaining tasks are appended to `SAGA.md`.

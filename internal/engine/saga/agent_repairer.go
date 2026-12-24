@@ -26,7 +26,7 @@ func (r AgentRepairer) Repair(ctx context.Context, chapter Chapter, gateOutput s
 }
 
 func repairPrompt(chapter Chapter, gateOutput string) string {
-	return fmt.Sprintf(`The work you just did for this chapter did not pass its quality gates.
+	return fmt.Sprintf(repairLead+`
 
 Chapter %d: %s
 

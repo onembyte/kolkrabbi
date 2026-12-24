@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/onembyte/kolkrabbi/internal/engine"
+	"github.com/onembyte/kolkrabbi/internal/engine/saga"
 )
 
 // runInteractivePrompt is the shared ordinary-turn boundary for interactive
@@ -27,6 +28,9 @@ func (a *app) runInteractivePrompt(ctx context.Context, ag *engine.Agent, prompt
 func (a *app) runInlineSaga(ctx context.Context, ag *engine.Agent, text string) (err error) {
 	if ag == nil {
 		return fmt.Errorf("saga: current agent is required")
+	}
+	if err := saga.InTheWay(ag); err != nil {
+		return err
 	}
 	opening, err := a.openSaga(text)
 	if err != nil {

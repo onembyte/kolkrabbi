@@ -11992,3 +11992,19 @@ A signature is not tried. With `commit.gpgSign` and a key that cannot be used th
 Of 8 deliberate breaks, one was not caught at first: a run that the person stops while git answers, which was told that git does not know who they are.
 
 `make check` exit 0 (8,316 tests; sandbox overhead min 2.4 ms; Intel Mac 196,848 bytes left, Linux 405,342).
+
+## 2026-12-24: a chapter whose model waits
+
+The leaf came from reading: a paused turn goes on by itself later, and a saga does not know of that. A trial in the real session, with a model that runs out of credit in the middle of a chapter, showed more than that.
+
+The session keeps a request that is not done, and refuses any other until it is. To a saga that was a failed chapter. In 1.3.7 the pause is one strike, each `/saga` after it is another without a model being asked, and with the third the saga is blocked. The message under each of them says to include /saga in the next request to retry. After a model that failed it is the same as soon as the next `/saga` has a note, because the note is part of what is asked.
+
+Without a note the words are the same, so the engine went on with the saved request where it had stopped. That is what it should do for a person who resumes. But the saga had taken back the files of that attempt, or, in 1.3.7, left them out of the commit. The chapter was committed without its first half, and called complete.
+
+Three rules come out of it. A model that waits has not failed, so the chapter stays open, as it does when the person presses Esc. A chapter does not begin while the session waits, or while a request of the person's own is saved: that is asked before the saga writes anything. And an attempt that begins anew does so in both places, in the files and in the session. The model still has the old conversation, so it is told that its earlier files may be gone.
+
+A test of the worker alone found a mistake of mine: it would have dropped a chapter that was still waiting, and with it the pause.
+
+Not done here, and next: what `/resume` does with such a chapter.
+
+`make check` exit 0 (8,319 tests; sandbox overhead min 2.4 ms; Intel Mac 192,736 bytes left, Linux 401,246).

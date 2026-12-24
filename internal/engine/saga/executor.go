@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"time"
+
+	"github.com/onembyte/kolkrabbi/internal/engine"
 )
 
 type artifactPersistError struct {
@@ -221,7 +223,8 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	// stale marker would make both SAGA.md and the CLI report the wrong chapter.
 	state.ActiveChapter = chapter.Number
 
-	if chapter.Status == StatusExecuting || chapter.Status == StatusFailed {
+	again := chapter.Status == StatusExecuting || chapter.Status == StatusFailed
+	if again {
 		if err := r.takeBackLastAttempt(ctx, repoDir, chapter); err != nil {
 			return err
 		}
@@ -248,7 +251,9 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	r.say("chapter %d: %s", chapter.Number, chapter.Title)
 
 	begun := r.now()
-	result, workErr := r.Worker.Work(ctx, *chapter, state.Goal)
+	task := *chapter
+	task.Again = again
+	result, workErr := r.Worker.Work(ctx, task, state.Goal)
 
 	// Cost is recorded whether or not the work succeeded. A failed attempt
 	// still spent money, and a budget that only counts successes is a budget
@@ -467,11 +472,14 @@ func (r *SagaRunner) now() time.Time {
 	return time.Now()
 }
 
+// sagaCancellation is why a chapter stopped, when it is not the chapter's fault: the person
+// has stopped it, or the model waits for a limit. It costs no strike.
 func sagaCancellation(ctx context.Context, err error) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
 	}
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	var paused *engine.PausedError
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || errors.As(err, &paused) {
 		return err
 	}
 	return nil

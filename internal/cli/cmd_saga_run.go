@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -66,6 +67,11 @@ func (a *app) runSagaLoop(ctx context.Context, agent *engine.Agent, opening saga
 		// The failed chapter is already persisted by RunChapter. Keep the
 		// non-zero error for automation, but make the recovery command visible
 		// instead of leaving a user with a bare provider or gate failure.
+		var paused *engine.PausedError
+		if errors.As(runErr, &paused) {
+			fmt.Fprintf(a.stdout, "saga %q: the chapter waits for the limit to lift, and that is no strike.\n", state.Goal)
+			return runErr
+		}
 		fmt.Fprintln(a.stdout, sagaWakeRetryMessage(state.Goal))
 		return runErr
 	}

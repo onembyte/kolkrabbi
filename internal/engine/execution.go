@@ -54,6 +54,33 @@ func (a *Agent) beginExecution(input, prompt string) {
 	a.storeExecution()
 }
 
+var (
+	errUnfinished  = errors.New("an unfinished request is saved; /resume goes on with it, and /resume discard drops it")
+	errInterrupted = errors.New("saved work was interrupted outside a completed recovery boundary; inspect its history, then /resume discard to start a new request without replaying uncertain actions")
+)
+
+// Unfinished returns the request that is saved and not done, if there is one, and what
+// another one is refused with because of it, or because the session waits for a limit.
+func (a *Agent) Unfinished() (*continuity.Run, error) {
+	if a.Sess == nil {
+		return nil, nil
+	}
+	run := a.Sess.RunState()
+	if run != nil && (run.Phase == "done" || run.Phase == "stopped") {
+		run = nil
+	}
+	if paused := a.stillPaused(); paused != nil {
+		return run, paused
+	}
+	switch {
+	case run == nil:
+		return nil, nil
+	case run.LastPause == nil && run.Recovery == "":
+		return run, errInterrupted
+	}
+	return run, errUnfinished
+}
+
 func (a *Agent) restoreExecution(ctx context.Context, input string) (bool, error) {
 	if a.Sess == nil {
 		return false, nil
@@ -66,13 +93,13 @@ func (a *Agent) restoreExecution(ctx context.Context, input string) (bool, error
 		return false, fmt.Errorf("cannot resume execution format %d; its saved work is retained", run.Version)
 	}
 	if run.LastPause == nil && run.Recovery == "" {
-		return false, errors.New("saved work was interrupted outside a completed recovery boundary; inspect its history, then /resume discard to start a new request without replaying uncertain actions")
+		return false, errInterrupted
 	}
 	if err := a.validateNativeRecovery(run); err != nil {
 		return false, err
 	}
 	if run.Input != input {
-		return false, errors.New("an unfinished request is saved; resume that request before starting another")
+		return false, errUnfinished
 	}
 	if filepath.Clean(run.Root) != filepath.Clean(a.Root) {
 		return false, fmt.Errorf("unfinished work belongs to %s; reopen that project to resume", run.Root)

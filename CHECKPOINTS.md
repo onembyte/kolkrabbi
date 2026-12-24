@@ -1624,6 +1624,13 @@ the shared full gate is GREEN.
   settings on git 2.39 and 2.48; 1.3.7's own code, which fails at the commit; 8 deliberate
   breaks, all caught; two shuffled `-race` runs; both vets; `make check` exit 0 (8,316
   tests). Published tags untouched. Next: a chapter whose model pauses at a limit.
+- [x] **A limit is no strike, and a second attempt begins anew, 2026-12-24.** Evidence:
+  nine sessions typed into the real loop, with a model that waits or fails, in the work or in
+  the repair, and with a request of the person's own; thirteen saved sessions, also killed
+  ones, one of another project and an older one; 1.3.7's own code, which blocks the saga in
+  two of them; 15 deliberate breaks, all caught; two shuffled `-race` runs of three
+  packages; both vets; `make check` exit 0 (8,319 tests). Published tags untouched. Next:
+  a paused chapter goes on inside the saga.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

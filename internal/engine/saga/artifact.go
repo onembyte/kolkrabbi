@@ -75,6 +75,8 @@ type Chapter struct {
 	// Mark is where the tree stood when the chapter began: what a rollback
 	// restores to, so the user's own uncommitted work survives it (V34.3c).
 	Mark *ChapterMark `json:"mark,omitempty"`
+	// Again says that this is not the first attempt. It is for the worker, and in no file.
+	Again bool `json:"-"`
 }
 
 // ChapterMark records the worktree at chapter start. Snapshot is a commit

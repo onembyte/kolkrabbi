@@ -2,9 +2,12 @@ package saga
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
+	"github.com/onembyte/kolkrabbi/internal/continuity"
 	"github.com/onembyte/kolkrabbi/internal/engine"
 )
 
@@ -32,6 +35,14 @@ func (w AgentWorker) Work(ctx context.Context, chapter Chapter, goal string) (Wo
 	// running total would make every chapter look dearer than the last and
 	// stop the saga early for money it had already counted.
 	before := w.Agent.SessionCostUSD()
+	if err := InTheWay(w.Agent); err != nil {
+		return WorkResult{}, err
+	}
+	if _, refusal := w.Agent.Unfinished(); refusal != nil {
+		// What an attempt left has been taken back, or is the person's by now. The turn
+		// below would go on with it, or be refused because of it.
+		w.Agent.DiscardPending()
+	}
 	err := w.Agent.RunTurn(ctx, chapterPrompt(chapter, goal, w.Note))
 	spent := w.Agent.SessionCostUSD() - before
 	if spent < 0 {
@@ -43,6 +54,31 @@ func (w AgentWorker) Work(ctx context.Context, chapter Chapter, goal string) (Wo
 	return WorkResult{CostUSD: spent, Summary: chapter.Title}, nil
 }
 
+// The first words of what a saga asks. A session keeps a request that is not done, and by
+// these a saga knows its own, also in a session that was saved by 1.3.7.
+const (
+	chapterLead = "You are working one chapter of a longer effort."
+	repairLead  = "The work you just did for this chapter did not pass its quality gates."
+)
+
+// ownTurn reports whether a saved request is a chapter's, in the agent's project.
+func ownTurn(agent *engine.Agent, run *continuity.Run) bool {
+	return run != nil && filepath.Clean(run.Root) == filepath.Clean(agent.Root) &&
+		(strings.HasPrefix(run.Input, chapterLead) || strings.HasPrefix(run.Input, repairLead))
+}
+
+// InTheWay is why no chapter can begin in a session: it waits for a limit, or a request of
+// the person's own is saved and not done. One of a chapter's is not in the way when nothing
+// has to be waited for, because the next attempt begins anew.
+func InTheWay(agent *engine.Agent) error {
+	run, refusal := agent.Unfinished()
+	var paused *engine.PausedError
+	if refusal == nil || !errors.As(refusal, &paused) && ownTurn(agent, run) {
+		return nil
+	}
+	return fmt.Errorf("saga: %w", refusal)
+}
+
 // chapterPrompt states the chapter and the goal it serves.
 //
 // Both, and only both: a chapter without its goal is an instruction out of
@@ -50,9 +86,13 @@ func (w AgentWorker) Work(ctx context.Context, chapter Chapter, goal string) (Wo
 // turn and invites the model to do all of it at once.
 func chapterPrompt(chapter Chapter, goal, note string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "You are working one chapter of a longer effort.\n\nOverall goal: %s\n", goal)
+	fmt.Fprintf(&b, chapterLead+"\n\nOverall goal: %s\n", goal)
 	if note = strings.TrimSpace(note); note != "" {
 		fmt.Fprintf(&b, "Note from the user for this wake: %s\n", note)
+	}
+	if chapter.Again {
+		// The conversation still has that attempt in it.
+		b.WriteString("An earlier attempt at this chapter did not succeed, and what it changed may be gone. Go by the files as they are now.\n")
 	}
 	fmt.Fprintf(&b, `
 This chapter (%d): %s
