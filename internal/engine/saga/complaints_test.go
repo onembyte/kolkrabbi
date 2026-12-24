@@ -100,7 +100,8 @@ func TestARollbackReadsAListOfAnyLength(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The chapter takes some from the front, so the list goes on where it was cut.
+		// The chapter takes some from the front, so the list goes on where it was cut. The
+		// commit has them, or the mark.
 		for i := range 10 {
 			if err := os.Remove(filepath.Join(dir, name(i))); err != nil {
 				t.Fatal(err)
@@ -112,16 +113,12 @@ func TestARollbackReadsAListOfAnyLength(t *testing.T) {
 		if _, err := checkpointer.RollbackChapter(dir, &mark); err != nil {
 			t.Errorf("added %v: rollback: %.300v", added, err)
 		}
-		want := files - 10
-		if added {
-			want = files // the commit has them
-		}
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := len(entries) - 3; got != want { // .git, tracked.txt, user.txt
-			t.Errorf("added %v: %d of the person's files are left, want %d", added, got, want)
+		if got := len(entries) - 3; got != files { // .git, tracked.txt, user.txt
+			t.Errorf("added %v: %d of the person's files are left, want %d", added, got, files)
 		}
 	}
 }

@@ -1691,6 +1691,15 @@ the shared full gate is GREEN.
   well, where nothing was said; 21 deliberate breaks, all caught; two shuffled `-race` runs of
   two packages; both vets; `make check` exit 0 (10,375 tests). Published tags untouched. Next:
   the person's files that are not in git yet, which a chapter can delete for good.
+- [x] **A mark has the person's files that git does not have yet, 2026-12-24.** Evidence: thirty
+  states of a person's files, each with ten things that a chapter does to them, taken back and
+  compared byte for byte with what was there, with links, permissions, other line endings, odd
+  names, a sparse checkout and a closed folder; what is said of them when the chapter passes,
+  where the command that kolk prints is run; a copy of what a rollback writes over; files that
+  are too large, too many or closed; three real sessions with a mock model, on 1.3.7's code as
+  well, where the text was lost and a check that fails was not run; 29 deliberate breaks, all
+  caught; two shuffled `-race` runs of two packages; both vets; `make check` exit 0 (10,701
+  tests). Published tags untouched. Next: the same for a chapter that was stopped or goes on.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

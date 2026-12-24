@@ -223,6 +223,10 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	if err != nil {
 		return err
 	}
+	now, err := c.notInGitNow(repoDir, mark)
+	if err != nil {
+		return err
+	}
 	old, err := c.commitAs(own, commit, repoDir, mark, again)
 	if err != nil {
 		return err
@@ -241,7 +245,9 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	seen := slices.DeleteFunc(out, func(name string) bool { return !ignored.has(name) })
 	c.tell("Not in the commit, because git ignored it when the chapter began: %s", seen)
 	c.tell("Not in the commit, because there are files of yours in it: %s", around)
-	c.sayThrownAway(mark, thrown)
+	c.sayNotInGit(mark, now)
+	slices.Sort(thrown)
+	c.sayWayBack("The chapter has taken out changes of yours that were in no commit", "them again", mark.Snapshot, thrown)
 	if !again {
 		c.tell("The chapter has committed changes of yours as well, and kolk leaves its commits as they are "+stay+": %s", mixed)
 		return nil
@@ -489,6 +495,13 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 	if err := remove(untracked); err != nil {
 		return back, err
 	}
+	if last == nil {
+		files, locked, err := c.putBackNotInGit(repoDir, mark)
+		if err != nil {
+			return back, err
+		}
+		back.files, back.locked = append(back.files, files...), append(back.locked, locked...)
+	}
 	slices.Sort(back.kept)
 	back.kept = slices.Compact(back.kept)
 	announced, err := c.announced(repoDir, mark, inBase)
@@ -733,7 +746,11 @@ func (c commandCheckpointer) HasChanges(repoDir string, mark *ChapterMark) (bool
 	}
 	if mark.overDirtyTree() {
 		changed, made, err := c.chapterPaths(repoDir, mark)
-		return len(changed)+len(made) > 0, err
+		if err != nil || len(changed)+len(made) > 0 {
+			return err == nil, err
+		}
+		now, err := c.notInGitNow(repoDir, mark)
+		return now.any(), err
 	}
 	result, err := c.runner.Answer(c.ctx, "git status --porcelain", repoDir)
 	if err != nil {

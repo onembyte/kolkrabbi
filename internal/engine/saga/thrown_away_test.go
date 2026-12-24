@@ -32,11 +32,16 @@ func filesIn(t *testing.T, dir string) map[string]string {
 		if err != nil {
 			return err
 		}
-		text, err := os.ReadFile(at)
+		var text []byte
+		if to, err := os.Readlink(at); err == nil {
+			text = []byte("-> " + to)
+		} else if text, err = os.ReadFile(at); err != nil {
+			return err
+		}
 		if name != "made.txt" && name != sagaArtifactName {
 			files[name] = fmt.Sprintf("%o %s", info.Mode().Perm()&0o100, text)
 		}
-		return err
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +49,7 @@ func filesIn(t *testing.T, dir string) map[string]string {
 	return files
 }
 
-var bringsBack = regexp.MustCompile(`The chapter has taken out changes of yours that were in no commit: (.*)\. git keeps them for some weeks\. To have them again(?:, for each file)?: (git restore --source=[0-9a-f]{12} -- )(.*)\n`)
+var bringsBack = regexp.MustCompile(`The chapter has taken out changes of yours that were in no commit: (.*)\. git keeps a copy for some weeks\. To have them again(?:, for each file)?: (git restore --source=[0-9a-f]{12} -- )(.*)\n`)
 
 // bring does what kolk says that brings the files back, and returns their names.
 func bring(t *testing.T, dir, said string) string {

@@ -3,10 +3,6 @@ package saga
 import (
 	"os"
 	"path/filepath"
-	"slices"
-
-	"github.com/onembyte/kolkrabbi/internal/engine"
-	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
 // A chapter that wants to begin anew can run git checkout, git stash or git reset --hard. When
@@ -58,17 +54,4 @@ func (c commandCheckpointer) thrownAway(repoDir string, mark *ChapterMark, was s
 		}
 	}
 	return names, staged, nil
-}
-
-// sayThrownAway names them, with the command that brings them back.
-func (c commandCheckpointer) sayThrownAway(mark *ChapterMark, names []string) {
-	if len(names) == 0 || c.say == nil {
-		return
-	}
-	slices.Sort(names)
-	said, each, file := engine.SomeNames(names), ", for each file", "<file>"
-	if said == names[0] {
-		each, file = "", shell.Quote(said)
-	}
-	c.say("The chapter has taken out changes of yours that were in no commit: %s. git keeps them for some weeks. To have them again%s: git restore --source=%.12s -- %s", said, each, mark.Snapshot, file)
 }

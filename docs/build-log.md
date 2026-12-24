@@ -12150,3 +12150,24 @@ The last entry left one thing that was read and not run. In real sessions with a
 Of the deliberate breaks, five were not caught at first. One showed a condition that nothing needs, one had been run with the wrong test, and three led to more chapters in the second table. All 21 that are left are caught. Two shuffled `-race` runs of saga (397 s) and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`.
 
 `make check` exit 0 (10,375 tests; sandbox overhead min 2.7 ms; Intel Mac 114,400 bytes left, Linux 327,518).
+
+## 2026-12-24: a mark has the person's files that git does not have yet
+
+A file that the person wrote this morning and has not added to git is in one place only. A mark had its name, so that no rollback removes it, and not its text. In real sessions with a mock model, with such a `notes.txt`:
+
+| the chapter | 1.3.7 | now |
+| --- | --- | --- |
+| `git clean -fd`, and its check fails | taken back, and `notes.txt` is gone | `notes.txt` is there again |
+| writes over it, and its check fails | taken back, with the chapter's text in it | the person's text is there again, and the chapter's has a copy |
+| writes over it and nothing else, and its check fails | the check is not run, and the chapter passes | the check runs, and the chapter is taken back |
+| deletes or changes it, and passes | nothing is said | it is named, with the command that brings it back |
+
+**Where the text goes.** Into git's own store, as a tree that no commit has, beside the mark's commit of the other files. Git clears both away after some weeks. The usual way there, `git add`, holds what git makes of a file: with `* text=auto` a file with other line endings does not come back as it was. So kolk makes a small folder that git takes for a repository, with the person's settings and with no conversion, and removes it again. It takes 12 ms with a few files. For 90 MB it is 2.4 seconds the first time, and 0.3 after that, on two processors at low priority. What is larger than 10 MB, or comes after 100 MB, is not copied. When a chapter deletes such a file kolk says that it has no copy.
+
+**Why a rollback may write over a file.** The person can have edited `notes.txt` while the chapter ran, and nobody can tell that from the chapter's own work. With the files that git has it is the same, and there the rollback has always written. But those are often in a commit as well, and these are nowhere else. So what is written over gets a copy too, and kolk prints the command for it. When it can keep no copy, because the file has grown too large for one, the file stays and is named.
+
+**Found by the tests.** A chapter that goes on after a pause has a new mark, taken with its own files in the tree. Those are taken out of the list of names, and were still in the tree of texts: the rollback removed them and put them back again. It goes by the list now. The tests also showed that a rollback deletes a repository of the person's that the chapter had moved to another folder: in its new place it looks like the chapter's. That is as old as the rollback itself, and one of the next steps.
+
+Of the deliberate breaks, nine were not caught at first. One showed a setting that nothing needs, and eight led to more cases. All 29 that are left are caught. Two shuffled `-race` runs of saga (458 s) and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`.
+
+`make check` exit 0 (10,701 tests; sandbox overhead min 3.2 ms; Intel Mac 93,824 bytes left, Linux 307,038).

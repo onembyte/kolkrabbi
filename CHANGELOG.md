@@ -218,6 +218,11 @@ Written by hand, from what was built and tested after 1.3.7.
   you had staged in part, the staged half was in the chapter's commit; it stays out now.
 - A chapter that has deleted `SAGA.md`, with `git clean` for example, can be committed. kolk
   writes the file again first.
+- A saga that takes back a failed chapter also puts back your new files that git does not have
+  yet, when the chapter has deleted or changed them. Up to 1.3.7 those were lost, after
+  `git clean -fd` for one. When the chapter passes, kolk names them, with the command that
+  brings your text back. It keeps a copy of files up to 10 MB, and of 100 MB in all.
+- A chapter that works only on such files has its checks run. Up to 1.3.7 it passed without them.
 - A saga leaves out of its commits what git ignored when the chapter began, your `.env` for
   one, and names it. Up to 1.3.7 a chapter that took a rule out of `.gitignore` had such files
   in its commit. When it had staged everything and then failed, they were deleted.

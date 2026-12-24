@@ -233,7 +233,7 @@ func TestASagaWorksWithVeryManyFiles(t *testing.T) {
 			t.Errorf("%s: %.200v", step, err)
 			continue
 		}
-		if runner.commands > 30 {
+		if runner.commands > 40 {
 			t.Errorf("%s: %d commands", step, runner.commands)
 		}
 		own, made := 0, 0

@@ -129,6 +129,11 @@ stateDiagram-v2
    - What is not in git when a chapter begins is the person's, also when git ignores it. No
      commit has it and no rollback removes it, whatever the chapter does to the ignore rules or
      stages. A repository of theirs is one such thing, with all that is in it.
+   - The mark has a copy of the person's files that git does not have and does not ignore, byte
+     for byte, up to 10 MB for one and 100 MB for all. A rollback puts those back that the
+     chapter deleted or changed, and keeps a copy of what it writes over. When the chapter
+     passes they are named, with the command that brings them back. Those that have no copy are
+     named when they are gone.
    - A turn snapshot checkpoint is stored in `.kolk/checkpoints/` for independent `/rewind`.
 5. **Chapter Log & Stop Decision**:
    - The chapter's result, modified files, cost, and remaining tasks are appended to `SAGA.md`.
