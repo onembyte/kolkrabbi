@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -63,69 +64,111 @@ func TestAChapterGoesOnWithoutWhatThePersonDid(t *testing.T) {
 	t.Parallel()
 	for _, gate := range []string{"true", "false"} {
 		for name, c := range betweenAttempts {
-			t.Run(gate+", "+name, func(t *testing.T) {
-				t.Parallel()
-				dir := gitRepo(t)
-				runs(t, dir, "echo there > gone.txt; echo > .gitignore; echo > SAGA.md; git add .; git commit -qm two")
-				first := "echo by the first | tee tracked.txt first.txt > built.log; rm gone.txt; mkdir made; echo by the first > made/a.txt; echo '*.log' > .gitignore"
-				if strings.Contains(c.person, "repo/") {
-					first += "; git init -q repo; git -C repo -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m one"
-				}
-				if strings.Contains(c.person, "new/") {
-					first += "; git init -q new"
-				}
-				said, err := pausedOnce(t, dir, first, c.person, "echo by the second > second.txt", gate, nil)
-				if (err == nil) != (gate == "true") {
-					t.Fatalf("it ends with %v", err)
-				}
-				status := c.status
-				if gate == "true" {
-					// All that it did, but for what the person has changed since.
-					want := []string{"", ".gitignore", "first.txt", "gone.txt", "made/a.txt", "second.txt", "tracked.txt", ""}
-					has := strings.Join(want, " ")
-					for _, file := range []string{c.kept, map[string]string{"removes what it made": "first.txt", "puts one back": "tracked.txt"}[name]} {
-						if file != "" {
-							has = strings.Replace(has, " "+file+" ", " ", 1)
-						}
-					}
-					if got := committed(t, dir); got != strings.TrimSpace(has) {
-						t.Errorf("the commit has %s, not%s", got, has)
-					}
-					// What the chapter ignores now is in its commit.
-					status = strings.TrimPrefix(status, "?? x.log")
-				} else {
-					for file, want := range map[string]string{"tracked.txt": "committed\n", "user.txt": "committed\n", "gone.txt": "there\n", "first.txt": "<missing>", "made/a.txt": "<missing>", ".gitignore": "\n", "second.txt": "<missing>"} {
-						if theirs, is := c.files[file]; is {
-							want = theirs
-						}
-						if got := readFile(t, dir, file); got != want {
-							t.Errorf("%s is %q, not %q", file, got, want)
-						}
-					}
-				}
-				if got := statusOf(t, dir); got != status {
-					t.Errorf("git says %q, not %q", got, status)
-				}
-				for file, want := range c.files {
-					if got := readFile(t, dir, file); got != want {
-						t.Errorf("%s is %q, not %q", file, got, want)
-					}
-				}
-				kept, says := c.kept, "so they count as yours: "
-				if kept == "x.log" {
-					kept = "" // git ignored it when the chapter went on
-				}
-				if named := strings.Contains(said, says); named != (kept != "") || !strings.Contains(said, strings.TrimSuffix(kept, "/")) {
-					t.Errorf("it says %q", said)
-				}
-				if gate == "false" && strings.Contains(said, "still in your files") {
-					t.Errorf("it says %q", said)
-				}
-				if !strings.Contains(said, "chapter 1 goes on: one") || strings.Contains(said, "taken back") {
-					t.Errorf("it says %q", said)
-				}
-			})
+			t.Run(gate+", "+name, func(t *testing.T) { goesOn(t, gate, name, c, "") })
+			for how, commits := range attemptCommits {
+				t.Run(gate+", "+name+", with a commit of "+how, func(t *testing.T) { goesOn(t, gate, name, c, commits) })
+			}
 		}
+	}
+}
+
+func goesOn(t *testing.T, gate, name string, c between, commits string) {
+	t.Parallel()
+	dir := gitRepo(t)
+	runs(t, dir, "echo there > gone.txt; echo > .gitignore; echo > SAGA.md; git add .; git commit -qm two")
+	first := "echo by the first | tee tracked.txt first.txt > built.log; rm gone.txt; mkdir made; echo by the first > made/a.txt; echo '*.log' > .gitignore"
+	if strings.Contains(c.person, "repo/") {
+		first += "; git init -q repo; git -C repo -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m one"
+	}
+	if strings.Contains(c.person, "new/") {
+		first += "; git init -q new"
+	}
+	at := whereIsHead(t, dir)
+	start := strings.Fields(at)[1]
+	said, err := pausedOnce(t, dir, first+commits, c.person, "echo by the second > second.txt", gate, nil)
+	if (err == nil) != (gate == "true") {
+		t.Fatalf("it ends with %v", err)
+	}
+	status := c.status
+	if gate == "false" {
+		if got := whereIsHead(t, dir); got != at {
+			t.Errorf("it began at %s, and is at %s", at, got)
+		}
+	}
+	switch {
+	case gate == "true" && commits != "":
+		// What it had committed is in there, also where the person has changed it since.
+		want := ".gitignore first.txt gone.txt made/a.txt second.txt tracked.txt"
+		var some bool
+		if some = strings.Contains(commits, "add tracked.txt made"); some {
+			for _, file := range []string{c.kept, map[string]string{"removes what it made": "first.txt"}[name]} {
+				if file != "" && file != "tracked.txt" && file != "made/a.txt" {
+					want = strings.Replace(want, file+" ", "", 1)
+				}
+			}
+		}
+		got := strings.Join(slices.DeleteFunc(strings.Fields(gitOut(t, dir, "diff", "--name-only", start, "HEAD", "--", ":!SAGA.md")), func(name string) bool { return name == "repo" }), " ")
+		if got != want {
+			t.Errorf("the commits have %s, not %s", got, want)
+		}
+		status = strings.TrimPrefix(status, "?? x.log")
+		switch file := c.kept; {
+		case file == "gone.txt" && !some:
+			status = "?? gone.txt"
+		case file == "first.txt" && !some, file == "made/a.txt":
+			status = " M " + file
+		case name == "removes what it made" && !some:
+			status = " D first.txt"
+		case file == "repo/" && !some:
+			status = " M repo"
+		}
+	case gate == "true":
+		// All that it did, but for what the person has changed since.
+		want := []string{"", ".gitignore", "first.txt", "gone.txt", "made/a.txt", "second.txt", "tracked.txt", ""}
+		has := strings.Join(want, " ")
+		for _, file := range []string{c.kept, map[string]string{"removes what it made": "first.txt", "puts one back": "tracked.txt"}[name]} {
+			if file != "" {
+				has = strings.Replace(has, " "+file+" ", " ", 1)
+			}
+		}
+		if got := committed(t, dir); got != strings.TrimSpace(has) {
+			t.Errorf("the commit has %s, not%s", got, has)
+		}
+		// What the chapter ignores now is in its commit.
+		status = strings.TrimPrefix(status, "?? x.log")
+	default:
+		for file, want := range map[string]string{"tracked.txt": "committed\n", "user.txt": "committed\n", "gone.txt": "there\n", "first.txt": "<missing>", "made/a.txt": "<missing>", ".gitignore": "\n", "second.txt": "<missing>"} {
+			if theirs, is := c.files[file]; is {
+				want = theirs
+			}
+			if got := readFile(t, dir, file); got != want {
+				t.Errorf("%s is %q, not %q", file, got, want)
+			}
+		}
+	}
+	if got := statusOf(t, dir); got != status {
+		t.Errorf("git says %q, not %q", got, status)
+	}
+	for file, want := range c.files {
+		if got := readFile(t, dir, file); got != want {
+			t.Errorf("%s is %q, not %q", file, got, want)
+		}
+	}
+	kept, says := c.kept, "so they count as yours: "
+	if kept == "x.log" {
+		kept = "" // git ignored it when the chapter went on
+	}
+	if named := strings.Contains(said, says); named != (kept != "") || !strings.Contains(said, strings.TrimSuffix(kept, "/")) {
+		t.Errorf("it says %q", said)
+	}
+	if gate == "false" && strings.Contains(said, "still in your files") {
+		t.Errorf("it says %q", said)
+	}
+	if !strings.Contains(said, "chapter 1 goes on: one") || strings.Contains(said, "taken back") {
+		t.Errorf("it says %q", said)
+	}
+	if named := strings.Contains(said, "They are not on main now"); named != (gate == "false" && commits != "") {
+		t.Errorf("it says %q", said)
 	}
 }
 
@@ -135,13 +178,18 @@ func TestAChapterThatGoesOnLeavesWhatThePersonStaged(t *testing.T) {
 	t.Parallel()
 	const first, second = "echo by > tracked.txt; echo by > made.txt; chmod 755 made.txt", "echo by > second.txt"
 	for name, person := range theirs {
-		for _, when := range []string{"before", "while it waits", "in a new project"} {
+		for _, when := range []string{"before", "while it waits", "in a new project", "before, and they stage more"} {
 			for _, gate := range []string{"true", "false"} {
-				for stage, first := range map[string]string{"": first, ", and stages it": first + "; git add -A"} {
+				for stage, first := range map[string]string{"": first, ", and stages it": first + "; git add -A", ", and commits it": first + "; git add tracked.txt made.txt; git commit -qm its -- tracked.txt made.txt"} {
 					t.Run(name+" "+when+", "+gate+stage, func(t *testing.T) {
 						t.Parallel()
 						before, between := person, "true"
 						switch when {
+						case "before, and they stage more":
+							if stage != ", and stages it" || gate != "false" {
+								t.Skip("the others are enough for this")
+							}
+							between = "echo more > more.txt; git add more.txt"
 						case "while it waits":
 							before, between = between, before
 						case "in a new project":
@@ -153,6 +201,11 @@ func TestAChapterThatGoesOnLeavesWhatThePersonStaged(t *testing.T) {
 						dir, without := gitRepo(t), gitRepo(t)
 						runs(t, dir, before)
 						runs(t, without, before+";"+between)
+						where := func() string {
+							result, _ := realRunner{}.Run(context.Background(), "git symbolic-ref -q HEAD; git rev-parse -q --verify HEAD", dir)
+							return result.Output
+						}
+						at := where()
 						its := []string{"tracked.txt", "made.txt", "second.txt"}
 						want := tree(t, without)
 						if gate == "true" {
@@ -172,12 +225,15 @@ func TestAChapterThatGoesOnLeavesWhatThePersonStaged(t *testing.T) {
 							if got := tree(t, dir); got != want {
 								t.Errorf("there was\n%s\nand is\n%s", want, got)
 							}
+							if got := where(); got != at {
+								t.Errorf("the person was at %s and is at %s", at, got)
+							}
 							return
 						}
-						if got := committed(t, dir); got != "made.txt second.txt tracked.txt" {
+						if got := committed(t, dir); got != "made.txt second.txt tracked.txt" && (stage != ", and commits it" || got != "second.txt") {
 							t.Errorf("the commit has %s", got)
 						}
-						if stage != "" && when != "while it waits" {
+						if stage == ", and stages it" && when != "while it waits" {
 							return // the chapter staged the person's files itself; they are theirs all the same
 						}
 						if got := tree(t, dir, its...); got != want {

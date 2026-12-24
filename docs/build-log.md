@@ -12061,3 +12061,19 @@ What kolk cannot know is who made a commit. If the person commits on that branch
 Of the 24 deliberate breaks, three were not caught at first. Each led to a row in a test: a chapter that did nothing, for which the last commit is not its own; a person who has staged something else; and a chapter that commits on the person's branch and then leaves it.
 
 `make check` exit 0 (9,146 tests; sandbox overhead min 2.7 ms; Intel Mac 155,456 bytes left, Linux 364,382).
+
+## 2026-12-24: what an attempt has committed goes back with the rest of it
+
+The last leaf had a chapter's own commits checked when it ends. This one is about a chapter that does not end: it was stopped, its provider failed, or it waits for a limit. Its files were taken back before the next attempt, and its commits were not. A test said so in its name, "what the attempt committed stands". The reason was a good one, from an older leaf: when the last commit is not where the mark was taken, somebody has committed something, and going back would undo that. kolk could not tell who.
+
+It can, when it notes down where an attempt left the person. That is one line in the mark: a hash of the last commit, the branch they are on, what their own branch has, and which branches elsewhere have the commit. If all of that is the same when the next attempt begins, nobody has done anything with those commits, and they go back with the files. If any of it is different, they stand, as before. Pushing counts as having done something, because to take back what is already elsewhere only makes the two differ. A new branch or tag at the commit does not count: it keeps the commits, and the person's branch can go back all the same. An attempt that was killed notes nothing, so its commits stand.
+
+A chapter that goes on after a limit is the other half. Its mark is made anew, as if it had done nothing yet, and now that includes its commits. So the gates run on both halves, and a rollback takes back both.
+
+The tests are the tables that were there, run again with an attempt that commits. The result has to be the same as without, and that found the rest. A file that the attempt had committed and the person then changed was staged for deletion after the chapter's commit. What an attempt had staged stayed staged when the person staged something else in between; an older test had allowed for that, and does not any more. And a chapter that commits a file and then deletes it again had the deletion missing from its commit, when the person had an edit of their own: kolk compared with the time before the chapter, when there was no such file either.
+
+One case had to be kept out of this. When kolk is stopped while it makes a chapter's commit, git may have made it already. That chapter had passed, and the next attempt would now have taken it back. So a commit that was made counts, and the chapter is done.
+
+Of the deliberate breaks, six were not caught at first, and each led to a test: a commit of the person's on the branch that the attempt had changed to; something of theirs that the attempt had staged, while they staged something else; a file that the chapter had committed and then put back as the person had it; what is staged after a commit during which kolk was stopped; an attempt that only changed to another branch; and a stop before git had made the commit. Two more changed nothing at all, and showed code that was not needed. It is gone, and 32 are left.
+
+`make check` exit 0 (9,758 tests; sandbox overhead min 2.9 ms; Intel Mac 143,136 bytes left, Linux 352,094).

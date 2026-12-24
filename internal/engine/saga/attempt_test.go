@@ -3,7 +3,6 @@ package saga
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -120,14 +119,16 @@ func committed(t *testing.T, dir string) string {
 	return strings.Join(slices.DeleteFunc(names, func(name string) bool { return name == sagaArtifactName }), " ")
 }
 
-// betweenAttempts is what a person does after an attempt has ended, and how the tree is
-// after the next one has passed.
-var betweenAttempts = map[string]struct {
+type between struct {
 	person string
 	files  map[string]string
 	status string // of git, but for the saga's own file
 	kept   string // named, because both have changed it
-}{
+}
+
+// betweenAttempts is what a person does after an attempt has ended, and how the tree is
+// after the next one has passed.
+var betweenAttempts = map[string]between{
 	"nothing":                           {"true", nil, "", ""},
 	"makes a file":                      {"echo mine > notes.txt", map[string]string{"notes.txt": "mine\n"}, "?? notes.txt", ""},
 	"makes a file and stages it":        {"echo mine > notes.txt; git add notes.txt", map[string]string{"notes.txt": "mine\n"}, "A  notes.txt", ""},
@@ -153,50 +154,82 @@ func TestTheNextAttemptLeavesWhatThePersonDidSince(t *testing.T) {
 	t.Parallel()
 	for end := range attemptEnds {
 		for name, c := range betweenAttempts {
-			t.Run(end+", "+name, func(t *testing.T) {
-				t.Parallel()
-				dir := gitRepo(t)
-				runs(t, dir, "echo there > gone.txt; echo > .gitignore; echo > SAGA.md; git add .; git commit -qm two")
-				first := "echo by the first | tee tracked.txt first.txt > built.log; rm gone.txt; mkdir made; echo by the first > made/a.txt; echo '*.log' > .gitignore"
-				if strings.Contains(c.person, "repo/") {
-					first += "; git init -q repo; git -C repo -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m one"
-				}
-				if strings.Contains(c.person, "new/") {
-					first += "; git init -q new"
-				}
-				once, again := twice(t, dir, end, func() { runs(t, dir, first) }, func() { runs(t, dir, c.person) })
-				files := map[string]string{"tracked.txt": "committed\n", "user.txt": "committed\n", "gone.txt": "there\n", "first.txt": "<missing>", "made/a.txt": "<missing>", ".gitignore": "\n"}
-				for file, want := range c.files {
-					files[file] = want
-				}
-				for file, want := range files {
-					if got := readFile(t, dir, file); got != want {
-						t.Errorf("%s is %q, not %q", file, got, want)
-					}
-				}
-				if got := committed(t, dir); got != "second.txt" {
-					t.Errorf("the commit has %s", got)
-				}
-				for when, said := range map[string]string{"in the end": gitOut(t, dir, "status", "--porcelain", "-uall"), "at the second attempt": readFile(t, dir, ".git/found")} {
-					var status []string
-					for _, line := range strings.Split(said, "\n") {
-						if line != "" && !strings.Contains(line, sagaArtifactName) && line != "?? built.log" {
-							status = append(status, line)
-						}
-					}
-					if got := strings.Join(status, "\n"); got != c.status {
-						t.Errorf("%s git says %q, not %q", when, got, c.status)
-					}
-				}
-				if !strings.Contains(once, "still in your files") {
-					t.Errorf("it ended with %q", once)
-				}
-				for _, file := range []string{"tracked.txt", "first.txt", "made/a.txt", "gone.txt", "notes.txt", "user.txt", "x.log", "repo/", "new/", sagaArtifactName} {
-					if named := strings.Contains(again, file); named != (file == c.kept) {
-						t.Errorf("%s: %v in %q", file, named, again)
-					}
-				}
-			})
+			t.Run(end+", "+name, func(t *testing.T) { theNextAttempt(t, end, c, "") })
+		}
+	}
+}
+
+// So it is when the attempt has committed what it did, or some of it, or on another branch.
+func TestTheNextAttemptTakesBackWhatTheLastOneCommitted(t *testing.T) {
+	t.Parallel()
+	for how, commits := range attemptCommits {
+		for name, c := range betweenAttempts {
+			end := "stopped"
+			if how == "some of it" {
+				end = "refused by a hook"
+			}
+			t.Run(how+", "+name, func(t *testing.T) { theNextAttempt(t, end, c, commits) })
+		}
+	}
+}
+
+var attemptCommits = map[string]string{
+	"all of it":         "; git add -A -- . ':!new'; git commit -qm its",
+	"some of it":        "; git add tracked.txt made; git commit -qnm its",
+	"on another branch": "; git checkout -q -b other; git add -A -- . ':!new'; git commit -qm its",
+	"as the last one":   "; git add -A -- . ':!new'; git commit -q --amend -m its",
+}
+
+func theNextAttempt(t *testing.T, end string, c between, commits string) {
+	t.Parallel()
+	dir := gitRepo(t)
+	runs(t, dir, "echo there > gone.txt; echo > .gitignore; echo > SAGA.md; git add .; git commit -qm two")
+	first := "echo by the first | tee tracked.txt first.txt > built.log; rm gone.txt; mkdir made; echo by the first > made/a.txt; echo '*.log' > .gitignore"
+	if strings.Contains(c.person, "repo/") {
+		first += "; git init -q repo; git -C repo -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m one"
+	}
+	if strings.Contains(c.person, "new/") {
+		first += "; git init -q new"
+	}
+	at := whereIsHead(t, dir)
+	once, again := twice(t, dir, end, func() { runs(t, dir, first+commits) }, func() { runs(t, dir, c.person) })
+	if got := gitOut(t, dir, "rev-parse", "--symbolic-full-name", "HEAD") + gitOut(t, dir, "rev-parse", "HEAD~1"); got != at {
+		t.Errorf("it began at %s and the next attempt at %s", at, got)
+	}
+	for when, said := range map[string]string{"in the end": once, "at the second attempt": again} {
+		if got := strings.Contains(said, " its"); got != (commits != "") {
+			t.Errorf("%s it says %q", when, said)
+		}
+	}
+	files := map[string]string{"tracked.txt": "committed\n", "user.txt": "committed\n", "gone.txt": "there\n", "first.txt": "<missing>", "made/a.txt": "<missing>", ".gitignore": "\n"}
+	for file, want := range c.files {
+		files[file] = want
+	}
+	for file, want := range files {
+		if got := readFile(t, dir, file); got != want {
+			t.Errorf("%s is %q, not %q", file, got, want)
+		}
+	}
+	if got := committed(t, dir); got != "second.txt" {
+		t.Errorf("the commit has %s", got)
+	}
+	for when, said := range map[string]string{"in the end": gitOut(t, dir, "status", "--porcelain", "-uall"), "at the second attempt": readFile(t, dir, ".git/found")} {
+		var status []string
+		for _, line := range strings.Split(said, "\n") {
+			if line != "" && !strings.Contains(line, sagaArtifactName) && line != "?? built.log" {
+				status = append(status, line)
+			}
+		}
+		if got := strings.Join(status, "\n"); got != c.status {
+			t.Errorf("%s git says %q, not %q", when, got, c.status)
+		}
+	}
+	if !strings.Contains(once, "still in your files") {
+		t.Errorf("it ended with %q", once)
+	}
+	for _, file := range []string{"tracked.txt", "first.txt", "made/a.txt", "gone.txt", "notes.txt", "user.txt", "x.log", "repo/", "new/", sagaArtifactName} {
+		if named := strings.Contains(again, file); named != (file == c.kept) {
+			t.Errorf("%s: %v in %q", file, named, again)
 		}
 	}
 }
@@ -243,42 +276,45 @@ func TestWhatIsInTheWayOfAFileStays(t *testing.T) {
 // What was the person's before the chapter began is theirs still, staged or not.
 func TestTheNextAttemptKeepsWhatWasThereBefore(t *testing.T) {
 	t.Parallel()
-	for before, theirs := range theirs {
-		for _, stages := range []bool{false, true} {
-			for _, since := range []string{"true", "echo mine > notes.txt; git add notes.txt"} {
-				t.Run(fmt.Sprintf("%s, %v, %s", before, stages, since), func(t *testing.T) {
-					t.Parallel()
-					dir := gitRepo(t)
-					runs(t, dir, theirs)
-					want := tree(t, dir, "notes.txt")
-					first := "echo by > made.txt; echo by >> user2.txt"
-					if stages {
-						first += "; git add -A"
+	const first = "echo by > made.txt; echo by >> user2.txt"
+	for before, own := range theirs {
+		for stages, first := range map[string]string{"": first, "stages": first + "; git add -A", "commits": first + "; git add made.txt; git commit -qm its -- made.txt"} {
+			for _, where := range []string{"", "on no branch", "in a new project"} {
+				for _, since := range []string{"true", "echo mine > notes.txt; git add notes.txt"} {
+					if where != "" && stages != "commits" {
+						continue
 					}
-					twice(t, dir, "stopped", func() { runs(t, dir, first) }, func() { runs(t, dir, since) })
-					got := strings.ReplaceAll(tree(t, dir, "notes.txt", "second.txt"), "\n\n", "\n")
-					if stages && since != "true" {
-						// What the chapter had staged of theirs stays so when they stage more.
-						got, want = files(got), files(want)
-					}
-					if got != want {
-						t.Errorf("there was\n%s\nand is\n%s", want, got)
-					}
-				})
+					t.Run(strings.Join([]string{before, stages, where, since}, ", "), func(t *testing.T) {
+						t.Parallel()
+						dir, person := gitRepo(t), own
+						switch where {
+						case "on no branch":
+							person = "git checkout -q --detach; " + person
+						case "in a new project":
+							if person = beforeTheFirst[before]; person == "" {
+								t.Skip("not something that a new project can have")
+							}
+							person = noCommit + person
+						}
+						runs(t, dir, person)
+						want := tree(t, dir, "notes.txt")
+						is := func(commit string) string {
+							result, _ := realRunner{}.Run(context.Background(), "git symbolic-ref -q HEAD; git rev-parse -q --verify "+commit, dir)
+							return result.Output
+						}
+						at := is("HEAD")
+						twice(t, dir, "stopped", func() { runs(t, dir, first) }, func() { runs(t, dir, since) })
+						if got := strings.ReplaceAll(tree(t, dir, "notes.txt", "second.txt"), "\n\n", "\n"); got != want {
+							t.Errorf("there was\n%s\nand is\n%s", want, got)
+						}
+						if got := is("HEAD~1"); got != at {
+							t.Errorf("the person was at %q, and the attempt began at %q", at, got)
+						}
+					})
+				}
 			}
 		}
 	}
-}
-
-// files is the part of a tree that is not about what is staged.
-func files(tree string) string {
-	var b strings.Builder
-	for _, line := range strings.Split(tree, "\n") {
-		if name, text, is := strings.Cut(line, ": "); is && !strings.Contains(name, " ") {
-			b.WriteString(name + ": " + text + "\n")
-		}
-	}
-	return b.String()
 }
 
 // Nobody knows what a killed attempt had done, so nothing of it is touched, or committed.
@@ -418,20 +454,108 @@ func TestWhatThePersonCommittedStands(t *testing.T) {
 	}
 }
 
-// So does what the attempt has committed itself, and the rest of it stays with that.
-func TestWhatTheAttemptCommittedStands(t *testing.T) {
+// What the attempt has committed itself is taken back, unless the person has done something
+// with those commits. Then they stand, and the rest of it stays with them.
+func TestWhatThePersonDidWithItsCommits(t *testing.T) {
 	t.Parallel()
-	for _, end := range []string{"stopped", "failed"} {
+	for name, c := range map[string]struct{ first, person, says, log string }{
+		"nothing":                  {"", "true", "They are not on main now, and git keeps them", "second.txt|"},
+		"gives them a branch":      {"", "git branch keep", "They are not on main now, and still on keep", "second.txt|"},
+		"gives them a tag":         {"", "git tag kept", "They are not on main now, and still on kept", "second.txt|"},
+		"commits on top of them":   {"", "echo own > own.txt; git add own.txt; git commit -qm mine", "its work stands. Not committed, and no chapter commits it: first.txt\n", "second.txt|mine own.txt|its tracked.txt|"},
+		"commits on it, elsewhere": {"git checkout -q -b other", "echo own > own.txt; git add own.txt; git commit -qm mine", "its work stands. Not committed, and no chapter commits it: first.txt\n", "second.txt|mine own.txt|its tracked.txt|"},
+		"takes a new branch":       {"", "git checkout -q -b mine", "its work stands. Not committed, and no chapter commits it: first.txt\n", "second.txt|its tracked.txt|"},
+		"amends the last":          {"", "git commit -q --amend -m mine", "its work stands. Not committed, and no chapter commits it: first.txt\n", "second.txt|mine tracked.txt|"},
+		"pushes them":              {"", "git push -q there main 2>/dev/null", "its work stands. Not committed, and no chapter commits it: first.txt\n", "second.txt|its tracked.txt|"},
+		"pushed by the attempt":    {"git push -q there main 2>/dev/null", "true", "They are not on main now, and still on there/main", "second.txt|"},
+		"undoes them":              {"", "git reset -q --hard HEAD~1", "what the last attempt did was taken back\n", "second.txt|"},
+		"undoes them, softly":      {"", "git reset -q --soft HEAD~1", "what the last attempt did was taken back\n", "second.txt|"},
+		"goes back to main":        {"git checkout -q -b other", "git checkout -q main", "", "second.txt|"},
+		"puts main there":          {"git checkout -q -b other", "git branch -f main other", "its work stands", "second.txt|its tracked.txt|"},
+		"nothing, it switched":     {"git checkout -q -b other", "true", "You are back on main.\nThe chapter had made commits. They are not on main now, and still on other: ", "second.txt|"},
+	} {
+		for _, edit := range []string{"true", "echo mine > user.txt", "echo mine > user.txt; git add user.txt"} {
+			t.Run(name+", "+edit, func(t *testing.T) {
+				t.Parallel()
+				dir := gitRepo(t)
+				runs(t, dir, "git init -q --bare .git/there; git remote add there .git/there; "+edit)
+				if strings.Contains(edit, "add") && name == "amends the last" || strings.Contains(edit, "mine") && strings.HasPrefix(name, "undoes") {
+					t.Skip("this takes the person's own edit as well")
+				}
+				first := "echo by the first > tracked.txt; " + strings.TrimPrefix(c.first, "git push -q there main 2>/dev/null") + "; git commit -qm its -- tracked.txt; echo by the first > first.txt"
+				first = strings.ReplaceAll(first, "; ;", ";")
+				if strings.HasPrefix(c.first, "git push") {
+					first += "; " + c.first
+				}
+				person := c.person
+				if strings.Contains(edit, "add") {
+					person = strings.ReplaceAll(person, "git commit -qm mine", "git commit -qm mine -- own.txt")
+				}
+				once, again := twice(t, dir, "stopped", func() { runs(t, dir, first) }, func() { runs(t, dir, person) })
+				if !strings.Contains(once, "is still in your files and in commits: ") || !strings.Contains(once, "to keep them") {
+					t.Errorf("it ended with %q", once)
+				}
+				if !strings.Contains(again, c.says) {
+					t.Errorf("it says %q", again)
+				}
+				log := strings.NewReplacer("\n\n", " ", "\n", " ", "SAGA.md", "").Replace(gitOut(t, dir, "log", "--format=|%s", "--name-only", "--reverse"))
+				commits := strings.Split(strings.TrimPrefix(log, "|"), "|")
+				slices.Reverse(commits)
+				got := ""
+				for _, commit := range commits[:len(commits)-1] {
+					got += strings.TrimPrefix(strings.Join(strings.Fields(commit), " "), "saga(chapter 1): one ") + "|"
+				}
+				if got != c.log {
+					t.Errorf("the commits are %q, not %q", got, c.log)
+				}
+				stands := strings.Contains(c.says, "stands")
+				if got := readFile(t, dir, "tracked.txt"); (got == "by the first\n") != stands {
+					t.Errorf("tracked.txt is %q", got)
+				}
+				status, want := "", map[bool]string{true: "?? first.txt"}[stands]
+				status = statusOf(t, dir)
+				if edit != "true" {
+					want = strings.TrimSuffix(map[bool]string{true: "M  user.txt\n", false: " M user.txt\n"}[strings.Contains(edit, "add")]+want, "\n")
+				}
+				if status != want {
+					t.Errorf("git says %q, not %q", status, want)
+				}
+			})
+		}
+	}
+}
+
+// An attempt can change to another branch and commit nothing. The next one begins on the
+// person's, unless they have changed to another one since.
+func TestTheNextAttemptIsOnThePersonsBranch(t *testing.T) {
+	t.Parallel()
+	for person, want := range map[string]string{"true": "main", "git checkout -q main": "main", "git checkout -q -b mine": "mine"} {
 		dir := gitRepo(t)
-		once, again := twice(t, dir, end, func() {
-			runs(t, dir, "echo by the first > tracked.txt; git commit -qam its; echo by the first > first.txt")
-		}, func() {})
-		if got := readFile(t, dir, "tracked.txt") + readFile(t, dir, "first.txt"); got != "by the first\nby the first\n" {
-			t.Errorf("%s: the files are %q", end, got)
+		_, again := twice(t, dir, "stopped", func() { runs(t, dir, "git checkout -q -b other; echo by the first > first.txt") }, func() { runs(t, dir, person) })
+		if got := gitOut(t, dir, "rev-parse", "--abbrev-ref", "HEAD"); got != want+"\n" || readFile(t, dir, "first.txt") != "<missing>" {
+			t.Errorf("%s: the person is on %s", person, got)
 		}
-		if strings.Contains(once, "takes that back") || !strings.Contains(again, "its work stands. Not committed, and no chapter commits it: first.txt\n") {
-			t.Errorf("%s: it says %q, then %q", end, once, again)
+		if strings.Contains(again, "You are back on main.") != (person == "true") || strings.Contains(again, "had made commits") {
+			t.Errorf("%s: it says %q", person, again)
 		}
+	}
+}
+
+// What was killed says nothing of its commits, so they stand.
+func TestTheCommitsOfAKilledAttemptStand(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t)
+	_, again := twiceFrom(t, dir, "stopped", func() {
+		runs(t, dir, "echo by the first > tracked.txt; git commit -qam its; cp SAGA.md .git/killed")
+	}, func() *SagaState {
+		state, err := ParseSagaMarkdown(readFile(t, dir, ".git/killed"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return state
+	})
+	if got := readFile(t, dir, "tracked.txt"); got != "by the first\n" || !strings.Contains(again, "its work stands") {
+		t.Errorf("tracked.txt is %q, and it says %q", got, again)
 	}
 }
 

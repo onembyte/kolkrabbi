@@ -1,6 +1,7 @@
 package saga
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -19,6 +20,85 @@ func (c commandCheckpointer) allCommitted(repoDir string, mark *ChapterMark, use
 	}
 	names, err := c.names(use+"git diff-index --cached -z --name-only --ignore-submodules=none HEAD", repoDir, "commit")
 	return err == nil && len(names) == 0, err
+}
+
+// makeCommit makes a chapter's commit. When kolk is stopped in the meantime, the commit can
+// have been made all the same. Then it counts, because the chapter has passed.
+func (c commandCheckpointer) makeCommit(commit, repoDir string) error {
+	before, err := c.head(repoDir)
+	if err != nil {
+		return err
+	}
+	err = c.mustRun(commit, repoDir, "commit")
+	if err == nil || c.ctx.Err() == nil {
+		return err
+	}
+	after, done := c.evenIfStopped()
+	defer done()
+	if now, readErr := after.head(repoDir); readErr != nil || now == before {
+		return err
+	}
+	return nil
+}
+
+// evenIfStopped is for what has to be done when kolk is stopped as well.
+func (c commandCheckpointer) evenIfStopped() (commandCheckpointer, context.CancelFunc) {
+	ctx, done := context.WithTimeout(context.WithoutCancel(c.ctx), noteTime)
+	c.ctx = ctx
+	return c, done
+}
+
+// place says where the person is, in one word to compare: the last commit, their branch,
+// what the mark's branch has, and which branches elsewhere have that commit. It is empty when
+// the mark was taken there.
+func (c commandCheckpointer) place(repoDir string, mark *ChapterMark) (string, error) {
+	if mark.Head == "" || mark.Branch == "" {
+		return "", nil
+	}
+	head, err := c.head(repoDir)
+	if err != nil {
+		return "", err
+	}
+	branch, err := c.output(readBranch, repoDir, "reading the branch")
+	if err != nil || head == mark.Head && strings.TrimSpace(branch) == mark.Branch {
+		return "", err
+	}
+	place, err := c.output("{ echo "+head+"; "+readBranch+"; git rev-parse -q --verify "+shell.Quote(mark.Branch)+"; "+
+		"git for-each-ref --format='%(refname)' --contains "+head+" refs/remotes; } 2>/dev/null | git hash-object --stdin", repoDir, "reading the branch")
+	return strings.TrimSpace(place), err
+}
+
+// asItWasLeft reports that an attempt has made commits, or changed to another branch, and
+// that the person has done nothing with that since.
+func (c commandCheckpointer) asItWasLeft(repoDir string, mark *ChapterMark) (bool, error) {
+	if mark.Ended == "" {
+		return false, nil
+	}
+	place, err := c.place(repoDir, mark)
+	return place == mark.Ended, err
+}
+
+// commitsSince names the commits that are there now, on the person's branch as well, and were
+// not when the chapter began.
+func (c commandCheckpointer) commitsSince(repoDir string, mark *ChapterMark) (commits []string, err error) {
+	head, err := c.head(repoDir)
+	if err != nil || head == noCommitYet {
+		return nil, err
+	}
+	list := "git rev-list --first-parent --format='%h %s' " + head
+	if mark.Branch != noBranch {
+		list += " $(git rev-parse -q --verify " + shell.Quote(mark.Branch) + ")"
+	}
+	if mark.Head != noCommitYet {
+		list += " --not " + mark.Head
+	}
+	out, err := c.output(list, repoDir, "reading the commits")
+	for i, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
+		if i%2 == 1 { // after a line with the whole hash
+			commits = append(commits, line)
+		}
+	}
+	return commits, err
 }
 
 // takeBackCommits puts the person's branch where it was when the chapter began, and them on
@@ -49,28 +129,12 @@ func (c commandCheckpointer) takeBackCommits(repoDir string, mark *ChapterMark) 
 		return fmt.Errorf("saga: %q on %q is not a place to go back to", mark.Head, mark.Branch)
 	}
 
-	theirs, now := shell.Quote(mark.Branch), "$(git rev-parse -q --verify HEAD) "
-	list := "git rev-list --first-parent --format='%h %s' " + now
-	if mark.Branch != noBranch {
-		list += "$(git rev-parse -q --verify " + theirs + ") "
+	commits, err := c.commitsSince(repoDir, mark)
+	if err != nil {
+		return err
 	}
-	if mark.Head != noCommitYet {
-		list += "--not " + mark.Head
-	}
-	var commits []string
-	if head != noCommitYet {
-		out, err := c.output(list, repoDir, what)
-		if err != nil {
-			return err
-		}
-		for i, line := range strings.Split(strings.TrimSuffix(out, "\n"), "\n") {
-			if i%2 == 1 { // after a line with the whole hash
-				commits = append(commits, line)
-			}
-		}
-	}
-
 	const why = "-m 'kolk: the chapter was taken back' "
+	theirs := shell.Quote(mark.Branch)
 	name, move := strings.TrimPrefix(mark.Branch, "refs/heads/"), ""
 	switch {
 	case mark.Branch == noBranch:

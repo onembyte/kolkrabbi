@@ -109,6 +109,10 @@ stateDiagram-v2
    - The other way on is the saved request itself: `/resume`, or the session when the limit
      lifts. Then the same attempt goes on, with its gates and its commit. Its mark is taken
      anew, as if the attempt had done nothing yet, so what the person did meanwhile is in it.
+   - The same goes for commits that an attempt made by itself. Its mark says where it left the
+     person: the last commit, the branch, and what is pushed. While that is so, they are taken
+     back, or go on, with the rest. When it is not, the person has done something with them, and
+     they stand. So do those of an attempt that was killed, because nobody noted where it ended.
    - What is not in git when a chapter begins is the person's, also when git ignores it. No
      commit has it and no rollback removes it, whatever the chapter does to the ignore rules or
      stages. A repository of theirs is one such thing, with all that is in it.

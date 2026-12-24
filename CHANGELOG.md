@@ -197,6 +197,10 @@ Written by hand, from what was built and tested after 1.3.7.
   commit then, so your project's checks did not run and the chapter passed. When the checks
   fail, those commits are taken back with the rest: you are on the branch you were on, where
   it was. kolk names the commits, and git keeps them for some weeks.
+- When a chapter that has made commits by itself is stopped, those commits are no longer
+  taken for checked work. The next attempt takes them back with the rest, and names them. One
+  that goes on after a limit has them checked with the rest. If you commit on top of them, push
+  them or change to a new branch, they stay.
 - A saga leaves out of its commits what git ignored when the chapter began, your `.env` for
   one, and names it. Up to 1.3.7 a chapter that took a rule out of `.gitignore` had such files
   in its commit. When it had staged everything and then failed, they were deleted.

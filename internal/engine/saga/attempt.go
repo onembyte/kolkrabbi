@@ -37,6 +37,22 @@ func (m *ChapterMark) staged() string {
 	return m.Snapshot + "^2"
 }
 
+// compareWith is what git is to compare the files with, and what is staged. A chapter can
+// have made commits since the mark, so it is not the last one, but for a mark of 1.3.7 or
+// before, which does not say on which branch it was taken.
+func (m *ChapterMark) compareWith() (files, staged string, err error) {
+	if m.Snapshot != "" {
+		if !isHex(m.Snapshot) {
+			return "", "", fmt.Errorf("saga: the mark %q is not a commit hash", m.Snapshot)
+		}
+		return m.base(), m.staged(), nil
+	}
+	if m.Branch == "" || !isHex(m.Head) {
+		return "HEAD", "HEAD", nil
+	}
+	return m.base(), m.staged(), nil
+}
+
 // treeNow is the tree as it is, as an object of git. What was there at the mark and not in
 // git is not in it, and neither is a repository inside this one, nor the saga's own file.
 func (c commandCheckpointer) treeNow(repoDir string, mark *ChapterMark) (string, error) {
@@ -73,19 +89,22 @@ func (c commandCheckpointer) treeNow(repoDir string, mark *ChapterMark) (string,
 	return strings.TrimSpace(tree), err
 }
 
+const diffTrees = "git diff-tree -r -z --no-renames --name-only "
+
 // between are the names of the files that are different in two trees.
 func (c commandCheckpointer) between(repoDir, one, other string) ([]string, error) {
 	if !isHex(one) || !isHex(other) {
 		return nil, fmt.Errorf("saga: %q or %q is not a tree", one, other)
 	}
-	return c.names("git diff-tree -r -z --no-renames --name-only "+one+" "+other, repoDir, "comparing the files")
+	return c.names(diffTrees+one+" "+other, repoDir, "comparing the files")
 }
 
 // attempt is what is known of the last one: the files it changed, those that are different
-// since, and whether what is staged is as it left it.
+// since, whether what is staged is as it left it, and which files it staged that are.
 type attempt struct {
 	did, since map[string]bool
 	asStaged   bool
+	staged     []string
 }
 
 // alone reports whether a file is the attempt's, and as it left it.
@@ -138,7 +157,18 @@ func (c commandCheckpointer) lastAttempt(repoDir string, mark *ChapterMark) (*at
 		last.since[name] = true
 	}
 	staged, err := c.output("git write-tree", repoDir, "reading what is staged")
-	last.asStaged = err == nil && strings.TrimSpace(staged) == mark.Staged
+	if err != nil || !isHex(mark.Staged) {
+		return last, c.ctx.Err()
+	}
+	last.asStaged = strings.TrimSpace(staged) == mark.Staged
+	if last.staged, err = c.names(diffTrees+mark.staged()+" "+mark.Staged, repoDir, "comparing what is staged"); err != nil {
+		return nil, err
+	}
+	other, err := c.names(diffTrees+mark.Staged+" "+strings.TrimSpace(staged), repoDir, "comparing what is staged")
+	if err != nil {
+		return nil, err
+	}
+	last.staged = subtract(last.staged, other)
 	return last, nil
 }
 
@@ -157,10 +187,6 @@ func (r *SagaRunner) noteEnd(ctx context.Context, repoDir string, state *SagaSta
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), noteTime)
 	defer cancel()
 	c := commandCheckpointer{ctx: ctx, runner: r.Runner}
-	moved, err := c.HeadMoved(repoDir, mark)
-	if err != nil {
-		return
-	}
 	tree, err := c.treeNow(repoDir, mark)
 	if err != nil {
 		return
@@ -169,19 +195,36 @@ func (r *SagaRunner) noteEnd(ctx context.Context, repoDir string, state *SagaSta
 	if err != nil {
 		return
 	}
-	staged, _ := c.output("git write-tree", repoDir, "noting what is staged")
-	mark.After, mark.Staged = tree, strings.TrimSpace(staged)
-	if len(did) == 0 || moved { // a chapter that has committed something stands
+	place, err := c.place(repoDir, mark)
+	if err != nil {
 		return
 	}
+	staged, _ := c.output("git write-tree", repoDir, "noting what is staged")
+	mark.After, mark.Staged, mark.Ended = tree, strings.TrimSpace(staged), place
+	var commits, in []string
+	if place != "" {
+		if commits, err = c.commitsSince(repoDir, mark); err != nil {
+			return
+		}
+	}
 	then := "The next attempt takes that back; commit what you want to keep"
+	if len(did) > 0 {
+		in = append(in, "in your files")
+	}
+	if len(commits) > 0 {
+		in = append(in, "in commits: "+engine.SomeNames(commits))
+		then = "The next attempt takes that back, the commits as well; commit on top of them, or give them a branch, to keep them"
+	}
+	if len(in) == 0 {
+		return
+	}
 	switch {
 	case terminalSagaStop(state) != StopNone:
 		then = "Nothing takes it back: this saga makes no other attempt"
 	case mark.Request != "":
 		then = "/resume goes on with it; a new attempt takes it back"
 	}
-	r.say("chapter %d: what it did so far is still in your files. %s", chapter.Number, then)
+	r.say("chapter %d: what it did so far is still %s. %s", chapter.Number, strings.Join(in, " and "), then)
 }
 
 // markGoingOn is the mark for the attempt that this wake is to go on with: how the files are
@@ -214,6 +257,10 @@ func (c commandCheckpointer) without(repoDir string, mark, old *ChapterMark) (ke
 	if err != nil {
 		return nil, err
 	}
+	left, err := c.asItWasLeft(repoDir, old)
+	if err != nil {
+		return nil, err
+	}
 	changed, made, err := c.chapterPaths(repoDir, old)
 	if err != nil {
 		return nil, err
@@ -227,7 +274,9 @@ func (c commandCheckpointer) without(repoDir string, mark, old *ChapterMark) (ke
 	moved, err := c.HeadMoved(repoDir, old)
 	if err != nil {
 		return nil, err
-	} else if moved {
+	}
+	if moved = moved && !left; moved {
+		last.staged = nil // the person has made a commit of what was staged
 		changed, made, err = c.chapterPaths(repoDir, &ChapterMark{Untracked: old.Untracked, Exact: old.Exact})
 		if err != nil {
 			return nil, err
@@ -238,52 +287,55 @@ func (c commandCheckpointer) without(repoDir string, mark, old *ChapterMark) (ke
 	slices.Sort(kept)
 	kept = slices.Compact(kept)
 	asStaged := last.asStaged && !moved
-	var unstaged []string // files of the person that the attempt has staged
-	if asStaged {
-		// What was in git at the end and not at the mark, neither staged nor announced.
-		for i, tree := range []string{old.Staged, old.staged(), old.base()} {
-			names, err := c.names("git ls-tree -r -z --name-only "+tree, repoDir, "going on")
-			if err != nil {
-				return nil, err
-			}
-			if i == 0 {
-				unstaged = subtract(names, its)
-			} else {
-				unstaged = subtract(unstaged, names)
-			}
+	// Files of the person that the attempt has staged, or committed: they were neither staged
+	// nor announced at the mark.
+	unstaged := subtract(last.staged, its)
+	for _, tree := range []string{old.staged(), old.base()} {
+		names, err := c.names("git ls-tree -r -z --name-only "+tree, repoDir, "going on")
+		if err != nil {
+			return nil, err
 		}
+		unstaged = subtract(unstaged, names)
 	}
-	if len(its)+len(unstaged) == 0 {
+	if len(its)+len(unstaged) == 0 && !left {
 		return kept, nil
 	}
 
 	// The two trees of the new mark, with those files as they are in the old one's.
-	tree := func(now, then string) (string, error) {
+	tree := func(now, then string, names []string) (string, error) {
 		own, done, err := c.indexOf(repoDir, now)
 		if err != nil {
 			return "", err
 		}
 		defer done()
-		if err := c.inParts(own.use+"git --literal-pathspecs reset -q "+then+" -- ", append(its, unstaged...), repoDir, "going on"); err != nil {
+		if err := c.inParts(own.use+"git --literal-pathspecs reset -q "+then+" -- ", names, repoDir, "going on"); err != nil {
 			return "", err
 		}
 		out, err := c.output(own.use+"git write-tree", repoDir, "going on")
 		return strings.TrimSpace(out), err
 	}
-	files, err := tree(mark.base(), old.base())
+	files, err := tree(mark.base(), old.base(), append(unstaged, its...))
 	if err != nil {
 		return nil, err
 	}
 	staged := old.staged() + "^{tree}"
 	if !asStaged {
 		// The person has staged something since, so only what the attempt did goes back.
-		if staged, err = tree(mark.staged(), old.staged()); err != nil {
+		if staged, err = tree(mark.staged(), old.staged(), append(subtract(last.staged, its), its...)); err != nil {
 			return nil, err
 		}
 	}
-	head := mark.Head
-	if mark.Head == noCommitYet {
-		head = mark.Snapshot + "^1"
+	from := mark
+	if left {
+		// Its commits are the chapter's as well, to check and to take back.
+		from, mark.Head, mark.Branch, mark.waited = old, old.Head, old.Branch, last.since
+		for _, name := range kept {
+			mark.waited[strings.TrimSuffix(name, "/")] = true
+		}
+	}
+	head := from.Head
+	if head == noCommitYet {
+		head = from.Snapshot + "^1"
 	}
 	out, err := c.output(fmt.Sprintf(commitScript, head, staged, files), repoDir, "going on")
 	if err != nil {
@@ -306,7 +358,7 @@ const cannotTell = "chapter %d: kolk cannot tell what the last attempt did from 
 // different since. Its work is not for the next one to build on, and must not be in that
 // one's commit as if it had been meant (V34.3e.1).
 func (r *SagaRunner) takeBackLastAttempt(ctx context.Context, repoDir string, chapter *Chapter) error {
-	mark, c := chapter.Mark, commandCheckpointer{ctx: ctx, runner: r.Runner}
+	mark, c := chapter.Mark, commandCheckpointer{ctx: ctx, runner: r.Runner, say: r.say}
 	stopped := chapter.Status == StatusExecuting
 	if mark == nil {
 		if stopped {
@@ -318,9 +370,14 @@ func (r *SagaRunner) takeBackLastAttempt(ctx context.Context, repoDir string, ch
 	if err != nil {
 		return fmt.Errorf("saga: chapter %d: reading HEAD before retrying: %w", chapter.Number, err)
 	}
-	if moved {
+	left, err := c.asItWasLeft(repoDir, mark)
+	if err != nil {
+		return fmt.Errorf("saga: chapter %d: reading the branch before retrying: %w", chapter.Number, err)
+	}
+	if moved && !left {
 		// The chapter was committed and only the record of it was lost (the
-		// artifact write after the commit failed), or the person has committed it.
+		// artifact write after the commit failed), or the person has committed it, or done
+		// something else with the commits that it had made.
 		// Going back to the mark would revert committed work in the worktree; the retry
 		// runs on what is there (V34.3e.3).
 		did, _ := c.between(repoDir, mark.base(), mark.After)
@@ -355,6 +412,9 @@ func (r *SagaRunner) takeBackLastAttempt(ctx context.Context, repoDir string, ch
 		return nil
 	}
 	back, err := c.takeBack(repoDir, mark, last)
+	if err == nil && left {
+		err = c.takeBackCommits(repoDir, mark)
+	}
 	if err != nil {
 		return fmt.Errorf("saga: chapter %d: taking back the last attempt before retrying: %w", chapter.Number, err)
 	}

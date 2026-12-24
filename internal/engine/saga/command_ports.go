@@ -113,13 +113,15 @@ func (c commandCheckpointer) CommitChapter(repoDir string, chapterNum int, summa
 		}
 		var all bool
 		if all, err = c.allCommitted(repoDir, mark, ""); err == nil && !all {
-			err = c.mustRun(commit, repoDir, "commit")
+			err = c.makeCommit(commit, repoDir)
 		}
 	}
 	if err != nil {
 		return "", err
 	}
 
+	c, done := c.evenIfStopped()
+	defer done()
 	result, err := c.runner.Answer(c.ctx, "git rev-parse --short HEAD", repoDir)
 	if err != nil {
 		return "", fmt.Errorf("saga: commit identity could not run: %w", err)
@@ -151,6 +153,11 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	if err != nil {
 		return err
 	}
+	undone, err := c.undone(repoDir, mark)
+	if err != nil {
+		return err
+	}
+	changed = append(subtract(changed, undone), undone...)
 	// The artifact rides with every chapter commit, as it always has; a
 	// path that did not change is a no-op to add.
 	gone, there, err := c.goneAndThere(repoDir, changed, append(made, sagaArtifactName))
@@ -178,13 +185,20 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 		return err
 	}
 	made, _ = mark.madeSince(repoDir, indexed)
-	theirs := slices.DeleteFunc(subtract(indexed, append(made, there...)), folder)
+	theirs := slices.DeleteFunc(subtract(indexed, append(made, there...)), func(name string) bool {
+		return folder(name) || mark.waited[name]
+	})
 	// Nor is what it has staged and is not there any more.
 	lost, err := c.names("git diff-index --cached -z --name-only --no-renames --ignore-submodules=dirty --diff-filter=A "+mark.staged(), repoDir, "commit")
 	if err != nil {
 		return err
 	}
-	lost = slices.DeleteFunc(subtract(lost, there), func(name string) bool {
+	// What is gone from a commit of the chapter's is the person's doing.
+	inHead, err := c.names("git ls-tree -r -z --name-only "+begin, repoDir, "commit")
+	if err != nil {
+		return err
+	}
+	lost = slices.DeleteFunc(subtract(lost, append(inHead, there...)), func(name string) bool {
 		_, is := onDisk(repoDir, name)
 		return is
 	})
@@ -195,10 +209,12 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	if all, err := c.allCommitted(repoDir, mark, own.use); err != nil {
 		return err
 	} else if !all {
-		if err := c.mustRun(own.use+commit, repoDir, "commit"); err != nil {
+		if err := c.makeCommit(own.use+commit, repoDir); err != nil {
 			return err
 		}
 	}
+	c, stop := c.evenIfStopped()
+	defer stop()
 	// A hook can have changed what was committed, a formatter for one. The commit is
 	// made, so this may fail, on an editor that has locked their index: it has the
 	// chapter's files already, as they were before the hook.
@@ -227,6 +243,30 @@ func (c commandCheckpointer) indexed(repoDir, what string) (names []string, fold
 		on, _ := onDisk(repoDir, name)
 		return !links[name] && strings.HasSuffix(on, "/")
 	}, err
+}
+
+// undone are the files of a chapter that are not as in the last commit. One that it has
+// committed by itself and then undone is as it was when the chapter began, so chapterPaths
+// does not have it. What the person had changed before that, or while the chapter waited, is
+// theirs.
+func (c commandCheckpointer) undone(repoDir string, mark *ChapterMark) ([]string, error) {
+	if moved, err := c.HeadMoved(repoDir, mark); err != nil || !moved || mark.Branch == "" {
+		return nil, err
+	}
+	then := mark.Head
+	if then == noCommitYet {
+		then = mark.Snapshot + "^1"
+	}
+	theirs, err := c.names(diffTrees+then+" "+mark.base(), repoDir, "commit")
+	if err != nil {
+		return nil, err
+	}
+	now, _, err := c.differing(repoDir, "HEAD", "", "commit")
+	if err != nil {
+		return nil, err
+	}
+	now, _ = mark.madeSince(repoDir, subtract(now, theirs))
+	return slices.DeleteFunc(now, func(name string) bool { return mark.waited[name] }), nil
 }
 
 // goneAndThere splits what changed into the files that are neither on disk nor in the index,
@@ -353,16 +393,9 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 	if err := nothingUnderWay(c.ctx, c.runner, repoDir); err != nil {
 		return back, err
 	}
-	base, staged := "HEAD", "HEAD"
-	if mark.Branch != "" && isHex(mark.Head) {
-		base, staged = mark.Head, mark.Head // the chapter may have made commits since
-	}
-	if mark.Snapshot != "" {
-		if !isHex(mark.Snapshot) {
-			return back, fmt.Errorf("saga: rollback mark %q is not a commit hash", mark.Snapshot)
-		}
-		// The second parent of what git stash makes is the index as it was.
-		base, staged = mark.Snapshot, mark.Snapshot+"^2"
+	base, staged, err := mark.compareWith()
+	if err != nil {
+		return back, err
 	}
 	inBase, err := c.names("git ls-tree -r -z --name-only "+base, repoDir, "rollback")
 	if err != nil {
@@ -452,7 +485,9 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 		err = c.mustRun("git read-tree --reset "+staged, repoDir, "rollback")
 	} else {
 		// The person has staged something since, so only what the attempt did goes back.
-		did := subtract(slices.Collect(maps.Keys(last.did)), back.kept)
+		did := append(subtract(slices.Collect(maps.Keys(last.did)), back.kept), last.staged...)
+		slices.Sort(did)
+		did = slices.Compact(did)
 		err = c.inParts("git --literal-pathspecs reset -q "+staged+" -- ", did, repoDir, "rollback")
 	}
 	if err != nil {
@@ -613,12 +648,9 @@ func (c commandCheckpointer) differing(repoDir, base, filter, what string) (name
 // are in the snapshot as they were, so an unchanged one does not appear. One that was
 // untracked is theirs also when the chapter staged it.
 func (c commandCheckpointer) chapterPaths(repoDir string, mark *ChapterMark) (changed, made []string, err error) {
-	base := "HEAD"
-	if mark.Snapshot != "" {
-		if !isHex(mark.Snapshot) {
-			return nil, nil, fmt.Errorf("saga: chapter mark %q is not a commit hash", mark.Snapshot)
-		}
-		base = mark.Snapshot
+	base, _, err := mark.compareWith()
+	if err != nil {
+		return nil, nil, err
 	}
 	changed, _, err = c.differing(repoDir, base, "", "commit")
 	if err != nil {

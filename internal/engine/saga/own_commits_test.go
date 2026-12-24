@@ -228,3 +228,110 @@ func TestNoCommitIsTakenForTheChapters(t *testing.T) {
 		}
 	}
 }
+
+// What a chapter has committed and then undone itself is undone in its commit too.
+func TestAChapterUndoesWhatItHasCommitted(t *testing.T) {
+	t.Parallel()
+	for _, before := range []string{"true", "echo own > user.txt", "echo own > own.txt", "echo own > user.txt; git add user.txt"} {
+		dir := gitRepo(t)
+		runs(t, dir, before)
+		had := statusOf(t, dir)
+		checkpointer := NewCommandCheckpointer(context.Background(), realRunner{})
+		mark, err := checkpointer.MarkChapter(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFile(t, dir, sagaArtifactName, "the saga\n")
+		runs(t, dir, "echo by > made.txt; echo by > tracked.txt; echo by > stays.txt; git add made.txt tracked.txt stays.txt; git commit -qm its -- made.txt tracked.txt stays.txt; rm made.txt; echo committed > tracked.txt")
+		if _, err := checkpointer.CommitChapter(dir, 1, "one", saved(t, mark)); err != nil {
+			t.Fatal(err)
+		}
+		if got := gitOut(t, dir, "ls-tree", "-r", "--name-only", "HEAD") + gitOut(t, dir, "show", "HEAD:tracked.txt"); got != "SAGA.md\nstays.txt\ntracked.txt\nuser.txt\ncommitted\n" {
+			t.Errorf("%s: the commit has %q", before, got)
+		}
+		if got := statusOf(t, dir); got != had {
+			t.Errorf("%s: git says %q, not %q", before, got, had)
+		}
+	}
+}
+
+// It does not have what the person had changed, also when the chapter has committed that file.
+func TestWhatTheChapterPutBackIsNotCommitted(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t)
+	runs(t, dir, "echo own > user.txt")
+	checkpointer := NewCommandCheckpointer(context.Background(), realRunner{})
+	mark, err := checkpointer.MarkChapter(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dir, sagaArtifactName, "the saga\n")
+	runs(t, dir, "git checkout -q user.txt; echo by >> user.txt; git commit -qm its -- user.txt; echo own > user.txt")
+	if _, err := checkpointer.CommitChapter(dir, 1, "one", saved(t, mark)); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOut(t, dir, "show", "HEAD:user.txt") + readFile(t, dir, "user.txt") + statusOf(t, dir); got != "committed\nby\nown\n M user.txt" {
+		t.Errorf("it is %q", got)
+	}
+}
+
+// stopsAfter ends the context when a command has done its work, or before it has begun.
+type stopsAfter struct {
+	realRunner
+	command string
+	before  bool
+	stop    func()
+}
+
+func (r stopsAfter) Run(ctx context.Context, command, dir string) (CommandResult, error) {
+	if err := ctx.Err(); err != nil {
+		return CommandResult{}, err
+	}
+	if r.before && strings.Contains(command, r.command) {
+		r.stop()
+		return CommandResult{}, ctx.Err()
+	}
+	result, err := r.realRunner.Run(ctx, command, dir)
+	if strings.Contains(command, r.command) {
+		r.stop()
+		return CommandResult{}, ctx.Err()
+	}
+	return result, err
+}
+
+func (r stopsAfter) Answer(ctx context.Context, command, dir string) (CommandResult, error) {
+	if err := ctx.Err(); err != nil {
+		return CommandResult{}, err
+	}
+	return r.realRunner.Answer(ctx, command, dir)
+}
+
+// When kolk is stopped while it commits a chapter, a commit that was made counts: the
+// chapter has passed, and the next attempt is not to take it back.
+func TestACommitThatWasMadeCounts(t *testing.T) {
+	t.Parallel()
+	for _, before := range []string{"true", "echo own > user.txt; echo own > own.txt"} {
+		for command, passes := range map[string]bool{"git commit -m": true, " add ": false, "not git commit -m": false} {
+			dir := gitRepo(t)
+			runs(t, dir, before)
+			had := statusOf(t, dir)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			state := &SagaState{Goal: "g", Status: SagaStatusInProgress, MaxStrikes: 5, Chapters: []Chapter{{Number: 1, Title: "one", Status: StatusPending}}}
+			runner := &SagaRunner{Runner: stopsAfter{command: strings.TrimPrefix(command, "not "), before: !passes, stop: cancel}, Write: os.WriteFile, Detector: noGates{}, Worker: &worksAgain{do: []func() error{
+				func() error { runs(t, dir, "echo by > made.txt; git add -A -- . ':!user.txt'"); return nil },
+			}}}
+			err := runner.RunChapter(ctx, dir, state, 0)
+			chapter := state.Chapters[0]
+			if (err == nil) != passes || (chapter.Status == StatusDone) != passes || (chapter.Commit != "") != passes || state.Strikes != 0 {
+				t.Errorf("%s, %s: %v, and the chapter is %+v", before, command, err, chapter)
+			}
+			if !passes {
+				continue
+			}
+			if got := committed(t, dir); got != "made.txt" || statusOf(t, dir) != had {
+				t.Errorf("%s: the commit has %s, and git says %q", before, got, statusOf(t, dir))
+			}
+		}
+	}
+}

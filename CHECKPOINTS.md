@@ -1656,6 +1656,16 @@ the shared full gate is GREEN.
   fails let the chapter pass; 24 deliberate breaks, all caught in the end; two shuffled `-race`
   runs of two packages; both vets; `make check` exit 0 (9,146 tests). Published tags untouched.
   Next: a chapter that has committed something and was then stopped.
+- [x] **What an attempt has committed goes back with the rest of it, 2026-12-24.** Evidence: the
+  seventeen things that a person can do between two attempts, each after four ways to commit,
+  for a new attempt, and for one that goes on with gates that pass or fail; fourteen things to
+  do with the commits themselves, over up to three states of the person's files; the twenty
+  states of those files before a chapter, on no branch and in a project without a commit as
+  well; a chapter that undoes what it has committed; a commit that was made when kolk was
+  stopped; five real sessions with a mock model, on 1.3.7's code as well, where the unchecked
+  commit stayed; 32 deliberate breaks, all caught in the end; two shuffled `-race` runs of two
+  packages; both vets; `make check` exit 0 (9,758 tests). Published tags untouched. Next: what
+  of the person's is in a commit that a chapter made by itself.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

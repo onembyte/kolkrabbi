@@ -106,6 +106,10 @@ type ChapterMark struct {
 	// what was staged then. They are empty while it runs, and when it was killed.
 	After  string `json:"after,omitempty"`
 	Staged string `json:"staged,omitempty"`
+	// Ended is where an attempt left the person that had made commits, or had changed to
+	// another branch: see commandCheckpointer.place. As long as they are there, and nobody
+	// has done anything with those commits, they are the attempt's to take back.
+	Ended string `json:"ended,omitempty"`
 	// Request is what the session has saved of the attempt, to go on with: it waits for a
 	// limit, or its model failed. It is the ID of a continuity.Run.
 	Request string `json:"request,omitempty"`
@@ -113,6 +117,9 @@ type ChapterMark struct {
 	// chapter has git see them. There can be very many, so they are in no file: when an
 	// attempt has ended they are not in After, which says the same to the next one.
 	ignored []string
+	// waited are the files that the person may have changed while this chapter waited, when
+	// it had made commits before that. Those files can be in them.
+	waited map[string]bool
 }
 
 // remember notes down the untracked files. JSON has only text, so a name that is not is
