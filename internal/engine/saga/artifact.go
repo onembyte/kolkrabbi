@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 type ChapterStatus string
@@ -81,7 +82,7 @@ type Chapter struct {
 // user's uncommitted edits, without touching their history; empty when the
 // tree was clean, meaning HEAD. Untracked lists the untracked files that
 // already existed, so a rollback knows which untracked files are the
-// chapter's to remove.
+// chapter's to remove. See remember for how a name is written there.
 type ChapterMark struct {
 	Snapshot  string   `json:"snapshot,omitempty"`
 	Untracked []string `json:"untracked,omitempty"`
@@ -90,6 +91,43 @@ type ChapterMark struct {
 	// record was lost; rolling back to the snapshot then would revert the
 	// committed work in the worktree (V34.3e.3).
 	Head string `json:"head,omitempty"`
+	// Exact says that Untracked has every name as it is. In a mark of 1.3.7 or before
+	// the names have no spaces around them, and the list can end at a megabyte.
+	Exact bool `json:"exact,omitempty"`
+}
+
+// remember notes down the untracked files. JSON has only text, so a name that is not is
+// written in quotes, with numbers. So is one that begins with a quote itself. Git wrote
+// those the same way in the marks of earlier versions, and more names besides.
+func (m *ChapterMark) remember(untracked []string) {
+	for _, name := range untracked {
+		if strings.HasPrefix(name, `"`) || !utf8.ValidString(name) {
+			name = strconv.Quote(name)
+		}
+		m.Untracked = append(m.Untracked, name)
+	}
+}
+
+// madeSince returns those of the untracked files that were not there at the mark.
+func (m *ChapterMark) madeSince(untracked []string) []string {
+	known, size := make(map[string]bool, len(m.Untracked)), 0
+	for _, name := range m.Untracked {
+		size += len(name) + 1
+		if real, err := strconv.Unquote(name); err == nil && strings.HasPrefix(name, `"`) {
+			name = real
+		}
+		known[name] = true
+	}
+	if !m.Exact && size >= 1<<20-1<<10 {
+		return nil // the list was cut, and nobody knows whose the others are
+	}
+	var made []string
+	for _, name := range untracked {
+		if !known[name] && (m.Exact || !known[strings.TrimSpace(name)]) {
+			made = append(made, name)
+		}
+	}
+	return made
 }
 
 type AcceptanceCriterion struct {
@@ -230,6 +268,7 @@ func ParseSagaMarkdown(data string) (*SagaState, error) {
 	}
 
 	scanner := bufio.NewScanner(strings.NewReader(data))
+	scanner.Buffer(nil, len(data)+1) // a mark is one line, however many files it names
 	var currentSection string
 	var currentChapter *Chapter
 

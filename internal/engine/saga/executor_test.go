@@ -448,7 +448,7 @@ func TestAWakePersistsExecutingWithoutAStrikeWhenVerificationIsCancelled(t *test
 	}
 	// The chapter mark (two read-only git commands, V34.3c) and then the
 	// status check; nothing that writes to the repository before cancellation.
-	want := "git stash create|git ls-files --others --exclude-standard|git rev-parse HEAD|git status --porcelain"
+	want := "git stash create|git ls-files -z --others --exclude-standard|git rev-parse HEAD|git status --porcelain"
 	if got := strings.Join(runner.asked, "|"); got != want {
 		t.Fatalf("commands before cancellation = %v, want the mark and then only the status check", runner.asked)
 	}

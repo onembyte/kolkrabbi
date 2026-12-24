@@ -11766,3 +11766,28 @@ Now everything that kolk reads itself is what git wrote to its standard output, 
 One break was not caught at first, because only the new tests were run for it: a command that fails and counts as an answer. The package's other tests catch it. One did not build and was written again.
 
 `make check` exit 0 (7,374 tests; sandbox overhead min 2.5 ms; Intel Mac 279,696 bytes left, Linux 491,358).
+
+## 2026-12-24: the names of files in a saga
+
+A saga commits what its chapter changed, and takes it back when the chapter fails. For both it asks git for lists of files. It read them by line, and git writes a name by line only when it is a plain one: `clé.txt` is `"cl\303\251.txt"`.
+
+What that did, while the person has changes of their own in the project:
+
+| a chapter | before | now |
+| --- | --- | --- |
+| makes `clé.txt`, and passes | the commit fails: no such file | committed |
+| makes `clé.txt`, and fails | the file stays | taken back |
+| makes `*.txt` | commits the person's `user.txt` too | commits its own file |
+| makes `[ID].tsx` beside the person's `I.tsx` | commits both | commits its own |
+| runs `git rm tracked.txt` | the commit fails | committed |
+| makes some 700 files with long names | the commit fails: too long a command | committed, in parts |
+
+And without any odd name: when a chapter begins, the names of the files that are not in git go into `SAGA.md`, as one line. The reader took lines of up to 64 KB. In a project with a thousand such files the saga could not be read back, and it stopped at `token too long`.
+
+**The trap in it.** A rollback deletes each file that is not in the mark. A mark that 1.3.7 wrote has the names as git wrote them. Read with the new code alone, the person's `clé.txt` would not have been recognised, and an update in the middle of a saga would have deleted it. So a name in quotes is read as what it stands for. That also gives a place to a name that is not text, from an old Latin-1 disk for example, which JSON cannot hold: it is written in quotes too. Marks of 1.3.7 can also end at a megabyte, and then nothing that is not in git is deleted.
+
+Five breaks were not caught at first. Each was a case that was missing in the tests: an edit of a file with an odd name, a name that is in quotes as a whole, `mv` followed by `git add` of the new name only, how many commands are used, and a file that the chapter makes in a project with a very long list. Two did not build and were written again.
+
+The note about uncommitted files that a turn begins with has the same lists. It showed `"cl\303\251.txt"`, and `b.txt"` for a file called `a -> b.txt`. Now each is named as it is. A line break in a name is still spelled out there, because the note is one file a line.
+
+`make check` exit 0 (7,483 tests; sandbox overhead min 2.4 ms; Intel Mac 275,584 bytes left, Linux 487,262).

@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -63,5 +64,28 @@ func TestUncommittedFilesSaysNothingOutsideARepository(t *testing.T) {
 	t.Parallel()
 	if files := uncommittedFiles(t.TempDir())(context.Background()); files != nil {
 		t.Errorf("a directory that is not a repository reported %v", files)
+	}
+}
+
+// Each is named as it is. Only what would start a new line in the note is spelled out:
+// the note is one file a line, and a file's name is not kolk's own text.
+func TestUncommittedFilesAreNamedAsTheyAre(t *testing.T) {
+	t.Parallel()
+	dir := complainingRepo(t)
+	gitIn(t, dir, "mv kept.txt 'renamed é.txt'")
+	want := []string{"renamed é.txt"}
+	for name, shown := range map[string]string{
+		"a -> b.txt": "a -> b.txt", "clé.txt": "clé.txt", "new\nline.txt": `new\nline.txt`, "with space.txt": "with space.txt", "z": "z",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		want = append(want, shown)
+	}
+	files := uncommittedFiles(dir)(context.Background())
+	slices.Sort(files)
+	slices.Sort(want)
+	if !slices.Equal(files, want) {
+		t.Errorf("the changed files are %q, want %q", files, want)
 	}
 }

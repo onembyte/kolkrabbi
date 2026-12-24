@@ -82,20 +82,32 @@ func NewCommandCheckpointer(ctx context.Context, runner CommandRunner) GitCheckp
 	return commandCheckpointer{ctx: ctx, runner: runner}
 }
 
-// CommitChapter stages everything and commits it, returning the short hash.
+// CommitChapter stages what the chapter changed and commits it, returning the short hash.
 func (c commandCheckpointer) CommitChapter(repoDir string, chapterNum int, summary string, mark *ChapterMark) (string, error) {
 	message := shell.Quote(fmt.Sprintf("saga(chapter %d): %s", chapterNum, summary))
-	add := "git add -A"
+	commit := "git commit -m " + message
 	if mark.overDirtyTree() {
-		owned, err := c.chapterPaths(repoDir, mark)
+		changed, made, err := c.chapterPaths(repoDir, mark)
 		if err != nil {
 			return "", err
 		}
+		// What the chapter removed with git is gone from the index already, and git
+		// add fails on a name that it does not know.
+		indexed, err := c.names("git ls-files -z", repoDir, "commit")
+		if err != nil {
+			return "", err
+		}
+		gone := subtract(changed, indexed)
 		// The artifact rides with every chapter commit, as it always has; a
 		// path that did not change is a no-op to add.
-		add = "git add -A -- " + quoteAll(append(owned, sagaArtifactName))
+		owned := append(append(subtract(changed, gone), made...), sagaArtifactName)
+		if err := c.inParts("git --literal-pathspecs add -A -- ", owned, repoDir, "commit"); err != nil {
+			return "", err
+		}
+	} else {
+		commit = "git add -A && " + commit
 	}
-	if err := c.mustRun(add+" && git commit -m "+message, repoDir, "commit"); err != nil {
+	if err := c.mustRun(commit, repoDir, "commit"); err != nil {
 		return "", err
 	}
 
@@ -106,16 +118,16 @@ func (c commandCheckpointer) CommitChapter(repoDir string, chapterNum int, summa
 	if result.Failure != "" || result.ExitCode != 0 {
 		return "", fmt.Errorf("saga: commit identity failed: %s", result.Failure)
 	}
-	commit := strings.TrimSpace(result.Output)
-	if commit == "" {
+	hash := strings.TrimSpace(result.Output)
+	if hash == "" {
 		// Recording a chapter as committed at revision "" is worse than
 		// failing: it reads as done and cannot be rewound to.
 		return "", fmt.Errorf("saga: commit identity was empty")
 	}
-	return commit, nil
+	return hash, nil
 }
 
-// RollbackChapter discards everything uncommitted.
+// MarkChapter notes down how the tree is when a chapter begins.
 func (c commandCheckpointer) MarkChapter(repoDir string) (ChapterMark, error) {
 	// `git stash create` writes a commit object for the current worktree and
 	// index without moving anything: the user's uncommitted edits, captured,
@@ -124,7 +136,7 @@ func (c commandCheckpointer) MarkChapter(repoDir string) (ChapterMark, error) {
 	if err != nil {
 		return ChapterMark{}, err
 	}
-	untracked, err := c.lines("git ls-files --others --exclude-standard", repoDir, "mark")
+	untracked, err := c.names("git ls-files -z --others --exclude-standard", repoDir, "mark")
 	if err != nil {
 		return ChapterMark{}, err
 	}
@@ -132,7 +144,9 @@ func (c commandCheckpointer) MarkChapter(repoDir string) (ChapterMark, error) {
 	if err != nil {
 		return ChapterMark{}, err
 	}
-	return ChapterMark{Snapshot: strings.TrimSpace(snapshot), Untracked: untracked, Head: strings.TrimSpace(head)}, nil
+	mark := ChapterMark{Snapshot: strings.TrimSpace(snapshot), Head: strings.TrimSpace(head), Exact: true}
+	mark.remember(untracked)
+	return mark, nil
 }
 
 // RollbackChapter puts the tree back to the mark: tracked files to their
@@ -155,33 +169,29 @@ func (c commandCheckpointer) RollbackChapter(repoDir string, mark *ChapterMark) 
 	if mark == nil {
 		return nil
 	}
-	indexed, err := c.lines("git ls-files", repoDir, "rollback")
+	indexed, err := c.names("git ls-files -z", repoDir, "rollback")
 	if err != nil {
 		return err
 	}
-	inBase, err := c.lines("git ls-tree -r --name-only "+base, repoDir, "rollback")
+	inBase, err := c.names("git ls-tree -r -z --name-only "+base, repoDir, "rollback")
 	if err != nil {
 		return err
 	}
 	// The saga's own artifact is never a chapter's file: it is written after
 	// the mark on the wake that creates it, and a rollback that removed it would
 	// erase the record of the rollback.
-	if added := subtract(subtract(indexed, inBase), []string{sagaArtifactName}); len(added) > 0 {
-		quoted := quoteAll(added)
-		if err := c.mustRun("git rm -q --cached -- "+quoted+" && rm -f -- "+quoted, repoDir, "rollback"); err != nil {
-			return err
-		}
+	added := subtract(subtract(indexed, inBase), []string{sagaArtifactName})
+	if err := c.inParts("git --literal-pathspecs rm -q --cached -- ", added, repoDir, "rollback"); err != nil {
+		return err
 	}
-	untrackedNow, err := c.lines("git ls-files --others --exclude-standard", repoDir, "rollback")
+	if err := c.inParts("rm -f -- ", added, repoDir, "rollback"); err != nil {
+		return err
+	}
+	untracked, err := c.names("git ls-files -z --others --exclude-standard", repoDir, "rollback")
 	if err != nil {
 		return err
 	}
-	if created := subtract(subtract(untrackedNow, mark.Untracked), []string{sagaArtifactName}); len(created) > 0 {
-		if err := c.mustRun("rm -rf -- "+quoteAll(created), repoDir, "rollback"); err != nil {
-			return err
-		}
-	}
-	return nil
+	return c.inParts("rm -rf -- ", subtract(mark.madeSince(untracked), []string{sagaArtifactName}), repoDir, "rollback")
 }
 
 func (c commandCheckpointer) output(command, repoDir, what string) (string, error) {
@@ -195,18 +205,36 @@ func (c commandCheckpointer) output(command, repoDir, what string) (string, erro
 	return result.Output, nil
 }
 
-func (c commandCheckpointer) lines(command, repoDir, what string) ([]string, error) {
+// names asks git for a list of files, with -z: each name ends with a zero byte, the only
+// one that cannot be in a name. Without it git writes many names in another way than they
+// are, "cl\303\251.txt" for clé.txt.
+func (c commandCheckpointer) names(command, repoDir, what string) ([]string, error) {
 	out, err := c.output(command, repoDir, what)
-	if err != nil {
+	if err != nil || out == "" {
 		return nil, err
 	}
-	var lines []string
-	for _, line := range strings.Split(out, "\n") {
-		if line = strings.TrimSpace(line); line != "" {
-			lines = append(lines, line)
+	return strings.Split(strings.TrimSuffix(out, "\x00"), "\x00"), nil
+}
+
+// maxNames is how many bytes of names one command gets. Linux takes no more than 128 KB
+// for all of a command that a shell is given.
+const maxNames = 64 << 10
+
+// inParts runs a command that ends in names of files, for as many of them at a time as fit.
+// There is nothing to run for none.
+func (c commandCheckpointer) inParts(command string, files []string, repoDir, what string) error {
+	for len(files) > 0 {
+		n, size := 0, 0
+		for n < len(files) && (n == 0 || size+len(files[n]) < maxNames) {
+			size += len(shell.Quote(files[n])) + 1
+			n++
 		}
+		if err := c.mustRun(command+quoteAll(files[:n]), repoDir, what); err != nil {
+			return err
+		}
+		files = files[n:]
 	}
-	return lines, nil
+	return nil
 }
 
 // subtract returns the members of have that are not in except, in order.
@@ -241,35 +269,32 @@ func (m *ChapterMark) overDirtyTree() bool {
 }
 
 // chapterPaths lists what the chapter changed: tracked paths that differ from
-// the mark's snapshot (edits, deletions, and files it added to the index) and
-// untracked files the mark did not list. The user's pre-existing dirty files
+// the mark's snapshot (edits, deletions, and files it added to the index) and, in
+// made, untracked files the mark did not list. The user's pre-existing dirty files
 // are in the snapshot as they were, so an unchanged one does not appear.
-func (c commandCheckpointer) chapterPaths(repoDir string, mark *ChapterMark) ([]string, error) {
+func (c commandCheckpointer) chapterPaths(repoDir string, mark *ChapterMark) (changed, made []string, err error) {
 	base := "HEAD"
 	if mark.Snapshot != "" {
 		if !isHex(mark.Snapshot) {
-			return nil, fmt.Errorf("saga: chapter mark %q is not a commit hash", mark.Snapshot)
+			return nil, nil, fmt.Errorf("saga: chapter mark %q is not a commit hash", mark.Snapshot)
 		}
 		base = mark.Snapshot
 	}
-	changed, err := c.lines("git diff --name-only "+base, repoDir, "commit")
+	changed, err = c.names("git diff -z --no-renames --name-only "+base, repoDir, "commit")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	untracked, err := c.lines("git ls-files --others --exclude-standard", repoDir, "commit")
+	untracked, err := c.names("git ls-files -z --others --exclude-standard", repoDir, "commit")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return append(changed, subtract(untracked, mark.Untracked)...), nil
+	return changed, mark.madeSince(untracked), nil
 }
 
 func (c commandCheckpointer) HasChanges(repoDir string, mark *ChapterMark) (bool, error) {
 	if mark.overDirtyTree() {
-		owned, err := c.chapterPaths(repoDir, mark)
-		if err != nil {
-			return false, err
-		}
-		return len(owned) > 0, nil
+		changed, made, err := c.chapterPaths(repoDir, mark)
+		return len(changed)+len(made) > 0, err
 	}
 	result, err := c.runner.Answer(c.ctx, "git status --porcelain", repoDir)
 	if err != nil {

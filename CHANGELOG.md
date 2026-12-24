@@ -174,6 +174,14 @@ Written by hand, from what was built and tested after 1.3.7.
 - `/undo`, `/changes` and `/diff` work when git has a warning before each answer. It has one
   for the old setting `core.fsyncObjectFiles`, for example. With it, 1.2.2 to 1.3.7 said "no
   file changes" and could undo nothing in a repository.
+- A saga works with files of any name. With a name that has an accent, a quote or a line
+  break in it, such as `clé.txt`, 1.3.1 to 1.3.7 could not commit a chapter while you had
+  changes of your own, and a chapter that failed left the file. A name that is a pattern, such
+  as `[ID].tsx`, could take a file of yours into the chapter's commit.
+- A saga can go on after a chapter began with more than about 64 KB of names of files that
+  are not in git. `SAGA.md` could not be read back.
+- A saga commits a chapter that moved or removed a file with git while you had changes of
+  your own, and one that made thousands of files.
 - A saga takes back only what its chapter did when the project has very many files. With
   more than a megabyte of names, 1.3.1 to 1.3.7 could delete files that you had not added
   to git. A saga also works with a git that warns.

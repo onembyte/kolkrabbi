@@ -1551,6 +1551,11 @@ the shared full gate is GREEN.
   that complains before each answer; 17 deliberate breaks, all caught; two shuffled
   `-race` runs; both vets; `make check` exit 0 (7,374 tests). Not yet seen by CI. Published
   tags untouched. Next: names with an accent in a saga.
+- [x] **A saga takes the names of files as they are, 2026-12-24.** Evidence: 17 names, each
+  committed, edited, rolled back and kept, with the mark read back from `SAGA.md`; five
+  ways to move or remove a file; 2,000 files on each side; a mark as 1.3.7 wrote it; 27
+  deliberate breaks, all caught; two shuffled `-race` runs; both vets; `make check` exit 0
+  (7,483 tests). Published tags untouched. Next: what the person had staged.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

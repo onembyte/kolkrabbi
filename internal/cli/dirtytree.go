@@ -24,23 +24,20 @@ func uncommittedFiles(root string) func(context.Context) []string {
 	sh := shell.New()
 	return func(ctx context.Context) []string {
 		var out bytes.Buffer // git also warns, about a folder it may not open for one
-		result, err := sh.Run(ctx, shell.Cmd{Command: "git status --porcelain", Dir: root, Stdout: &out})
+		result, err := sh.Run(ctx, shell.Cmd{Command: "git status --porcelain -z", Dir: root, Stdout: &out})
 		if err != nil || !result.OK() || result.ExitCode != 0 {
 			return nil
 		}
+		// Each is "XY name" and a zero byte. After a rename or a copy the old name is a
+		// field of its own; the new one is what is on disk now.
 		var files []string
-		for _, line := range strings.Split(out.String(), "\n") {
-			if len(line) < 4 {
+		for fields := strings.Split(out.String(), "\x00"); len(fields) > 0; fields = fields[1:] {
+			if len(fields[0]) < 4 {
 				continue
 			}
-			// "XY path", and for a rename "XY old -> new": the new name is the
-			// one that exists on disk now.
-			path := strings.TrimSpace(line[3:])
-			if arrow := strings.Index(path, " -> "); arrow >= 0 {
-				path = path[arrow+4:]
-			}
-			if path != "" {
-				files = append(files, path)
+			files = append(files, shownName(fields[0][3:]))
+			if strings.ContainsAny(fields[0][:2], "RC") && len(fields) > 1 {
+				fields = fields[1:]
 			}
 		}
 		return files

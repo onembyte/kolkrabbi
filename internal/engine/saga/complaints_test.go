@@ -108,6 +108,7 @@ func TestARollbackReadsAListOfAnyLength(t *testing.T) {
 		}
 		writeFile(t, dir, "00000-by-the-chapter", "")
 		runGit(t, dir, "add", "00000-by-the-chapter")
+		writeFile(t, dir, "zzzzz-by-the-chapter", "")
 		if err := checkpointer.RollbackChapter(dir, &mark); err != nil {
 			t.Errorf("added %v: rollback: %.300v", added, err)
 		}
