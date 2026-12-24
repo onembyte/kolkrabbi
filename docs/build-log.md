@@ -11873,3 +11873,34 @@ Of 27 breaks, two were not caught at first. One showed a wrong reason in a comme
 Found on the way, and next: a chapter whose model fails half-way, because a provider is busy for one, is not rolled back. Its files stay, the next mark takes them for the person's, and the retry commits only what it did itself.
 
 `make check` exit 0 (7,749 tests; sandbox overhead min 2.4 ms; Intel Mac 238,192 bytes left, Linux 454,494).
+
+## 2026-12-24: what the person did between two attempts at a chapter
+
+This began with a chapter whose model fails half-way, because the provider is busy. The files of that half stayed in the project, the next attempt took them for the person's, and its commit had only what it did itself. Looking for how a stopped chapter is taken up again showed something worse. It goes back to the mark that was taken when the chapter began, and everything since then goes: also what the person has done after they stopped it.
+
+With 1.3.7's own code: a chapter changes `tracked.txt` and makes `first.txt`, and ends. The person makes `notes.txt` and adds a line to `user.txt`. The next attempt makes `second.txt`.
+
+| | stopped, 1.3.7 | failed, 1.3.7 | both, now |
+| --- | --- | --- | --- |
+| `notes.txt` | deleted | there | there |
+| the line in `user.txt` | gone | there | there |
+| what the chapter did first | taken back | left, not committed, not said | taken back |
+| the commit | `second.txt` | `second.txt` | `second.txt` |
+
+**Two trees.** The mark says how the project was when the chapter began. It says now as well how the attempt left it, as a tree of git, written from an index of its own. At the next attempt the project is written down once more. What differs between the first two is what the attempt did; what differs between the last two is the person's. Only a file in the first list and not in the second goes back. One in both stays and is named, as `/undo` does.
+
+**What is staged** goes back whole when nothing was staged since. Otherwise only the files of the attempt do.
+
+**When nobody can tell,** nothing is touched. A kill leaves no note of the end. Until now that case went back to the mark as well. A file that kolk may not read cannot be compared, and git throws away the trees of a saga that was left for some weeks. In each of these all of it stays, is named, and no chapter commits it.
+
+**A place that is taken.** A chapter removes a folder, the person writes a file of that name. Putting the folder's files back would have git remove theirs. So the way to a file is looked at too, and what is in a folder that has its place.
+
+The person reads it when the attempt ends: what it did so far is still in your files, the next attempt takes that back, commit what you want to keep.
+
+**Three faults in the rollback itself** came to light on the way. The entry above has it ask `git diff-index` for what changed. That also lists each edit that is not staged, whatever is in it, so an older edit of the person could be named as the chapter's. It is `git diff` again, with the two settings that got in its way set aside. `git checkout -- .` wrote the person's own edits anew, with other line endings where the project has rules for those; only what changed is put back now, by name. And a repository that a chapter had made and staged stopped every rollback, because `rm -f` does not remove a folder.
+
+Not done: a turn that a limit pauses goes on by itself when the limit is over. When that turn is a chapter's, the saga does not know of it (read, not run).
+
+Of 45 deliberate breaks, seven were not caught at first. Each showed a case that the tests did not have: a chapter that has committed something itself, which was told that the next attempt takes the rest back, while it does not; a gate that fails, after which nothing is left to speak of; a closed folder, a repository without a commit, the saga's own file when it is in git, and twice what is staged, which the next attempt's commit happened to put right before the test looked. It looks when that attempt begins now.
+
+`make check` exit 0 (7,892 tests; sandbox overhead min 2.2 ms; Intel Mac 217,568 bytes left, Linux 434,014).

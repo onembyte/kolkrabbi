@@ -92,6 +92,9 @@ stateDiagram-v2
    - It has what the chapter changed and `SAGA.md`, and nothing the person had changed or staged.
      A rollback puts back the files and what was staged. Neither happens while a merge, a
      cherry-pick or a revert is under way.
+   - A chapter that was stopped, or whose model failed, leaves its work in the tree. How it left
+     it is noted down. The next attempt takes that back first, and nothing that is different
+     since. After a kill nothing is known, so all of it stays and is named.
    - A turn snapshot checkpoint is stored in `.kolk/checkpoints/` for independent `/rewind`.
 5. **Chapter Log & Stop Decision**:
    - The chapter's result, modified files, cost, and remaining tasks are appended to `SAGA.md`.

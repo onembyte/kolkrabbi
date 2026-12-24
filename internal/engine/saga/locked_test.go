@@ -29,18 +29,19 @@ var lockedChapters = map[string]struct {
 	chapter string
 	stays   []string
 }{
-	"changes a file":            {"echo by > DIR/a.txt", []string{"DIR/a.txt"}},
-	"changes and stages it":     {"echo by > DIR/a.txt; git add -A", []string{"DIR/a.txt"}},
-	"removes a file":            {"rm DIR/a.txt", []string{"DIR/a.txt"}},
-	"removes one with git":      {"git rm -q DIR/a.txt", []string{"DIR/a.txt"}},
-	"makes a file":              {"echo by > DIR/made.txt", []string{"DIR/made.txt"}},
-	"makes and stages one":      {"echo by > DIR/made.txt; git add -A", []string{"DIR/made.txt"}},
-	"makes a folder in it":      {"mkdir -p DIR/m/n; echo by > DIR/m/n/x; chmod 555 DIR/m/n DIR/m", nil},
-	"makes a repository in it":  {"git init -q DIR/repo; git -C DIR/repo -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m one; mkdir DIR/repo/m; echo by > DIR/repo/m/x; chmod 555 DIR/repo/m", []string{"DIR/repo/"}},
-	"puts a folder in place":    {"rm DIR/a.txt; mkdir DIR/a.txt; echo by > DIR/a.txt/x; chmod 555 DIR/a.txt", []string{"DIR/a.txt"}},
-	"changes nothing in it":     {"true", nil},
-	"only looks different":      {"touch -t 200001010000 DIR/a.txt", nil},
-	"makes the file executable": {"chmod 755 DIR/a.txt", []string{"DIR/a.txt"}},
+	"changes a file":                       {"echo by > DIR/a.txt", []string{"DIR/a.txt"}},
+	"changes and stages it":                {"echo by > DIR/a.txt; git add -A", []string{"DIR/a.txt"}},
+	"removes a file":                       {"rm DIR/a.txt", []string{"DIR/a.txt"}},
+	"removes one with git":                 {"git rm -q DIR/a.txt", []string{"DIR/a.txt"}},
+	"makes a file":                         {"echo by > DIR/made.txt", []string{"DIR/made.txt"}},
+	"makes and stages one":                 {"echo by > DIR/made.txt; git add -A", []string{"DIR/made.txt"}},
+	"makes a folder in it":                 {"mkdir -p DIR/m/n; echo by > DIR/m/n/x; chmod 555 DIR/m/n DIR/m", nil},
+	"makes a repository in it":             {"git init -q DIR/repo; git -C DIR/repo -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m one; mkdir DIR/repo/m; echo by > DIR/repo/m/x; chmod 555 DIR/repo/m", []string{"DIR/repo/"}},
+	"makes and stages one more repository": {"git init -q DIR/repo; git -C DIR/repo -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m one; echo by > DIR/repo/x; git add -A", []string{"DIR/repo/"}},
+	"puts a folder in place":               {"rm DIR/a.txt; mkdir DIR/a.txt; echo by > DIR/a.txt/x; chmod 555 DIR/a.txt", []string{"DIR/a.txt"}},
+	"changes nothing in it":                {"true", nil},
+	"only looks different":                 {"touch -t 200001010000 DIR/a.txt", nil},
+	"makes the file executable":            {"chmod 755 DIR/a.txt", []string{"DIR/a.txt"}},
 }
 
 // folders gives the permissions of each folder that is in the tree.
@@ -77,7 +78,7 @@ func lockedRepo(t *testing.T, folder string) string {
 	}
 	dir := gitRepo(t)
 	t.Cleanup(func() { runs(t, dir, "chmod -R u+rwx .") })
-	runs(t, dir, "mkdir "+folder+" && echo one > "+folder+"/a.txt && echo z > zz.txt && git add . && git commit -qm two && echo mine >> user.txt && echo mine > "+folder+"/mine.txt")
+	runs(t, dir, "mkdir "+folder+" && echo one > "+folder+"/a.txt && echo two > "+folder+"/b.txt && echo z > zz.txt && git add . && git commit -qm two && echo mine | tee "+folder+"/b.txt "+folder+"/mine.txt >> user.txt")
 	return dir
 }
 
@@ -139,7 +140,7 @@ func TestARollbackGoesOnAfterWhatItMayNotChange(t *testing.T) {
 			if got, want := strings.Join(left, " "), in(strings.Join(c.stays, " ")); got != want {
 				t.Errorf("%q stays, not %q", got, want)
 			}
-			for file, want := range map[string]string{"tracked.txt": "committed\n", "user.txt": "committed\nmine\n", "zz.txt": "z\n", "zzz.txt": "<missing>", "yyy.txt": "<missing>", "theirs/mine.txt": "mine\n"} {
+			for file, want := range map[string]string{"tracked.txt": "committed\n", "user.txt": "committed\nmine\n", "zz.txt": "z\n", "zzz.txt": "<missing>", "yyy.txt": "<missing>", "theirs/mine.txt": "mine\n", "theirs/b.txt": "mine\n"} {
 				if got := readFile(t, dir, file); got != want {
 					t.Errorf("%s is %q, not %q", file, got, want)
 				}
@@ -165,7 +166,7 @@ func TestARollbackNamesWhatItMayNotLookAt(t *testing.T) {
 	}
 	runs(t, dir, "echo by > theirs/a.txt; echo by > tracked.txt; chmod 000 theirs")
 	left, err := checkpointer.RollbackChapter(dir, saved(t, mark))
-	if err != nil || !slices.Equal(left, []string{"theirs/a.txt"}) {
+	if err != nil || !slices.Equal(left, []string{"theirs/a.txt", "theirs/b.txt"}) {
 		t.Errorf("%v, and %q stays", err, left)
 	}
 	if got := readFile(t, dir, "tracked.txt"); got != "committed\n" {
@@ -220,7 +221,7 @@ func TestARollbackWithoutAMarkGoesOnToo(t *testing.T) {
 		dir := lockedRepo(t, folder)
 		runs(t, dir, "echo by > tracked.txt; rm zz.txt; echo by > "+folder+"/a.txt; echo by > "+folder+"/made.txt; chmod 555 "+folder)
 		left, err := NewCommandCheckpointer(context.Background(), realRunner{}).RollbackChapter(dir, nil)
-		stays, text := []string{folder + "/a.txt"}, "by\n"
+		stays, text := []string{folder + "/a.txt", folder + "/b.txt"}, "by\n"
 		if folder == "sub" {
 			stays, text = nil, "one\n"
 		}
@@ -258,23 +259,16 @@ func TestARollbackPutsBackWhatItMayNotRead(t *testing.T) {
 // What the person has set for reading a diff is not for this.
 func TestARollbackDoesNotFollowTheSettingsForReading(t *testing.T) {
 	t.Parallel()
-	dir := lockedRepo(t, "sub")
+	dir := lockedRepo(t, "theirs")
 	checkpointer := NewCommandCheckpointer(context.Background(), realRunner{})
 	mark, err := checkpointer.MarkChapter(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	runs(t, dir, "git config diff.orderFile gone; echo by > tracked.txt")
+	runs(t, dir, "git config diff.orderFile gone; git config diff.autoRefreshIndex false; echo by > tracked.txt; touch -t 200001010000 theirs/a.txt; chmod 555 theirs")
 	if left, err := checkpointer.RollbackChapter(dir, saved(t, mark)); err != nil || len(left) > 0 || readFile(t, dir, "tracked.txt") != "committed\n" {
 		t.Errorf("%v, and %q stay", err, left)
 	}
-}
-
-type worksOnce func()
-
-func (w worksOnce) Work(context.Context, Chapter, string) (WorkResult, error) {
-	w()
-	return WorkResult{}, nil
 }
 
 // The person reads which files stayed, and so does the next chapter's planner, in SAGA.md.
@@ -284,29 +278,14 @@ func TestAFailedChapterSaysWhatStayed(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir := lockedRepo(t, "theirs")
-			writeFile(t, dir, "Makefile", "check:\n\t@echo no; exit 1\n")
-			gitOut(t, dir, "add", "Makefile")
-			gitOut(t, dir, "commit", "-qm", "gate")
-			state := &SagaState{Goal: "g", Status: SagaStatusInProgress, MaxStrikes: 3, Chapters: []Chapter{{Number: 1, Title: "one", Status: StatusPending}}}
-			leaves := "echo by > theirs/a.txt; echo by > tracked.txt; chmod 555 theirs"
-			var said strings.Builder
-			runner := &SagaRunner{Runner: realRunner{}, Out: &said, Write: os.WriteFile, Worker: worksOnce(func() {
-				if !resumed {
-					runs(t, dir, leaves)
-				}
-			})}
+			leaves := func() { runs(t, dir, "echo by > theirs/a.txt; echo by > tracked.txt; chmod 555 theirs") }
+			var got string
 			if resumed {
-				mark, err := NewCommandCheckpointer(context.Background(), realRunner{}).MarkChapter(dir)
-				if err != nil {
-					t.Fatal(err)
-				}
-				state.Chapters[0].Mark, state.Chapters[0].Status = &mark, StatusExecuting
-				runs(t, dir, leaves)
-			}
-			err := runner.RunChapter(context.Background(), dir, state, 0)
-			got := said.String()
-			if !resumed {
-				if err == nil {
+				_, got = twice(t, dir, "stopped", leaves, func() {})
+			} else {
+				state := &SagaState{Goal: "g", Status: SagaStatusInProgress, MaxStrikes: 3, Chapters: []Chapter{{Number: 1, Title: "one", Status: StatusPending}}}
+				runner := &SagaRunner{Runner: realRunner{}, Write: os.WriteFile, Detector: fixedDetector{{Name: "gate", Command: "exit 1"}}, Worker: &worksAgain{do: []func() error{func() error { leaves(); return nil }}}}
+				if err := runner.RunChapter(context.Background(), dir, state, 0); err == nil {
 					t.Fatal("the chapter passed")
 				}
 				got = readFile(t, dir, sagaArtifactName)

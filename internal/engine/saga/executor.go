@@ -205,29 +205,9 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	// stale marker would make both SAGA.md and the CLI report the wrong chapter.
 	state.ActiveChapter = chapter.Number
 
-	// A chapter found executing was stopped or crashed mid-work on an earlier
-	// wake. Whatever that attempt left in the tree is not this chapter's work to
-	// build on, and must not ride into the retry's commit as if it had been
-	// meant: back to the mark first (V34.3e.1). Without a mark the rollback is
-	// the conservative one, and says nothing about untracked files.
-	if chapter.Status == StatusExecuting {
-		checkpointer := NewCommandCheckpointer(ctx, r.Runner)
-		moved, err := checkpointer.HeadMoved(repoDir, chapter.Mark)
-		if err != nil {
-			return fmt.Errorf("saga: chapter %d: reading HEAD before retrying: %w", chapter.Number, err)
-		}
-		if moved {
-			// The chapter was committed and only the record of it was lost (the
-			// artifact write after the commit failed). Rolling back to the mark
-			// would revert committed work in the worktree; the retry runs on
-			// what is there and finds nothing left to do (V34.3e.3).
-			r.say("chapter %d: resuming; HEAD moved since the chapter began, so its work stands", chapter.Number)
-		} else {
-			left, err := checkpointer.RollbackChapter(repoDir, chapter.Mark)
-			if err != nil {
-				return fmt.Errorf("saga: chapter %d: discarding the stopped attempt before retrying: %w", chapter.Number, err)
-			}
-			r.say("chapter %d: resuming; the stopped attempt's changes were discarded%s", chapter.Number, stillThere(left))
+	if chapter.Status == StatusExecuting || chapter.Status == StatusFailed {
+		if err := r.takeBackLastAttempt(ctx, repoDir, chapter); err != nil {
+			return err
 		}
 	}
 
@@ -262,6 +242,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	state.CumulativeCost += result.CostUSD
 	chapter.DurationSec += int(r.now().Sub(begun).Seconds())
 	if cancelErr := sagaCancellation(ctx, workErr); cancelErr != nil {
+		r.noteEnd(ctx, repoDir, chapter)
 		if persistErr := r.persist(repoDir, state); persistErr != nil {
 			return errors.Join(cancelErr, persistErr)
 		}
@@ -278,6 +259,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 		if strikeErr := RecordGateFailure(state); strikeErr != nil {
 			return strikeErr
 		}
+		r.noteEnd(ctx, repoDir, chapter)
 		workFailure := fmt.Errorf("saga: chapter %d could not be worked: %w", chapter.Number, workErr)
 		if persistErr := r.persist(repoDir, state); persistErr != nil {
 			return errors.Join(workFailure, persistErr)
@@ -297,6 +279,9 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	if repaired := r.spent() - beforeVerify; repaired > 0 {
 		chapter.CostUSD += repaired
 		state.CumulativeCost += repaired
+	}
+	if verifyErr != nil {
+		r.noteEnd(ctx, repoDir, chapter)
 	}
 	if persistErr := r.persist(repoDir, state); persistErr != nil {
 		if verifyErr != nil {

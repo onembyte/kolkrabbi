@@ -174,6 +174,12 @@ Written by hand, from what was built and tested after 1.3.7.
 - `/undo`, `/changes` and `/diff` work when git has a warning before each answer. It has one
   for the old setting `core.fsyncObjectFiles`, for example. With it, 1.2.2 to 1.3.7 said "no
   file changes" and could undo nothing in a repository.
+- A saga leaves alone what you did after a chapter was stopped. When you went on with it,
+  1.3.1 to 1.3.7 deleted the files you had made since and undid your edits. Now only what
+  the chapter did is taken back. A file that you both changed stays, and is named.
+- When the model fails in the middle of a chapter, the next attempt begins where the chapter
+  began. It committed only its own half before, and the other stayed in your files without
+  a word.
 - When a chapter of a saga fails, what it did in a read-only folder is taken back too.
   Up to 1.3.7 that stopped at the first such file, and what the chapter had made stayed in
   your project without a word. Files that kolk may not change are named.

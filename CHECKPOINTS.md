@@ -1577,6 +1577,15 @@ the shared full gate is GREEN.
   `-race` runs; both vets; `make check` exit 0 (7,749 tests). Published tags untouched.
   Next: a chapter whose model fails half-way leaves its work, and the retry commits only
   the rest. Then a subagent's tree with a read-only folder in it.
+- [x] **A second attempt at a chapter takes back only what the first one did, 2026-12-24.**
+  Evidence: four ways in which an attempt ends with its work in the tree, with 17 things
+  that a person can do before the next one, all 68 failing on the code as it was; what was theirs before
+  the chapter, staged or not; a killed attempt; a mark that git has thrown away; a file in
+  the place of a folder and the other way round; a commit in between; a file that cannot be
+  read; 1.3.7's own code, which deletes the person's `notes.txt`; 45 deliberate breaks,
+  all caught; two shuffled `-race` runs; both vets; `make check` exit 0 (7,892 tests).
+  Published tags untouched. Next: a chapter for which no mark could be taken. Then a
+  subagent's tree with a read-only folder in it.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

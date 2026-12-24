@@ -94,6 +94,10 @@ type ChapterMark struct {
 	// Exact says that Untracked has every name as it is. In a mark of 1.3.7 or before
 	// the names have no spaces around them, and the list can end at a megabyte.
 	Exact bool `json:"exact,omitempty"`
+	// After is the tree as an attempt left it that did not become a commit, and Staged
+	// what was staged then. They are empty while it runs, and when it was killed.
+	After  string `json:"after,omitempty"`
+	Staged string `json:"staged,omitempty"`
 }
 
 // remember notes down the untracked files. JSON has only text, so a name that is not is

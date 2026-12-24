@@ -293,3 +293,24 @@ func TestASagaLeavesAMergeOfThePersonAlone(t *testing.T) {
 		}
 	}
 }
+
+// Git gives a file that it writes the line endings of the project's rules. One that the
+// chapter did not change is not written.
+func TestARollbackLeavesThePersonsLineEndings(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t)
+	runs(t, dir, "echo '* text=auto' > .gitattributes; git add .; git commit -qm rules")
+	writeFile(t, dir, "user.txt", "own\r\n")
+	checkpointer := NewCommandCheckpointer(context.Background(), realRunner{})
+	mark, err := checkpointer.MarkChapter(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runs(t, dir, "echo by > tracked.txt")
+	if _, err := checkpointer.RollbackChapter(dir, saved(t, mark)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, dir, "user.txt") + readFile(t, dir, "tracked.txt"); got != "own\r\ncommitted\n" {
+		t.Errorf("the files are %q", got)
+	}
+}
