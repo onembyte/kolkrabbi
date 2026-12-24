@@ -18,6 +18,27 @@ func (a *Agent) executionSnapshot() *continuity.Run {
 	return a.execution.Clone()
 }
 
+// Resuming returns the saved request that a turn with this input goes on with, or nil when
+// it would be refused, or be a request of its own.
+func (a *Agent) Resuming(ctx context.Context, input string) *continuity.Run {
+	run, refusal := a.Unfinished()
+	if run == nil || !errors.Is(refusal, errUnfinished) || run.Input != input || a.deliveryStale(ctx) {
+		return nil
+	}
+	return run
+}
+
+// GiveBack is for a surface that was given a saved request and could not begin with it. The
+// request waits again, for the next /resume. One that a turn has begun with is that turn's.
+func (a *Agent) GiveBack(run *continuity.Run) {
+	a.resumeMu.Lock()
+	claimed := run != nil && a.resumeClaim == run.ID
+	a.resumeMu.Unlock()
+	if claimed {
+		a.retainUnstartedResume(run.Input)
+	}
+}
+
 // A surface can accept delivery just before Ctrl+C cancels the turn. No work
 // began, so return that claim to the saved pause for an honest /resume retry.
 func (a *Agent) retainUnstartedResume(input string) {

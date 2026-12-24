@@ -103,6 +103,9 @@ stateDiagram-v2
    - A model that waits for a limit has not failed. The chapter stays open and there is no
      strike. No chapter begins while the session waits, or has a request of the person's own that
      is not done. A chapter's own request, left by an attempt, is dropped when the next begins.
+   - The other way on is the saved request itself: `/resume`, or the session when the limit
+     lifts. Then the same attempt goes on, with its gates and its commit. Its mark is taken
+     anew, as if the attempt had done nothing yet, so what the person did meanwhile is in it.
    - A turn snapshot checkpoint is stored in `.kolk/checkpoints/` for independent `/rewind`.
 5. **Chapter Log & Stop Decision**:
    - The chapter's result, modified files, cost, and remaining tasks are appended to `SAGA.md`.

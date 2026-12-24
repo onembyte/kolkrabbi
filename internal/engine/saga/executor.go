@@ -44,6 +44,8 @@ const StopNoWork StopReason = "no-work"
 type WorkResult struct {
 	CostUSD float64
 	Summary string
+	// Repaired says that the work was the one repair that a chapter has.
+	Repaired bool
 }
 
 // ChapterPlanner chooses the next chapter, one at a time.
@@ -97,6 +99,10 @@ type SagaRunner struct {
 	// report nothing, so their spend is measured as the meter's change around
 	// them and charged to the saga (V34.3d). Nil means those calls are free.
 	Spent func() float64
+	// Saved is the ID of the request that the session has saved and not done, or "".
+	Saved func() string
+	// GoOn is the ID of a saved request, when this wake is to go on with that.
+	GoOn string
 }
 
 // step is one chapter attempt, and the only path to one.
@@ -224,7 +230,11 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	state.ActiveChapter = chapter.Number
 
 	again := chapter.Status == StatusExecuting || chapter.Status == StatusFailed
-	if again {
+	mark, goesOn, err := r.markGoingOn(ctx, repoDir, chapter)
+	if err != nil {
+		return err
+	}
+	if again && !goesOn {
 		if err := r.takeBackLastAttempt(ctx, repoDir, chapter); err != nil {
 			return err
 		}
@@ -233,9 +243,11 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	// Mark the tree before the worker touches it, so a failed chapter can be
 	// rolled back to exactly here -- the user's uncommitted work included --
 	// and so the mark is in the persisted state a restart would read (V34.3c).
-	mark, err := NewCommandCheckpointer(ctx, r.Runner).MarkChapter(repoDir)
-	if err != nil {
-		return &notBegunError{err: err}
+	if !goesOn {
+		mark, err = NewCommandCheckpointer(ctx, r.Runner).MarkChapter(repoDir)
+		if err != nil {
+			return &notBegunError{err: err}
+		}
 	}
 	if err := r.advanceToExecuting(chapter); err != nil {
 		return err
@@ -248,11 +260,15 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	if err := r.persist(repoDir, state); err != nil {
 		return err
 	}
-	r.say("chapter %d: %s", chapter.Number, chapter.Title)
+	if goesOn {
+		r.say("chapter %d goes on: %s", chapter.Number, chapter.Title)
+	} else {
+		r.say("chapter %d: %s", chapter.Number, chapter.Title)
+	}
 
 	begun := r.now()
 	task := *chapter
-	task.Again = again
+	task.Again, task.GoesOn = again, goesOn
 	result, workErr := r.Worker.Work(ctx, task, state.Goal)
 
 	// Cost is recorded whether or not the work succeeded. A failed attempt
@@ -262,7 +278,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	state.CumulativeCost += result.CostUSD
 	chapter.DurationSec += int(r.now().Sub(begun).Seconds())
 	if cancelErr := sagaCancellation(ctx, workErr); cancelErr != nil {
-		r.noteEnd(ctx, repoDir, chapter)
+		r.noteEnd(ctx, repoDir, state, chapter, true)
 		if persistErr := r.persist(repoDir, state); persistErr != nil {
 			return errors.Join(cancelErr, persistErr)
 		}
@@ -279,7 +295,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 		if strikeErr := RecordGateFailure(state); strikeErr != nil {
 			return strikeErr
 		}
-		r.noteEnd(ctx, repoDir, chapter)
+		r.noteEnd(ctx, repoDir, state, chapter, true)
 		workFailure := fmt.Errorf("saga: chapter %d could not be worked: %w", chapter.Number, workErr)
 		if persistErr := r.persist(repoDir, state); persistErr != nil {
 			return errors.Join(workFailure, persistErr)
@@ -295,13 +311,18 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	// repair spends on the same agent and reports nothing, so it is charged
 	// here as the meter's change (V34.3d).
 	beforeVerify := r.spent()
-	verifyErr := VerifyChapter(ctx, r.verifier(ctx), repoDir, state, index)
+	verifier := r.verifier(ctx)
+	if result.Repaired {
+		verifier.Repairer = nil
+	}
+	verifyErr := VerifyChapter(ctx, verifier, repoDir, state, index)
 	if repaired := r.spent() - beforeVerify; repaired > 0 {
 		chapter.CostUSD += repaired
 		state.CumulativeCost += repaired
 	}
 	if verifyErr != nil {
-		r.noteEnd(ctx, repoDir, chapter)
+		// What failed at its gates has been taken back, so there is nothing to go on with.
+		r.noteEnd(ctx, repoDir, state, chapter, chapter.Status == StatusExecuting)
 	}
 	if persistErr := r.persist(repoDir, state); persistErr != nil {
 		if verifyErr != nil {
@@ -328,7 +349,7 @@ func (r *SagaRunner) verifier(ctx context.Context) *ChapterVerifier {
 	return &ChapterVerifier{
 		Detector:     detector,
 		Runner:       NewCommandGateRunner(ctx, r.Runner),
-		Checkpointer: NewCommandCheckpointer(ctx, r.Runner),
+		Checkpointer: commandCheckpointer{ctx: ctx, runner: r.Runner, say: r.say},
 		Repairer:     r.Repairer,
 	}
 }

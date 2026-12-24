@@ -201,28 +201,33 @@ func TestTheNextAttemptLeavesWhatThePersonDidSince(t *testing.T) {
 	}
 }
 
+// inThePlace is what a person can have where an attempt has changed something.
+var inThePlace = map[string]struct {
+	first, person string
+	files         map[string]string
+	kept          string
+}{
+	"a folder":                         {"rm tracked.txt; mkdir tracked.txt; echo by > tracked.txt/x", "true", map[string]string{"tracked.txt": "committed\n"}, ""},
+	"a folder with the person's file":  {"rm tracked.txt; mkdir tracked.txt; echo by > tracked.txt/x", "echo mine > tracked.txt/own.txt", map[string]string{"tracked.txt/own.txt": "mine\n", "tracked.txt/x": "<missing>"}, "tracked.txt"},
+	"a folder with one git ignores":    {"rm tracked.txt; mkdir tracked.txt; echo by > tracked.txt/x", "echo mine > tracked.txt/own.log", map[string]string{"tracked.txt/own.log": "mine\n"}, "tracked.txt"},
+	"a file for a folder":              {"rm -r dir; echo by > dir", "true", map[string]string{"dir/in/a.txt": "there\n"}, ""},
+	"a file for a folder, changed":     {"rm -r dir; echo by > dir", "echo mine > dir", map[string]string{"dir": "mine\n"}, "dir"},
+	"the person's file for a folder":   {"rm -r dir", "echo mine > dir", map[string]string{"dir": "mine\n"}, "dir/in/a.txt"},
+	"the person's file further inside": {"rm -r dir/in", "echo mine > dir/in", map[string]string{"dir/in": "mine\n"}, "dir/in/a.txt"},
+}
+
 // A file goes back only to a place that is free, or that the attempt itself has taken.
 func TestWhatIsInTheWayOfAFileStays(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		first, person string
-		files         map[string]string
-		kept          string
-	}{
-		"a folder":                         {"rm tracked.txt; mkdir tracked.txt; echo by > tracked.txt/x", "true", map[string]string{"tracked.txt": "committed\n"}, ""},
-		"a folder with the person's file":  {"rm tracked.txt; mkdir tracked.txt; echo by > tracked.txt/x", "echo mine > tracked.txt/own.txt", map[string]string{"tracked.txt/own.txt": "mine\n", "tracked.txt/x": "<missing>"}, "tracked.txt"},
-		"a folder with one git ignores":    {"rm tracked.txt; mkdir tracked.txt; echo by > tracked.txt/x", "echo mine > tracked.txt/own.log", map[string]string{"tracked.txt/own.log": "mine\n"}, "tracked.txt"},
-		"a file for a folder":              {"rm -r dir; echo by > dir", "true", map[string]string{"dir/in/a.txt": "there\n"}, ""},
-		"a file for a folder, changed":     {"rm -r dir; echo by > dir", "echo mine > dir", map[string]string{"dir": "mine\n"}, "dir"},
-		"the person's file for a folder":   {"rm -r dir", "echo mine > dir", map[string]string{"dir": "mine\n"}, "dir/in/a.txt"},
-		"the person's file further inside": {"rm -r dir/in", "echo mine > dir/in", map[string]string{"dir/in": "mine\n"}, "dir/in/a.txt"},
-	} {
+	for name, c := range inThePlace {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir := gitRepo(t)
 			runs(t, dir, "mkdir -p dir/in; echo there > dir/in/a.txt; echo '*.log' > .gitignore; git add .; git commit -qm two")
 			_, again := twice(t, dir, "stopped", func() { runs(t, dir, c.first+"; echo by > zz.txt") }, func() { runs(t, dir, c.person) })
-			c.files["zz.txt"] = "<missing>"
+			if got := readFile(t, dir, "zz.txt"); got != "<missing>" {
+				t.Errorf("zz.txt is %q", got)
+			}
 			for file, want := range c.files {
 				if got := readFile(t, dir, file); got != want {
 					t.Errorf("%s is %q, not %q", file, got, want)

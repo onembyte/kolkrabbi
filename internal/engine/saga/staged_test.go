@@ -26,6 +26,8 @@ var theirs = map[string]string{
 	"a staged edit, taken back": "echo own > user.txt; git add user.txt; echo committed > user.txt",
 	"an executable":             "chmod 755 user.txt",
 	"a moved file":              "git mv user.txt own.txt",
+	"a folder for a file":       "echo '*.log' > .git/info/exclude; rm user.txt; mkdir user.txt; echo own > user.txt/own.txt; echo own > user.txt/own.log",
+	"only ignored ones in it":   "echo '*.log' > .git/info/exclude; rm user.txt; mkdir user.txt; echo own > user.txt/own.log",
 	"some of each":              "echo own > own.txt; git add own.txt; echo two > two.txt; echo one > user.txt; git add user.txt; echo two > user.txt",
 }
 
@@ -47,6 +49,9 @@ func tree(t *testing.T, dir string, except ...string) string {
 	for _, entry := range entries {
 		if entry.Name() != ".git" && !slices.Contains(except, entry.Name()) {
 			b.WriteString(entry.Name() + ": " + readFile(t, dir, entry.Name()))
+			if entry.IsDir() {
+				b.WriteString(readFile(t, dir, entry.Name()+"/own.txt") + readFile(t, dir, entry.Name()+"/own.log"))
+			}
 		}
 	}
 	return b.String()
@@ -207,6 +212,30 @@ func TestAChapterMayAddAnIgnoredFileAndDeleteAStagedOne(t *testing.T) {
 	}
 	if status := gitOut(t, dir, "status", "--porcelain"); status != "" {
 		t.Errorf("there is %q", status)
+	}
+}
+
+// A folder in the place of a file is not a file. Its commit has what is in it, but for what
+// git ignores.
+func TestAChapterMayMakeAFolderOfAFile(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t)
+	runs(t, dir, "echo '*.log' > .git/info/exclude; echo own > user.txt")
+	checkpointer := NewCommandCheckpointer(context.Background(), realRunner{})
+	mark, err := checkpointer.MarkChapter(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dir, sagaArtifactName, "the saga\n")
+	runs(t, dir, "rm tracked.txt; mkdir tracked.txt; echo by > tracked.txt/x; echo by > tracked.txt/x.log")
+	if _, err := checkpointer.CommitChapter(dir, 1, "one", &mark); err != nil {
+		t.Fatal(err)
+	}
+	if got := gitOut(t, dir, "show", "--format=", "--name-status", "--no-renames", "HEAD"); got != "A\tSAGA.md\nD\ttracked.txt\nA\ttracked.txt/x\n" {
+		t.Errorf("the commit has %q", got)
+	}
+	if status := gitOut(t, dir, "status", "--porcelain"); status != " M user.txt\n" {
+		t.Errorf("git says %q", status)
 	}
 }
 

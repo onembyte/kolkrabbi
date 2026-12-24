@@ -12008,3 +12008,26 @@ A test of the worker alone found a mistake of mine: it would have dropped a chap
 Not done here, and next: what `/resume` does with such a chapter.
 
 `make check` exit 0 (8,319 tests; sandbox overhead min 2.4 ms; Intel Mac 192,736 bytes left, Linux 401,246).
+
+## 2026-12-24: a chapter that goes on
+
+A chapter that waited for a limit could be taken up in two ways, and only one of them knew of the saga. `/saga` begins it anew. `/resume`, or the session when the limit lifts, finished the model's work as an ordinary turn: no gates, no commit, and the next `/saga` took back the half from before the pause and left the other one.
+
+The request that the session has saved is now tied to the attempt that it is from, by its ID in the mark. When it is handed back, the saga runs a wake that goes on with it: the model finishes, the gates run, the commit is made.
+
+The hard part is whose the files are. The mark is from before the chapter, and the person has had the project to themselves since, for days perhaps. To go on with the old mark would commit their work, or delete it when the gates fail. A new mark alone would make the first half theirs, and the commit would lack it. So the mark is taken anew, and the files that only the attempt changed are put in it as they were before. A file that both changed counts as the person's, and is named.
+
+The tests found six things that reading had not:
+
+- A chapter that added an ignore rule hid the person's new files from the new mark. When it then failed, the rule went and the files with it. The mark keeps the rules of its moment.
+- Those rules may be in a file that is in no commit yet.
+- In a project without a commit the question of what is not committed has no answer, and the chapter quietly began anew.
+- After the chapter's `git add -A` the person's own new files looked staged, and a rollback left them half so.
+- A folder that the person has made in the place of a file was deleted by a rollback. The index names a file there, a folder is there, and the folder was taken for the file. That is no part of going on: 1.3.7 does it too, when any chapter fails.
+- A saga that had just used up its strikes still said that `/resume` goes on.
+
+Of the deliberate breaks, ten were not caught at first. Three of them were in code that nothing needed, and it is gone. The others led to a test each, and one of those tests found the folder above.
+
+Trying the ignore rules showed an older fault, in every first attempt, that is next: a chapter that takes a rule out of `.gitignore` has the person's `.env` in its commit, and deletes it when it has staged everything and fails.
+
+`make check` exit 0 (8,618 tests; sandbox overhead min 3.0 ms; Intel Mac 159,376 bytes left, Linux 368,478).

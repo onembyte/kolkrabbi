@@ -193,6 +193,13 @@ Written by hand, from what was built and tested after 1.3.7.
   was blocked. The same happened after a model had failed, when the next `/saga` had a note.
   With the same words the model went on in the middle, and what it had written before was not
   in the commit. Now the next attempt begins anew, and `/saga` waits while something else does.
+- `/resume` goes on with a chapter of a saga inside the saga, and so does kolk by itself when
+  the limit lifts. Up to 1.3.7 the model finished it like any other request: nothing checked
+  the work or committed it, and the saga did not know of it. What you change while a chapter
+  waits stays yours and is not taken back with it. The chapter's commit has it only when the
+  chapter goes on to change the same file.
+- A chapter that fails leaves a folder that you have made in the place of a file. When that
+  was not staged yet, 1.3.7 deleted the folder and all that was in it.
 - A saga asks git for your name and address before it asks a model for anything. Without
   them a chapter was done and paid for, its commit failed, and it counted as a strike.
 - A saga works in a sparse checkout. When a chapter wrote files outside of what is checked

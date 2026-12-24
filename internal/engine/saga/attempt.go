@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -135,10 +136,15 @@ func (c commandCheckpointer) lastAttempt(repoDir string, mark *ChapterMark) (*at
 
 // noteEnd notes down how an attempt leaves the tree, also when the person has stopped it.
 // When that does not work the mark says nothing of it, and the next attempt touches nothing.
-func (r *SagaRunner) noteEnd(ctx context.Context, repoDir string, chapter *Chapter) {
+//
+// When its work stands, a request that the session has saved can go on with it.
+func (r *SagaRunner) noteEnd(ctx context.Context, repoDir string, state *SagaState, chapter *Chapter, stands bool) {
 	mark := chapter.Mark
 	if mark == nil {
 		return
+	}
+	if stands && r.Saved != nil {
+		mark.Request = r.Saved()
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), noteTime)
 	defer cancel()
@@ -157,9 +163,128 @@ func (r *SagaRunner) noteEnd(ctx context.Context, repoDir string, chapter *Chapt
 	}
 	staged, _ := c.output("git write-tree", repoDir, "noting what is staged")
 	mark.After, mark.Staged = tree, strings.TrimSpace(staged)
-	if len(did) > 0 && !moved { // a chapter that has committed something stands
-		r.say("chapter %d: what it did so far is still in your files. The next attempt takes that back; commit what you want to keep", chapter.Number)
+	if len(did) == 0 || moved { // a chapter that has committed something stands
+		return
 	}
+	then := "The next attempt takes that back; commit what you want to keep"
+	switch {
+	case terminalSagaStop(state) != StopNone:
+		then = "Nothing takes it back: this saga makes no other attempt"
+	case mark.Request != "":
+		then = "/resume goes on with it; a new attempt takes it back"
+	}
+	r.say("chapter %d: what it did so far is still in your files. %s", chapter.Number, then)
+}
+
+// markGoingOn is the mark for the attempt that this wake is to go on with: how the files are
+// now, without what the attempt did. What the person did while it waited is in there, and so
+// it is not the chapter's to commit, or to take back. When kolk cannot tell the two apart
+// the attempt does not go on.
+func (r *SagaRunner) markGoingOn(ctx context.Context, repoDir string, chapter *Chapter) (mark ChapterMark, goesOn bool, err error) {
+	if chapter.Mark == nil || chapter.Mark.Request == "" || chapter.Mark.Request != r.GoOn {
+		return mark, false, nil
+	}
+	c := commandCheckpointer{ctx: ctx, runner: r.Runner}
+	if mark, err = c.MarkChapter(repoDir); err != nil {
+		return mark, false, &notBegunError{err: err}
+	}
+	kept, err := c.without(repoDir, &mark, chapter.Mark)
+	if err != nil {
+		return mark, false, ctx.Err()
+	}
+	if len(kept) > 0 {
+		r.say("chapter %d: you may have changed these while it waited, so they count as yours: %s", chapter.Number, engine.SomeNames(kept))
+	}
+	return mark, true, nil
+}
+
+// without has a new mark say that the files which an attempt changed are as they were when
+// that began. Those that are different since, or in a commit by now, stay as they are in it,
+// and the ones that are not committed are returned.
+func (c commandCheckpointer) without(repoDir string, mark, old *ChapterMark) (kept []string, err error) {
+	last, err := c.lastAttempt(repoDir, old)
+	if err != nil {
+		return nil, err
+	}
+	changed, made, err := c.chapterPaths(repoDir, old)
+	if err != nil {
+		return nil, err
+	}
+	its := slices.DeleteFunc(slices.Sorted(maps.Keys(last.did)), func(name string) bool {
+		return !last.alone(name) || last.inTheWay(repoDir, name)
+	})
+	kept = slices.DeleteFunc(subtract(append(changed, made...), its), func(name string) bool {
+		return !last.did[name] && last.since[name] || name == sagaArtifactName
+	})
+	moved, err := c.HeadMoved(repoDir, old)
+	if err != nil {
+		return nil, err
+	} else if moved {
+		changed, made, err = c.chapterPaths(repoDir, &ChapterMark{Untracked: old.Untracked, Exact: old.Exact})
+		if err != nil {
+			return nil, err
+		}
+		open := append(changed, made...)
+		its, kept = subtract(its, subtract(its, open)), subtract(kept, subtract(kept, open))
+	}
+	slices.Sort(kept)
+	kept = slices.Compact(kept)
+	asStaged := last.asStaged && !moved
+	var unstaged []string // files of the person that the attempt has staged
+	if asStaged {
+		unstaged = slices.DeleteFunc(subtract(old.untracked(), mark.untracked()), func(name string) bool {
+			_, is := onDisk(repoDir, name)
+			return !is
+		})
+	}
+	if len(its)+len(unstaged) == 0 {
+		return kept, nil
+	}
+
+	// The two trees of the new mark, with those files as they are in the old one's.
+	second := func(m *ChapterMark) string {
+		if m.Snapshot != "" {
+			return m.Snapshot + "^2"
+		}
+		return m.Head
+	}
+	tree := func(now, then string) (string, error) {
+		own, done, err := c.indexOf(repoDir, now)
+		if err != nil {
+			return "", err
+		}
+		defer done()
+		if err := c.inParts(own.use+"git --literal-pathspecs reset -q "+then+" -- ", append(its, unstaged...), repoDir, "going on"); err != nil {
+			return "", err
+		}
+		out, err := c.output(own.use+"git write-tree", repoDir, "going on")
+		return strings.TrimSpace(out), err
+	}
+	files, err := tree(mark.base(), old.base())
+	if err != nil {
+		return nil, err
+	}
+	staged := second(old) + "^{tree}"
+	if !asStaged {
+		// The person has staged something since, so only what the attempt did goes back.
+		if staged, err = tree(second(mark), second(old)); err != nil {
+			return nil, err
+		}
+	}
+	head := mark.Head
+	if mark.Head == noCommitYet {
+		head = mark.Snapshot + "^1"
+	}
+	out, err := c.output(fmt.Sprintf(commitScript, head, staged, files), repoDir, "going on")
+	if err != nil {
+		return nil, err
+	}
+	if mark.Rules, err = c.rulesOf(repoDir, mark); err != nil {
+		return nil, err
+	}
+	mark.Snapshot = strings.TrimSpace(out)
+	mark.remember(append(subtract(mark.untracked(), its), unstaged...))
+	return kept, nil
 }
 
 const cannotTell = "chapter %d: kolk cannot tell what the last attempt did from what you did. All of it stays, and no chapter commits it%s"

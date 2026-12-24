@@ -1631,6 +1631,15 @@ the shared full gate is GREEN.
   two of them; 15 deliberate breaks, all caught; two shuffled `-race` runs of three
   packages; both vets; `make check` exit 0 (8,319 tests). Published tags untouched. Next:
   a paused chapter goes on inside the saga.
+- [x] **A chapter goes on inside the saga, 2026-12-24.** Evidence: fifteen more sessions typed
+  into the real loop, with `/resume` after a pause, a failure and a pause in the repair, a
+  limit that lifts by itself, and a person who works, merges or removes the saga meanwhile;
+  a table of what a person can have, or have staged, before the chapter, while it waits and
+  in a project without a commit, each with a chapter that passes and one that does not;
+  1.3.7's own code, which deletes a folder that has the place of a file; 50 deliberate
+  breaks, all caught in the end; two shuffled `-race` runs of three packages; both
+  vets; `make check` exit 0 (8,618 tests). Published tags untouched. Next: a chapter that
+  takes a rule out of `.gitignore`.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

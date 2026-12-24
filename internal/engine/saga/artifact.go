@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -75,8 +76,10 @@ type Chapter struct {
 	// Mark is where the tree stood when the chapter began: what a rollback
 	// restores to, so the user's own uncommitted work survives it (V34.3c).
 	Mark *ChapterMark `json:"mark,omitempty"`
-	// Again says that this is not the first attempt. It is for the worker, and in no file.
-	Again bool `json:"-"`
+	// Again says that this is not the first attempt, and GoesOn that it is the last one, which
+	// goes on where it stopped. They are for the worker, and in no file.
+	Again  bool `json:"-"`
+	GoesOn bool `json:"-"`
 }
 
 // ChapterMark records the worktree at chapter start. Snapshot is a commit
@@ -100,12 +103,20 @@ type ChapterMark struct {
 	// what was staged then. They are empty while it runs, and when it was killed.
 	After  string `json:"after,omitempty"`
 	Staged string `json:"staged,omitempty"`
+	// Request is what the session has saved of the attempt, to go on with: it waits for a
+	// limit, or its model failed. It is the ID of a continuity.Run.
+	Request string `json:"request,omitempty"`
+	// Rules is a tree that has the ignore rules of when the mark was taken, where those of
+	// the mark are older. What git ignored by them is in no list, so it may be the person's.
+	// It is in no file: later attempts find such files changed since, which says the same.
+	Rules string `json:"-"`
 }
 
 // remember notes down the untracked files. JSON has only text, so a name that is not is
 // written in quotes, with numbers. So is one that begins with a quote itself. Git wrote
 // those the same way in the marks of earlier versions, and more names besides.
 func (m *ChapterMark) remember(untracked []string) {
+	m.Untracked = nil
 	for _, name := range untracked {
 		if strings.HasPrefix(name, `"`) || !utf8.ValidString(name) {
 			name = strconv.Quote(name)
@@ -114,14 +125,24 @@ func (m *ChapterMark) remember(untracked []string) {
 	}
 }
 
+// untracked is the list that remember was given.
+func (m *ChapterMark) untracked() []string {
+	names := slices.Clone(m.Untracked)
+	for i, name := range names {
+		if real, err := strconv.Unquote(name); err == nil && strings.HasPrefix(name, `"`) {
+			names[i] = real
+		}
+	}
+	return names
+}
+
 // madeSince returns those of the untracked files that were not there at the mark.
 func (m *ChapterMark) madeSince(untracked []string) []string {
 	known, size := make(map[string]bool, len(m.Untracked)), 0
 	for _, name := range m.Untracked {
 		size += len(name) + 1
-		if real, err := strconv.Unquote(name); err == nil && strings.HasPrefix(name, `"`) {
-			name = real
-		}
+	}
+	for _, name := range m.untracked() {
 		known[name] = true
 	}
 	if !m.Exact && size >= 1<<20-1<<10 {

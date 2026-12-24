@@ -38,12 +38,19 @@ func (w AgentWorker) Work(ctx context.Context, chapter Chapter, goal string) (Wo
 	if err := InTheWay(w.Agent); err != nil {
 		return WorkResult{}, err
 	}
-	if _, refusal := w.Agent.Unfinished(); refusal != nil {
+	prompt, result := chapterPrompt(chapter, goal, w.Note), WorkResult{Summary: chapter.Title}
+	run, refusal := w.Agent.Unfinished()
+	if chapter.GoesOn && run != nil {
+		prompt = run.Input
+		if strings.HasPrefix(prompt, repairLead) {
+			result = WorkResult{Repaired: true}
+		}
+	} else if refusal != nil {
 		// What an attempt left has been taken back, or is the person's by now. The turn
 		// below would go on with it, or be refused because of it.
 		w.Agent.DiscardPending()
 	}
-	err := w.Agent.RunTurn(ctx, chapterPrompt(chapter, goal, w.Note))
+	err := w.Agent.RunTurn(ctx, prompt)
 	spent := w.Agent.SessionCostUSD() - before
 	if spent < 0 {
 		spent = 0
@@ -51,7 +58,8 @@ func (w AgentWorker) Work(ctx context.Context, chapter Chapter, goal string) (Wo
 	if err != nil {
 		return WorkResult{CostUSD: spent}, err
 	}
-	return WorkResult{CostUSD: spent, Summary: chapter.Title}, nil
+	result.CostUSD = spent
+	return result, nil
 }
 
 // The first words of what a saga asks. A session keeps a request that is not done, and by
@@ -65,6 +73,27 @@ const (
 func ownTurn(agent *engine.Agent, run *continuity.Run) bool {
 	return run != nil && filepath.Clean(run.Root) == filepath.Clean(agent.Root) &&
 		(strings.HasPrefix(run.Input, chapterLead) || strings.HasPrefix(run.Input, repairLead))
+}
+
+// GoingOn returns the saved request that a prompt goes on with, when it is a chapter's.
+func GoingOn(ctx context.Context, agent *engine.Agent, prompt string) *continuity.Run {
+	if agent == nil {
+		return nil
+	}
+	if run := agent.Resuming(ctx, prompt); ownTurn(agent, run) {
+		return run
+	}
+	return nil
+}
+
+// WaitsFor reports whether the chapter that is next is the one that a saved request is for.
+// The saga may have gone on without it, in another session, or have taken its files back.
+func WaitsFor(state *SagaState, request string) bool {
+	if state == nil || terminalSagaStop(state) != StopNone {
+		return false
+	}
+	i, is := nextChapter(state)
+	return is && state.Chapters[i].Mark != nil && state.Chapters[i].Mark.Request == request
 }
 
 // InTheWay is why no chapter can begin in a session: it waits for a limit, or a request of

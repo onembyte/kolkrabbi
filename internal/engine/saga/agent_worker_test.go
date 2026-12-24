@@ -96,14 +96,15 @@ func TestWhatIsInTheWayOfAChapter(t *testing.T) {
 		run   *continuity.Run
 		pause *continuity.Pause
 		says  string // "" when a chapter can begin
+		again bool   // when /resume goes on with a chapter
 	}{
 		"nothing":                       {},
 		"a chapter that is done":        {run: &continuity.Run{Input: chapter, Phase: "done"}},
 		"a request that is stopped":     {run: &continuity.Run{Input: "write it", Phase: "stopped"}},
-		"a chapter that failed":         {run: &continuity.Run{Input: chapter, Phase: "direct", Recovery: "error"}},
-		"a chapter that waited":         {run: &continuity.Run{Input: chapter, Phase: "direct", LastPause: pause}},
+		"a chapter that failed":         {run: &continuity.Run{Input: chapter, Phase: "direct", Recovery: "error"}, again: true},
+		"a chapter that waited":         {run: &continuity.Run{Input: chapter, Phase: "direct", LastPause: pause}, again: true},
 		"a chapter that was killed":     {run: &continuity.Run{Input: chapter, Phase: "direct"}},
-		"a repair that failed":          {run: &continuity.Run{Input: repair, Phase: "direct", Recovery: "error"}},
+		"a repair that failed":          {run: &continuity.Run{Input: repair, Phase: "direct", Recovery: "error"}, again: true},
 		"a chapter of another project":  {run: &continuity.Run{Input: chapter, Phase: "direct", Recovery: "error", Root: "/elsewhere"}, says: "saga: an unfinished request is saved"},
 		"a request that failed":         {run: &continuity.Run{Input: "write it", Phase: "direct", Recovery: "error"}, says: "saga: an unfinished request is saved"},
 		"a request that was killed":     {run: &continuity.Run{Input: "write it", Phase: "direct"}, says: "saga: saved work was interrupted"},
@@ -122,6 +123,14 @@ func TestWhatIsInTheWayOfAChapter(t *testing.T) {
 		}
 		agent.Sess.SetPaused(c.pause)
 
+		if c.run != nil {
+			if run := GoingOn(context.Background(), agent, c.run.Input); (run != nil) != c.again {
+				t.Errorf("%s: what goes on is %+v", name, run)
+			}
+			if run := GoingOn(context.Background(), agent, c.run.Input+" /saga"); run != nil {
+				t.Errorf("%s: with other words %+v goes on", name, run)
+			}
+		}
 		err := InTheWay(agent)
 		if c.says == "" && err != nil || c.says != "" && (err == nil || !strings.HasPrefix(err.Error(), c.says)) {
 			t.Errorf("%s: in the way is %v", name, err)

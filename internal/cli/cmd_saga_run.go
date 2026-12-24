@@ -60,6 +60,14 @@ func (a *app) runSagaLoop(ctx context.Context, agent *engine.Agent, opening saga
 		Write:    atomicfile.Write,
 		Out:      a.stdout,
 		Spent:    agent.SessionCostUSD,
+		GoOn:     opening.goOn,
+		Saved: func() string {
+			run, _ := agent.Unfinished()
+			if run == nil {
+				return ""
+			}
+			return run.ID
+		},
 	}
 
 	reason, runErr := runner.RunWake(ctx, repoDir, state)
@@ -69,7 +77,7 @@ func (a *app) runSagaLoop(ctx context.Context, agent *engine.Agent, opening saga
 		// instead of leaving a user with a bare provider or gate failure.
 		var paused *engine.PausedError
 		if errors.As(runErr, &paused) {
-			fmt.Fprintf(a.stdout, "saga %q: the chapter waits for the limit to lift, and that is no strike.\n", state.Goal)
+			fmt.Fprintf(a.stdout, "saga %q: the chapter waits for the limit to lift, and that is no strike. /resume goes on with it.\n", state.Goal)
 			return runErr
 		}
 		fmt.Fprintln(a.stdout, sagaWakeRetryMessage(state.Goal))

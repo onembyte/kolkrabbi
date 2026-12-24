@@ -91,6 +91,8 @@ type sagaOpening struct {
 	// two parses per wake, for a file that cannot have changed in between.
 	state *saga.SagaState
 	path  string
+	// goOn is the saved request that this wake goes on with, by its ID.
+	goOn string
 }
 
 // openSaga decides what an inline /saga request means for the project's
@@ -152,6 +154,25 @@ func (a *app) openSaga(text string) (sagaOpening, error) {
 		return sagaOpening{}, err
 	}
 	return sagaOpening{goal: text, notice: notice, state: state, path: path}, nil
+}
+
+// savedSaga reads the saga that is there. It has no state when there is none.
+func savedSaga() (sagaOpening, error) {
+	path, err := sagaArtifactPath()
+	if err != nil {
+		return sagaOpening{}, err
+	}
+	body, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return sagaOpening{}, nil
+	} else if err != nil {
+		return sagaOpening{}, fmt.Errorf("saga: read SAGA.md: %w", err)
+	}
+	state, err := saga.ParseSagaMarkdown(string(body))
+	if err != nil {
+		return sagaOpening{}, fmt.Errorf("saga: parse SAGA.md: %w", err)
+	}
+	return sagaOpening{goal: state.Goal, state: state, path: path}, nil
 }
 
 // sagaFinished reports whether the artifact is at a terminal status. The

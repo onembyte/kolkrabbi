@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"iter"
 	"maps"
 	"os"
 	"path"
@@ -87,6 +88,7 @@ var errNoMark = errors.New("saga: there is no mark of how the files were when th
 type commandCheckpointer struct {
 	ctx    context.Context
 	runner CommandRunner
+	say    func(format string, args ...any) // nil when nobody listens
 }
 
 // NewCommandCheckpointer returns a GitCheckpointer backed by a command runner.
@@ -167,16 +169,32 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	return nil
 }
 
+// indexed returns the names that are in the index. Where one is a file there and a folder on
+// disk, folder says so: the file is gone, and what is in the folder has names of its own.
+func (c commandCheckpointer) indexed(repoDir, what string) (names []string, folder func(string) bool, err error) {
+	entries, err := c.names("git ls-files -z --stage", repoDir, what)
+	links := map[string]bool{}
+	for _, entry := range entries {
+		mode, name, _ := strings.Cut(entry, "\t")
+		links[name] = strings.HasPrefix(mode, "160000 ")
+		names = append(names, name)
+	}
+	return names, func(name string) bool {
+		on, _ := onDisk(repoDir, name)
+		return !links[name] && strings.HasSuffix(on, "/")
+	}, err
+}
+
 // goneAndThere splits what changed into the files that are neither on disk nor in the index,
 // on which git add fails, and the others.
 func (c commandCheckpointer) goneAndThere(repoDir string, changed, made []string) (gone, there []string, err error) {
-	indexed, err := c.names("git ls-files -z", repoDir, "commit")
+	indexed, folder, err := c.indexed(repoDir, "commit")
 	if err != nil {
 		return nil, nil, err
 	}
 	gone = subtract(changed, indexed)
 	for _, name := range subtract(changed, gone) {
-		if _, is := onDisk(repoDir, name); is {
+		if _, is := onDisk(repoDir, name); is && !folder(name) {
 			there = append(there, name)
 		} else {
 			gone = append(gone, name)
@@ -338,7 +356,19 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 		// the mark on the wake that creates it, and a rollback that removed it would
 		// erase the record of the rollback.
 		var there []string
-		for _, name := range subtract(mark.madeSince(made), []string{sagaArtifactName}) {
+		made = subtract(mark.madeSince(made), []string{sagaArtifactName})
+		if last == nil {
+			hidden, err := c.hiddenAt(repoDir, mark.Rules, made)
+			if err != nil {
+				return err
+			}
+			if made = subtract(made, hidden); len(hidden) > 0 {
+				if c.say != nil {
+					c.say("Left as it is, because git ignored it when the chapter went on, so it may be yours: %s", engine.SomeNames(hidden))
+				}
+			}
+		}
+		for _, name := range made {
 			if name, is := onDisk(repoDir, name); is {
 				there = append(there, name)
 			}
@@ -348,13 +378,13 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 		back.files, back.locked = append(back.files, rest...), append(back.locked, locked...)
 		return c.inParts("rm -rf -- ", rest, repoDir, "rollback")
 	}
-	indexed, err := c.names("git ls-files -z", repoDir, "rollback")
+	indexed, folder, err := c.indexed(repoDir, "rollback")
 	if err != nil {
 		return back, err
 	}
 	// A file of the person that was not in git can be in the index by now: a
 	// chapter may have run git add -A.
-	if err := remove(subtract(indexed, inBase)); err != nil {
+	if err := remove(slices.DeleteFunc(subtract(indexed, inBase), folder)); err != nil {
 		return back, err
 	}
 	untracked, err := c.names("git ls-files -z --others --exclude-standard", repoDir, "rollback")
@@ -456,18 +486,29 @@ const maxNames = 64 << 10
 // inParts runs a command that ends in names of files, for as many of them at a time as fit.
 // There is nothing to run for none.
 func (c commandCheckpointer) inParts(command string, files []string, repoDir, what string) error {
-	for len(files) > 0 {
-		n, size := 0, 0
-		for n < len(files) && (n == 0 || size+len(files[n]) < maxNames) {
-			size += len(shell.Quote(files[n])) + 1
-			n++
-		}
-		if err := c.mustRun(command+quoteAll(files[:n]), repoDir, what); err != nil {
+	for part := range parts(files) {
+		if err := c.mustRun(command+quoteAll(part), repoDir, what); err != nil {
 			return err
 		}
-		files = files[n:]
 	}
 	return nil
+}
+
+// parts are as many files at a time as a command can have.
+func parts(files []string) iter.Seq[[]string] {
+	return func(yield func([]string) bool) {
+		for len(files) > 0 {
+			n, size := 0, 0
+			for n < len(files) && (n == 0 || size+len(files[n]) < maxNames) {
+				size += len(shell.Quote(files[n])) + 1
+				n++
+			}
+			if !yield(files[:n]) {
+				return
+			}
+			files = files[n:]
+		}
+	}
 }
 
 // subtract returns the members of have that are not in except, in order.
@@ -554,7 +595,9 @@ func (c commandCheckpointer) chapterPaths(repoDir string, mark *ChapterMark) (ch
 	if err != nil {
 		return nil, nil, err
 	}
-	return mark.madeSince(changed), mark.madeSince(untracked), nil
+	changed, made = mark.madeSince(changed), mark.madeSince(untracked)
+	hidden, err := c.hiddenAt(repoDir, mark.Rules, made)
+	return changed, subtract(made, hidden), err
 }
 
 // HasChanges reports whether the working tree has anything to commit.

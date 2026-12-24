@@ -405,3 +405,27 @@ func TestARearmedPauseSaysRetryNotReset(t *testing.T) {
 		release <- struct{}{}
 	})
 }
+
+// A saved request goes on when it is handed out again, and only while that still holds.
+func TestWhatASavedRequestGoesOnWith(t *testing.T) {
+	t.Parallel()
+	a, p := pausedLifecycleAgent(t)
+	ctx := context.Background()
+	a.Sess.SetRunState(&continuity.Run{Version: 1, ID: "t_1", Input: p.PendingTurn, Phase: "direct", LastPause: &p})
+	pending, ok := a.Resume()
+	if !ok || a.Resuming(ctx, pending) == nil || a.Resuming(ctx, "something else") != nil {
+		t.Fatalf("%q, %v: %+v", pending, ok, a.Resuming(ctx, pending))
+	}
+	late := context.WithValue(ctx, deliveryTicketKey{}, a.resumeClaims-1)
+	if run := a.Resuming(late, pending); run != nil {
+		t.Errorf("a delivery that is too late goes on with %+v", run)
+	}
+	a.GiveBack(&continuity.Run{ID: "t_2", Input: pending})
+	if a.Sess.Paused() != nil {
+		t.Error("another request was given back")
+	}
+	a.GiveBack(a.Sess.RunState())
+	if a.Sess.Paused() == nil {
+		t.Error("what was given back does not wait")
+	}
+}
