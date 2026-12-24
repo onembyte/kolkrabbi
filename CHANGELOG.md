@@ -188,6 +188,8 @@ Written by hand, from what was built and tested after 1.3.7.
   `git add -N` is no trouble any more either.
 - When git refuses something in a saga, such as a commit that a hook stops, you read what was
   said. Up to 1.3.7 that was only "exit status 1".
+- A saga asks git for your name and address before it asks a model for anything. Without
+  them a chapter was done and paid for, its commit failed, and it counted as a strike.
 - A saga works in a sparse checkout. When a chapter wrote files outside of what is checked
   out, its commit failed, or had only the rest and nothing was said.
 - A saga's commit no longer has a repository inside your project, such as a submodule, that

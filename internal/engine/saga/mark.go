@@ -25,7 +25,7 @@ const noCommitYet = "none"
 //
 // All of it is done in a copy of the person's index, which an editor may have locked. That
 // has the time of theirs, by which git knows which files it has to look into. The names are
-// for the commits: the person may have none for git yet.
+// for the commits, which are not the person's.
 //
 // Git add passes over what is outside of a sparse checkout, and since 2.54 over a repository
 // inside this one that is not to be watched. Those files are staged by their names.
@@ -52,6 +52,9 @@ staged=$(git commit-tree -m staged -p "$head" "$staged") && git commit-tree -m f
 
 // MarkChapter notes down how the tree is when a chapter begins.
 func (c commandCheckpointer) MarkChapter(repoDir string) (ChapterMark, error) {
+	if err := c.committer(repoDir); err != nil {
+		return ChapterMark{}, err
+	}
 	out, err := c.output(markScript, repoDir, "mark")
 	if err != nil {
 		if c.ctx.Err() != nil {
@@ -72,6 +75,27 @@ func (c commandCheckpointer) MarkChapter(repoDir string) (ChapterMark, error) {
 	mark := ChapterMark{Snapshot: snapshot, Head: head, Exact: true}
 	mark.remember(untracked)
 	return mark, nil
+}
+
+const whoCommits = "git var GIT_AUTHOR_IDENT && git var GIT_COMMITTER_IDENT"
+
+// committer refuses when git has nobody to make a commit by. It would say so when the
+// chapter is done and paid for.
+func (c commandCheckpointer) committer(repoDir string) error {
+	result, err := c.runner.Answer(c.ctx, whoCommits, repoDir)
+	if err != nil {
+		return fmt.Errorf("saga: reading who commits could not run: %w", err)
+	}
+	if !result.failed() {
+		return nil
+	}
+	if err := c.ctx.Err(); err != nil {
+		return err
+	}
+	// Git says much, and what is wrong last.
+	why := strings.TrimSpace(result.Said)
+	why = strings.TrimPrefix(why[strings.LastIndexByte(why, '\n')+1:], "fatal: ")
+	return fmt.Errorf("saga: a chapter could not be committed, because git cannot say by whom: %s. Tell it with git config, user.name and user.email", why)
 }
 
 // head is the last commit, or noCommitYet.

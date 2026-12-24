@@ -11978,3 +11978,17 @@ Git also refuses trees: one that a person has locked, or one that it does not kn
 Of 13 deliberate breaks, two were not caught at first: the tree's own folder named as a closed one in it, and a tree that git never knew, removed all the same.
 
 `make check` exit 0 (8,305 tests; sandbox overhead min 2.5 ms; Intel Mac 196,848 bytes left, Linux 409,438).
+
+## 2026-12-24: who commits a chapter
+
+Git makes no commit when it has no name or no address and may not guess them. A saga learned that from `git commit`, when the chapter had been worked on and its gates had passed. In 1.3.7 that is a failed chapter and a strike.
+
+`git var` answers the question alone. It was compared with `git commit` in eight settings on two versions of git: nothing set, only settings allowed, one of the two missing, an empty one, an author without somebody who commits and the other way around, both, and a date that is none. They agree in all of them. So a chapter does not begin where it could not be committed. That costs nothing and is no strike, the same as for a conflict.
+
+What git says is long, and what is wrong is in its last line. That line is in the message, as it is not always the name.
+
+A signature is not tried. With `commit.gpgSign` and a key that cannot be used the commit fails at the end as before, but to find out would ask for a passphrase at the start of every chapter.
+
+Of 8 deliberate breaks, one was not caught at first: a run that the person stops while git answers, which was told that git does not know who they are.
+
+`make check` exit 0 (8,316 tests; sandbox overhead min 2.4 ms; Intel Mac 196,848 bytes left, Linux 405,342).

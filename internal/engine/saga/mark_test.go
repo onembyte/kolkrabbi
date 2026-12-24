@@ -2,6 +2,7 @@ package saga
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -44,6 +45,18 @@ var notBegun = map[string]struct{ before, says string }{
 	"a bisect": {
 		"echo two > user.txt; git commit -qam two; echo three > user.txt; git commit -qam three; git bisect start HEAD HEAD~2",
 		"a bisect is under way"},
+	"nobody to commit": {
+		"git config user.name ''; echo own > user.txt",
+		"saga: a chapter could not be committed, because git cannot say by whom: empty ident name (for <test@example.invalid>) not allowed. Tell it with git config, user.name and user.email"},
+	"an author, and nobody who commits": {
+		"git config user.name ''; git config author.name A",
+		"git cannot say by whom: empty ident name"},
+	"somebody who commits, and no author": {
+		"git config user.name ''; git config committer.name C",
+		"git cannot say by whom: empty ident name"},
+	"nobody before the first commit": {
+		noCommit + "git config user.name ''; echo own > user.txt",
+		"git cannot say by whom: empty ident name"},
 }
 
 // A chapter that could not be taken back, or not be committed, does not begin: nothing is
@@ -110,15 +123,14 @@ func TestNothingIsDoneWithoutAMark(t *testing.T) {
 
 // beforeTheFirst is what a person can have in a project that has no commit yet.
 var beforeTheFirst = map[string]string{
-	"nothing":                    "true",
-	"a new file":                 "echo own > own.txt",
-	"a staged file":              "echo own > user.txt; git add user.txt",
-	"a file staged in part":      "echo one > user.txt; git add user.txt; echo two > user.txt",
-	"a staged file, removed":     "echo own > own.txt; git add own.txt; rm own.txt",
-	"an executable":              "echo own > user.txt; chmod 755 user.txt; git add user.txt",
-	"a file to be added later":   "echo own > own.txt; git add -N own.txt",
-	"some of each":               "echo own > own.txt; echo one > user.txt; echo a > a.txt; git add user.txt a.txt; echo two > user.txt",
-	"a name and an address less": "git config --unset user.email; git config --unset user.name; git config user.useConfigOnly true; echo own > user.txt; git add user.txt",
+	"nothing":                  "true",
+	"a new file":               "echo own > own.txt",
+	"a staged file":            "echo own > user.txt; git add user.txt",
+	"a file staged in part":    "echo one > user.txt; git add user.txt; echo two > user.txt",
+	"a staged file, removed":   "echo own > own.txt; git add own.txt; rm own.txt",
+	"an executable":            "echo own > user.txt; chmod 755 user.txt; git add user.txt",
+	"a file to be added later": "echo own > own.txt; git add -N own.txt",
+	"some of each":             "echo own > own.txt; echo one > user.txt; echo a > a.txt; git add user.txt a.txt; echo two > user.txt",
 }
 
 // A new project has no commit to go back to.
@@ -152,7 +164,7 @@ func TestAChapterCanBeTheFirstCommit(t *testing.T) {
 					t.Errorf("there was\n%s\nand is\n%s", before, after)
 				}
 
-				runs(t, dir, chapter+"; git config user.name Test; git config user.email test@example.invalid")
+				runs(t, dir, chapter)
 				if moved, err := checkpointer.HeadMoved(dir, mark); err != nil || moved {
 					t.Errorf("moved: %v, %v", moved, err)
 				}
@@ -236,6 +248,9 @@ func TestAMarkHasTheFilesAsTheyAre(t *testing.T) {
 			}
 		} else if differ := gitOut(t, dir, "diff", "--name-only", mark.Snapshot); differ != "" {
 			t.Errorf("%s: it differs in %q", name, differ)
+		}
+		if by := gitOut(t, dir, "show", "-s", "--format=%an %cn", mark.Snapshot, mark.Snapshot+"^2"); by != "kolk kolk\nkolk kolk\n" {
+			t.Errorf("%s: it is by %s", name, by)
 		}
 		for _, own := range []string{"kolk-chapter-index", "kolk-chapter-index-names"} {
 			if left := gitOut(t, dir, "rev-parse", "--git-path", own); readFile(t, dir, strings.TrimSpace(left)) != "<missing>" {
@@ -370,5 +385,36 @@ func TestAMarkHasWhatGitAddPassesOver(t *testing.T) {
 				t.Errorf("it was\n%s\nand is\n%s", was, got)
 			}
 		})
+	}
+}
+
+// dated is a runner in whose environment the person has set a date.
+type dated struct{ realRunner }
+
+func (r dated) Answer(ctx context.Context, command, dir string) (CommandResult, error) {
+	return r.realRunner.Answer(ctx, "export GIT_AUTHOR_DATE=nonsense; "+command, dir)
+}
+
+// stopped is a runner whose first command the person stops while it runs.
+type stopped struct {
+	realRunner
+	stop context.CancelFunc
+}
+
+func (r stopped) Answer(context.Context, string, string) (CommandResult, error) {
+	r.stop()
+	return CommandResult{Failure: "signal: killed", ExitCode: -1}, nil
+}
+
+// What is wrong is in git's own words: it can be something else than a name.
+func TestAMarkSaysWhatGitSaysOfTheAuthor(t *testing.T) {
+	t.Parallel()
+	_, err := NewCommandCheckpointer(context.Background(), dated{}).MarkChapter(gitRepo(t))
+	if err == nil || !strings.Contains(err.Error(), "by whom: invalid date format: nonsense. ") {
+		t.Errorf("it says %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	if _, err := NewCommandCheckpointer(ctx, stopped{stop: cancel}).MarkChapter(gitRepo(t)); !errors.Is(err, context.Canceled) {
+		t.Errorf("stopped, it says %v", err)
 	}
 }

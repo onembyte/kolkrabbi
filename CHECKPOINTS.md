@@ -1618,6 +1618,12 @@ the shared full gate is GREEN.
   work, deletes the project's files in that folder and leaves the tree; 13 deliberate breaks, all caught; two shuffled `-race` runs of both
   packages; both vets; `make check` exit 0 (8,305 tests). Published tags untouched. Next:
   a saga in a project where git does not know who the person is.
+- [x] **A saga asks who commits before it begins, 2026-12-24.** Evidence: four projects
+  without an author or somebody who commits, with a planned, a new and a failed chapter: no
+  plan, no model, no strike, nothing written; `git var` and `git commit` compared in eight
+  settings on git 2.39 and 2.48; 1.3.7's own code, which fails at the commit; 8 deliberate
+  breaks, all caught; two shuffled `-race` runs; both vets; `make check` exit 0 (8,316
+  tests). Published tags untouched. Next: a chapter whose model pauses at a limit.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
