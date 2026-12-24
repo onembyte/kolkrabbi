@@ -107,7 +107,7 @@ func (c commandCheckpointer) CommitChapter(repoDir string, chapterNum int, summa
 	if mark.overDirtyTree() {
 		err = c.commitOwn(commit, repoDir, mark)
 	} else {
-		err = c.mustRun("git add -A && "+commit, repoDir, "commit")
+		err = c.mustRun("git add "+c.outside(repoDir)+"-A && "+commit, repoDir, "commit")
 	}
 	if err != nil {
 		return "", err
@@ -187,13 +187,24 @@ func (c commandCheckpointer) goneAndThere(repoDir string, changed, made []string
 
 // put has the files of the tree in an index: the person's, or one of ownIndex.
 func (c commandCheckpointer) put(index ownIndex, gone, there []string, repoDir string) error {
-	git := index.use + "git --literal-pathspecs "
+	git, outside := index.use+"git --literal-pathspecs ", c.outside(repoDir)
 	// By force, because git will not forget what is neither in the last commit nor on disk.
-	if err := c.inParts(git+"rm -q -f --cached --ignore-unmatch -- ", gone, repoDir, "commit"); err != nil {
+	if err := c.inParts(git+"rm "+outside+"-q -f --cached --ignore-unmatch -- ", gone, repoDir, "commit"); err != nil {
 		return err
 	}
 	// They are named because they are the chapter's, also when git ignores them.
-	return c.inParts(git+"add -A -f -- ", there, repoDir, "commit")
+	return c.inParts(git+"add "+outside+"-A -f -- ", there, repoDir, "commit")
+}
+
+// outside is what git add and git rm are told in a sparse checkout. Without it they refuse
+// the files outside of what is checked out, or leave them out and do not say so. Before
+// 2.34 git does not know the word, and does not need it.
+func (c commandCheckpointer) outside(repoDir string) string {
+	const ask = `test "$(git config --type=bool core.sparseCheckout)" = true && git add -h 2>&1 | grep -q sparse`
+	if result, err := c.runner.Answer(c.ctx, ask, repoDir); err != nil || result.failed() {
+		return ""
+	}
+	return "--sparse "
 }
 
 // chmodFolder is os.Chmod, but for the tests.
@@ -373,7 +384,7 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 	if err != nil {
 		return back, err
 	}
-	return back, c.inParts("git --literal-pathspecs add -N -f -- ", announced, repoDir, "rollback")
+	return back, c.inParts("git --literal-pathspecs add "+c.outside(repoDir)+"-N -f -- ", announced, repoDir, "rollback")
 }
 
 // announced are the files of a mark that the person had told git of, with git add -N, and

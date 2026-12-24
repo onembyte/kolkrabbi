@@ -1605,6 +1605,12 @@ the shared full gate is GREEN.
   two shuffled `-race` runs; both vets; `make check` exit 0 (8,153 tests). Published tags
   untouched. Next: a chapter that works outside of a sparse checkout, which cannot be
   committed. Then a subagent's tree with a read-only folder in it.
+- [x] **A chapter can work outside of a sparse checkout, 2026-12-24.** Evidence: eight ways
+  the person can have the project against eight things a chapter does, each committed and
+  taken back; two attempts with the person in between; a stand-in for a git that does not
+  know `--sparse`; 1.3.7's own code, whose commit fails; 7 deliberate breaks, all caught;
+  two shuffled `-race` runs; both vets; `make check` exit 0 (8,288 tests). Published tags
+  untouched. Next: a subagent's tree with a read-only folder in it.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

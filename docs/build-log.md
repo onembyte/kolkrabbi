@@ -11948,3 +11948,17 @@ The newer git is not here to run. The second step was tried alone, without `git 
 Of 21 deliberate breaks, two were not caught at first, and both lacked a case: a person who has git hide such repositories in every diff, and the empty folder that git makes of one that is gone.
 
 `make check` exit 0 (8,153 tests; sandbox overhead min 2.5 ms; Intel Mac 200,960 bytes left, Linux 409,438).
+
+## 2026-12-24: a chapter outside of the sparse checkout
+
+In a sparse checkout only a part of the files is on disk, and a model can write elsewhere all the same. `git add` treats that in two ways. A new file it refuses, with advice, and the chapter's commit fails after the work is paid for. An edit it leaves out when no names are given: the chapter passes, and its commit does not have the edit. 1.3.7 does both. Since 2.34 it can be told that such files are meant, with `--sparse`, and a chapter's commit, the note of how an attempt ends, and the file that the person had announced all say so now.
+
+With patterns instead of folders, the files at the top are outside as well unless a pattern names them. `SAGA.md` is one of those, so there a saga's first chapter could not be committed at all.
+
+An older git does not know the word and does not need it. There is none here, so a stand-in refuses it, and does not have it in its help, which is where kolk looks.
+
+A file that was not checked out and is put back by a rollback is on disk afterwards, with the text of the last commit. Git calls the tree clean. That stays: to clear it kolk would have to apply the person's patterns again, to all of the tree.
+
+Of 7 deliberate breaks, two were not caught at first, both about the older git. That is why there is a stand-in.
+
+`make check` exit 0 (8,288 tests; sandbox overhead min 2.4 ms; Intel Mac 200,960 bytes left, Linux 409,438).
