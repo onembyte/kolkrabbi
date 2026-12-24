@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -106,10 +107,10 @@ type ChapterMark struct {
 	// Request is what the session has saved of the attempt, to go on with: it waits for a
 	// limit, or its model failed. It is the ID of a continuity.Run.
 	Request string `json:"request,omitempty"`
-	// Rules is a tree that has the ignore rules of when the mark was taken, where those of
-	// the mark are older. What git ignored by them is in no list, so it may be the person's.
-	// It is in no file: later attempts find such files changed since, which says the same.
-	Rules string `json:"-"`
+	// ignored are the files that git ignored then. They are the person's, also when the
+	// chapter has git see them. There can be very many, so they are in no file: when an
+	// attempt has ended they are not in After, which says the same to the next one.
+	ignored []string
 }
 
 // remember notes down the untracked files. JSON has only text, so a name that is not is
@@ -136,25 +137,59 @@ func (m *ChapterMark) untracked() []string {
 	return names
 }
 
-// madeSince returns those of the untracked files that were not there at the mark.
-func (m *ChapterMark) madeSince(untracked []string) []string {
-	known, size := make(map[string]bool, len(m.Untracked)), 0
+// outside are files of the person's that are not in git, and the folders that those are in.
+type outside struct{ names, folders map[string]bool }
+
+func outsideOf(names []string) outside {
+	t := outside{make(map[string]bool, len(names)), map[string]bool{}}
+	for _, name := range names {
+		t.names[name] = true
+		for in := path.Dir(name); in != "." && !t.folders[in]; in = path.Dir(in) {
+			t.folders[in] = true
+		}
+	}
+	return t
+}
+
+// has reports whether a file is one of them. A repository inside the project is one name
+// with a slash behind it, and the index has it without. What is in it is theirs as well,
+// and git sees that when it is no repository any more.
+func (t outside) has(name string) bool {
+	for on := strings.TrimSuffix(name, "/"); on != "."; on = path.Dir(on) {
+		if t.names[on+"/"] {
+			return true
+		}
+	}
+	return t.names[name]
+}
+
+// theirs are those that were there at the mark.
+func (m *ChapterMark) theirs() outside { return outsideOf(append(m.untracked(), m.ignored...)) }
+
+// madeSince returns those of the files that were not there at the mark, out of git. A
+// folder with files of the person's that has become a repository is in around: it is one
+// name for git, and not the chapter's to commit or to remove.
+func (m *ChapterMark) madeSince(repoDir string, files []string) (made, around []string) {
+	theirs, size := m.theirs(), 0
 	for _, name := range m.Untracked {
 		size += len(name) + 1
 	}
-	for _, name := range m.untracked() {
-		known[name] = true
-	}
 	if !m.Exact && size >= 1<<20-1<<10 {
-		return nil // the list was cut, and nobody knows whose the others are
+		return nil, nil // the list was cut, and nobody knows whose the others are
 	}
-	var made []string
-	for _, name := range untracked {
-		if !known[name] && (m.Exact || !known[strings.TrimSpace(name)]) {
-			made = append(made, name)
+	for _, name := range files {
+		if theirs.has(name) || !m.Exact && theirs.names[strings.TrimSpace(name)] {
+			continue
 		}
+		if theirs.folders[strings.TrimSuffix(name, "/")] {
+			if on, _ := onDisk(repoDir, name); strings.HasSuffix(on, "/") {
+				around = append(around, on)
+				continue
+			}
+		}
+		made = append(made, name)
 	}
-	return made
+	return made, around
 }
 
 type AcceptanceCriterion struct {

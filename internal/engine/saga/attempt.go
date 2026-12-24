@@ -29,6 +29,14 @@ func (m *ChapterMark) base() string {
 	return m.Snapshot
 }
 
+// staged is what was in the index then.
+func (m *ChapterMark) staged() string {
+	if m.Snapshot == "" {
+		return m.Head
+	}
+	return m.Snapshot + "^2"
+}
+
 // treeNow is the tree as it is, as an object of git. What was there at the mark and not in
 // git is not in it, and neither is a repository inside this one, nor the saga's own file.
 func (c commandCheckpointer) treeNow(repoDir string, mark *ChapterMark) (string, error) {
@@ -232,22 +240,24 @@ func (c commandCheckpointer) without(repoDir string, mark, old *ChapterMark) (ke
 	asStaged := last.asStaged && !moved
 	var unstaged []string // files of the person that the attempt has staged
 	if asStaged {
-		unstaged = slices.DeleteFunc(subtract(old.untracked(), mark.untracked()), func(name string) bool {
-			_, is := onDisk(repoDir, name)
-			return !is
-		})
+		// What was in git at the end and not at the mark, neither staged nor announced.
+		for i, tree := range []string{old.Staged, old.staged(), old.base()} {
+			names, err := c.names("git ls-tree -r -z --name-only "+tree, repoDir, "going on")
+			if err != nil {
+				return nil, err
+			}
+			if i == 0 {
+				unstaged = subtract(names, its)
+			} else {
+				unstaged = subtract(unstaged, names)
+			}
+		}
 	}
 	if len(its)+len(unstaged) == 0 {
 		return kept, nil
 	}
 
 	// The two trees of the new mark, with those files as they are in the old one's.
-	second := func(m *ChapterMark) string {
-		if m.Snapshot != "" {
-			return m.Snapshot + "^2"
-		}
-		return m.Head
-	}
 	tree := func(now, then string) (string, error) {
 		own, done, err := c.indexOf(repoDir, now)
 		if err != nil {
@@ -264,10 +274,10 @@ func (c commandCheckpointer) without(repoDir string, mark, old *ChapterMark) (ke
 	if err != nil {
 		return nil, err
 	}
-	staged := second(old) + "^{tree}"
+	staged := old.staged() + "^{tree}"
 	if !asStaged {
 		// The person has staged something since, so only what the attempt did goes back.
-		if staged, err = tree(second(mark), second(old)); err != nil {
+		if staged, err = tree(mark.staged(), old.staged()); err != nil {
 			return nil, err
 		}
 	}
@@ -279,11 +289,14 @@ func (c commandCheckpointer) without(repoDir string, mark, old *ChapterMark) (ke
 	if err != nil {
 		return nil, err
 	}
-	if mark.Rules, err = c.rulesOf(repoDir, mark); err != nil {
-		return nil, err
-	}
 	mark.Snapshot = strings.TrimSpace(out)
-	mark.remember(append(subtract(mark.untracked(), its), unstaged...))
+	untracked := subtract(mark.untracked(), its)
+	for _, name := range unstaged {
+		if on, is := onDisk(repoDir, name); is {
+			untracked = append(untracked, on) // with a slash, as git will list a repository
+		}
+	}
+	mark.remember(untracked)
 	return kept, nil
 }
 

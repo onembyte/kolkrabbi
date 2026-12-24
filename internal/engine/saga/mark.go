@@ -3,8 +3,6 @@ package saga
 import (
 	"context"
 	"fmt"
-	"path"
-	"slices"
 	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/engine"
@@ -81,7 +79,11 @@ func (c commandCheckpointer) MarkChapter(repoDir string) (ChapterMark, error) {
 		return ChapterMark{}, err
 	}
 	head, snapshot, _ := strings.Cut(strings.TrimSpace(out), "\n")
-	mark := ChapterMark{Snapshot: snapshot, Head: head, Exact: true}
+	ignored, err := c.names("git ls-files -z --others --ignored --exclude-standard", repoDir, "mark")
+	if err != nil {
+		return ChapterMark{}, err
+	}
+	mark := ChapterMark{Snapshot: snapshot, Head: head, Exact: true, ignored: ignored}
 	mark.remember(untracked)
 	return mark, nil
 }
@@ -143,62 +145,6 @@ func (c commandCheckpointer) indexOf(repoDir, begin string) (own ownIndex, done 
 		return own, nil, err
 	}
 	return own, done, nil
-}
-
-// rulesOf is a tree that has the ignore rules of when a mark was taken just now, also those
-// that are in no commit.
-func (c commandCheckpointer) rulesOf(repoDir string, mark *ChapterMark) (string, error) {
-	rules := slices.DeleteFunc(mark.untracked(), func(name string) bool { return path.Base(name) != ".gitignore" })
-	own, done, err := c.indexOf(repoDir, mark.base())
-	if err != nil {
-		return "", err
-	}
-	defer done()
-	if err := c.put(own, nil, rules, repoDir); err != nil {
-		return "", err
-	}
-	tree, err := c.output(own.use+"git write-tree", repoDir, "noting the ignore rules")
-	return strings.TrimSpace(tree), err
-}
-
-// hiddenAt returns those of the names that git ignores by the rules of a commit, whatever
-// the rules are now. The files with the rules are written to a folder of their own, and git
-// is asked there.
-func (c commandCheckpointer) hiddenAt(repoDir, commit string, names []string) (hidden []string, err error) {
-	const what = "reading the ignore rules"
-	if commit == "" || len(names) == 0 {
-		return nil, nil
-	}
-	if !isHex(commit) {
-		return nil, fmt.Errorf("saga: %q is not a commit or a tree", commit)
-	}
-	rules, err := c.names("git ls-tree -r -z --name-only "+commit, repoDir, what)
-	if err != nil {
-		return nil, err
-	}
-	rules = slices.DeleteFunc(rules, func(name string) bool { return path.Base(name) != ".gitignore" })
-	own, done, err := c.indexOf(repoDir, commit)
-	if err != nil {
-		return nil, err
-	}
-	defer done()
-	folder := own.path + "-rules" // two quoted words side by side are one
-	if err := c.mustRun("rm -rf -- "+folder+" && mkdir "+folder, repoDir, what); err != nil {
-		return nil, err
-	}
-	defer func() { _ = c.mustRun("rm -rf -- "+folder, repoDir, "clearing up") }()
-	if err := c.inParts(own.use+"git checkout-index -q --prefix="+folder+"/ -- ", rules, repoDir, what); err != nil {
-		return nil, err
-	}
-	for part := range parts(names) {
-		// It ends with 1 when it ignores none of them, which is an answer.
-		some, err := c.names("{ printf '%s\\0' "+quoteAll(part)+" | git --work-tree="+folder+" check-ignore --no-index -z --stdin || test $? = 1; }", repoDir, what)
-		if err != nil {
-			return nil, err
-		}
-		hidden = append(hidden, some...)
-	}
-	return hidden, nil
 }
 
 // HeadMoved reports that the repository's HEAD is no longer the commit the

@@ -113,9 +113,7 @@ func TestAChapterGoesOnWithoutWhatThePersonDid(t *testing.T) {
 				}
 				kept, says := c.kept, "so they count as yours: "
 				if kept == "x.log" {
-					if says = "it may be yours: built.log, x.log\n"; gate == "true" {
-						kept = "" // git ignores it, so it is not asked about
-					}
+					kept = "" // git ignored it when the chapter went on
 				}
 				if named := strings.Contains(said, says); named != (kept != "") || !strings.Contains(said, strings.TrimSuffix(kept, "/")) {
 					t.Errorf("it says %q", said)
@@ -161,7 +159,13 @@ func TestAChapterThatGoesOnLeavesWhatThePersonStaged(t *testing.T) {
 							want = tree(t, without, its...)
 						}
 						said, err := pausedOnce(t, dir, first, between, second, gate, nil)
-						if (err == nil) != (gate == "true") || !strings.Contains(said, "goes on") || strings.Contains(said, "yours") != (name == "a file taken out of git" && when == "while it waits") || strings.Contains(said, "yours") && !strings.Contains(said, "yours: user.txt\n") {
+						_, yours, _ := strings.Cut(said, "yours: ")
+						yours, _, _ = strings.Cut(yours, "\n")
+						named := map[string]string{"a file taken out of git": "user.txt", "a repository": "own/"}[name]
+						if when != "while it waits" {
+							named = ""
+						}
+						if (err == nil) != (gate == "true") || !strings.Contains(said, "goes on") || yours != named {
 							t.Fatalf("it ends with %v, and says %q", err, said)
 						}
 						if gate == "false" {
@@ -299,8 +303,8 @@ func TestAChapterThatCannotGoOnBeginsAnew(t *testing.T) {
 	}
 }
 
-// What git ignored when a chapter went on stays through every attempt after that one. The
-// rules are read in a sparse checkout too, and from a folder of their own.
+// What git ignored when a chapter went on stays through every attempt after that one, in a
+// sparse checkout too.
 func TestWhatGitIgnoredWhenAChapterWentOnStays(t *testing.T) {
 	t.Parallel()
 	for name, sparse := range map[string]string{"all": "", "sparse": "; git sparse-checkout init --cone; git sparse-checkout set out"} {
@@ -312,8 +316,7 @@ func TestWhatGitIgnoredWhenAChapterWentOnStays(t *testing.T) {
 		if err == nil {
 			t.Fatalf("%s: the gate passed", name)
 		}
-		// The second half could not be told from the person's either.
-		if !strings.Contains(said, "it may be yours: in/own.tmp, own.log, second.log\n") {
+		if strings.Contains(said, "yours") {
 			t.Errorf("%s: it says %q", name, said)
 		}
 		if state, err = ParseSagaMarkdown(readFile(t, dir, sagaArtifactName)); err != nil {
@@ -326,7 +329,7 @@ func TestWhatGitIgnoredWhenAChapterWentOnStays(t *testing.T) {
 		if err := runner.RunChapter(context.Background(), dir, state, 0); err != nil {
 			t.Fatal(err)
 		}
-		for file, want := range map[string]string{"own.log": "mine\n", "in/own.tmp": "mine\n", "made.txt": "<missing>", "out/own.tmp": "mine\n", ".gitignore": "<missing>"} {
+		for file, want := range map[string]string{"own.log": "mine\n", "in/own.tmp": "mine\n", "made.txt": "<missing>", "second.log": "<missing>", "out/own.tmp": "mine\n", ".gitignore": "<missing>"} {
 			if got := readFile(t, dir, file); got != want {
 				t.Errorf("%s: %s is %q, not %q", name, file, got, want)
 			}
@@ -335,8 +338,43 @@ func TestWhatGitIgnoredWhenAChapterWentOnStays(t *testing.T) {
 			t.Errorf("%s: the commit has %s, and it says %q", name, got, out.String())
 		}
 		extra, _ := filepath.Glob(filepath.Join(dir, ".git", "kolk*"))
-		if left := gitOut(t, dir, "ls-files", "--others", "--exclude-standard"); left != "in/own.tmp\nout/own.tmp\nown.log\nsecond.log\n" || len(extra) > 0 {
+		if left := gitOut(t, dir, "ls-files", "--others", "--exclude-standard"); left != "in/own.tmp\nout/own.tmp\nown.log\n" || len(extra) > 0 {
 			t.Errorf("%s: there is %q, and in the repository %q", name, left, extra)
+		}
+	}
+}
+
+// What the person does to a new file of theirs while a chapter waits stays, also when the
+// chapter has staged that file.
+func TestAChapterGoesOnAroundANewFileOfThePersons(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ before, chapter, between string }{
+		"announced, and edited":           {"echo own > own.txt; git add -N own.txt", "git add -A", "echo more >> own.txt"},
+		"staged and deleted, made anew":   {"echo one > own.txt; git add own.txt; rm own.txt", "true", "echo own > own.txt"},
+		"not in git, staged, and edited":  {"echo own > own.txt", "git add -A", "echo more >> own.txt"},
+		"not in git, staged, and removed": {"echo own > own.txt", "git add -A", "rm own.txt"},
+	} {
+		for _, gate := range []string{"true", "false"} {
+			dir, without := gitRepo(t), gitRepo(t)
+			runs(t, dir, c.before)
+			runs(t, without, c.before+"; "+c.between)
+			said, err := pausedOnce(t, dir, "echo by > first.txt; "+c.chapter, c.between, "echo by > second.txt", gate, nil)
+			if (err == nil) != (gate == "true") || !strings.Contains(said, "goes on") {
+				t.Fatalf("%s: it ends with %v, and says %q", name, err, said)
+			}
+			if gate == "true" {
+				if got := committed(t, dir); got != "first.txt second.txt" {
+					t.Errorf("%s: the commit has %s", name, got)
+				}
+			}
+			got, want := tree(t, dir, "first.txt", "second.txt"), tree(t, without)
+			if gate == "true" && strings.HasPrefix(name, "announced") {
+				// It is staged, as the chapter left it.
+				got, want = readFile(t, dir, "own.txt"), "own\nmore\n"
+			}
+			if got != want {
+				t.Errorf("%s, %s: there was\n%s\nand is\n%s", name, gate, want, got)
+			}
 		}
 	}
 }

@@ -28,6 +28,8 @@ var theirs = map[string]string{
 	"a moved file":              "git mv user.txt own.txt",
 	"a folder for a file":       "echo '*.log' > .git/info/exclude; rm user.txt; mkdir user.txt; echo own > user.txt/own.txt; echo own > user.txt/own.log",
 	"only ignored ones in it":   "echo '*.log' > .git/info/exclude; rm user.txt; mkdir user.txt; echo own > user.txt/own.log",
+	"a folder for a staged one": "echo own > own.txt; git add own.txt; rm own.txt; mkdir own.txt; echo own > own.txt/own.txt",
+	"a repository":              "mkdir own; echo own > own/own.txt; git init -q own; git -C own -c user.name=n -c user.email=n@e commit -q --allow-empty -m one",
 	"some of each":              "echo own > own.txt; git add own.txt; echo two > two.txt; echo one > user.txt; git add user.txt; echo two > user.txt",
 }
 
@@ -119,6 +121,7 @@ func TestAChapterCommitLeavesWhatThePersonStaged(t *testing.T) {
 		"files":             "echo by > tracked.txt; echo by > made.txt",
 		"its files staged":  "echo by > tracked.txt; echo by > made.txt; git add tracked.txt made.txt",
 		"everything staged": "echo by > tracked.txt; echo by > made.txt; git add -A",
+		"one that is gone":  "echo by > tracked.txt; echo by > made.txt; echo by > gone.txt; git add gone.txt; rm gone.txt",
 	}, func(t *testing.T, dir, chapter string, checkpointer GitCheckpointer) {
 		want := tree(t, dir, "tracked.txt", "made.txt")
 		mark, err := checkpointer.MarkChapter(dir)
@@ -139,10 +142,18 @@ func TestAChapterCommitLeavesWhatThePersonStaged(t *testing.T) {
 		if status := gitOut(t, dir, "status", "--porcelain", "--", "tracked.txt", "made.txt", sagaArtifactName); status != "" {
 			t.Errorf("of the chapter's files there is %q", status)
 		}
+		got := tree(t, dir, "tracked.txt", "made.txt")
 		if chapter[len(chapter)-2:] == "-A" {
-			return // the chapter staged the person's files itself; they are theirs all the same
+			// The chapter staged the person's edits itself; they are theirs all the same. What was
+			// not in git is not in it now.
+			for _, line := range strings.Split(want, "\n") {
+				if strings.HasPrefix(line, "?? ") && !strings.Contains(got, line+"\n") {
+					t.Errorf("there was %q, and is\n%s", line, got)
+				}
+			}
+			return
 		}
-		if got := tree(t, dir, "tracked.txt", "made.txt"); got != want {
+		if got != want {
 			t.Errorf("the person had\n%s\nand has\n%s", want, got)
 		}
 		if extra, _ := filepath.Glob(filepath.Join(dir, ".git", "kolk*")); len(extra) != 0 {

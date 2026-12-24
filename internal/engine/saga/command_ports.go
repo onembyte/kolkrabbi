@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"iter"
 	"maps"
 	"os"
 	"path"
@@ -131,6 +130,13 @@ func (c commandCheckpointer) CommitChapter(repoDir string, chapterNum int, summa
 	return hash, nil
 }
 
+// tell says something about files, when there are any.
+func (c commandCheckpointer) tell(format string, names []string) {
+	if len(names) > 0 && c.say != nil {
+		c.say(format, engine.SomeNames(names))
+	}
+}
+
 // commitOwn commits what the chapter changed, and nothing of what the person has changed
 // or staged. The commit is made from an index of its own, which begins as the last commit.
 // Theirs gets the chapter's files too, or those would show up in it as taken back.
@@ -159,6 +165,27 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 			return err
 		}
 	}
+	// What the chapter has staged of the person's, with git add -A or by force, is not staged
+	// any more afterwards. It would be in their own next commit, and it can be a key.
+	indexed, folder, err := c.indexed(repoDir, "commit")
+	if err != nil {
+		return err
+	}
+	made, _ = mark.madeSince(repoDir, indexed)
+	theirs := slices.DeleteFunc(subtract(indexed, append(made, there...)), folder)
+	// Nor is what it has staged and is not there any more.
+	lost, err := c.names("git diff-index --cached -z --name-only --no-renames --ignore-submodules=dirty --diff-filter=A "+mark.staged(), repoDir, "commit")
+	if err != nil {
+		return err
+	}
+	lost = slices.DeleteFunc(subtract(lost, there), func(name string) bool {
+		_, is := onDisk(repoDir, name)
+		return is
+	})
+	untracked, err := c.names("git ls-files -z --others --exclude-standard", repoDir, "commit")
+	if err != nil {
+		return err
+	}
 	if err := c.mustRun(own.use+commit, repoDir, "commit"); err != nil {
 		return err
 	}
@@ -166,6 +193,13 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	// made, so this may fail, on an editor that has locked their index: it has the
 	// chapter's files already, as they were before the hook.
 	_ = c.inParts("git --literal-pathspecs reset -q -- ", append(gone, there...), repoDir, "commit")
+	_ = c.put(ownIndex{}, append(lost, theirs...), nil, repoDir)
+	left := append(theirs, untracked...)
+	_, around := mark.madeSince(repoDir, left)
+	ignored := outsideOf(mark.ignored)
+	seen := slices.DeleteFunc(left, func(name string) bool { return !ignored.has(name) })
+	c.tell("Not in the commit, because git ignored it when the chapter began: %s", seen)
+	c.tell("Not in the commit, because there are files of yours in it: %s", around)
 	return nil
 }
 
@@ -356,19 +390,13 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 		// the mark on the wake that creates it, and a rollback that removed it would
 		// erase the record of the rollback.
 		var there []string
-		made = subtract(mark.madeSince(made), []string{sagaArtifactName})
+		made, around := mark.madeSince(repoDir, made)
 		if last == nil {
-			hidden, err := c.hiddenAt(repoDir, mark.Rules, made)
-			if err != nil {
-				return err
-			}
-			if made = subtract(made, hidden); len(hidden) > 0 {
-				if c.say != nil {
-					c.say("Left as it is, because git ignored it when the chapter went on, so it may be yours: %s", engine.SomeNames(hidden))
-				}
-			}
+			back.locked = append(back.locked, around...)
+		} else {
+			back.kept = append(back.kept, around...)
 		}
-		for _, name := range made {
+		for _, name := range subtract(made, []string{sagaArtifactName}) {
 			if name, is := onDisk(repoDir, name); is {
 				there = append(there, name)
 			}
@@ -486,29 +514,18 @@ const maxNames = 64 << 10
 // inParts runs a command that ends in names of files, for as many of them at a time as fit.
 // There is nothing to run for none.
 func (c commandCheckpointer) inParts(command string, files []string, repoDir, what string) error {
-	for part := range parts(files) {
-		if err := c.mustRun(command+quoteAll(part), repoDir, what); err != nil {
+	for len(files) > 0 {
+		n, size := 0, 0
+		for n < len(files) && (n == 0 || size+len(files[n]) < maxNames) {
+			size += len(shell.Quote(files[n])) + 1
+			n++
+		}
+		if err := c.mustRun(command+quoteAll(files[:n]), repoDir, what); err != nil {
 			return err
 		}
+		files = files[n:]
 	}
 	return nil
-}
-
-// parts are as many files at a time as a command can have.
-func parts(files []string) iter.Seq[[]string] {
-	return func(yield func([]string) bool) {
-		for len(files) > 0 {
-			n, size := 0, 0
-			for n < len(files) && (n == 0 || size+len(files[n]) < maxNames) {
-				size += len(shell.Quote(files[n])) + 1
-				n++
-			}
-			if !yield(files[:n]) {
-				return
-			}
-			files = files[n:]
-		}
-	}
 }
 
 // subtract returns the members of have that are not in except, in order.
@@ -535,10 +552,10 @@ func quoteAll(paths []string) string {
 }
 
 // overDirtyTree reports that the mark was taken over a tree that already had
-// uncommitted work. Over a clean tree everything dirty afterwards is the
+// uncommitted work, or files that git ignores. Over a clean tree everything dirty afterwards is the
 // chapter's, and the whole-tree commands are exactly right.
 func (m *ChapterMark) overDirtyTree() bool {
-	return m != nil && (m.Snapshot != "" || len(m.Untracked) > 0)
+	return m != nil && (m.Snapshot != "" || len(m.Untracked)+len(m.ignored) > 0)
 }
 
 // differs compares what is in the files: one of the person that was not staged looks
@@ -595,9 +612,9 @@ func (c commandCheckpointer) chapterPaths(repoDir string, mark *ChapterMark) (ch
 	if err != nil {
 		return nil, nil, err
 	}
-	changed, made = mark.madeSince(changed), mark.madeSince(untracked)
-	hidden, err := c.hiddenAt(repoDir, mark.Rules, made)
-	return changed, subtract(made, hidden), err
+	changed, _ = mark.madeSince(repoDir, changed)
+	made, _ = mark.madeSince(repoDir, untracked)
+	return changed, made, nil
 }
 
 // HasChanges reports whether the working tree has anything to commit.

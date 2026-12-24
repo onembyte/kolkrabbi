@@ -1640,6 +1640,14 @@ the shared full gate is GREEN.
   breaks, all caught in the end; two shuffled `-race` runs of three packages; both
   vets; `make check` exit 0 (8,618 tests). Published tags untouched. Next: a chapter that
   takes a rule out of `.gitignore`.
+- [x] **What git ignores is the person's too, 2026-12-24.** Evidence: six ways to have git see
+  what it ignored, for a chapter that fails, passes, is stopped, or waits and goes on; eleven
+  states of a folder of the person's that is a repository or becomes one, each with six endings;
+  what a person does to a new file while a chapter waits; more rows in the table of what a
+  person can have staged; real sessions with a mock model, on 1.3.7's code as well; 71
+  deliberate breaks, all caught in the end; two shuffled `-race` runs of two packages; both
+  vets; `make check` exit 0 (8,866 tests). Published tags untouched. Next: a chapter that
+  commits by itself and then fails.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

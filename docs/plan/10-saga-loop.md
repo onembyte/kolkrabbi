@@ -106,6 +106,9 @@ stateDiagram-v2
    - The other way on is the saved request itself: `/resume`, or the session when the limit
      lifts. Then the same attempt goes on, with its gates and its commit. Its mark is taken
      anew, as if the attempt had done nothing yet, so what the person did meanwhile is in it.
+   - What is not in git when a chapter begins is the person's, also when git ignores it. No
+     commit has it and no rollback removes it, whatever the chapter does to the ignore rules or
+     stages. A repository of theirs is one such thing, with all that is in it.
    - A turn snapshot checkpoint is stored in `.kolk/checkpoints/` for independent `/rewind`.
 5. **Chapter Log & Stop Decision**:
    - The chapter's result, modified files, cost, and remaining tasks are appended to `SAGA.md`.

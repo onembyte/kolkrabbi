@@ -193,6 +193,11 @@ Written by hand, from what was built and tested after 1.3.7.
   was blocked. The same happened after a model had failed, when the next `/saga` had a note.
   With the same words the model went on in the middle, and what it had written before was not
   in the commit. Now the next attempt begins anew, and `/saga` waits while something else does.
+- A saga leaves out of its commits what git ignored when the chapter began, your `.env` for
+  one, and names it. Up to 1.3.7 a chapter that took a rule out of `.gitignore` had such files
+  in its commit. When it had staged everything and then failed, they were deleted.
+- A repository of your own inside the project, which git was not told of, stays out of a
+  saga's commit when the chapter stages everything.
 - `/resume` goes on with a chapter of a saga inside the saga, and so does kolk by itself when
   the limit lifts. Up to 1.3.7 the model finished it like any other request: nothing checked
   the work or committed it, and the saga did not know of it. What you change while a chapter

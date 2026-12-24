@@ -12031,3 +12031,17 @@ Of the deliberate breaks, ten were not caught at first. Three of them were in co
 Trying the ignore rules showed an older fault, in every first attempt, that is next: a chapter that takes a rule out of `.gitignore` has the person's `.env` in its commit, and deletes it when it has staged everything and fails.
 
 `make check` exit 0 (8,618 tests; sandbox overhead min 3.0 ms; Intel Mac 159,376 bytes left, Linux 368,478).
+
+## 2026-12-24: what git ignores is the person's too
+
+A saga's mark listed the files that were not in git when a chapter began, but not those that git ignored. That was no matter as long as git went on ignoring them. A chapter that removed a rule had git see the person's `.env`, and then it looked like a file that the chapter had made. When the gates passed it was in the commit. When they failed, and the chapter had run `git add -A`, it was deleted. 1.3.7 does both.
+
+The leaf before this one had kept the ignore rules of the mark's moment and asked git with those. Listing the ignored files is simpler, and it does not take a file that the chapter made for the person's because an old rule covers its name. The list costs 73 ms for 100,000 files. It is not written into `SAGA.md`: how an attempt ended is noted there already, without such files.
+
+Reading the change again raised a question that the tests had not: a repository inside the project. Git lists it as `in/` when it is not told of it, and as `in` when it is staged. The mark had the first, the rollback looked for the second, did not find it, and removed the repository with its history. That came with the rewrite of the rollback in this series and was never in a release: 1.3.7 leaves the repository there and staged, and has it in the commit as a link when the chapter passes. Two more cases are next to it. A chapter can delete the `.git` in there, and then git lists the files one by one, as if they were new. Or it can run `git init` in a folder of the person's, and then all that is in it is one name that nobody has seen before.
+
+After a commit, what the chapter had staged of the person's is taken out of the index again. The first version of that reset it to the last commit, which is wrong for a key that the person is just taking out of git: the last commit still has it. The second version took `SAGA.md` out as well, when that was there before the chapter. A test from the leaf before found that. And a file that the chapter had staged, and that was gone from the disk by the time of the commit, stayed in the index, for the person's next commit to pick up.
+
+Of the 71 deliberate breaks, five were not caught at first. One was a slip in a test of mine, whose tree was never clean, and one a sentence that no test read. The other three were states that a person can be in and that no test had: a new file that they edit, or make anew, while a chapter waits, and a repository that a chapter stages in its first half and unstages in its second. The tests for those found the file that was staged and gone.
+
+`make check` exit 0 (8,866 tests; sandbox overhead min 2.9 ms; Intel Mac 163,680 bytes left, Linux 376,670).
