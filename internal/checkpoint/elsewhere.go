@@ -32,6 +32,7 @@ func (s *Shadow) began(ctx context.Context, commit string) (time.Time, error) {
 		return time.Time{}, fmt.Errorf("checkpoint: reading when the snapshot was taken: %w", err)
 	}
 	_, at, _ := strings.Cut(strings.Join(said, ""), " began ")
+	at, _, _ = strings.Cut(at, "\n")
 	nanoseconds, _ := strconv.ParseInt(strings.TrimSpace(at), 10, 64)
 	return time.Unix(0, nanoseconds), nil
 }
@@ -48,16 +49,21 @@ func (s *Shadow) fromElsewhere(ctx context.Context, commit string, files []heldF
 		return nil, err
 	}
 	var old strings.Builder
+	found := map[string]string{}
 	for _, f := range files {
-		info, err := os.Lstat(s.absolute(f.name))
-		if err == nil && !info.IsDir() && info.ModTime().Before(began) && s.reachable(f.name) {
+		path := s.absolute(f.name)
+		info, err := os.Lstat(path)
+		switch {
+		case err != nil || info.IsDir() || !info.ModTime().Before(began) || !s.reachable(f.name):
+		case !isClosed(path):
 			old.WriteString(f.name + "\x00")
+		case f.kind == Created: // its text cannot be looked for
+			found[f.name] = Elsewhere
 		}
 	}
 	if old.Len() == 0 {
-		return nil, nil
+		return found, nil
 	}
-	found := map[string]string{}
 	err = s.fromSnapshot(ctx, commit, func(git indexed) error {
 		held, err := git.fields(ctx, "git ls-files -s -z")
 		if err != nil {
@@ -102,7 +108,7 @@ func (s *Shadow) dropCopies(ctx context.Context, found map[string]string) error 
 	sizes, same := map[int64]bool{}, map[string][]string{} // the names by their text
 	for name := range found {
 		at := s.absolute(name)
-		if info, err := os.Lstat(at); err == nil && info.Mode().IsRegular() {
+		if info, err := os.Lstat(at); err == nil && info.Mode().IsRegular() && !isClosed(at) {
 			sizes[info.Size()] = true
 			text := fingerprint(at)
 			same[text] = append(same[text], name)

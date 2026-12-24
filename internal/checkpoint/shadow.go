@@ -30,6 +30,7 @@ type Shadow struct {
 	dir      string // the shadow GIT_DIR
 	workTree string // the project
 	sh       shell.Shell
+	closed   map[string]closedNames // by snapshot, as far as they were asked for
 }
 
 // gitEnv keeps every path out of the command line. The shell interprets
@@ -66,7 +67,7 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 		return nil, fmt.Errorf("checkpoint: %s is not a git repository", workTree)
 	}
 
-	s := &Shadow{dir: dir, workTree: workTree, sh: shell.New()}
+	s := &Shadow{dir: dir, workTree: workTree, sh: shell.New(), closed: map[string]closedNames{}}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -158,27 +159,26 @@ func begin(ctx context.Context, dir, workTree string) (bool, error) {
 // cost to record states nothing can address.
 func (s *Shadow) Snapshot(ctx context.Context, turn int) (string, error) {
 	message := snapshotMessage(turn, time.Now())
-	result, err := s.git(ctx, "git add -A")
-	if err == nil && !result.OK() && s.linkRepositories(ctx) {
-		result, err = s.git(ctx, "git add -A")
+	closed, err := s.addAll(ctx)
+	if err != nil {
+		return "", fmt.Errorf("checkpoint: staging the snapshot: %w", err)
 	}
-	if err != nil || !result.OK() {
-		return "", fmt.Errorf("checkpoint: staging the snapshot: %s", failure(result, err))
-	}
-	result, err = s.git(ctx, "git commit --quiet --allow-empty -m "+shell.Quote(message))
-	if err != nil || !result.OK() {
-		return "", fmt.Errorf("checkpoint: recording the snapshot: %s", failure(result, err))
+	_, err = s.fields(ctx, "git commit --quiet --allow-empty -F -", strings.NewReader(message+closed.inMessage()))
+	if err != nil {
+		return "", fmt.Errorf("checkpoint: recording the snapshot: %w", err)
 	}
 	head, err := s.git(ctx, "git rev-parse HEAD")
 	if err != nil || !head.OK() {
 		return "", fmt.Errorf("checkpoint: reading the snapshot: %s", failure(head, err))
 	}
-	return strings.TrimSpace(head.Output), nil
+	commit := strings.TrimSpace(head.Output)
+	s.closed[commit] = closed
+	return commit, nil
 }
 
 // linkRepositories puts the repositories inside the project that are not in the index
 // yet into it, and reports whether there were any. Git adds a repository as the commit
-// it is on, and adds nothing at all when there is one that is on none. They are
+// it is on, and fails when there is one that is on none. They are
 // recorded here as being on something that is no commit. Adding them again corrects
 // those that have one, and git takes the others for unchanged until they do.
 func (s *Shadow) linkRepositories(ctx context.Context) bool {
@@ -281,7 +281,7 @@ func (s *Store) snapshotTurn(ctx context.Context, turn int) {
 		before[len(before)-1].To = commit
 	}
 	s.spans[turn] = []Span{{From: commit}}
-	s.ignored = s.shadow.ignored(ctx, s.ignored)
+	s.ignored = s.shadow.ignored(ctx, s.ignored, commit)
 	// The commit is worthless without the index that names it: a snapshot the
 	// manifest does not record is one no rewind can ever find.
 	if err := s.saveManifest(); err != nil {
@@ -324,10 +324,14 @@ func (s *Shadow) sinceButRevealed(ctx context.Context, commit string) (files []h
 	if err != nil || len(made)+len(hidden) == 0 {
 		return files, nil, err
 	}
+	closed, err := s.closedSince(ctx, commit)
+	if err != nil {
+		return files, nil, err
+	}
 	revealed, err = s.ignoredAt(ctx, commit, append(made, hidden...))
 	files = slices.DeleteFunc(files, func(f heldFile) bool { return revealed[f.name] })
 	for _, name := range hidden {
-		if !revealed[name] && !known[name] {
+		if !revealed[name] && !known[name] && !closed.has(name) {
 			files = append(files, heldFile{name: name, kind: Created, left: "there"})
 		}
 	}
@@ -352,38 +356,36 @@ func (s *Shadow) ChangedSince(ctx context.Context, commit string) ([]string, err
 //
 // This is the most destructive operation in the package, and two things bound
 // it. Everything runs with GIT_WORK_TREE set to the project, so git cannot
-// reach outside it whatever the snapshot contains. And `clean` runs without
-// `-x`, so a file the project ignores — build output, a local .env — is left
-// alone: the snapshot never held it, so putting the tree "back" cannot mean
-// deleting it.
+// reach outside it whatever the snapshot contains. And of the new files only
+// those are removed that git would add, so one the project ignores — build
+// output, a local .env — is left alone: the snapshot never held it, so putting
+// the tree "back" cannot mean deleting it. The same goes for what kolk could not
+// read when the snapshot was taken.
 //
-// Git has to be told of those among them that a later snapshot holds, because the
-// ignore rules were others for a while: it removes what it knows and the snapshot does
-// not have. They are in leave. In stays are the files that are not the snapshot's and
-// stay all the same; git leaves them because its index has them while it removes the
-// others. There can be too many for a command line.
+// Git has to be told of those among them that a later snapshot holds: it removes what
+// it knows and the snapshot does not have. Those that the ignore rules hid for a while
+// are in leave. In stays are the files that are not the snapshot's and stay all the same.
 func (s *Shadow) RestoreTo(ctx context.Context, commit string, leave, stays []string) error {
-	index := func(how string, names []string) error {
-		if len(names) == 0 {
-			return nil
-		}
-		_, err := s.fields(ctx, "git update-index "+how+" -z --stdin", strings.NewReader(strings.Join(names, "\x00")+"\x00"))
-		if err != nil {
-			return fmt.Errorf("checkpoint: leaving out the files that stay: %w", err)
-		}
-		return nil
-	}
-	if err := index("--force-remove", append(leave, stays...)); err != nil {
+	closed, err := s.closedSince(ctx, commit)
+	if err != nil {
 		return err
+	}
+	leave = append(leave, stays...)
+	if len(closed) > 0 {
+		names, err := s.fields(ctx, "git ls-files -z", nil)
+		if err != nil {
+			return fmt.Errorf("checkpoint: listing the files that stay: %w", err)
+		}
+		leave = append(leave, slices.DeleteFunc(names, func(name string) bool { return !closed.has(name) })...)
+	}
+	if _, err := s.fields(ctx, "git update-index --force-remove -z --stdin", zeroEnded(leave)); err != nil {
+		return fmt.Errorf("checkpoint: leaving out the files that stay: %w", err)
 	}
 	if result, err := s.git(ctx, "git reset --hard --quiet "+shell.Quote(commit)); err != nil || !result.OK() {
 		return fmt.Errorf("checkpoint: restoring the snapshot: %s", failure(result, err))
 	}
-	if err := index("--add", stays); err != nil {
-		return err
-	}
-	if result, err := s.git(ctx, "git clean -fdq"); err != nil || !result.OK() {
-		return fmt.Errorf("checkpoint: removing files created since the snapshot: %s", failure(result, err))
+	if err := s.removeMade(ctx, stays, closed); err != nil {
+		return fmt.Errorf("checkpoint: removing files created since the snapshot: %w", err)
 	}
 	return nil
 }
@@ -436,8 +438,18 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, copies []Entry, mo
 	defer s.shadow.reapplyModes(replaced)
 	moves := slices.Sorted(maps.Keys(kept))
 	since, revealed, err := s.shadow.sinceButRevealed(ctx, commit)
+	if err == nil && s.shadow.openFolders(since) {
+		since, revealed, err = s.shadow.sinceButRevealed(ctx, commit)
+	}
 	if err != nil {
 		return back, nil, err
+	}
+	folders, err := s.closedFolders(ctx, turn, commit)
+	if err != nil {
+		return back, nil, err
+	}
+	for _, name := range folders {
+		kept[name] = ClosedFolder
 	}
 	elsewhere, err := s.shadow.fromElsewhere(ctx, commit, since)
 	if err != nil {
@@ -485,13 +497,17 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, copies []Entry, mo
 // filtered by umask -- 0644 for anything not executable -- so a user's 0600
 // .env would come back world-readable. The current mode is the best knowledge
 // there is of what the user wants: the shadow store records content, not modes,
-// and a file's mode almost never changes between a snapshot and its undo.
+// and a file's mode almost never changes between a snapshot and its undo. One that
+// its owner may not read is given back to be read.
 func (s *Shadow) modesOf(paths []string) map[string]os.FileMode {
 	modes := make(map[string]os.FileMode, len(paths))
 	for _, path := range paths {
 		abs := s.absolute(path)
 		if info, err := os.Lstat(abs); err == nil && info.Mode().IsRegular() {
 			modes[abs] = info.Mode().Perm()
+			if modes[abs]&0o400 == 0 {
+				modes[abs] |= 0o600
+			}
 		}
 	}
 	return modes

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"io"
 	"maps"
 	"os"
@@ -12,7 +11,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 )
 
 // Span is a stretch of time in which a turn ran, between two snapshots of the
@@ -118,7 +116,7 @@ func (s *Store) ResumeTurn(ctx context.Context) {
 			s.snapshots[s.turn] = commit
 		}
 		s.spans[s.turn] = append(s.spans[s.turn], Span{From: commit})
-		s.ignored = s.shadow.ignored(ctx, s.ignored)
+		s.ignored = s.shadow.ignored(ctx, s.ignored, commit)
 	}
 	_ = s.saveManifest()
 }
@@ -138,7 +136,7 @@ const missing = "missing"
 // fingerprint tells one state of a file from another.
 func fingerprint(path string) string {
 	info, err := os.Stat(path)
-	if os.IsNotExist(err) || errors.Is(err, syscall.ENOTDIR) {
+	if isGone(err) {
 		return missing
 	}
 	if err != nil || !info.Mode().IsRegular() { // reading a pipe would wait for ever
@@ -256,9 +254,17 @@ func (s *Store) takeBack(ctx context.Context, turn int) (restored, parted []stri
 	var differ []heldFile
 	var both []string
 	for _, name := range changes.names() {
-		f := changes.files[name]
+		f, path := changes.files[name], s.shadow.absolute(name)
+		if strings.HasSuffix(name, "/") {
+			if isFolder(path) {
+				kept[name] = ClosedFolder
+			}
+			continue
+		}
 		switch {
 		case changes.hidden[name], !changes.differs[name], isOrIn(name, stays):
+		case isClosed(path), changes.closed.has(name) && isThere(path):
+			kept[name] = Closed
 		case f.mode == "160000" || isRepository(s.shadow.absolute(name)):
 			kept[name] = repository
 		case changes.later[name] && s.shadow.reachable(name) && isThere(s.shadow.absolute(name)):
@@ -335,6 +341,7 @@ type turnChanges struct {
 	// hidden is what the turn let git see by changing the ignore rules. It was
 	// there before, for all a snapshot knows, so it is not the turn's to remove.
 	hidden map[string]bool
+	closed closedNames // what kolk could not read when it began or ended
 }
 
 // covers reports whether the snapshots know about a file, so that its copy, if
@@ -364,6 +371,9 @@ func (s *Store) changesOf(ctx context.Context, spans []Span) (turnChanges, error
 	}
 	between, err := s.shadow.between(ctx, commits)
 	if err != nil {
+		return c, err
+	}
+	if c.closed, err = s.shadow.closedSince(ctx, commits...); err != nil {
 		return c, err
 	}
 	now, err := s.shadow.since(ctx, commits[len(commits)-1])

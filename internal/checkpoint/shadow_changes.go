@@ -64,6 +64,10 @@ func (s *Shadow) between(ctx context.Context, commits []string) ([][]heldFile, e
 	if err != nil {
 		return nil, fmt.Errorf("checkpoint: comparing the snapshots: %w", err)
 	}
+	closed, err := s.closedAt(ctx, commits...)
+	if err != nil {
+		return nil, err
+	}
 	between := make([][]heldFile, len(commits)-1)
 	at := -1
 	for i := 0; i < len(fields); i++ {
@@ -76,11 +80,19 @@ func (s *Shadow) between(ctx context.Context, commits []string) ([][]heldFile, e
 		}
 		between[at] = append(between[at], heldAs(fields[i-1], fields[i]))
 	}
+	for i, files := range between {
+		between[i] = withClosed(files, closed[i], closed[i+1])
+	}
 	return between, nil
 }
 
-// since compares one snapshot with the work tree as it is now.
+// since compares one snapshot with the work tree as it is now. Nothing is known of what
+// was closed then.
 func (s *Shadow) since(ctx context.Context, commit string) ([]heldFile, error) {
+	closed, err := s.closedSince(ctx, commit)
+	if err != nil {
+		return nil, err
+	}
 	fields, err := s.fields(ctx, "git diff"+compareOptions+shell.Quote(commit)+" --", nil)
 	if err != nil {
 		return nil, fmt.Errorf("checkpoint: comparing against the snapshot: %w", err)
@@ -112,7 +124,12 @@ func (s *Shadow) since(ctx context.Context, commit string) ([]heldFile, error) {
 		}
 		files = append(files, heldFile{name: name, kind: Created, left: "there"})
 	}
-	files = slices.DeleteFunc(files, func(f heldFile) bool { return f.name == "" })
+	for i, f := range files {
+		if f.kind != Created && f.name != "" && isClosed(s.absolute(f.name)) {
+			files[i].kind, files[i].left = Edited, closedLeft
+		}
+	}
+	files = slices.DeleteFunc(files, func(f heldFile) bool { return f.name == "" || closed.has(f.name) })
 	sort.Slice(files, func(i, j int) bool { return files[i].name < files[j].name })
 	return files, nil
 }

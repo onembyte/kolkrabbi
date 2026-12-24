@@ -372,6 +372,11 @@ The reasoning for each, and the condition that would change it, is in
   `/undo` deletes both, and that can be the only copy. Up to 1.3.7 an inner
   repository without a commit, such as after `git init` in a new folder, stops the
   snapshots; the session says so.
+- `/undo` does not put back what kolk may not read, such as the files of a container
+  that runs as another user. Versions after 1.3.7 name such a file when a turn changed
+  or deleted it; what changed inside a folder that kolk may not look into is not named.
+  Up to 1.3.7 one such file stops the snapshots, and when a command opens such a folder,
+  `/undo` deletes what is in it.
 - Up to 1.3.7 `/undo` and `/rewind` also put back what you changed yourself after
   the turn, in a git repository, and keep no copy. Commit your own edits first.
   After a turn that changed no files, `/rewind` says there that there is nothing to

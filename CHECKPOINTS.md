@@ -1538,6 +1538,12 @@ the shared full gate is GREEN.
   the built program against 1.3.7, which deleted a command's output there and copied 60 MB;
   10 deliberate breaks, all caught; two shuffled `-race` runs; both vets; `make check` exit
   0 (7,166 tests). Published tags untouched. Next: a file that cannot be read.
+- [x] **What kolk may not read is left alone, and the rest is put back, 2026-12-23.**
+  Such a file is in no snapshot, and the snapshot says so. Evidence: 30 cases, each with
+  `/undo` and `/undo all`, in the same session and on another day; the built program
+  against 1.3.7, which lost a folder's files in two of eight cases, restored nothing in
+  three and failed in two; 37 deliberate breaks, all caught; two shuffled `-race` runs;
+  both vets; `make check` exit 0 (7,300 tests). Published tags untouched. Next: red CI.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

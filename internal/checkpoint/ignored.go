@@ -3,6 +3,7 @@ package checkpoint
 import (
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 )
@@ -30,6 +31,8 @@ type ignoredFile struct {
 	stat string // missing when it is not there; an empty folder is no loss either
 	hash string // empty when its text was not read
 	info os.FileInfo
+	// closed is set for one that git does not ignore: kolk may not read it.
+	closed bool
 	// inside are some of the things in a folder, to know the folder by.
 	inside []os.FileInfo
 }
@@ -42,9 +45,12 @@ const (
 // ignored is how the files that git ignores are now, by name. A folder it ignores is
 // one of them, with a slash at the end; it is not looked into. What was read before
 // and has not been written since is not read again. When git cannot say there are
-// none, and an undo names none.
-func (s *Shadow) ignored(ctx context.Context, before map[string]ignoredFile) map[string]ignoredFile {
+// none, and an undo names none. What was closed when the snapshot was taken is one of
+// them too: no snapshot has it either.
+func (s *Shadow) ignored(ctx context.Context, before map[string]ignoredFile, commit string) map[string]ignoredFile {
 	names, _ := s.fields(ctx, listIgnored, nil)
+	closed, _ := s.closedSince(ctx, commit)
+	names = slices.AppendSeq(names, maps.Keys(closed))
 	now := map[string]ignoredFile{}
 	read := 0
 	for _, name := range names {
@@ -57,13 +63,14 @@ func (s *Shadow) ignored(ctx context.Context, before map[string]ignoredFile) map
 		if was := before[name]; was.stat == stat {
 			f = was
 		}
+		f.closed = closed[name]
 		f.info, _ = os.Stat(path)
 		if f.info == nil { // gone in between
 			continue
 		}
 		if f.info.IsDir() {
 			f.inside = someIn(path, 16)
-		} else if f.hash == "" && size <= maxHashedSize && read < maxHashed {
+		} else if f.hash == "" && size <= maxHashedSize && read < maxHashed && !isClosed(path) {
 			f.hash = fingerprint(path)
 			read++
 		}
@@ -137,6 +144,9 @@ func (s *Store) noteIgnored(span *Span) {
 		if i < len(deleted) {
 			how = IgnoredDeleted
 		}
+		if s.ignored[name].closed {
+			how = map[string]string{IgnoredDeleted: ClosedDeleted, IgnoredChanged: ClosedChanged}[how]
+		}
 		if len(span.Ignored) < MaxIgnored && !span.inDeleted(name) {
 			span.note(name, how)
 		}
@@ -200,7 +210,10 @@ func (s *Store) lost(turn int) map[string]string {
 		stat, _ := statOf(s.shadow.absolute(name))
 		if stat == missing {
 			lost[name] = IgnoredDeleted
-		} else if how == IgnoredDeleted { // somebody put it back
+			if how == ClosedChanged || how == ClosedDeleted {
+				lost[name] = ClosedDeleted
+			}
+		} else if how == IgnoredDeleted || how == ClosedDeleted { // somebody put it back
 			delete(lost, name)
 		}
 	}

@@ -11705,3 +11705,34 @@ The first version of this asked for the home folder itself, which only `internal
 A `core.excludesFile` that is a folder stopped the snapshots, and no longer does: kolk reads the rules itself, and tells git that there is no such file.
 
 `make check` exit 0 (7,166 tests; sandbox overhead min 6.2 ms; Intel Mac 312,864 bytes left, Linux 520,030).
+
+## 2026-12-23: files and folders that are closed to kolk
+
+A container that runs as another user leaves files that kolk may not read. The note said that one such file leaves a session without snapshots, on purpose, because putting everything back removes what no snapshot has. Running it showed something worse next to it, for folders.
+
+The built program, one turn that changes `a.txt`, makes `note.txt` and does what the first column says, then `/undo`:
+
+| | 1.3.7 | before this | now |
+| --- | --- | --- | --- |
+| a closed file, left alone | nothing put back | nothing put back | both put back |
+| a closed file that the turn opens and changes | not told | not told | named |
+| a file that the turn makes and closes | deleted | nothing put back | named, the rest put back |
+| a closed folder, left alone | fails half way | both put back | both put back |
+| the same with `/undo all` | fails half way | fails half way | both put back |
+| **a closed folder that the turn opens** | **its files deleted** | **its files deleted** | they stay |
+
+The last line is what happens after `sudo chown` or `chmod` on the data of a database. Git only warns about a folder it may not list, so the snapshot was taken without it, and once open its files were new.
+
+**How it is known.** `git add` can be told to go on after a file it cannot add. What is then still missing in the index, and cannot be opened, is closed. No message of git's is read for it. After that git is asked once more without those names, and has to succeed: a file that is missing for any other reason would be deleted by an undo, so that still stops the snapshots. A file called `git~1`, which git refuses by its name, is the test for it.
+
+The names are in the message of the snapshot and not in the manifest, which is written again each turn.
+
+Two checks in the first version did nothing, and a break showed it for each: whether a folder can be entered, because each file in it is then found closed by itself, and whether a folder is a repository, because git has linked those by then. Both are gone. Five breaks did not build the first time and had to be written again.
+
+`/undo all` used `git clean`, which fails at a folder it may not look into. kolk removes the new files itself now, from git's own list of them. One difference: an empty folder stays, also one that was there before the turn, which `git clean` had removed.
+
+The package's tests also pass on macOS. From here on the build machine gives a run two processors, where it gave four.
+
+With 10,000 files a snapshot takes 36 to 40 ms as before, and 94 to 102 ms when something is closed.
+
+`make check` exit 0 (7,300 tests; sandbox overhead min 2.3 ms; Intel Mac 283,904 bytes left, Linux 495,454).

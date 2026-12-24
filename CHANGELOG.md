@@ -171,6 +171,13 @@ Written by hand, from what was built and tested after 1.3.7.
   that git ignores. 1.2.2 to 1.3.7 copied such files into the session's folder, and
   `/undo` deleted what a command had written there. When a command changes one,
   `/undo` names it and does not put it back.
+- `/undo` no longer deletes what is in a folder that kolk could not look into when the turn
+  began, such as the data folder of a container, and that a command then opened. 1.2.2 to
+  1.3.7 did, and it could be the only copy.
+- A file that kolk may not read no longer leaves the session without snapshots, and a
+  folder of that kind no longer makes `/undo` fail. Everything else is put back. When
+  a turn changed, deleted or made such a file, `/undo` names it.
+- `/undo all` leaves an empty folder where it is.
 - Your git settings no longer change what a subagent's work becomes in your files.
   With `diff.noprefix` set, 1.3.1 to 1.3.7 could make a change to `sub/a.txt` in
   the `a.txt` above it, or a new file one folder too high, and call the task

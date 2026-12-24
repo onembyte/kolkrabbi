@@ -114,6 +114,11 @@ restored. "Kolk changed my files, kolk can put them back" is about kolk's change
 - Only the files concerned are written, from an index that is thrown away. `git reset --hard` is left to
   `all`. A file the turn made visible by changing the ignore rules was there before, and stays.
 - A second snapshot per turn costs 55 ms with 5,000 files and 110 to 135 ms with 30,000.
+- What kolk may not read, such as the data of a container that runs as another user, is in no snapshot. The
+  snapshot's message lists it, a folder by one name. Of what was closed when a turn began nothing is known,
+  so no undo touches it, whatever became of it. What was closed when the turn ended is left and named;
+  `all` puts it back or removes it. A file is watched by its size and time, as one that git ignores is.
+  Anything else that git does not add still stops the snapshots, because an undo would delete it.
 - Outside a repository each copy carries the fingerprint of the file at the turn's end, for the same rule.
 
 ### 3. What it costs, measured

@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -195,25 +194,5 @@ func TestARepositoryInsideThatWasDeletedIsNotSaidToBeBack(t *testing.T) {
 				s.takes(command, []string{"kept.txt"}, []string{"nested"})
 			})
 		})
-	}
-}
-
-// A file that git cannot read is in no snapshot, and putting everything back removes
-// what is in none. So the snapshots stop there, and it is said.
-func TestAFileThatCannotBeReadStopsTheSnapshots(t *testing.T) {
-	t.Parallel()
-	if runtime.GOOS == "windows" || os.Getuid() == 0 {
-		t.Skip("files that cannot be read")
-	}
-	gitOr(t, "git is required for the shadow store")
-	store, project := freshProject(t)
-	does(t, project, insides["empty"])
-	put(t, project, "secret", "s\n")
-	if err := os.Chmod(filepath.Join(project, "secret"), 0); err != nil {
-		t.Fatal(err)
-	}
-	store.BeginTurn(context.Background())
-	if store.Strategy() != StrategyCopy || !strings.Contains(store.Notice(), "secret") {
-		t.Errorf("%s: %q", store.Strategy(), store.Notice())
 	}
 }

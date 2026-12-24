@@ -58,7 +58,7 @@ func (s *Shadow) putBack(ctx context.Context, commit string, files []heldFile, r
 	}
 	// The store's index goes on from the tree as it is. Without this a file the
 	// turn deleted, and that is back, is one git has to be asked about each time.
-	_, _ = s.git(ctx, "git add -A")
+	_, _ = s.git(ctx, "git add -A --ignore-errors")
 	return done, blocked, nil
 }
 

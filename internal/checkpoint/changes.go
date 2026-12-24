@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 
 	"github.com/onembyte/kolkrabbi/internal/shell"
 )
@@ -191,9 +190,12 @@ func (s *Store) Compare(ctx context.Context, c Change) (before, after Version, e
 // onDisk is the file at path now. A link is described and never followed: it may
 // lead out of the project, or to a device that has no end.
 func onDisk(path string) (Version, error) {
+	if isClosed(path) && !isFolder(path) {
+		return Version{There: true, Not: closedFile}, nil
+	}
 	info, err := os.Lstat(path)
 	switch {
-	case os.IsNotExist(err), errors.Is(err, syscall.ENOTDIR):
+	case isGone(err):
 		return Version{}, nil
 	case err != nil:
 		return Version{}, err

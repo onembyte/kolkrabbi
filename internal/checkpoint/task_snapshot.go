@@ -60,7 +60,7 @@ func (s *Store) BeginTask(ctx context.Context, title string) int {
 		return -1
 	}
 	s.tasks = append(s.tasks, TaskSnapshot{Title: title, Turn: s.turn, Commit: commit})
-	s.atTask = s.shadow.ignored(ctx, s.ignored)
+	s.atTask = s.shadow.ignored(ctx, s.ignored, commit)
 	// The unfinished task may outlive this process while allowance resets.
 	// Its handle must refer to the same snapshot after reopening the session.
 	_ = s.saveManifest()
@@ -121,11 +121,13 @@ func (s *Store) RewindTask(ctx context.Context, n int) (TaskRewind, error) {
 	// both, so it is kept and named; only still-standing later tasks count. What
 	// changed after the turn is somebody's work in the same way.
 	later := map[string]bool{}
+	var after []string
 	if !s.running {
 		if !s.ended(snapshot.Turn) {
 			return TaskRewind{}, &UnknownEnd{Files: snapshot.Paths}
 		}
 		if spans := s.spans[snapshot.Turn]; len(spans) > 0 {
+			after = append(after, spans[len(spans)-1].To)
 			since, err := s.shadow.since(ctx, spans[len(spans)-1].To)
 			if err != nil {
 				return TaskRewind{}, err
@@ -142,6 +144,9 @@ func (s *Store) RewindTask(ctx context.Context, n int) (TaskRewind, error) {
 		}
 	}
 	for _, other := range s.tasks[n:] {
+		if other.Turn == snapshot.Turn {
+			after = append(after, other.Commit)
+		}
 		if other.Consumed {
 			continue
 		}
@@ -149,7 +154,11 @@ func (s *Store) RewindTask(ctx context.Context, n int) (TaskRewind, error) {
 			later[path] = true
 		}
 	}
-	result, err := s.taskBack(ctx, snapshot, later)
+	closed, err := s.shadow.closedSince(ctx, after...)
+	if err != nil {
+		return TaskRewind{}, err
+	}
+	result, err := s.taskBack(ctx, snapshot, later, closed)
 	if err != nil {
 		return result, err
 	}
@@ -163,8 +172,9 @@ func (s *Store) RewindTask(ctx context.Context, n int) (TaskRewind, error) {
 	return result, nil
 }
 
-// taskBack puts back what the task changed, but for what is in later.
-func (s *Store) taskBack(ctx context.Context, task TaskSnapshot, later map[string]bool) (TaskRewind, error) {
+// taskBack puts back what the task changed, but for what is in later. In closed is what
+// kolk could not read at a snapshot after it.
+func (s *Store) taskBack(ctx context.Context, task TaskSnapshot, later map[string]bool, closed closedNames) (TaskRewind, error) {
 	back, kept, modes := s.bringBack(task.Turn, task.Moved, false, later)
 	defer s.shadow.reapplyModes(modes)
 	stays := slices.Sorted(maps.Keys(kept))
@@ -204,6 +214,8 @@ func (s *Store) taskBack(ctx context.Context, task TaskSnapshot, later map[strin
 			if s.shadow.reachable(name) && isThere(s.shadow.absolute(name)) && !s.shadow.holds(ctx, task.Commit, name) {
 				result.Kept[name] = ignoredSince
 			}
+		case isClosed(s.shadow.absolute(name)), closed.has(name) && isThere(s.shadow.absolute(name)):
+			result.Kept[name] = Closed
 		case later[name]:
 			result.Kept[name] = changedAgain
 		case f.mode == "160000" || isRepository(s.shadow.absolute(name)):
