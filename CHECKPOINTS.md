@@ -1683,6 +1683,14 @@ the shared full gate is GREEN.
   the commit was gone and nothing said; 23 deliberate breaks, all caught; two shuffled `-race`
   runs of two packages; both vets; `make check` exit 0 (10,234 tests). Published tags untouched.
   Next: uncommitted edits of the person's that a chapter threw away before it passed.
+- [x] **Edits that a chapter threw away are named, 2026-12-24.** Evidence: the twenty states of
+  a person's files, each with five ways to throw edits away, where the command that kolk prints
+  is run and the files are compared with those of before; ten chapters that changed the files in
+  other ways, or gave them other names; a chapter that deletes `SAGA.md`, whose repair deletes
+  it as well, in four repositories; five real sessions with a mock model, on 1.3.7's code as
+  well, where nothing was said; 21 deliberate breaks, all caught; two shuffled `-race` runs of
+  two packages; both vets; `make check` exit 0 (10,375 tests). Published tags untouched. Next:
+  the person's files that are not in git yet, which a chapter can delete for good.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

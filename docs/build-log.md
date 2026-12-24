@@ -12128,3 +12128,25 @@ A model that wants to begin anew runs `git reset`, and one that has counted wron
 Of the deliberate breaks, six were not caught at first. Two showed a condition that nothing needs, and those are gone: git leaves a file that it knows alone when `git add -N` names it, which was tried with two versions of git. Four led to tests: a file that the person had staged and the chapter unstaged and then changed, the same after the chapter had committed it, a folder that the chapter put in its place, and a chapter that goes to an older branch and deletes the person's. All 23 that are left are caught. Two shuffled `-race` runs of saga (366 s) and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`.
 
 `make check` exit 0 (10,234 tests; sandbox overhead min 3.7 ms; Intel Mac 122,656 bytes left, Linux 331,614).
+
+## 2026-12-24: edits that a chapter threw away are named
+
+The last entry left one thing that was read and not run. In real sessions with a mock model, with an uncommitted edit of the person's in `user.txt`:
+
+| the chapter | 1.3.7 | now |
+| --- | --- | --- |
+| `git checkout .`, or `git stash` | the edit is gone, nothing said | the file is named, with the command that brings the edit back |
+| `git checkout .`, with half of the edit staged | the staged half is in the chapter's commit | it stays out, and staged; the file is named |
+| `git clean -fd` | `SAGA.md` is gone, and the chapter cannot be committed | it is committed |
+
+**Why kolk does not put them back.** After `git reset` it puts the person's commits back on the branch, so why not the edits in the files? A chapter that is asked to move a function out of a file that the person has changed leaves that file as it is in the last commit, just as `git checkout` does. With the old text beside the new place the program does not build any more, and that would be after the checks have passed. Nobody can tell the two apart from the files. The edits are in the mark, which git keeps for some weeks, so one line is enough to have them again.
+
+**How they are found.** A chapter that writes a file seldom writes what was there before. So a file is looked at when the person had changed it and the chapter has changed it too. When it is as in the last commit, as in an older one that the chapter had gone back to, or as it was staged, then it was not written but put back. The tests run the command that kolk prints and compare all files with those of before, with what is staged as well where the chapter did not touch that.
+
+**Found by the table.** `git add -N` only tells git that there will be a file. `git checkout .` then makes that file empty, and an empty file was in the chapter's commit. It is recognised by having nothing in it, and stays out.
+
+**`SAGA.md`.** It is not in git before the first chapter is committed, so `git clean` deletes it like any other new file, and `git add SAGA.md` then failed. kolk writes it again right before the commit, because a repair or a check can delete it too. It says that the chapter is being worked on, as it did before: when kolk is killed at that moment, the next wake finds an attempt that has not ended.
+
+Of the deliberate breaks, five were not caught at first. One showed a condition that nothing needs, one had been run with the wrong test, and three led to more chapters in the second table. All 21 that are left are caught. Two shuffled `-race` runs of saga (397 s) and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`.
+
+`make check` exit 0 (10,375 tests; sandbox overhead min 2.7 ms; Intel Mac 114,400 bytes left, Linux 327,518).

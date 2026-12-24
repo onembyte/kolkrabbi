@@ -66,7 +66,7 @@ func TestAPersistenceFailureAfterCommitDoesNotUndoTheCommittedChapterOnRestart(t
 	first := realRunnerFor(repo, &writingWorker{name: "real.txt"})
 	first.Write = func(path string, data []byte, perm os.FileMode) error {
 		writes++
-		if writes == 2 { // the persist after verification and commit
+		if writes == 3 { // the persist after verification and commit
 			return os.ErrPermission
 		}
 		return os.WriteFile(path, data, perm)
@@ -122,7 +122,7 @@ func TestAPersistenceFailureAfterCommitOverADirtyTreeDoesNotRevertTheChapter(t *
 	first := realRunnerFor(repo, &writingWorker{name: "real.txt"})
 	first.Write = func(path string, data []byte, perm os.FileMode) error {
 		writes++
-		if writes == 2 {
+		if writes == 3 {
 			return os.ErrPermission
 		}
 		return os.WriteFile(path, data, perm)

@@ -103,13 +103,13 @@ func (c commandCheckpointer) CommitChapter(repoDir string, chapterNum int, summa
 	if err := nothingUnderWay(c.ctx, c.runner, repoDir); err != nil {
 		return "", err
 	}
-	if err := c.goForward(repoDir, mark); err != nil {
+	was, err := c.goForward(repoDir, mark)
+	if err != nil {
 		return "", err
 	}
 	commit := "git commit -m " + shell.Quote(fmt.Sprintf("saga(chapter %d): %s", chapterNum, summary))
-	var err error
 	if mark.overDirtyTree() {
-		err = c.commitOwn(commit, repoDir, mark)
+		err = c.commitOwn(commit, repoDir, mark, was)
 	} else {
 		if err = c.mustRun("git add "+c.outside(repoDir)+"-A", repoDir, "commit"); err != nil {
 			return "", err
@@ -152,7 +152,7 @@ func (c commandCheckpointer) tell(format string, names []string) {
 // commitOwn commits what the chapter changed, and nothing of what the person has changed
 // or staged. The commit is made from an index of its own, which begins as the last commit.
 // Theirs gets the chapter's files too, or those would show up in it as taken back.
-func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark) error {
+func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark, was string) error {
 	changed, made, err := c.chapterPaths(repoDir, mark)
 	if err != nil {
 		return err
@@ -162,6 +162,19 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 		return err
 	}
 	changed = append(subtract(changed, undone), undone...)
+	base, staged, err := mark.compareWith()
+	if err != nil {
+		return err
+	}
+	inBase, err := c.names("git ls-tree -r -z --name-only "+base, repoDir, "commit")
+	if err != nil {
+		return err
+	}
+	thrown, theirs, err := c.thrownAway(repoDir, mark, was, changed, inBase)
+	if err != nil {
+		return err
+	}
+	changed = subtract(changed, theirs)
 	// The artifact rides with every chapter commit, as it always has; a
 	// path that did not change is a no-op to add.
 	gone, there, err := c.goneAndThere(repoDir, changed, append(made, sagaArtifactName))
@@ -191,10 +204,6 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	}
 	// What the chapter has staged of the person's is not staged any more afterwards, and what
 	// it has taken out is. It would be in their own next commit, and it can be a key.
-	base, staged, err := mark.compareWith()
-	if err != nil {
-		return err
-	}
 	stray, err := c.names("git diff-index --cached -z --name-only --no-renames --ignore-submodules=dirty "+staged, repoDir, "commit")
 	if err != nil {
 		return err
@@ -203,10 +212,6 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 		return mark.waited[name] || !again && slices.Contains(mixed, name)
 	})
 	indexed, _, err := c.indexed(repoDir, "commit")
-	if err != nil {
-		return err
-	}
-	inBase, err := c.names("git ls-tree -r -z --name-only "+base, repoDir, "commit")
 	if err != nil {
 		return err
 	}
@@ -236,6 +241,7 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	seen := slices.DeleteFunc(out, func(name string) bool { return !ignored.has(name) })
 	c.tell("Not in the commit, because git ignored it when the chapter began: %s", seen)
 	c.tell("Not in the commit, because there are files of yours in it: %s", around)
+	c.sayThrownAway(mark, thrown)
 	if !again {
 		c.tell("The chapter has committed changes of yours as well, and kolk leaves its commits as they are "+stay+": %s", mixed)
 		return nil

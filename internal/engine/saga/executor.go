@@ -315,6 +315,13 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	if result.Repaired {
 		verifier.Repairer = nil
 	}
+	verifier.Save = func() {
+		// When kolk is killed before the commit is made, the next wake finds an attempt.
+		status := chapter.Status
+		chapter.Status = StatusExecuting
+		_ = r.persist(repoDir, state) // it says so itself
+		chapter.Status = status
+	}
 	verifyErr := VerifyChapter(ctx, verifier, repoDir, state, index)
 	if repaired := r.spent() - beforeVerify; repaired > 0 {
 		chapter.CostUSD += repaired

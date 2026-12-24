@@ -16,6 +16,16 @@ type ChapterVerifier struct {
 	// Repairer gets one turn to fix a regression before the chapter's work is
 	// discarded. Nil skips straight to rollback.
 	Repairer ChapterRepairer
+	// Save writes the saga's own file again before a commit, which has it. The chapter, its
+	// repair or a gate can have deleted it, with git clean for one.
+	Save func()
+}
+
+func (cv *ChapterVerifier) commit(repoDir string, chapter Chapter) (string, error) {
+	if cv.Save != nil {
+		cv.Save()
+	}
+	return cv.Checkpointer.CommitChapter(repoDir, chapter.Number, chapter.Title, chapter.Mark)
 }
 
 // ChapterRepairer gets one attempt to fix what the quality gates rejected.
@@ -71,7 +81,7 @@ func (cv *ChapterVerifier) Verify(ctx context.Context, repoDir string, chapter C
 		if cancelErr := sagaCancellation(ctx, nil); cancelErr != nil {
 			return nil, cancelErr
 		}
-		commit, err := cv.Checkpointer.CommitChapter(repoDir, chapter.Number, chapter.Title, chapter.Mark)
+		commit, err := cv.commit(repoDir, chapter)
 		if err != nil {
 			if cancelErr := sagaCancellationResult(ctx, err); cancelErr != nil {
 				return nil, cancelErr
@@ -108,7 +118,7 @@ func (cv *ChapterVerifier) Verify(ctx context.Context, repoDir string, chapter C
 		if cancelErr := sagaCancellation(ctx, nil); cancelErr != nil {
 			return nil, cancelErr
 		}
-		commit, err := cv.Checkpointer.CommitChapter(repoDir, chapter.Number, chapter.Title, chapter.Mark)
+		commit, err := cv.commit(repoDir, chapter)
 		if err != nil {
 			if cancelErr := sagaCancellationResult(ctx, err); cancelErr != nil {
 				return nil, cancelErr

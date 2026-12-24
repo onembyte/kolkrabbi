@@ -134,41 +134,48 @@ func (c commandCheckpointer) gone(repoDir string, mark *ChapterMark) ([]string, 
 // goForward puts the branch where it was when the chapter began, when the chapter has only
 // gone back from there, with a git reset. Its commit would undo the others, or have them in
 // it. When it has made some of its own instead, that can be what it was asked for.
-func (c commandCheckpointer) goForward(repoDir string, mark *ChapterMark) error {
+// It returns where the chapter had gone, when that is a commit.
+func (c commandCheckpointer) goForward(repoDir string, mark *ChapterMark) (was string, err error) {
 	commits, err := c.gone(repoDir, mark)
 	if err != nil || len(commits) == 0 {
-		return err
+		return "", err
 	}
 	branch, err := c.output(readBranch, repoDir, "reading the branch")
 	if err != nil || strings.TrimSpace(branch) != mark.Branch {
-		return err
+		return "", err
 	}
 	if its, err := c.commitsSince(repoDir, mark); err != nil || len(its) > 0 {
-		return err
+		return "", err
 	}
 	// What was in those is not in the index any more, and git add passes over a file that it
 	// ignores.
+	if was, err = c.head(repoDir); err != nil {
+		return "", err
+	}
 	head, err := c.headTree(repoDir)
 	if err != nil {
-		return err
+		return "", err
 	}
 	in, err := c.names(diffTrees+head+" "+mark.Head, repoDir, "reading the commits")
 	if err != nil {
-		return err
+		return "", err
 	}
 	indexed, _, err := c.indexed(repoDir, "reading the index")
 	if err != nil {
-		return err
+		return "", err
 	}
 	const what = "putting the commits back on the branch"
 	if err := c.mustRun(goTo(mark.Head), repoDir, what); err != nil {
-		return err
+		return "", err
 	}
 	if err := c.inParts("git --literal-pathspecs reset -q -- ", subtract(in, indexed), repoDir, what); err != nil {
-		return err
+		return "", err
 	}
 	c.tell("The chapter had taken commits off "+branchName(mark.Branch, "your branch")+". They are on it again: %s", commits)
-	return nil
+	if was == noCommitYet {
+		was = ""
+	}
+	return was, nil
 }
 
 // sayWhere says on which branch a chapter that has passed leaves the person, when it is not

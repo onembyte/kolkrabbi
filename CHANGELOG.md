@@ -212,6 +212,12 @@ Written by hand, from what was built and tested after 1.3.7.
   with an amend for one, or leaves you on another branch, that stays, and kolk says so.
 - A new file that you had staged stays out of a chapter's commit when the chapter has unstaged
   everything, with a plain `git reset`, and is staged afterwards as it was.
+- When a chapter passes that has thrown away edits of yours that were in no commit, with
+  `git checkout .`, `git stash` or `git reset --hard`, kolk says which files they were in, with
+  the command that brings them back. Up to 1.3.7 they were gone without a word. Of a file that
+  you had staged in part, the staged half was in the chapter's commit; it stays out now.
+- A chapter that has deleted `SAGA.md`, with `git clean` for example, can be committed. kolk
+  writes the file again first.
 - A saga leaves out of its commits what git ignored when the chapter began, your `.env` for
   one, and names it. Up to 1.3.7 a chapter that took a rule out of `.gitignore` had such files
   in its commit. When it had staged everything and then failed, they were deleted.

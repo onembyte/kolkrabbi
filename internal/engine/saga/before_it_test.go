@@ -16,7 +16,7 @@ git update-ref HEAD $(git commit-tree -p HEAD -m two $tree); `
 
 // withoutHashes has an H for each commit that is named.
 func withoutHashes(said string) string {
-	return regexp.MustCompile(`([:,]) [0-9a-f]{7,} `).ReplaceAllString(said, "$1 H ")
+	return regexp.MustCompile(`([:,] |--source=)[0-9a-f]{7,} `).ReplaceAllString(said, "${1}H ")
 }
 
 // A chapter that went back to an older commit has not undone the ones after it: they are on

@@ -98,6 +98,11 @@ stateDiagram-v2
      older one, and has none of its own, has the branch put where it was before `saga(chapter N)`
      is made. One that made others in their place may have been asked to, so that stays, and the
      old ones are named. So is the branch, when the chapter leaves the person on another.
+   - A chapter can throw away what the person had changed and not committed, and pass. kolk names
+     those files, with the `git restore` that brings them back from the mark. It does not do that
+     by itself: a chapter that moves code out of such a file can leave it just like that, and
+     what has passed was checked without the old text.
+   - `SAGA.md` is written again before the commit, because a chapter can have deleted it.
 4. **Checkpoint & Durable Commit**:
    - If quality gates pass, a git commit is created: `git commit -m "saga(chapter N): <summary>"`.
    - It has what the chapter changed and `SAGA.md`, and nothing the person had changed or staged.
