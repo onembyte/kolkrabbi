@@ -182,6 +182,11 @@ Written by hand, from what was built and tested after 1.3.7.
   `git add -N` is no trouble any more either.
 - When git refuses something in a saga, such as a commit that a hook stops, you read what was
   said. Up to 1.3.7 that was only "exit status 1".
+- A saga's commit no longer has a repository inside your project, such as a submodule, that
+  you had moved to another commit. When a chapter that fails had moved or removed one, it
+  stays as it is, and you read which one. Up to 1.3.7 nothing was said.
+- A saga can commit a chapter that put a link in the place of a folder while you had changes
+  of your own.
 - A saga leaves alone what you did after a chapter was stopped. When you went on with it,
   1.3.1 to 1.3.7 deleted the files you had made since and undid your edits. Now only what
   the chapter did is taken back. A file that you both changed stays, and is named.

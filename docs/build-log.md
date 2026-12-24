@@ -11930,3 +11930,21 @@ Of 37 deliberate breaks, five were not caught at first, all of them about what i
 Not done, and next: a repository inside the project. When it is at another commit than the one that is staged, git calls it changed whatever it is compared with, so a chapter's commit has it, although the person moved it.
 
 `make check` exit 0 (8,033 tests; sandbox overhead min 2.4 ms; Intel Mac 205,056 bytes left, Linux 413,534).
+
+## 2026-12-24: a repository inside the project, and what git passes over
+
+Git has a submodule as a link to a commit. When it is at another one than the one that is staged, `git diff` lists it, whatever it is compared with. A chapter's commit is made of that list, so it had every submodule that the person had moved. 1.3.7 does that, and when a chapter that fails had moved one, it stays moved and nobody is told.
+
+`differing` asks such a repository where it is and compares that with the commit. What the chapter moved is committed. A rollback leaves it, since the commits in it can be work, and names it. When a chapter had deleted one, git "puts it back" as an empty folder, which is worse than nothing.
+
+**What git add passes over.** While I looked at how git reads a submodule that is not to be watched (`ignore = all`), its newest source turned out to skip those in `git add -u`, since 2.54, and it says nothing. The same function skips what is outside of a sparse checkout, in every version. The mark is made with `git add -u` since the leaf before this one, so the person's edit of such a file was not in it, looked like the chapter's, and was undone when the chapter failed. 1.3.7 does not lose it. What is left over is staged by its name now, as git stash does it.
+
+**Through a link.** The test for that had a row in which a tracked folder is a link by now. After `mv out elsewhere; ln -s elsewhere out` the last commit has `out/a.txt`, and that name leads to a file of the person that git does not have, or one outside of the project. The rollback took it for a new file, because the mark does not have it, and removed it. This was mine too, from the leaf about new files that a chapter had staged, and it was never released. On the way to a commit the same question had git refuse: "pathspec is beyond a symbolic link". 1.3.7 has that one.
+
+The undo was tried with links in the same way, 24 cases, and stays out of them.
+
+The newer git is not here to run. The second step was tried alone, without `git add -u`, and marks the submodule by itself; without its option it does not.
+
+Of 21 deliberate breaks, two were not caught at first, and both lacked a case: a person who has git hide such repositories in every diff, and the empty folder that git makes of one that is gone.
+
+`make check` exit 0 (8,153 tests; sandbox overhead min 2.5 ms; Intel Mac 200,960 bytes left, Linux 409,438).

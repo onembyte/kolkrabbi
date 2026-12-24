@@ -26,12 +26,19 @@ const noCommitYet = "none"
 // All of it is done in a copy of the person's index, which an editor may have locked. That
 // has the time of theirs, by which git knows which files it has to look into. The names are
 // for the commits: the person may have none for git yet.
+//
+// Git add passes over what is outside of a sparse checkout, and since 2.54 over a repository
+// inside this one that is not to be watched. Those files are staged by their names.
 const markScript = `export GIT_AUTHOR_NAME=kolk GIT_AUTHOR_EMAIL=kolk@localhost GIT_COMMITTER_NAME=kolk GIT_COMMITTER_EMAIL=kolk@localhost
 own=$(git rev-parse --git-path kolk-chapter-index) && index=$(git rev-parse --git-path index) || exit
-trap 'rm -f -- "$own"' EXIT
+trap 'rm -f -- "$own" "$own-names"' EXIT
 if test -f "$index"; then cp -p -- "$index" "$own" || exit; fi
 staged=$(GIT_INDEX_FILE="$own" git write-tree) || exit
-files=$(export GIT_INDEX_FILE="$own"; git add -u && git write-tree) || exit
+files=$(
+	export GIT_INDEX_FILE="$own"
+	git add -u && git diff-files -z --name-only --ignore-submodules=dirty >"$own-names" &&
+		git update-index -z --remove --stdin <"$own-names" && git write-tree
+) || exit
 if head=$(git rev-parse -q --verify HEAD); then
 	echo "$head"
 	last=$(git rev-parse "$head^{tree}") || exit
@@ -50,7 +57,7 @@ func (c commandCheckpointer) MarkChapter(repoDir string) (ChapterMark, error) {
 		if c.ctx.Err() != nil {
 			return ChapterMark{}, err
 		}
-		if names, _ := c.names(differs+"--diff-filter=U", repoDir, "mark"); len(names) > 0 {
+		if names, _ := c.names(differs+"--name-only --diff-filter=U", repoDir, "mark"); len(names) > 0 {
 			return ChapterMark{}, fmt.Errorf("saga: there are conflicts that are not resolved, and a chapter could not be taken back over those. Resolve them first: %s", engine.SomeNames(names))
 		}
 		// Git says one thing in several lines, the first of which has the file.

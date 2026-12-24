@@ -3,6 +3,7 @@ package checkpoint
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -98,5 +99,72 @@ func TestRewindRefusesToWriteThroughASymlinkedParentDirectory(t *testing.T) {
 	}
 	if err == nil {
 		t.Fatal("the rewind reported success while the directory was a symlink out of the project")
+	}
+}
+
+// A link can take the place of a folder that is in git, and the names of the files in it lead
+// to other files then. No undo may touch those: they are not in the project.
+func TestAnUndoStaysOutOfALinkedFolder(t *testing.T) {
+	t.Parallel()
+	const link, folder = "rm -r out; ln -s \"$1\" out", "rm out; mkdir out; echo 1 > out/a.txt"
+	for name, c := range map[string]struct{ before, turn, after string }{
+		"the turn made it":                 {"true", link, "true"},
+		"the person made it before":        {link, "echo by > kept.txt", "true"},
+		"the person made it after":         {"true", "echo by > out/a.txt; echo by > out/new.txt", link},
+		"the turn made a folder of it":     {link, folder, "true"},
+		"the person made a folder of that": {"true", link, folder},
+		"the turn made it, and staged all": {"true", link + "; git add -A", "true"},
+	} {
+		for _, how := range []string{"undo", "undo all", "rewind all", "task"} {
+			t.Run(name+", "+how, func(t *testing.T) {
+				t.Parallel()
+				ctx := context.Background()
+				store, project := storeOnProject(t)
+				elsewhere := t.TempDir()
+				run := func(command string) {
+					t.Helper()
+					cmd := exec.Command("sh", "-c", "set -- '"+elsewhere+"'; "+command)
+					cmd.Dir = project
+					if out, err := cmd.CombinedOutput(); err != nil {
+						t.Fatalf("%s: %v: %s", command, err, out)
+					}
+				}
+				run("mkdir out; echo 1 > out/a.txt; echo 1 > out/b.txt; echo theirs > \"$1/a.txt\"; echo theirs > \"$1/b.txt\"; echo theirs > \"$1/new.txt\"; " + c.before)
+				store.EndTurn(ctx)
+				state := func() string {
+					to, _ := os.Readlink(filepath.Join(project, "out"))
+					return to + read(t, project, "out/a.txt") + read(t, project, "out/b.txt") + read(t, project, "out/new.txt") + read(t, project, "kept.txt")
+				}
+				was := state()
+				store.BeginTurn(ctx)
+				task := store.BeginTask(ctx, "it")
+				run(c.turn)
+				store.EndTask(ctx, task)
+				store.EndTurn(ctx)
+				run(c.after)
+				var err error
+				switch how {
+				case "undo":
+					_, _, _, err = store.UndoLastTurn(ctx, false)
+				case "undo all":
+					_, _, _, err = store.UndoLastTurn(ctx, true)
+				case "rewind all":
+					_, _, _, err = store.RewindLastTurn(ctx, true)
+				case "task":
+					_, err = store.RewindTask(ctx, 1)
+				}
+				if err != nil {
+					t.Error(err)
+				}
+				if got := state(); (c.after == "true" || strings.HasSuffix(how, "all")) && got != was {
+					t.Errorf("it was\n%s\nand is\n%s", was, got)
+				}
+				for _, name := range []string{"a.txt", "b.txt", "new.txt"} {
+					if got := read(t, elsewhere, name); got != "theirs\n" {
+						t.Errorf("the other %s is %q", name, got)
+					}
+				}
+			})
+		}
 	}
 }

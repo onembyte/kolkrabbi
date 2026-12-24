@@ -237,8 +237,10 @@ func TestAMarkHasTheFilesAsTheyAre(t *testing.T) {
 		} else if differ := gitOut(t, dir, "diff", "--name-only", mark.Snapshot); differ != "" {
 			t.Errorf("%s: it differs in %q", name, differ)
 		}
-		if left := gitOut(t, dir, "rev-parse", "--git-path", "kolk-chapter-index"); readFile(t, dir, strings.TrimSpace(left)) != "<missing>" {
-			t.Errorf("%s: an index is left", name)
+		for _, own := range []string{"kolk-chapter-index", "kolk-chapter-index-names"} {
+			if left := gitOut(t, dir, "rev-parse", "--git-path", own); readFile(t, dir, strings.TrimSpace(left)) != "<missing>" {
+				t.Errorf("%s: %s is left", name, own)
+			}
 		}
 	}
 	// Nothing to note down but the commit.
@@ -330,5 +332,43 @@ func TestARollbackToAMarkOfAnEarlierVersion(t *testing.T) {
 	}
 	if got := tree(t, dir); got != want {
 		t.Errorf("there was\n%s\nand is\n%s", want, got)
+	}
+}
+
+// Git add passes over some files of the person, and says nothing. What is not in the mark looks
+// like the chapter's, and a rollback takes it back.
+func TestAMarkHasWhatGitAddPassesOver(t *testing.T) {
+	t.Parallel()
+	const project = "mkdir out in; echo 1 > out/a.txt; echo 1 > out/b.txt; echo 1 > in/c.txt; git add .; git commit -qm more; "
+	for name, before := range map[string]string{
+		"an edit outside of the sparse checkout":  project + "git sparse-checkout set --cone in; mkdir -p out; echo own > out/a.txt",
+		"the same, by patterns":                   project + "git sparse-checkout set --no-cone in; mkdir -p out; echo own > out/a.txt",
+		"one that is deleted there":               project + "git sparse-checkout set --cone in; git update-index --no-skip-worktree out/a.txt",
+		"a repository inside that is not watched": "git init -q in; " + inner + "commit -qm one --allow-empty; git add in 2>/dev/null; printf '[submodule \"in\"]\\n\\tpath = in\\n\\turl = ./in\\n\\tignore = all\\n' > .gitmodules; git add .gitmodules; git commit -qm more; " + inner + "commit -qm two --allow-empty",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := gitRepo(t)
+			runs(t, dir, before)
+			state := func() string {
+				return gitOut(t, dir, "status", "--porcelain", "--ignore-submodules=none") + readFile(t, dir, "out/a.txt") + gitOut(t, dir, "ls-files", "--stage")
+			}
+			was := state()
+			checkpointer := commandCheckpointer{ctx: context.Background(), runner: realRunner{}}
+			mark, err := checkpointer.MarkChapter(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if changed, _, err := checkpointer.chapterPaths(dir, &mark); err != nil || len(changed) > 0 {
+				t.Errorf("before the chapter it has changed %q, %v", changed, err)
+			}
+			runs(t, dir, "echo by > tracked.txt")
+			if left, err := checkpointer.RollbackChapter(dir, &mark); err != nil || len(left) > 0 {
+				t.Errorf("%q stay, %v", left, err)
+			}
+			if got := state(); got != was {
+				t.Errorf("it was\n%s\nand is\n%s", was, got)
+			}
+		})
 	}
 }

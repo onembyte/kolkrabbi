@@ -174,12 +174,15 @@ func (c commandCheckpointer) goneAndThere(repoDir string, changed, made []string
 	if err != nil {
 		return nil, nil, err
 	}
-	deleted, err := c.names("git ls-files -z --deleted", repoDir, "commit")
-	if err != nil {
-		return nil, nil, err
+	gone = subtract(changed, indexed)
+	for _, name := range subtract(changed, gone) {
+		if _, is := onDisk(repoDir, name); is {
+			there = append(there, name)
+		} else {
+			gone = append(gone, name)
+		}
 	}
-	gone = subtract(changed, subtract(indexed, deleted))
-	return gone, append(subtract(changed, gone), made...), nil
+	return gone, append(there, made...), nil
 }
 
 // put has the files of the tree in an index: the person's, or one of ownIndex.
@@ -216,9 +219,16 @@ func unlock(repoDir string, names []string) (locked, rest []string, lock func())
 }
 
 // onDisk is the name with a slash at its end when it is a folder's. Git writes that of a
-// repository inside this one without, once it is staged.
+// repository inside this one without, once it is staged. What a link leads to is not in the
+// repository, and can be anybody's.
 func onDisk(repoDir, name string) (string, bool) {
 	name = strings.TrimSuffix(name, "/")
+	for folder := path.Dir(name); folder != "."; folder = path.Dir(folder) {
+		info, err := os.Lstat(filepath.Join(repoDir, filepath.FromSlash(folder)))
+		if err == nil && info.Mode()&fs.ModeSymlink != 0 {
+			return name, false
+		}
+	}
 	info, err := os.Lstat(filepath.Join(repoDir, filepath.FromSlash(name)))
 	if err == nil && info.IsDir() {
 		name += "/"
@@ -282,7 +292,7 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 	locked, _, lock := unlock(repoDir, hidden(repoDir, inBase))
 	defer lock()
 	back.locked = locked
-	changed, err := c.names(differs+"--diff-filter=MDT "+base, repoDir, "rollback")
+	changed, moved, err := c.differing(repoDir, base, "--diff-filter=MDT ", "rollback")
 	if err != nil {
 		return back, err
 	}
@@ -299,6 +309,11 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 		return its
 	}
 	changed = own(subtract(changed, back.locked))
+	// What a link points to has a history of its own, and may have work in it.
+	for _, name := range subtract(changed, subtract(changed, moved)) {
+		back.locked = append(back.locked, name+"/")
+	}
+	changed = subtract(changed, moved)
 	locked, rest, lock := unlock(repoDir, changed)
 	defer lock()
 	back.files, back.locked = rest, append(back.locked, locked...)
@@ -379,13 +394,26 @@ func (c commandCheckpointer) announced(repoDir string, mark *ChapterMark, files 
 	return names, nil
 }
 
-// stillThere says what a rollback left. The next mark has it, so no later chapter commits
+// stillThere says what a rollback left: what is locked, and the repositories inside the
+// project, whose names end in a slash. The next mark has it, so no later chapter commits
 // it or takes it back.
 func stillThere(left []string) string {
-	if len(left) == 0 {
-		return ""
+	var locked, inner []string
+	for _, name := range left {
+		if strings.HasSuffix(name, "/") {
+			inner = append(inner, name)
+		} else {
+			locked = append(locked, name)
+		}
 	}
-	return "; still as the chapter left it, because kolk may not change it or the folder it is in: " + engine.SomeNames(left)
+	said := ""
+	if len(locked) > 0 {
+		said = "; still as the chapter left it, because kolk may not change it or the folder it is in: " + engine.SomeNames(locked)
+	}
+	if len(inner) > 0 {
+		said += "; still as the chapter left it, because it is a repository of its own: " + engine.SomeNames(inner)
+	}
+	return said
 }
 
 func (c commandCheckpointer) output(command, repoDir, what string) (string, error) {
@@ -461,10 +489,38 @@ func (m *ChapterMark) overDirtyTree() bool {
 	return m != nil && (m.Snapshot != "" || len(m.Untracked) > 0)
 }
 
-// differs asks for the files that are not as they are in a commit. It compares what is in
-// them: a file of the person that was not staged looks different otherwise. The settings
-// are for reading a diff, and git fails on an order file that is gone.
-const differs = "git -c diff.autoRefreshIndex=true diff -O/dev/null -z --no-renames --name-only "
+// differs compares what is in the files: one of the person that was not staged looks
+// different otherwise. The settings are for reading a diff, and git fails on an order file
+// that is gone.
+const differs = "git -c diff.autoRefreshIndex=true diff -O/dev/null -z --no-renames --ignore-submodules=dirty "
+
+// differing are the files that are not as they are in a commit. A repository inside this
+// one is a link to a commit there. The links that are at another one, or gone, are in moved
+// too.
+func (c commandCheckpointer) differing(repoDir, base, filter, what string) (names, moved []string, err error) {
+	// Each is ":mode mode object object status" and a name.
+	raw, err := c.names(differs+"--raw --no-abbrev "+filter+base, repoDir, what)
+	if err != nil {
+		return nil, nil, err
+	}
+	for i := 0; i+1 < len(raw); i += 2 {
+		is, name := strings.Fields(raw[i]), raw[i+1]
+		if len(is) == 5 && is[0] == ":160000" {
+			// Git lists a link that is not at the commit that is staged, also when it is
+			// where it was at the base.
+			at, err := c.runner.Answer(c.ctx, "git "+shell.Quote("--git-dir="+name+"/.git")+" rev-parse -q --verify HEAD", repoDir)
+			if err != nil {
+				return nil, nil, fmt.Errorf("saga: %s could not run: %w", what, err)
+			}
+			if strings.TrimSpace(at.Output) == is[2] {
+				continue
+			}
+			moved = append(moved, name)
+		}
+		names = append(names, name)
+	}
+	return names, moved, nil
+}
 
 // chapterPaths lists what the chapter changed: tracked paths that differ from
 // the mark's snapshot (edits, deletions, and files it added to the index) and, in
@@ -479,7 +535,7 @@ func (c commandCheckpointer) chapterPaths(repoDir string, mark *ChapterMark) (ch
 		}
 		base = mark.Snapshot
 	}
-	changed, err = c.names(differs+base, repoDir, "commit")
+	changed, _, err = c.differing(repoDir, base, "", "commit")
 	if err != nil {
 		return nil, nil, err
 	}

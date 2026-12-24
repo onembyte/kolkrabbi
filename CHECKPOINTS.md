@@ -1596,6 +1596,15 @@ the shared full gate is GREEN.
   Published tags untouched. Next: a repository inside the project that the person has moved
   to another commit, which a chapter's commit has. Then a subagent's tree with a read-only
   folder in it.
+- [x] **A repository inside the project is a chapter's only when the chapter moved it,
+  2026-12-24.** Evidence: five ways the person can have it against six things a chapter can
+  do to it, each committed and taken back; two attempts with the person in between; from a
+  hook; the message; 1.3.7's own code. Also: a mark has what `git add` passes over (a sparse
+  checkout, a submodule that is not watched), and no rollback reaches through a link; the
+  undo was tried with the same links and needed nothing. 21 deliberate breaks, all caught;
+  two shuffled `-race` runs; both vets; `make check` exit 0 (8,153 tests). Published tags
+  untouched. Next: a chapter that works outside of a sparse checkout, which cannot be
+  committed. Then a subagent's tree with a read-only folder in it.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

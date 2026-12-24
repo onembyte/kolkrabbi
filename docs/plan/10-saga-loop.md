@@ -95,6 +95,8 @@ stateDiagram-v2
    - For both there is a mark: a commit, on no branch, of the files as they are when the chapter
      begins. When git cannot make one, for a conflict that is not resolved, the chapter does not
      begin, and nothing is asked of a model.
+   - A repository inside the project, such as a submodule, is in the commit when the chapter
+     moved it. A rollback leaves it, because it has a history of its own, and names it.
    - A chapter that was stopped, or whose model failed, leaves its work in the tree. How it left
      it is noted down. The next attempt takes that back first, and nothing that is different
      since. After a kill nothing is known, so all of it stays and is named.
