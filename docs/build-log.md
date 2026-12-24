@@ -11962,3 +11962,19 @@ A file that was not checked out and is put back by a rollback is on disk afterwa
 Of 7 deliberate breaks, two were not caught at first, both about the older git. That is why there is a stand-in.
 
 `make check` exit 0 (8,288 tests; sandbox overhead min 2.4 ms; Intel Mac 200,960 bytes left, Linux 409,438).
+
+## 2026-12-24: locked folders in a subagent's tree
+
+The leaf was about a tree that stays on disk. Go's module cache is read only, on purpose, and when a task has put one in its tree, `git worktree remove --force` stops at the first file in it. By then git has forgotten the tree, so nothing would ever have removed it.
+
+A trial with a few kinds of locked folders showed the worse half. For git a folder that it may not read is a warning, and the command succeeds. What a task wrote in a folder with the permissions 000 was not in its patch, and an edit of a tracked file there was not either. The task was reported as completed. 1.3.7 does more: it takes the files that the project has in such a folder for deleted ones, and lands that. Had only the removal been mended, by opening the folders first, the one copy of that work would have been removed too.
+
+So the folders are opened before a tree is landed, and before one is removed: a stopped run is not landed, and a file that the person had elsewhere can be in a closed folder just the same.
+
+What kolk cannot open is somebody else's, as a container that runs as root leaves it. Nobody can tell what is in there, so it is named, and the tree stays. When such a folder can be read and not removed, its files were landed. Git gives up at it, and kolk removes the rest.
+
+Git also refuses trees: one that a person has locked, or one that it does not know. There it has not begun, and kolk removes nothing either. It can tell because git's own folder for the tree is still there.
+
+Of 13 deliberate breaks, two were not caught at first: the tree's own folder named as a closed one in it, and a tree that git never knew, removed all the same.
+
+`make check` exit 0 (8,305 tests; sandbox overhead min 2.5 ms; Intel Mac 196,848 bytes left, Linux 409,438).

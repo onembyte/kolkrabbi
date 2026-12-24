@@ -295,11 +295,25 @@ func markSeed(ctx context.Context, dir string) error {
 // deliberate: the worktree's work has either landed or been kept as a patch
 // by the time this runs, and a dirty worktree left behind is a leak. A
 // directory that is already gone is pruned rather than reported.
+//
+// Git refuses some, one that a person has locked for example, and those stay. Others it
+// begins to remove, stops at the first thing that it may not, and has forgotten by then:
+// the rest of such a tree goes too.
 func RemoveWorktree(ctx context.Context, repo, dir string) error {
 	if _, err := os.Stat(dir); errors.Is(err, os.ErrNotExist) {
 		_, err := git(ctx, repo, nil, nil, "worktree", "prune")
 		return err
 	}
+	link, _ := os.ReadFile(filepath.Join(dir, ".git"))
+	its, _ := strings.CutPrefix(strings.TrimSpace(string(link)), "gitdir: ")
+	if !filepath.IsAbs(its) {
+		its = filepath.Join(RealPath(dir), its)
+	}
+	known := func() bool { _, err := os.Stat(its); return err == nil }
+	was := known()
 	_, err := git(ctx, repo, nil, nil, "worktree", "remove", "--force", dir)
+	if err != nil && was && !known() {
+		return os.RemoveAll(dir)
+	}
 	return err
 }

@@ -1611,6 +1611,13 @@ the shared full gate is GREEN.
   know `--sparse`; 1.3.7's own code, whose commit fails; 7 deliberate breaks, all caught;
   two shuffled `-race` runs; both vets; `make check` exit 0 (8,288 tests). Published tags
   untouched. Next: a subagent's tree with a read-only folder in it.
+- [x] **A subagent's tree with locked folders lands, and goes, 2026-12-24.** Evidence:
+  eight ways a task can lock folders or files, each landed and removed; a stopped run, with
+  a file of the person's in a closed folder; a folder that kolk cannot open, which is named;
+  four trees that git refuses to remove, which stay; 1.3.7's own code, which drops the
+  work, deletes the project's files in that folder and leaves the tree; 13 deliberate breaks, all caught; two shuffled `-race` runs of both
+  packages; both vets; `make check` exit 0 (8,305 tests). Published tags untouched. Next:
+  a saga in a project where git does not know who the person is.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

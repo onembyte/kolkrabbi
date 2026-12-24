@@ -70,6 +70,11 @@ many commits the task made, what git ignores, and the folders git takes for repo
 own. The person and the models that read the result are told. A tree that holds work which is
 nowhere else, a repository or one git can no longer read, is not removed, and is named.
 
+*Amended 2026-12-24.* Git passes over a folder that it may not read, so what a task did in one
+that it had closed was in no patch. The folders of a tree are opened before it is landed and before
+it is removed. One that stays closed, because it is somebody else's, is in the `Landing`, and the
+tree stays for it.
+
 The same holds for a file that the task moved in from outside the tree (2026-12-23), because that
 can be the only one. A move keeps the date of the last write, so it is a file older than the tree's
 `.git`, which git writes before all others. When the patch brings it over, it gets that date in the

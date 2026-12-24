@@ -2,6 +2,8 @@ package shell
 
 import (
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -14,6 +16,14 @@ import (
 func TestMain(m *testing.M) {
 	if handled, code := MaybeRunAsLandlockChild(os.Args[1:], os.Stderr); handled {
 		os.Exit(code)
+	}
+	// A folder whose name begins with "theirs" cannot be opened by kolk in these tests, as
+	// that of somebody else cannot.
+	chmodInTree = func(path string, mode os.FileMode) error {
+		if strings.HasPrefix(filepath.Base(path), "theirs") {
+			return os.ErrPermission
+		}
+		return os.Chmod(path, mode)
 	}
 	os.Exit(m.Run())
 }

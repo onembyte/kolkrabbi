@@ -23,6 +23,9 @@ func notBroughtOver(l shell.Landing) string {
 	if len(l.Nested) > 0 {
 		said = append(said, fmt.Sprintf("not brought over, because git takes it for another repository: %s (it is still in %s)", SomeNames(l.Nested), l.Tree))
 	}
+	if len(l.Closed) > 0 {
+		said = append(said, fmt.Sprintf("not looked into, because kolk may not open it: %s (it is still in %s)", SomeNames(l.Closed), l.Tree))
+	}
 	if len(l.Ignored) > 0 {
 		ignored := "not brought over, because git ignores: " + SomeNames(l.Ignored)
 		if l.Tree != "" {

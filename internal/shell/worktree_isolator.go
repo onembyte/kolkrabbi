@@ -117,6 +117,8 @@ type Landing struct {
 	// Nested are the folders that git takes for repositories of their own and does
 	// not look into.
 	Nested []string
+	// Closed are the folders that kolk may not look into, with a slash at their end.
+	Closed []string
 	// Tree is the task's tree when it holds what is nowhere else, and has to stay for
 	// that: work of the task, or an ignored file that it moved in.
 	Tree string
@@ -127,6 +129,7 @@ type Landing struct {
 // a patch file, and the refusal names both the file git stopped at and where the
 // work is. Work that is in no patch stays in the tree.
 func (w WorktreeIsolator) Land(ctx context.Context, root, dir string) (Landing, error) {
+	closed := openFolders(dir)
 	// A tree without its mark is not the one that was made: a task that replaced
 	// the repository in it has a HEAD of its own, and nothing to compare with.
 	commits, err := git(ctx, dir, nil, nil, "rev-list", "--count", seedRef+"..HEAD")
@@ -145,11 +148,11 @@ func (w WorktreeIsolator) Land(ctx context.Context, root, dir string) (Landing, 
 		work, err = takeTree(ctx, dir, base, own)
 	}
 	if err != nil {
-		return Landing{Tree: dir}, fmt.Errorf("%w; the task's work is still in %s", err, dir)
+		return Landing{Closed: closed, Tree: dir}, fmt.Errorf("%w; the task's work is still in %s", err, dir)
 	}
-	left := Landing{Ignored: work.ignored, Nested: work.nested}
+	left := Landing{Ignored: work.ignored, Nested: work.nested, Closed: closed}
 	left.Commits, _ = strconv.Atoi(strings.TrimSpace(string(commits)))
-	if len(work.nested) > 0 {
+	if len(work.nested)+len(closed) > 0 {
 		left.Tree = dir
 	}
 	moved := broughtIn(root, dir)
@@ -185,6 +188,7 @@ func (w WorktreeIsolator) Land(ctx context.Context, root, dir string) (Landing, 
 // landed or been kept by the time this runs, or nobody wants it, and a removal that
 // fails leaves a directory git will prune on the next add.
 func (w WorktreeIsolator) Release(ctx context.Context, root, dir string) (stays []string) {
+	openFolders(dir)
 	if stays = broughtIn(root, dir); len(stays) == 0 {
 		_ = RemoveWorktree(ctx, root, dir)
 	}
