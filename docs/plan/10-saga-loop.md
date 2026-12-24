@@ -94,6 +94,10 @@ stateDiagram-v2
      back all the same, and `saga(chapter N)` has all of the chapter's work and nothing else.
      Commits that are pushed, on a branch that was elsewhere, or mixed with older ones are left
      as they are, and the files are named.
+   - The commits that were there before stay on the branch. A chapter that only went back to an
+     older one, and has none of its own, has the branch put where it was before `saga(chapter N)`
+     is made. One that made others in their place may have been asked to, so that stays, and the
+     old ones are named. So is the branch, when the chapter leaves the person on another.
 4. **Checkpoint & Durable Commit**:
    - If quality gates pass, a git commit is created: `git commit -m "saga(chapter N): <summary>"`.
    - It has what the chapter changed and `SAGA.md`, and nothing the person had changed or staged.

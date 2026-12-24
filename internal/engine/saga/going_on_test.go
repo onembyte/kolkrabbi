@@ -167,7 +167,7 @@ func goesOn(t *testing.T, gate, name string, c between, commits string) {
 	if !strings.Contains(said, "chapter 1 goes on: one") || strings.Contains(said, "taken back") {
 		t.Errorf("it says %q", said)
 	}
-	if named := strings.Contains(said, "They are not on main now"); named != (gate == "false" && commits != "") {
+	if named := strings.Contains(said, "They are not on main now"); named != (gate == "false" && commits != "" || strings.Contains(commits, "--amend")) {
 		t.Errorf("it says %q", said)
 	}
 }

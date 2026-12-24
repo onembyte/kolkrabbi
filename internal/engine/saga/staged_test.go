@@ -119,6 +119,7 @@ func TestAChapterCommitLeavesWhatThePersonStaged(t *testing.T) {
 	t.Parallel()
 	eachOfTheirs(t, map[string]string{
 		"files":             "echo by > tracked.txt; echo by > made.txt",
+		"nothing staged":    "echo by > tracked.txt; echo by > made.txt; git reset -q",
 		"its files staged":  "echo by > tracked.txt; echo by > made.txt; git add tracked.txt made.txt",
 		"everything staged": "echo by > tracked.txt; echo by > made.txt; git add -A",
 		"one that is gone":  "echo by > tracked.txt; echo by > made.txt; echo by > gone.txt; git add gone.txt; rm gone.txt",

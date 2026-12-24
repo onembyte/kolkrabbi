@@ -28,7 +28,7 @@ func TestAChaptersCommitsAreMadeAgainWithoutThePersonsFiles(t *testing.T) {
 		"a key, for a while": {hidden1, envGoes + "; git rm -q --cached .env; echo .env > .gitignore; git add .gitignore; git commit -qm more", "SAGA.md made.txt", "",
 			"The chapter had committed changes of yours as well: .env. Its work is committed again, without them.\nThe chapter had made commits. They are not on main now, and git keeps them for some weeks: H more, H its\n"},
 		"on a branch": {"echo own > own.txt", "git checkout -q -b other; echo by > made.txt; git add -A; git commit -qm its", "SAGA.md made.txt", "?? own.txt",
-			"The chapter had committed changes of yours as well: own.txt. Its work is committed again, without them.\nThe chapter had made commits. They are not on other now, and git keeps them for some weeks: H its\n"},
+			"The chapter had committed changes of yours as well: own.txt. Its work is committed again, without them.\nThe chapter had made commits. They are not on other now, and git keeps them for some weeks: H its\nThe chapter has left you on other. You were on main.\n"},
 		"on both": {"echo own > own.txt", "echo by > made.txt; git add -A; git commit -qm its; git branch other", "SAGA.md made.txt", "?? own.txt",
 			"The chapter had committed changes of yours as well: own.txt. Its work is committed again, without them.\nThe chapter had made commits. They are not on main now, and still on other: H its\n"},
 		"on no branch": {"git checkout -q --detach; echo own > own.txt", "echo by > made.txt; git add -A; git commit -qm its", "SAGA.md made.txt", "?? own.txt",
@@ -39,7 +39,10 @@ func TestAChaptersCommitsAreMadeAgainWithoutThePersonsFiles(t *testing.T) {
 		"a file of both":    {"echo own > user.txt", "echo by >> user.txt; git commit -qam its", "SAGA.md user.txt", "", ""},
 		"SAGA.md from before": {"echo the saga > SAGA.md; echo own > own.txt", "echo by > made.txt; git add -A; git commit -qm its", "SAGA.md made.txt", "?? own.txt",
 			"The chapter had committed changes of yours as well: own.txt. Its work is committed again, without them.\nThe chapter had made commits. They are not on main now, and git keeps them for some weeks: H its\n"},
-		"back to an older one": {"echo two > user.txt; git commit -qam two; echo own > user.txt", "git reset -q --soft HEAD~1; echo by > made.txt; git add made.txt", "SAGA.md made.txt", "MM user.txt", ""},
+		"a staged one of both":      {"echo own > own.txt; git add own.txt", "git reset -q; echo by >> own.txt", "SAGA.md own.txt", "", ""},
+		"a committed one of both":   {"echo own > own.txt; git add own.txt", "git add -A; git commit -qm its; git rm -q --cached own.txt; echo by >> own.txt", "SAGA.md own.txt", "", ""},
+		"a folder for a staged one": {"echo '*.log' > .git/info/exclude; echo own > own.txt; git add own.txt", "git reset -q; rm own.txt; mkdir own.txt; echo by > own.txt/a.txt; echo by > own.txt/b.log", "SAGA.md own.txt/a.txt", "", ""},
+		"back to an older one":      {"echo two > user.txt; git commit -qam two; echo own > user.txt", "git reset -q --soft HEAD~1; echo by > made.txt; git add made.txt", "SAGA.md made.txt", " M user.txt", "The chapter had taken commits off main. They are on it again: H two\n"},
 		"its own merge": {"echo own > own.txt", "git checkout -q -b other; echo by > made.txt; git add -A; git commit -qm its; git checkout -q main; git merge -q --no-ff -m merged other", "SAGA.md made.txt", "?? own.txt",
 			"The chapter had committed changes of yours as well: own.txt. Its work is committed again, without them.\nThe chapter had made commits. They are not on main now, and git keeps them for some weeks: H merged\n"},
 	} {
@@ -76,7 +79,7 @@ func TestAChaptersCommitsAreMadeAgainWithoutThePersonsFiles(t *testing.T) {
 			if got := statusOf(t, dir); got != c.status {
 				t.Errorf("git says %q, not %q", got, c.status)
 			}
-			got := said.String()
+			got := withoutHashes(said.String())
 			if _, names, found := strings.Cut(got, "some weeks: "); found || strings.Contains(got, "still on") {
 				if !found {
 					_, names, _ = strings.Cut(got, "other: ")
@@ -127,7 +130,11 @@ func TestAChaptersCommitsThatStayAreNamed(t *testing.T) {
 			if got := gitOut(t, dir, "log", "--topo-order", "--format=%s"); got != c.subjects {
 				t.Errorf("the commits are %q", got)
 			}
-			if got := said.String(); got != "The chapter has committed changes of yours as well, and kolk leaves its commits as they are "+c.why+": notes.txt, own.txt\n" {
+			left := ""
+			if strings.HasPrefix(c.chapter, "git checkout") {
+				left = "The chapter has left you on " + strings.TrimSuffix(strings.Fields(c.chapter)[3], ";") + ". You were on main.\n"
+			}
+			if got := said.String(); got != "The chapter has committed changes of yours as well, and kolk leaves its commits as they are "+c.why+": notes.txt, own.txt\n"+left {
 				t.Errorf("it says %q", got)
 			}
 			if got := statusOf(t, dir); got != "" {
@@ -151,6 +158,27 @@ func TestAChapterThatWentOnCommitsNothingOfThePersons(t *testing.T) {
 	}
 	if got := statusOf(t, dir); got != " M user.txt\n?? mine.txt\n?? own.txt" {
 		t.Errorf("git says %q", got)
+	}
+}
+
+// A file that the person had only told git of is in a commit that has to stay, and stays in it.
+func TestACommitThatStaysHasWhatWasAnnounced(t *testing.T) {
+	t.Parallel()
+	dir := gitRepo(t)
+	runs(t, dir, "git init -q --bare .git/there; git remote add there .git/there; echo own > own.txt; git add -N own.txt")
+	var said strings.Builder
+	checkpointer := saysIt(&said)
+	mark, err := checkpointer.MarkChapter(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, dir, sagaArtifactName, "the saga\n")
+	runs(t, dir, "echo by > made.txt; git add -A; git commit -qm its; git push -q there main 2>/dev/null; echo by > second.txt")
+	if _, err := checkpointer.CommitChapter(dir, 1, "one", &mark); err != nil || !strings.Contains(said.String(), "in another repository too: own.txt") {
+		t.Errorf("it ends with %v, and says %q", err, said.String())
+	}
+	if got := committed(t, dir); got != "second.txt" || statusOf(t, dir) != "" {
+		t.Errorf("the commit has %s, and git says %q", got, statusOf(t, dir))
 	}
 }
 

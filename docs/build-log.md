@@ -12104,3 +12104,27 @@ Found on the way: the leaf before this one put the last commit of a mark into a 
 Of the deliberate breaks, seven were not caught at first. One was a guard for marks of 1.3.7, which never get here, and the guard is gone. One was aimed at a test without the case, and another test had caught the same break. The other five led to tests: `SAGA.md` that was there before, a first commit on another branch, a file that the person made while the chapter waited, and a mark that somebody has written, in two places. Reading the code again found a chapter that only goes back to an older commit: it would have been told that it had committed something of the person's. All 37 are caught now. Two shuffled `-race` runs of saga (344 s) and cli (63 s), no race; `GOOS=windows` and `GOOS=darwin go vet`. After those runs one line changed, because the linter had found an error that was dropped; the tests of what a chapter commits ran twice more under `-race`, and all of `make check`.
 
 `make check` exit 0 (10,095 tests; sandbox overhead min 3.0 ms; Intel Mac 130,848 bytes left, Linux 339,806).
+
+## 2026-12-24: the commits from before a chapter stay on the branch
+
+A model that wants to begin anew runs `git reset`, and one that has counted wrong runs it once too often. In real sessions with a mock model, with a commit "two" of the person's on the branch:
+
+| the chapter | 1.3.7 | now |
+| --- | --- | --- |
+| `git reset HEAD~1` | "two" is gone, its file is in the chapter's commit | "two" is on the branch, the chapter's commit is on top |
+| `git reset --hard HEAD~1` | "two" is gone, and its file too | "two" is on the branch, and the chapter's commit removes its file, where it can be seen |
+| the same, and a commit of its own | "two" is gone | the same, and "two" is named |
+| `git commit --amend` | "two" is replaced | the same, and "two" is named |
+| `git checkout -b other` | on `other`, nothing said | the same, and said |
+
+**Why not always put them back.** Going back and making nothing in its place is never a chapter's result: what it wants to undo it can undo in its own commit. So the branch goes forward again. A squash or a rebase of commits can be the very thing that was asked for. To undo that would make the chapter pass and its work disappear. So kolk leaves it, and names the commits that are not on the branch now, with where they still are.
+
+**The index.** After a `git reset` the index has the older commit. A file that git ignores, and that had been added by force in the commit that went, would be deleted by the chapter's commit: `git add -A` passes over it. So what was only in those commits goes back into the index first.
+
+**Found by the table.** The tests take the twenty states that a person's files can be in. With a file staged as new, `git reset HEAD~1` put that file into the chapter's commit. It has nothing to do with going back: a plain `git reset` does it. The file is then not in the index, so git calls it deleted when it compares, and new when it lists what it does not know. kolk believed both. It looks at such a file with an index that has it now, and then git says that nothing has changed. A first version did that for every file that is not in the index, and older tests stopped it: a chapter may take a file out of git, and a branch that begins anew has nothing in it.
+
+**Tried and left out:** a copy of one ready repository for each test, in place of making it with five calls of git. The saga's tests take 155 seconds with it and 165 without, on two processors at low priority. The time goes into git, for some thousands of cases, and that is what they are for.
+
+Of the deliberate breaks, six were not caught at first. Two showed a condition that nothing needs, and those are gone: git leaves a file that it knows alone when `git add -N` names it, which was tried with two versions of git. Four led to tests: a file that the person had staged and the chapter unstaged and then changed, the same after the chapter had committed it, a folder that the chapter put in its place, and a chapter that goes to an older branch and deletes the person's. All 23 that are left are caught. Two shuffled `-race` runs of saga (366 s) and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`.
+
+`make check` exit 0 (10,234 tests; sandbox overhead min 3.7 ms; Intel Mac 122,656 bytes left, Linux 331,614).

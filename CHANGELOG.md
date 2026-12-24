@@ -206,6 +206,12 @@ Written by hand, from what was built and tested after 1.3.7.
   be in one, and nothing said so. The chapter's work is committed again without your files, and
   kolk names those and the old commits, which git keeps for some weeks. Commits that are pushed
   already, or on another branch, stay as they are, and kolk says which files of yours they have.
+- Your last commit stays on the branch when a chapter goes back to an older one, with
+  `git reset HEAD~1` for example. Up to 1.3.7 the chapter passed, your commit was gone from the
+  branch, with `--hard` its files too, and nothing said so. When a chapter has replaced commits,
+  with an amend for one, or leaves you on another branch, that stays, and kolk says so.
+- A new file that you had staged stays out of a chapter's commit when the chapter has unstaged
+  everything, with a plain `git reset`, and is staged afterwards as it was.
 - A saga leaves out of its commits what git ignored when the chapter began, your `.env` for
   one, and names it. Up to 1.3.7 a chapter that took a rule out of `.gitignore` had such files
   in its commit. When it had staged everything and then failed, they were deleted.
