@@ -973,6 +973,9 @@ written with LF in the project when the work is brought over; a task that change
 the patch is applied with that folder as `GIT_DIR`. Files of `git-lfs` are not in it: their part of the patch goes through the person's repository (`largeFilesApart`). Write bytes into a tree before its `git add`, or `git status` calls each file changed. `shell.NoConversion` is the one list of attributes, for the snapshots too. In a project where a filter encrypts files for git, both hold them as they are on disk. Full `make check` GREEN on Linux (7,145 tests). An Intel Mac's binary has 316,960 bytes left. Published
 tags untouched. **Next:** ignore rules outside `.gitignore` (`.git/info/exclude`): the snapshots are taken with a git folder of kolk's own, which does not have them (read, not yet run).
 
+**The snapshots leave out what only the person has git ignore, 2026-12-23 (same session).** kolk's store is a git folder of its own, so `.git/info/exclude` and a `core.excludesFile` of the repository did not count since 1.2.2: such files were copied into the session's folder, and `/undo` deleted what a command wrote there. `begin` in `internal/checkpoint/shadow.go` writes `shell.IgnoreRules` into the `info/exclude` of a new store, once: with rules that change in between, an old file would look new, and an undo deletes those.
+A setting of the person's repository does not reach a git command that runs with a store of kolk's own: think of that when you add one. Full `make check` GREEN on Linux (7,166 tests). An Intel Mac's binary has 312,864 bytes left. Published tags untouched. **Next:** one file that kolk may not read, such as one that a container made as root, leaves a session without snapshots. It was left that way on purpose, because putting everything back removes what no snapshot has; an undo can keep and name such files now.
+
 ## Project pointers
 
 - Plan index: `PLAN.md`. Checkpoint details: `CHECKPOINTS.md`. Migration queue order:

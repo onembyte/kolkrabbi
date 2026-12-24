@@ -166,6 +166,11 @@ Written by hand, from what was built and tested after 1.3.7.
   back with LF, a notebook that git keeps without its output lost it, and a change of
   line endings alone was dropped, with the task called completed. One that wrote
   `*.txt text` into `.gitattributes` changed the line endings of all your `.txt` files.
+- What you have git ignore outside of `.gitignore`, in `.git/info/exclude` or in a file
+  that `core.excludesFile` names for the repository, is in no snapshot, like the rest
+  that git ignores. 1.2.2 to 1.3.7 copied such files into the session's folder, and
+  `/undo` deleted what a command had written there. When a command changes one,
+  `/undo` names it and does not put it back.
 - Your git settings no longer change what a subagent's work becomes in your files.
   With `diff.noprefix` set, 1.3.1 to 1.3.7 could make a change to `sub/a.txt` in
   the `a.txt` above it, or a new file one folder too high, and call the task

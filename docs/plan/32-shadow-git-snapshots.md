@@ -180,7 +180,8 @@ Two properties were verified rather than assumed, because both are the reason to
 - **It refuses to snapshot outside the project root**, on the same resolution rule as item 13's path
   jail, symlinks resolved first.
 - **It respects the project's ignore rules.** `git add -A` reads the work tree's `.gitignore`, so
-  build output and `node_modules` stay out for free. A snapshot that captured them would be the one
+  build output and `node_modules` stay out for free. What the person has git ignore elsewhere, in
+  `.git/info/exclude` or with `core.excludesFile`, is written into the store. A snapshot that captured them would be the one
   thing that made this expensive.
 - **It never displays a backup unscrubbed**, and **it never writes a restore through a link** — a
   restore resolves the path again, refuses when it resolves elsewhere than it did when recorded or
@@ -204,6 +205,8 @@ without `git` and gained it halfway through rewinds each turn the way that turn 
   project's `.gitattributes` ask for: a snapshot holds the bytes of the tree. Files that git keeps in
   another form are therefore copied, and not shared with the project's object store. A file that a
   filter encrypts for git is in the store as it is in the tree, readable for who can read the tree.
+  Its `info/exclude` has the person's own ignore rules, those for all projects and then those of the
+  repository, as they were when the session began.
 - **L32.2 strategy selection and fail-closed** — repository test, `git` presence and version test,
   and the one-way switch to the copy store on any shadow error.
 - **L32.3 rewind from either store** — the manifest records which strategy captured each turn.

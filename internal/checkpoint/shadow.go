@@ -71,7 +71,8 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 		return nil, err
 	}
 
-	if err := keepBytes(dir); err != nil {
+	began, err := begin(ctx, dir, workTree)
+	if err != nil {
 		return nil, err
 	}
 
@@ -104,12 +105,15 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 
 	// Long paths and symlinks are the project's business, not ours: a snapshot
 	// that rewrote them would restore something the user never wrote. core.autocrlf
-	// is for a store of an earlier version, which keepBytes leaves alone. fsmonitor
+	// is for a store of an earlier version, which begin leaves alone. fsmonitor
 	// is off because the store has no daemon, and manyFiles keeps the index cheap on
 	// a large checkout. Nothing is compressed: a large file that a filter keeps out of
 	// the project's own repository is copied before the first turn, and compressing it
 	// takes four times as long.
 	var set []string
+	if began {
+		set = append(set, "git config core.excludesFile /dev/null") // begin has read it
+	}
 	for _, setting := range append([][2]string{
 		{"core.autocrlf", "false"},
 		{"core.longpaths", "true"},
@@ -126,17 +130,25 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 	return s, nil
 }
 
-// keepBytes has a new store keep each file byte for byte, whatever the project's
-// .gitattributes say: this file of the store comes before those. A store that is there
-// already holds what git made of the files, and is read the way it was written.
-func keepBytes(dir string) error {
+// begin tells a new store how to take the files, and reports whether it is one. Each file
+// is kept byte for byte, whatever the project's .gitattributes say: the attributes of the
+// store come before those. And the rules by which the person has git ignore files, beside
+// .gitignore, are those of now for as long as the session goes on: when one is gone, what
+// it named is no new file, which an undo would delete.
+//
+// A store that is there already goes on as it began. It may be of an earlier version, and
+// hold what git made of the files, and files that the person has git ignore.
+func begin(ctx context.Context, dir, workTree string) (bool, error) {
 	if _, err := os.Stat(filepath.Join(dir, "HEAD")); err == nil {
-		return nil
+		return false, nil
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "info"), 0o700); err != nil {
-		return err
+		return true, err
 	}
-	return os.WriteFile(filepath.Join(dir, "info", "attributes"), []byte(shell.NoConversion), 0o600)
+	if err := os.WriteFile(filepath.Join(dir, "info", "exclude"), shell.IgnoreRules(ctx, workTree), 0o600); err != nil {
+		return true, err
+	}
+	return true, os.WriteFile(filepath.Join(dir, "info", "attributes"), []byte(shell.NoConversion), 0o600)
 }
 
 // Snapshot records the whole work tree as it is now and returns the commit.

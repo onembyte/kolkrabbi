@@ -1532,6 +1532,12 @@ the shared full gate is GREEN.
   in the built program, before and after; 28 deliberate breaks, seven of which asked for
   better tests; the tests on git 2.39 and 2.48; two shuffled `-race` runs; both vets; `make
   check` exit 0 (7,145 tests). Published tags untouched. Next: `.git/info/exclude`.
+- [x] **The snapshots leave out what only the person has git ignore, 2026-12-23.**
+  `.git/info/exclude` and a `core.excludesFile` count as `.gitignore` does. Evidence: five
+  places for such rules, each with `/undo`, `/undo all` and a rule that is gone, red first;
+  the built program against 1.3.7, which deleted a command's output there and copied 60 MB;
+  10 deliberate breaks, all caught; two shuffled `-race` runs; both vets; `make check` exit
+  0 (7,166 tests). Published tags untouched. Next: a file that cannot be read.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

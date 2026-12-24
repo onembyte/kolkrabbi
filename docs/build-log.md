@@ -11682,3 +11682,26 @@ What stays: a file that has another encoding and a wrong mark at its start is re
 One thing about the leaf before this one was not written down. A file that a filter encrypts for git, as git-crypt does, is in the snapshots as it is on the disk, in kolk's private folder until the session is deleted. Before, such a filter had to run in kolk's own store, where it has no key.
 
 `make check` exit 0 (7,145 tests; sandbox overhead min 9.6 ms; Intel Mac 316,960 bytes left, Linux 528,222).
+
+## 2026-12-23: rules that only the person has
+
+Beside `.gitignore` there are two places for ignore rules: `.git/info/exclude`, for what is nobody else's business, and the file that `core.excludesFile` names. The snapshots are taken with a git folder of kolk's own. It has neither the first nor what the person set in the repository's own configuration.
+
+The built program in a project with `private.txt` and `out/` in `.git/info/exclude`, and 60 MB in `out/`. A command wrote `out/new`, `private.txt` and `made.txt`, and then `/undo`:
+
+| | 1.3.7 | now |
+| --- | --- | --- |
+| `out/new` | deleted | stays |
+| `private.txt` | put back | stays as the command left it, and is named |
+| `made.txt` | removed | removed |
+| in kolk's folder | 60 MB, with `private.txt` | nothing of either |
+
+The second line is the price. It is the same for a file in `.gitignore`, and whether kolk should keep a copy of small ones is a question that is with the owner.
+
+The rules are written into the store when it is made, and stay. The first idea was a link to the person's file, which would always be current. But a rule that goes away in the middle of a session makes old files look new, and an undo of all deletes new files. A session that an earlier version began has these files in its snapshots and keeps them there.
+
+The first version of this asked for the home folder itself, which only `internal/paths` may, and the test for that failed the gates. Git can fill in its own default place, so kolk does not have to know it.
+
+A `core.excludesFile` that is a folder stopped the snapshots, and no longer does: kolk reads the rules itself, and tells git that there is no such file.
+
+`make check` exit 0 (7,166 tests; sandbox overhead min 6.2 ms; Intel Mac 312,864 bytes left, Linux 520,030).
