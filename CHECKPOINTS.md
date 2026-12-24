@@ -1586,6 +1586,16 @@ the shared full gate is GREEN.
   all caught; two shuffled `-race` runs; both vets; `make check` exit 0 (7,892 tests).
   Published tags untouched. Next: a chapter for which no mark could be taken. Then a
   subagent's tree with a read-only folder in it.
+- [x] **A chapter begins with a mark, or not at all, 2026-12-24.** Evidence: ten projects
+  over which none can begin (conflicts, a closed file, and each thing that git can be in the
+  middle of), with a planned, a new and a failed chapter; nine that have no commit yet;
+  what is staged, taken back and committed with a file that was only announced; a locked and
+  a split index; 1.3.7's own code, which commits the conflict markers and undoes the
+  person's edits; the message through the session itself; 37 deliberate breaks, all
+  caught; two shuffled `-race` runs; both vets; `make check` exit 0 (8,033 tests).
+  Published tags untouched. Next: a repository inside the project that the person has moved
+  to another commit, which a chapter's commit has. Then a subagent's tree with a read-only
+  folder in it.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

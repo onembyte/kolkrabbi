@@ -22,5 +22,5 @@ func (r sagaCommandRunner) Answer(ctx context.Context, command, dir string) (sag
 }
 
 func ranAs(result shell.Result, output string) saga.CommandResult {
-	return saga.CommandResult{Output: output, ExitCode: result.ExitCode, Failure: result.Failure}
+	return saga.CommandResult{Output: output, ExitCode: result.ExitCode, Failure: result.Failure, Said: result.Output}
 }

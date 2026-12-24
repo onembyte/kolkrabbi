@@ -21,6 +21,10 @@ var theirs = map[string]string{
 	"a deleted file":            "rm user.txt",
 	"a staged deletion":         "git rm -q user.txt",
 	"a file taken out of git":   "git rm -q --cached user.txt",
+	"a file to be added later":  "echo own > own.txt; git add -N own.txt",
+	"an ignored one, for later": "echo '*.log' > .git/info/exclude; echo own > own.log; git add -N -f own.log",
+	"a staged edit, taken back": "echo own > user.txt; git add user.txt; echo committed > user.txt",
+	"an executable":             "chmod 755 user.txt",
 	"a moved file":              "git mv user.txt own.txt",
 	"some of each":              "echo own > own.txt; git add own.txt; echo two > two.txt; echo one > user.txt; git add user.txt; echo two > user.txt",
 }
@@ -51,7 +55,7 @@ func tree(t *testing.T, dir string, except ...string) string {
 func runs(t *testing.T, dir, command string) {
 	t.Helper()
 	if result, err := (realRunner{}).Run(context.Background(), command, dir); err != nil || result.Failure != "" {
-		t.Fatalf("%s: %v %s", command, err, result.Failure)
+		t.Fatalf("%s: %v %s %s", command, err, result.Failure, result.Said)
 	}
 }
 
@@ -268,10 +272,7 @@ func TestASagaLeavesAMergeOfThePersonAlone(t *testing.T) {
 		dir := gitRepo(t)
 		runs(t, dir, "git checkout -q -b other; echo theirs > user.txt; git commit -qam theirs; git checkout -q main; "+command)
 		checkpointer := NewCommandCheckpointer(context.Background(), realRunner{})
-		var mark *ChapterMark
-		if taken, err := checkpointer.MarkChapter(dir); err == nil {
-			mark = &taken
-		}
+		mark := &ChapterMark{Head: strings.TrimSpace(gitOut(t, dir, "rev-parse", "HEAD")), Exact: true}
 		head := gitOut(t, dir, "rev-parse", "HEAD")
 		before := tree(t, dir)
 		writeFile(t, dir, sagaArtifactName, "the saga\n")

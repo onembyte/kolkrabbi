@@ -214,28 +214,6 @@ func TestARollbackLeavesARepositoryWhole(t *testing.T) {
 	}
 }
 
-// Without a mark only the files that git has go back, and no other one is touched.
-func TestARollbackWithoutAMarkGoesOnToo(t *testing.T) {
-	t.Parallel()
-	for _, folder := range []string{"sub", "theirs"} {
-		dir := lockedRepo(t, folder)
-		runs(t, dir, "echo by > tracked.txt; rm zz.txt; echo by > "+folder+"/a.txt; echo by > "+folder+"/made.txt; chmod 555 "+folder)
-		left, err := NewCommandCheckpointer(context.Background(), realRunner{}).RollbackChapter(dir, nil)
-		stays, text := []string{folder + "/a.txt", folder + "/b.txt"}, "by\n"
-		if folder == "sub" {
-			stays, text = nil, "one\n"
-		}
-		if err != nil || !slices.Equal(left, stays) {
-			t.Errorf("%s: %v, and %q stay, not %q", folder, err, left, stays)
-		}
-		for file, want := range map[string]string{"tracked.txt": "committed\n", "zz.txt": "z\n", folder + "/a.txt": text, folder + "/made.txt": "by\n"} {
-			if got := readFile(t, dir, file); got != want {
-				t.Errorf("%s is %q, not %q", file, got, want)
-			}
-		}
-	}
-}
-
 // A program that ran as another user can leave a file that kolk may not even read. It goes
 // back all the same when the folder is the person's.
 func TestARollbackPutsBackWhatItMayNotRead(t *testing.T) {

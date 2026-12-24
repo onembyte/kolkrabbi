@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -248,8 +249,8 @@ func TestTUIInlineSagaEscapeCancelsTheWakeAndRestoresPosture(t *testing.T) {
 func TestASecondWakeAsksThePlannerWhenEveryChapterIsDone(t *testing.T) {
 	isolateHome(t)
 	root := t.TempDir()
-	if err := os.Mkdir(filepath.Join(root, ".git"), 0o755); err != nil {
-		t.Fatal(err)
+	if out, err := exec.Command("git", "init", "--quiet", root).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v: %s", err, out)
 	}
 	t.Chdir(root)
 	afterChapterOne := &saga.SagaState{
@@ -303,5 +304,44 @@ func TestASecondWakeAsksThePlannerWhenEveryChapterIsDone(t *testing.T) {
 	body, _ := os.ReadFile(filepath.Join(root, "SAGA.md"))
 	if !strings.Contains(string(body), "- **Status**: completed") || !strings.Contains(string(body), "- **Goal**: build the app") {
 		t.Fatalf("SAGA.md after the planner said DONE = %q", body)
+	}
+}
+
+// A chapter that could not be taken back does not begin. The person is told why, in git's
+// own words, and no model is asked.
+func TestASagaThatCannotBeTakenBackSaysWhy(t *testing.T) {
+	for _, c := range [][2]string{
+		{"echo theirs > user.txt; git stash -q; echo mine > user.txt; git commit -qam mine; git stash pop || true", "Resolve them first: user.txt\n"},
+		{"echo mine > user.txt; chmod 000 user.txt", "could not be taken back: error: open(\"user.txt\"): Permission denied\n"},
+		{"git bisect start HEAD HEAD~1", "a bisect is under way in this repository, and a chapter would come in between; finish it or stop it first\n"},
+	} {
+		before, want := c[0], c[1]
+		if strings.Contains(before, "chmod") && os.Geteuid() == 0 {
+			continue
+		}
+		isolateHome(t)
+		root := t.TempDir()
+		t.Chdir(root)
+		make := exec.Command("sh", "-c", "git init -q . && git config user.name Test && git config user.email test@example.invalid && echo one > user.txt && git add . && git commit -qm one && git commit -qm two --allow-empty && { "+before+"; }")
+		if out, err := make.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v: %s", before, err, out)
+		}
+		srv := enginetest.New(enginetest.Step{Text: "DONE"})
+		t.Cleanup(srv.Close)
+		var out bytes.Buffer
+		a := &app{stdout: &out, stderr: &out, in: bufio.NewReader(strings.NewReader("build the app /saga\n/exit\n"))}
+		ag := engine.New(engine.Options{
+			Client:     provider.NewCompatibleClient(srv.URL),
+			Model:      "mock/model",
+			Sess:       session.New(t.TempDir(), "mock/model"),
+			Permission: engine.PermissionFullAuto,
+			Out:        io.Discard,
+		})
+		if err := a.repl(context.Background(), ag); err != nil {
+			t.Fatalf("repl returned %v\n%s", err, out.String())
+		}
+		if !strings.Contains(out.String(), want) || len(srv.Requests) != 0 {
+			t.Errorf("%s: %d requests, and it says\n%s", before, len(srv.Requests), out.String())
+		}
 	}
 }

@@ -48,7 +48,7 @@ func (c commandCheckpointer) treeNow(repoDir string, mark *ChapterMark) (string,
 	if err != nil {
 		return "", err
 	}
-	own, done, err := c.ownIndex(repoDir, mark.base())
+	own, done, err := c.indexOf(repoDir, mark.base())
 	if err != nil {
 		return "", err
 	}
@@ -60,7 +60,7 @@ func (c commandCheckpointer) treeNow(repoDir string, mark *ChapterMark) (string,
 	if err := c.put(own, subtract(gone, []string{sagaArtifactName}), there, repoDir); err != nil {
 		return "", err
 	}
-	tree, err := c.output(own+"git write-tree", repoDir, "noting the files")
+	tree, err := c.output(own.use+"git write-tree", repoDir, "noting the files")
 	return strings.TrimSpace(tree), err
 }
 

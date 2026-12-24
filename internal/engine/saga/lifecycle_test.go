@@ -57,7 +57,7 @@ func TestVerifyChapterCompletesAndResetsStrikes(t *testing.T) {
 	}
 	state := &saga.SagaState{
 		Strikes:  2,
-		Chapters: []saga.Chapter{{Number: 1, Title: "first chapter", Status: saga.StatusExecuting}},
+		Chapters: []saga.Chapter{{Number: 1, Title: "first chapter", Status: saga.StatusExecuting, Mark: &saga.ChapterMark{}}},
 	}
 	if err := saga.VerifyChapter(context.Background(), verifierOver(runner, fixedGates{{Name: "test", Command: "go test ./..."}}), t.TempDir(), state, 0); err != nil {
 		t.Fatalf("VerifyChapter() error = %v", err)

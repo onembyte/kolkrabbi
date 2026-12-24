@@ -34,25 +34,24 @@ type QualityGateRunner interface {
 
 // GitCheckpointer creates atomic saga commits and rollbacks.
 type GitCheckpointer interface {
-	// CommitChapter stages all changes and creates a saga commit.
-	// Returns the short commit hash on success.
+	// MarkChapter records the tree before a chapter's worker runs. It fails when that
+	// is not possible, and then the chapter does not begin.
+	MarkChapter(repoDir string) (ChapterMark, error)
+
 	// CommitChapter commits the chapter's changes: everything dirty when the
 	// mark shows the tree was clean at chapter start, and otherwise only what
 	// differs from the mark plus the saga artifact, so the user's pre-existing
 	// uncommitted work stays theirs (V34.3e.2). HasChanges answers over the
-	// same set.
+	// same set. Returns the short commit hash. Without a mark it does nothing.
 	CommitChapter(repoDir string, chapterNum int, summary string, mark *ChapterMark) (string, error)
 
-	// RollbackChapter discards all uncommitted changes in the repo.
-	// MarkChapter records the tree before a chapter's worker runs; RollbackChapter
-	// restores to that mark. A nil mark restores tracked files to HEAD and
-	// leaves untracked files alone -- the conservative reading of "no mark".
-	MarkChapter(repoDir string) (ChapterMark, error)
 	// HeadMoved reports that HEAD is not the commit the mark was taken on: the
 	// chapter was committed and only its record was lost, so a resume must not
 	// roll back to the mark.
 	HeadMoved(repoDir string, mark *ChapterMark) (bool, error)
-	// It goes on after what kolk may not change, and returns the names of that.
+
+	// RollbackChapter puts the tree back to the mark. It goes on after what kolk may
+	// not change, and returns the names of that. Without a mark it does nothing.
 	RollbackChapter(repoDir string, mark *ChapterMark) (left []string, err error)
 
 	// HasChanges reports whether the working tree has uncommitted modifications.

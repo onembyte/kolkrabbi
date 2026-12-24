@@ -134,6 +134,11 @@ func (r *SagaRunner) step(ctx context.Context, repoDir string, state *SagaState,
 
 	index, ok := nextChapter(state)
 	if !ok {
+		if r.Planner != nil {
+			if _, err := NewCommandCheckpointer(ctx, r.Runner).MarkChapter(repoDir); err != nil {
+				return StopNone, err
+			}
+		}
 		planned, err := r.planNext(ctx, state)
 		if err != nil {
 			return StopNone, &plannerError{err: err}
@@ -155,6 +160,10 @@ func (r *SagaRunner) step(ctx context.Context, repoDir string, state *SagaState,
 			// The chapter has not been worked when its pre-work marker could
 			// not be persisted. Do not describe that as a chapter failure or
 			// spend a strike on storage being unavailable.
+			return StopNone, err
+		}
+		var notBegun *notBegunError
+		if errors.As(err, &notBegun) {
 			return StopNone, err
 		}
 		r.say("chapter %d failed: %v", state.Chapters[index].Number, err)
@@ -194,6 +203,13 @@ func (r *SagaRunner) RunWake(ctx context.Context, repoDir string, state *SagaSta
 	return StopWake, nil
 }
 
+// notBegunError is a chapter that could not be taken back, and so did not begin. It cost
+// nothing, and it is no strike.
+type notBegunError struct{ err error }
+
+func (e *notBegunError) Error() string { return e.err.Error() }
+func (e *notBegunError) Unwrap() error { return e.err }
+
 // RunChapter takes one chapter from pending to verified.
 func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *SagaState, index int) error {
 	if state == nil || index < 0 || index >= len(state.Chapters) {
@@ -211,18 +227,17 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 		}
 	}
 
-	if err := r.advanceToExecuting(chapter); err != nil {
-		return err
-	}
 	// Mark the tree before the worker touches it, so a failed chapter can be
 	// rolled back to exactly here -- the user's uncommitted work included --
 	// and so the mark is in the persisted state a restart would read (V34.3c).
-	// A mark that cannot be taken is said, and the rollback stays conservative.
-	if mark, err := NewCommandCheckpointer(ctx, r.Runner).MarkChapter(repoDir); err == nil {
-		chapter.Mark = &mark
-	} else {
-		r.say("chapter %d: no rollback mark (%v); a rollback would restore tracked files only", chapter.Number, err)
+	mark, err := NewCommandCheckpointer(ctx, r.Runner).MarkChapter(repoDir)
+	if err != nil {
+		return &notBegunError{err: err}
 	}
+	if err := r.advanceToExecuting(chapter); err != nil {
+		return err
+	}
+	chapter.Mark = &mark
 	// Persist the in-flight marker before the worker can mutate the repository.
 	// A crash or an unavailable artifact writer must leave a truthful resume
 	// boundary; starting work first would make the durable state claim that the

@@ -11904,3 +11904,29 @@ Not done: a turn that a limit pauses goes on by itself when the limit is over. W
 Of 45 deliberate breaks, seven were not caught at first. Each showed a case that the tests did not have: a chapter that has committed something itself, which was told that the next attempt takes the rest back, while it does not; a gate that fails, after which nothing is left to speak of; a closed folder, a repository without a commit, the saga's own file when it is in git, and twice what is staged, which the next attempt's commit happened to put right before the test looked. It looks when that attempt begins now.
 
 `make check` exit 0 (7,892 tests; sandbox overhead min 2.2 ms; Intel Mac 217,568 bytes left, Linux 434,014).
+
+## 2026-12-24: a chapter that could not be taken back
+
+A chapter begins with a mark, a commit of the person's files as they are. `git stash create` made it, and where that failed the chapter began all the same, with a note that a rollback would restore tracked files only. That sounds careful, and is not: the tracked files were restored to the last commit, with the person's own edits in them.
+
+With 1.3.7's own code, and a chapter that makes `made.txt`:
+
+| | its gates pass | its gates fail |
+| --- | --- | --- |
+| a conflict in `user.txt` | committed, with the markers in it | the file is as in the last commit, whatever was resolved so far |
+| edits in `user.txt`, and `git add -N own.txt` | both files are in the commit | the edits are gone |
+| no commit yet, and `own.txt` | `own.txt` is in the commit | "invalid reference: HEAD", and nothing is taken back |
+
+**Most of these need no refusal.** Git stash cannot work before the first commit, nor with a file that was only announced. Nothing in a mark needs that. `markScript` writes the same two commits, of the files and of what is staged, in a copy of the person's index, so an editor that has locked theirs does not matter either. A saga that begins in a new project has a real mark now.
+
+**What is left is refused:** conflicts, and a file that kolk may not read. It is tried before a plan is asked for, so it costs nothing, and it is no strike. Without a mark nothing is committed or taken back any more.
+
+**In the middle of something.** A merge, a cherry-pick and a revert were refused already. A chapter's commit in a rebase or a bisect ends up on no branch when the person stops that, so those are refused too, and `git am`.
+
+**The words of git.** The saga's tests have a runner of their own, and it put what git says where the session puts "exit status 128". Every message looked right in a test and said nothing to a person: a hook that stops a commit was "commit failed: exit status 1", in 1.3.7 too. The stand-in does as the session does now, and one test goes from the prompt to the message.
+
+Of 37 deliberate breaks, five were not caught at first, all of them about what is staged: an edit that is staged and undone in the file, an ignored file that was announced, one that is gone by the next attempt, one that the person has thought better of, and a mark of 1.3.7. One of these showed a fault: when a file had left the index between two attempts, `git rm --cached` refused to forget it, and kolk said that it could not tell whose work was whose.
+
+Not done, and next: a repository inside the project. When it is at another commit than the one that is staged, git calls it changed whatever it is compared with, so a chapter's commit has it, although the person moved it.
+
+`make check` exit 0 (8,033 tests; sandbox overhead min 2.4 ms; Intel Mac 205,056 bytes left, Linux 413,534).

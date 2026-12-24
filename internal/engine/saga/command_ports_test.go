@@ -93,7 +93,7 @@ func TestCommitReturnsTheShortHash(t *testing.T) {
 		"git rev-parse --short HEAD": {Output: "abc1234\n"},
 	}}
 
-	commit, err := NewCommandCheckpointer(context.Background(), runner).CommitChapter("/repo", 3, "add the parser", nil)
+	commit, err := NewCommandCheckpointer(context.Background(), runner).CommitChapter("/repo", 3, "add the parser", &ChapterMark{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestACommitMessageCannotEscapeItsQuotes(t *testing.T) {
 	}}
 
 	// A chapter title is model-written text on a shell command line.
-	_, err := NewCommandCheckpointer(context.Background(), runner).CommitChapter("/repo", 1, "it's done'; rm -rf /; echo '", nil)
+	_, err := NewCommandCheckpointer(context.Background(), runner).CommitChapter("/repo", 1, "it's done'; rm -rf /; echo '", &ChapterMark{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestAnEmptyCommitHashIsAnError(t *testing.T) {
 	}}
 
 	// Reporting a chapter as committed at revision "" is worse than failing.
-	if _, err := NewCommandCheckpointer(context.Background(), runner).CommitChapter("/repo", 1, "t", nil); err == nil {
+	if _, err := NewCommandCheckpointer(context.Background(), runner).CommitChapter("/repo", 1, "t", &ChapterMark{}); err == nil {
 		t.Fatal("an empty hash was accepted")
 	}
 }
@@ -153,22 +153,31 @@ func TestHasChangesReadsThePorcelain(t *testing.T) {
 	}
 }
 
-// Without a mark the rollback is conservative: tracked files back to HEAD and
-// nothing else touched, because deleting untracked files without knowing
-// which were the user's would be the destruction it exists to prevent.
-func TestRollbackWithoutAMarkOnlyRestoresTrackedFiles(t *testing.T) {
+// A person has to know what stopped a commit. How it ended says nothing.
+func TestAFailureIsInTheWordsOfTheCommand(t *testing.T) {
 	t.Parallel()
-	runner := &scriptedRunner{}
-
-	if _, err := NewCommandCheckpointer(context.Background(), runner).RollbackChapter("/repo", nil); err != nil {
-		t.Fatal(err)
-	}
-	if len(runner.asked) == 0 || !strings.Contains(runner.asked[0], "MERGE_HEAD") {
-		t.Fatalf("rollback ran %q", runner.asked)
-	}
-	for _, asked := range runner.asked {
-		if strings.Contains(asked, "rm ") || strings.Contains(asked, "checkout") {
-			t.Errorf("rollback ran %q", asked)
+	for hook, want := range map[string]string{
+		"echo no tabs, please >&2; exit 1": "saga: commit failed: no tabs, please",
+		"echo on the other one; exit 1":    "saga: commit failed: on the other one",
+		"exit 1":                           "saga: commit failed: exit status 1",
+	} {
+		dir := gitRepo(t)
+		checkpointer := NewCommandCheckpointer(context.Background(), realRunner{})
+		mark, err := checkpointer.MarkChapter(dir)
+		if err != nil {
+			t.Fatal(err)
 		}
+		runs(t, dir, "echo by > made.txt; printf '#!/bin/sh\\n"+hook+"\\n' > .git/hooks/pre-commit; chmod +x .git/hooks/pre-commit")
+		if _, err := checkpointer.CommitChapter(dir, 1, "one", &mark); err == nil || err.Error() != want {
+			t.Errorf("%s: it says %q", hook, err)
+		}
+	}
+	// It goes into SAGA.md, and to the model.
+	long := CommandResult{ExitCode: 1, Failure: "exit status 1", Said: "first\n" + strings.Repeat("é a line of many\n", 1000)}
+	if why := long.why(); !strings.HasPrefix(why, "first\n") || !strings.HasSuffix(why, " a line of many\n...") || len(why) > 700 {
+		t.Errorf("a long one is %d bytes, and is %q", len(why), why)
+	}
+	if why := (CommandResult{Failure: "cannot run", Said: " \n"}).why(); why != "cannot run" {
+		t.Errorf("one that says nothing is %q", why)
 	}
 }

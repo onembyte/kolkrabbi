@@ -452,7 +452,7 @@ func TestAWakePersistsExecutingWithoutAStrikeWhenVerificationIsCancelled(t *test
 		t.Fatalf("the first command is not about a merge: %v", runner.asked)
 	}
 	runner.asked = runner.asked[1:]
-	want := "git stash create|git ls-files -z --others --exclude-standard|git rev-parse HEAD|git status --porcelain"
+	want := markScript + "|git ls-files -z --others --exclude-standard|git status --porcelain"
 	if got := strings.Join(runner.asked, "|"); got != want {
 		t.Fatalf("commands before cancellation = %v, want the mark and then only the status check", runner.asked)
 	}

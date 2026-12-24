@@ -21,7 +21,8 @@ func (realRunner) Run(ctx context.Context, command, dir string) (CommandResult, 
 	cmd := exec.CommandContext(ctx, "sh", "-c", command)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
-	return ranAs(out[:min(len(out), 1<<20)], out, err)
+	out = out[:min(len(out), 1<<20)]
+	return ranAs(out, out, err)
 }
 
 func (realRunner) Answer(ctx context.Context, command, dir string) (CommandResult, error) {
@@ -34,15 +35,12 @@ func (realRunner) Answer(ctx context.Context, command, dir string) (CommandResul
 }
 
 func ranAs(output, said []byte, err error) (CommandResult, error) {
-	result := CommandResult{Output: string(output)}
+	result := CommandResult{Output: string(output), Said: string(said)}
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) {
 			result.ExitCode = exit.ExitCode()
-			result.Failure = strings.TrimSpace(string(said))
-			if result.Failure == "" {
-				result.Failure = err.Error()
-			}
+			result.Failure = err.Error()
 			return result, nil
 		}
 		return result, err

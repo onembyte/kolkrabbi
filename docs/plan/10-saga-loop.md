@@ -86,12 +86,15 @@ stateDiagram-v2
      - Rust: `cargo test`
      - Make: `make test` or `make check`
    - If tests fail, the chapter receives one internal repair turn to fix the regression.
-   - If still failing, the entire chapter's changes are rolled back (`git checkout .`).
+   - If still failing, the entire chapter's changes are rolled back, and nothing of the person's.
 4. **Checkpoint & Durable Commit**:
    - If quality gates pass, a git commit is created: `git commit -m "saga(chapter N): <summary>"`.
    - It has what the chapter changed and `SAGA.md`, and nothing the person had changed or staged.
      A rollback puts back the files and what was staged. Neither happens while a merge, a
-     cherry-pick or a revert is under way.
+     cherry-pick, a revert, a rebase, a `git am` or a bisect is under way.
+   - For both there is a mark: a commit, on no branch, of the files as they are when the chapter
+     begins. When git cannot make one, for a conflict that is not resolved, the chapter does not
+     begin, and nothing is asked of a model.
    - A chapter that was stopped, or whose model failed, leaves its work in the tree. How it left
      it is noted down. The next attempt takes that back first, and nothing that is different
      since. After a kill nothing is known, so all of it stays and is named.

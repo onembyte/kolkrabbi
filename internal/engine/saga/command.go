@@ -1,12 +1,36 @@
 package saga
 
-import "context"
+import (
+	"context"
+	"strings"
+)
 
 // CommandResult is the engine-facing result of a project command.
 type CommandResult struct {
 	Output   string
 	ExitCode int
-	Failure  string
+	Failure  string // how it ended, when that was not well
+	// Said is what a person would have seen, also when Output is only the answer.
+	Said string
+}
+
+func (r CommandResult) failed() bool { return r.Failure != "" || r.ExitCode != 0 }
+
+// why is what a command that failed has said, the beginning of it, or else how it ended.
+func (r CommandResult) why() string {
+	said := strings.TrimSpace(r.Said)
+	if said == "" {
+		return r.Failure
+	}
+	const most = 600
+	if len(said) > most {
+		end := strings.LastIndexByte(said[:most], '\n')
+		if end < 0 {
+			end = most
+		}
+		said = strings.ToValidUTF8(said[:end], "") + "\n..."
+	}
+	return said
 }
 
 // CommandRunner is implemented by the platform shell adapter. Keeping this

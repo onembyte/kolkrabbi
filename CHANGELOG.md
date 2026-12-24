@@ -174,6 +174,14 @@ Written by hand, from what was built and tested after 1.3.7.
 - `/undo`, `/changes` and `/diff` work when git has a warning before each answer. It has one
   for the old setting `core.fsyncObjectFiles`, for example. With it, 1.2.2 to 1.3.7 said "no
   file changes" and could undo nothing in a repository.
+- A saga does not begin a chapter that it could not take back, and says why. With a conflict
+  that is not resolved it began, up to 1.3.7. When the chapter failed, your own uncommitted
+  edits went with it. When it passed, they were in its commit, conflict markers too.
+- A saga works in a new repository that has no commit yet. Your own files stay out of the
+  chapter's commit, and a chapter that fails is taken back. A file that you announced with
+  `git add -N` is no trouble any more either.
+- When git refuses something in a saga, such as a commit that a hook stops, you read what was
+  said. Up to 1.3.7 that was only "exit status 1".
 - A saga leaves alone what you did after a chapter was stopped. When you went on with it,
   1.3.1 to 1.3.7 deleted the files you had made since and undid your edits. Now only what
   the chapter did is taken back. A file that you both changed stays, and is named.
@@ -191,7 +199,8 @@ Written by hand, from what was built and tested after 1.3.7.
 - A saga's commit has only what its chapter changed. Files you had staged were committed with
   it. They stay staged now, and a chapter that is taken back leaves what is staged as it was.
 - A saga does not start, commit or take anything back while a merge, a cherry-pick or a
-  revert of yours is under way. Its commit would have ended that.
+  revert of yours is under way, because its commit would have ended that. The same goes for
+  a rebase, a `git am` and a bisect: when you stop one of those, a chapter's commit is gone.
 - A saga works with files of any name. With a name that has an accent, a quote or a line
   break in it, such as `clé.txt`, 1.3.1 to 1.3.7 could not commit a chapter while you had
   changes of your own, and a chapter that failed left the file. A name that is a pattern, such

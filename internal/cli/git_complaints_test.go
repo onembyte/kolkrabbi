@@ -108,7 +108,7 @@ func TestTheSagaIsAnsweredWithoutTheComplaints(t *testing.T) {
 		t.Errorf("the files are %+v, %v", result, err)
 	}
 	result, err = runner.Answer(context.Background(), "git cat-file -e no-such-commit", dir)
-	if err != nil || result.Output != "" || result.Failure == "" || result.ExitCode == 0 {
+	if err != nil || result.Output != "" || result.Failure == "" || result.ExitCode == 0 || !strings.Contains(result.Said, "no-such-commit") {
 		t.Errorf("a command that fails gives %+v, %v", result, err)
 	}
 	// A gate is shown to the model as a person would see it.
