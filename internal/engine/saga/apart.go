@@ -35,8 +35,9 @@ func (c commandCheckpointer) edited(repoDir string, mark *ChapterMark) (names []
 
 // mixed are the files in a chapter's own commits that only the person had changed: what was
 // not in git when it began, and edits of theirs. One that both have changed is the chapter's,
-// as it is in every commit. When the commits have to stay as they are, stay says why.
-func (c commandCheckpointer) mixed(repoDir string, mark *ChapterMark, changed []string) (names []string, stay string, err error) {
+// as it is in every commit. What git ignored counts under any name. When the commits have to
+// stay as they are, stay says why.
+func (c commandCheckpointer) mixed(repoDir string, mark *ChapterMark, changed []string, secret fromTheirs) (names []string, stay string, err error) {
 	if moved, err := c.HeadMoved(repoDir, mark); err != nil || !moved {
 		return nil, "", err
 	}
@@ -47,20 +48,24 @@ func (c commandCheckpointer) mixed(repoDir string, mark *ChapterMark, changed []
 	if stay != "" {
 		commits = []string{"HEAD"}
 	}
-	var in []string
+	if err := c.notInGit(repoDir, mark, secret); err != nil {
+		return nil, "", err
+	}
+	var in, with []string
 	for _, commit := range commits {
-		these, err := c.names(diffTrees+mark.began()+" "+commit, repoDir, "reading the commits")
+		raw, err := c.names("git diff-tree -r -z --no-renames --raw --no-abbrev "+mark.began()+" "+commit, repoDir, "reading the commits")
 		if err != nil {
 			return nil, "", err
 		}
-		in = append(in, these...)
+		these, those := secret.inCommit(raw)
+		in, with = append(in, these...), append(with, those...)
 	}
 	edited, err := c.edited(repoDir, mark)
 	if err != nil {
 		return nil, "", err
 	}
 	made, _ := mark.madeSince(repoDir, in)
-	names = subtract(in, subtract(made, subtract(edited, changed)))
+	names = append(subtract(in, subtract(made, subtract(edited, changed))), with...)
 	names = slices.DeleteFunc(names, func(name string) bool { return name == sagaArtifactName || mark.waited[name] })
 	slices.Sort(names)
 	return slices.Compact(names), stay, nil

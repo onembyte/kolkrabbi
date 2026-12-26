@@ -1739,6 +1739,17 @@ the shared full gate is GREEN.
   check failed; 30 deliberate breaks, all caught; two shuffled `-race` runs of three packages;
   both vets; `make check` exit 0 (10,969 tests). Published tags untouched. Next: a chapter that
   passes with an ignored file under another name in its commit.
+- [x] **No commit has an ignored file under another name, 2026-12-26.** Evidence: 33 things that
+  a chapter can do with the text of an ignored file, 21 that stay out and 12 that go in, because
+  the text is in git already, is the chapter's own, or is too short to tell; its own commits,
+  made again, also when the text was only in one of them, and named when they are pushed; a
+  chapter that goes on after a limit; what an earlier chapter, attempt or check has built, which
+  can be committed; a test that no hash of such a text is in the saga's file; three real
+  sessions with a mock model, on 1.3.7's code as well, where the key was in two of the three
+  commits without a word; 39 deliberate breaks, all caught; two shuffled `-race` runs of two
+  packages; both vets; `make check` exit 0 (11,033 tests). Published tags untouched. Next:
+  bytes, because an Intel Mac's binary has 19,088 left; then an edit that a chapter throws away
+  and then writes over.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

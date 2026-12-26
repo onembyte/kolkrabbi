@@ -229,6 +229,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	// stale marker would make both SAGA.md and the CLI report the wrong chapter.
 	state.ActiveChapter = chapter.Number
 
+	at := time.Now().UnixNano()
 	again := chapter.Status == StatusExecuting || chapter.Status == StatusFailed
 	mark, goesOn, err := r.markGoingOn(ctx, repoDir, chapter)
 	if err != nil {
@@ -249,10 +250,16 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 			return &notBegunError{err: err}
 		}
 	}
+	mark.notBuilt(state.Chapters)
+	if goesOn {
+		mark.noteTexts(repoDir, chapter.Mark.FromIgnored)
+	}
 	if err := r.advanceToExecuting(chapter); err != nil {
 		return err
 	}
 	chapter.Mark = &mark
+	chapter.Worked = append(chapter.Worked, span{at, at})
+	worked := func() { chapter.Worked[len(chapter.Worked)-1][1] = time.Now().UnixNano() }
 	// Persist the in-flight marker before the worker can mutate the repository.
 	// A crash or an unavailable artifact writer must leave a truthful resume
 	// boundary; starting work first would make the durable state claim that the
@@ -277,6 +284,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	chapter.CostUSD += result.CostUSD
 	state.CumulativeCost += result.CostUSD
 	chapter.DurationSec += int(r.now().Sub(begun).Seconds())
+	worked()
 	if cancelErr := sagaCancellation(ctx, workErr); cancelErr != nil {
 		r.noteEnd(ctx, repoDir, state, chapter, true)
 		if persistErr := r.persist(repoDir, state); persistErr != nil {
@@ -323,6 +331,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 		chapter.Status = status
 	}
 	verifyErr := VerifyChapter(ctx, verifier, repoDir, state, index)
+	worked()
 	if repaired := r.spent() - beforeVerify; repaired > 0 {
 		chapter.CostUSD += repaired
 		state.CumulativeCost += repaired

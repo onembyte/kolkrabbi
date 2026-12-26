@@ -84,18 +84,13 @@ func (c commandCheckpointer) onlyCopies(repoDir string, mark *ChapterMark, files
 			}
 		}
 	}
-	// Git may have another text of a file than the disk, with other line endings.
-	for part := range partsOf(regular) {
-		result, err := c.runner.Answer(c.ctx, "git hash-object -- "+quoteAll(part), repoDir)
-		if err != nil {
-			return nil, err
-		}
-		if lines := strings.Fields(result.Output); !result.failed() && len(lines) == len(part) {
-			for i, name := range part {
-				if texts[lines[i]] {
-					delete(open, name)
-				}
-			}
+	asGit, err := c.asGitHasThem(repoDir, regular)
+	if err != nil {
+		return nil, err
+	}
+	for name, text := range asGit {
+		if texts[text] {
+			delete(open, name)
 		}
 	}
 	if len(open) > 0 {

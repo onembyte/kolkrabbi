@@ -77,6 +77,9 @@ type Chapter struct {
 	// Mark is where the tree stood when the chapter began: what a rollback
 	// restores to, so the user's own uncommitted work survives it (V34.3c).
 	Mark *ChapterMark `json:"mark,omitempty"`
+	// Worked says when the chapter was at work, each attempt for itself. What git ignores and
+	// was written then is what it has built, and not the person's.
+	Worked []span `json:"worked,omitempty"`
 	// Again says that this is not the first attempt, and GoesOn that it is the last one, which
 	// goes on where it stopped. They are for the worker, and in no file.
 	Again  bool `json:"-"`
@@ -122,10 +125,15 @@ type ChapterMark struct {
 	// Request is what the session has saved of the attempt, to go on with: it waits for a
 	// limit, or its model failed. It is the ID of a continuity.Run.
 	Request string `json:"request,omitempty"`
+	// FromIgnored are files that an attempt left with the text of one that git ignored. That
+	// can be gone, and then nothing else says so when the attempt goes on.
+	FromIgnored []string `json:"fromIgnored,omitempty"`
 	// ignored are the files that git ignored then. They are the person's, also when the
 	// chapter has git see them. There can be very many, so they are in no file: when an
 	// attempt has ended they are not in After, which says the same to the next one.
 	ignored []string
+	// texts is what kolk knows of those by, under another name. It is in no file either.
+	texts []ignoredText
 	// waited are the chapter's files that the person may have changed while it waited, when
 	// it had made commits before that. Those files can be in them.
 	waited map[string]bool
@@ -323,6 +331,11 @@ func FormatSagaMarkdown(s *SagaState) string {
 					fmt.Fprintf(&b, "- **Mark**: %s\n", encoded)
 				}
 			}
+			if len(ch.Worked) > 0 {
+				if encoded, err := json.Marshal(ch.Worked); err == nil {
+					fmt.Fprintf(&b, "- **At Work**: %s\n", encoded)
+				}
+			}
 			if ch.CostUSD > 0 || ch.DurationSec > 0 {
 				fmt.Fprintf(&b, "- **Cost**: $%.2f · %ds\n", ch.CostUSD, ch.DurationSec)
 			}
@@ -446,6 +459,11 @@ func ParseSagaMarkdown(data string) (*SagaState, error) {
 					var mark ChapterMark
 					if err := json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "- **Mark**:"))), &mark); err == nil {
 						currentChapter.Mark = &mark
+					}
+				} else if at, is := strings.CutPrefix(line, "- **At Work**:"); is {
+					var worked []span
+					if err := json.Unmarshal([]byte(at), &worked); err == nil {
+						currentChapter.Worked = worked
 					}
 				} else if strings.HasPrefix(line, "- **Cost**:") {
 					val := strings.TrimSpace(strings.TrimPrefix(line, "- **Cost**:"))

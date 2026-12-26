@@ -176,13 +176,19 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 		return err
 	}
 	changed = subtract(changed, theirs)
+	secret, err := c.fromIgnored(repoDir, mark, append(changed, made...))
+	if err != nil {
+		return err
+	}
+	out := slices.Sorted(maps.Keys(secret.from))
+	changed, made = secret.without(changed), secret.without(made)
 	// The artifact rides with every chapter commit, as it always has; a
 	// path that did not change is a no-op to add.
 	gone, there, err := c.goneAndThere(repoDir, changed, append(made, sagaArtifactName))
 	if err != nil {
 		return err
 	}
-	mixed, stay, err := c.mixed(repoDir, mark, append(changed, made...))
+	mixed, stay, err := c.mixed(repoDir, mark, append(changed, made...), secret)
 	if err != nil {
 		return err
 	}
@@ -241,7 +247,8 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	_ = c.inParts("git --literal-pathspecs reset -q -- ", append(gone, there...), repoDir, "commit")
 	_ = c.inParts("git --literal-pathspecs reset -q "+staged+" -- ", stray, repoDir, "commit")
 	_ = c.announce(repoDir, announced, "commit")
-	out := subtract(append(subtract(stray, subtract(stray, indexed)), untracked...), mixed)
+	c.tell("Not in the commit, because git ignored these when the chapter began, under another name. To have one in git, commit it yourself: %s", secret.named(subtract(out, mixed)))
+	out = subtract(append(subtract(stray, subtract(stray, indexed)), untracked...), mixed)
 	_, around := mark.madeSince(repoDir, out)
 	ignored := outsideOf(mark.ignored)
 	seen := slices.DeleteFunc(out, func(name string) bool { return !ignored.has(name) })
@@ -251,10 +258,10 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	slices.Sort(thrown)
 	c.sayWayBack("The chapter has taken out changes of yours that were in no commit", "them again", mark.Snapshot, thrown)
 	if !again {
-		c.tell("The chapter has committed changes of yours as well, and kolk leaves its commits as they are "+stay+": %s", mixed)
+		c.tell("The chapter has committed changes of yours as well, and kolk leaves its commits as they are "+stay+": %s", secret.named(mixed))
 		return nil
 	}
-	c.tell("The chapter had committed changes of yours as well: %s. Its work is committed again, without them.", mixed)
+	c.tell("The chapter had committed changes of yours as well: %s. Its work is committed again, without them.", secret.named(mixed))
 	_ = c.nameCommits(repoDir, madeCommits, "", old) // the commit is made, whatever comes of this
 	return nil
 }

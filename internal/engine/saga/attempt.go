@@ -208,6 +208,11 @@ func (r *SagaRunner) noteEnd(ctx context.Context, repoDir string, state *SagaSta
 	if err != nil {
 		return
 	}
+	had, err := c.fromIgnored(repoDir, mark, did)
+	if err != nil {
+		return
+	}
+	mark.FromIgnored = slices.Sorted(maps.Keys(had.from))
 	staged, _ := c.output("git write-tree", repoDir, "noting what is staged")
 	mark.After, mark.Staged, mark.Ended = tree, strings.TrimSpace(staged), place
 	var commits, in []string

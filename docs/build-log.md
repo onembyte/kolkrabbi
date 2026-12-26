@@ -12245,3 +12245,23 @@ A chapter that fails is taken back, and every file that was not there before is 
 **Not recognised:** a copy with a new date of which the original was deleted, but for a repository. An empty file goes.
 
 Of the deliberate breaks one was not caught at first, a repository from outside of the project; it has a case now. A first run of them was worth nothing, because one test failed without any break. All 30 are caught. Two shuffled `-race` runs of saga, shell and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`. `make check` exit 0 (10,969 tests; sandbox overhead min 3.1 ms; Intel Mac 52,368 bytes left, Linux 257,886).
+
+## 2026-12-26: a key under another name
+
+Git ignores `.env`, so no commit of a saga had it. A chapter that gives its text another name got around that. Real sessions with a mock model, where a chapter moves `.env` to `config/env` and copies `dump.sql`, which is ignored too, to `data.txt`:
+
+| the chapter | 1.3.7 | now |
+| --- | --- | --- |
+| passes | both are in its commit, and nothing is said | neither is; both are named with where they are from |
+| commits by itself | both are in that commit, and nothing is said | its work is committed again without them, and the old commit is named |
+| waits for a limit, and `/resume` | the model finishes it like any other request, and nothing is committed | as when it passes |
+
+**By the text.** When a chapter begins kolk notes the size and the date of each ignored file, and of small ones the hash of the text. A file of the chapter's with one of those stays out, unless the last commit has that text already. All of it is in memory: whoever has the hash of a short key can try keys until one fits. For a chapter that goes on after a limit the names are in its mark, and a test looks that no hash is.
+
+**The first state of this was wrong.** Everything that git ignores counted as the person's, also what a chapter had just built. A chapter that goes on, a second attempt, or the next chapter could not commit `docs` when that was a copy of `dist`. 88 cases of a test that was there already failed. Now `SAGA.md` says when each attempt was at work, and what was written in such a time counts as built. A key that the person writes between two chapters is still theirs.
+
+**Lost on the way to the file.** The times were a field of the saga first. `SAGA.md` has a line for each thing that it knows, and a new field is lost without a word. The test reads the file back between two chapters, as a new session does, and saw it.
+
+**What it takes.** 0.1 s for 100,000 ignored names on this Mac: at most 20,000 are looked at and 1,000 are read, those in the fewest folders first.
+
+Of the first 30 deliberate breaks eight were not caught or did not build, and nine of the next. Five of them were code that is not needed, and that is gone; the others have a test now, but for one that only saves the reading of a large file. All 39 that are left are caught. Two shuffled `-race` runs of saga and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`. `make check` exit 0 (11,033 tests; sandbox overhead min 3.2 ms; Intel Mac 19,088 bytes left, Linux 229,214).

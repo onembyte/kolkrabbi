@@ -129,6 +129,18 @@ stateDiagram-v2
    - What is not in git when a chapter begins is the person's, also when git ignores it. No
      commit has it and no rollback removes it, whatever the chapter does to the ignore rules or
      stages. A repository of theirs is one such thing, with all that is in it.
+   - What git ignores is out of the commit under another name too, because it can be a key. When
+     the chapter begins, the size, the date and the hash of the text of those files are noted,
+     in memory only: a short key can be guessed from its hash. A file with the same text stays
+     out of the commit and is named with the one it is from, unless the last commit from before
+     the chapter has that text. Of files above 64 KB, and after the first thousand, the text is
+     not read: such a one is known when it was moved, or when the original is still there. What
+     a package manager installs does not count, nor a copy of less than 8 bytes. When an
+     attempt ends without a commit, its mark has the names of the files that it left like that.
+   - What a chapter builds is ignored as well, and that is not the person's. So `SAGA.md` says of
+     each attempt from when to when it was at work. A file that git ignores and that was last
+     written in such a time counts as built, also when the person wrote it just then, and so
+     does one that the chapter writes again with the same text.
    - The mark has a copy of the person's files that git does not have and does not ignore, byte
      for byte, up to 10 MB for one and 100 MB for all. A rollback puts those back that the
      chapter deleted or changed, and keeps a copy of what it writes over. When the chapter

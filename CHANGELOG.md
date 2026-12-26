@@ -234,6 +234,12 @@ Written by hand, from what was built and tested after 1.3.7.
 - A saga leaves out of its commits what git ignored when the chapter began, your `.env` for
   one, and names it. Up to 1.3.7 a chapter that took a rule out of `.gitignore` had such files
   in its commit. When it had staged everything and then failed, they were deleted.
+- The same goes for such a file under another name. Up to 1.3.7 a chapter that moved `.env` to
+  `config/env`, or copied it, had the text in its commit, and nothing said so. Now the file
+  stays where it is and out of the commit, also out of one that the chapter's model makes by
+  itself, and kolk says which it is and where it is from. When you do want it in git, commit it
+  yourself. What chapters of the saga have built, in a `dist` that git ignores for one, can be
+  copied and committed as before. A copy that the chapter has changed as well is not recognised.
 - A repository of your own inside the project, which git was not told of, stays out of a
   saga's commit when the chapter stages everything.
 - `/resume` goes on with a chapter of a saga inside the saga, and so does kolk by itself when

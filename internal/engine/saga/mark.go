@@ -88,6 +88,7 @@ func (c commandCheckpointer) MarkChapter(repoDir string) (ChapterMark, error) {
 	}
 	head, branch, _ := strings.Cut(head, " ")
 	mark := ChapterMark{Snapshot: snapshot, Head: head, Branch: branch, At: began.Unix(), Since: began.UnixNano(), Exact: true, ignored: ignored}
+	mark.noteTexts(repoDir, ignored)
 	mark.remember(untracked)
 	if untracked = subtract(untracked, []string{sagaArtifactName}); len(untracked) > 0 {
 		git, done, err := c.ownFiles(repoDir)
