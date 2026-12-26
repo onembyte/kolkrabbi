@@ -459,7 +459,8 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 		}
 		return its
 	}
-	changed = own(subtract(changed, back.locked))
+	// The saga writes its own file anew, with what a person has written in it by now.
+	changed = own(subtract(subtract(changed, back.locked), []string{sagaArtifactName}))
 	// What a link points to has a history of its own, and may have work in it.
 	for _, name := range subtract(changed, subtract(changed, moved)) {
 		back.locked = append(back.locked, name+"/")

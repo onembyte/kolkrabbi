@@ -12324,3 +12324,17 @@ A chapter that a person had added by its title had no status, and no status was 
 The real session found what no test had: kolk said that the chapter had "taken out changes of yours" in `SAGA.md`. That was kolk itself, which had written the file anew with the person's notes in it. The check is from this morning and was never released.
 
 Of the first thirty deliberate breaks eleven were not caught and one did not build. Two of those, and one more in the next round, were for code that nothing needed, which is gone; for the others there are tests now. `make check` exit 0 (11,078 tests; sandbox overhead min 2.8 ms; Intel Mac 199,104 bytes left, Linux 413,534).
+
+## 2026-12-26: Two who write in one file
+
+kolk read `SAGA.md` when a wake began and wrote it from memory at least twice after that. A chapter can take an hour, and whatever a person wrote into the file in that hour was gone.
+
+kolk now reads the file before it writes it. The difficulty is that two can have changed it, the person and the chapter's model, and the file does not say which. So the rule goes by what a change can do. A note, a criterion or a new chapter does no harm, whoever wrote it, and is taken. The goal, the limits and what is met decide when the saga ends, so they count only between two chapters, and kolk says that it did not take them.
+
+Lines that are gone were the other question. A person deletes a note; a model writes the file anew and leaves the notes out. When nothing new came with it, the old lines stay, because a line that comes back is a smaller loss than one that does not. When there are new lines too, it is an edit, and the ones that are gone are named.
+
+A `git checkout` or a `git stash` in a chapter puts an old `SAGA.md` back, which looks like an edit that removes the latest note and brings back an earlier one. Git knows it: the text is in a commit from before the chapter. An editor that was open since before has an old file as well, but with the new note in it, and that is in no commit.
+
+A rollback had put `SAGA.md` back with the other files, and kolk wrote it anew right after. That would have undone the edit, so a rollback leaves it alone now.
+
+Of forty deliberate breaks eleven were not caught at first and two did not build. For each there is a test now. `make check` exit 0 (11,137 tests; sandbox overhead min 2.9 ms; Intel Mac 186,640 bytes left, Linux 401,246).

@@ -36,6 +36,7 @@ func VerifyChapter(ctx context.Context, verifier *ChapterVerifier, repoDir strin
 	}
 
 	commit, err := verifyThroughPorts(ctx, verifier, repoDir, *chapter)
+	chapter = &state.Chapters[chapterIndex] // a person can have added others
 	if err != nil {
 		// sagaCancellationResult, not sagaCancellation: a commit or rollback
 		// that failed while the user was cancelling is the one error the next

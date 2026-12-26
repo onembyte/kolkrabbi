@@ -220,6 +220,12 @@ part of the file. A person can add a chapter while the saga is in progress, and
 `### Chapter 4: a login form` is enough: without a status it is pending. The model is told what
 stands below it.
 
+A person can write there while a chapter is at work, too: kolk looks at the file each time
+before it writes it. Notes, criteria and chapters are taken. The goal, the limits and which
+criteria are met are not, because a chapter could write them as well, and kolk says so. A line
+that is only gone comes back. A file that git has put back, with `git checkout` for one, is no
+edit. A chapter that was added while the next one was planned comes first.
+
 ---
 
 ### 3. Stop Conditions & Safety Bounds

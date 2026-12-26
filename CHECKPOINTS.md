@@ -1782,6 +1782,15 @@ the shared full gate is GREEN.
   with the race detector; `make check` exit 0 (11,078 tests), 199,104 bytes left on an Intel
   Mac. Published tags untouched. Next: what a person writes into `SAGA.md` while a chapter is at
   work.
+- [x] **`SAGA.md` can be edited while a chapter is at work, 2026-12-26.** Evidence: a note
+  written at nine moments, with the file in git and not, that stays however the chapter ends and
+  is in its commit; thirteen kinds of edits, one of them from an editor that had the file open
+  since before; nine ways in which a chapter can put an old file back or spoil it, none of which
+  counts; 40 deliberate breaks, each caught; a real session with a stand-in model on both
+  versions, in which 1.3.7 drops the note and the new chapter and calls the saga complete;
+  `internal/engine/saga` and `internal/cli` twice with the race detector; `make check` exit 0
+  (11,137 tests), 186,640 bytes left on an Intel Mac. Published tags untouched. Next: the limit
+  of chapters counts those that are written, not those that were worked.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

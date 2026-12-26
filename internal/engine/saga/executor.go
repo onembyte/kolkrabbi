@@ -129,10 +129,10 @@ func (r *SagaRunner) step(ctx context.Context, repoDir string, state *SagaState,
 		return StopNone, err
 	}
 	if reason := terminalSagaStop(state); reason != StopNone {
-		return r.finishStop(repoDir, state, reason)
+		return r.finishStop(ctx, repoDir, state, reason)
 	}
 	if reason := r.Budget.Check(state, failures, elapsed); reason != StopNone {
-		return r.finishStop(repoDir, state, reason)
+		return r.finishStop(ctx, repoDir, state, reason)
 	}
 
 	// Before a model is asked for anything: the chapter could not be committed.
@@ -147,14 +147,12 @@ func (r *SagaRunner) step(ctx context.Context, repoDir string, state *SagaState,
 				return StopNone, err
 			}
 		}
-		planned, err := r.planNext(ctx, state)
-		if err != nil {
+		if err := r.planNext(ctx, repoDir, state); err != nil {
 			return StopNone, &plannerError{err: err}
 		}
-		if !planned {
-			return r.finishStop(repoDir, state, r.noMoreWork())
+		if index, ok = nextChapter(state); !ok {
+			return r.finishStop(ctx, repoDir, state, r.noMoreWork())
 		}
-		index = len(state.Chapters) - 1
 	}
 
 	if err := r.RunChapter(ctx, repoDir, state, index); err != nil {
@@ -206,7 +204,7 @@ func (r *SagaRunner) RunWake(ctx context.Context, repoDir string, state *SagaSta
 		return StopNone, err
 	}
 	if reason := r.Budget.Check(state, state.Strikes, r.now().Sub(started)); reason != StopNone {
-		return r.finishStop(repoDir, state, reason)
+		return r.finishStop(ctx, repoDir, state, reason)
 	}
 	return StopWake, nil
 }
@@ -224,6 +222,11 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 		return fmt.Errorf("saga: chapter index %d out of range", index)
 	}
 	chapter := &state.Chapters[index]
+	persist := func() error {
+		err := r.persist(ctx, repoDir, state)
+		chapter = &state.Chapters[index] // there can be more of them now
+		return err
+	}
 	// Keep the durable progress marker aligned with the chapter being worked.
 	// A wake may resume at chapter N after earlier chapters were persisted; a
 	// stale marker would make both SAGA.md and the CLI report the wrong chapter.
@@ -264,7 +267,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	// A crash or an unavailable artifact writer must leave a truthful resume
 	// boundary; starting work first would make the durable state claim that the
 	// chapter is still pending and invite a duplicate attempt.
-	if err := r.persist(repoDir, state); err != nil {
+	if err := persist(); err != nil {
 		return err
 	}
 	if goesOn {
@@ -287,7 +290,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	worked()
 	if cancelErr := sagaCancellation(ctx, workErr); cancelErr != nil {
 		r.noteEnd(ctx, repoDir, state, chapter, true)
-		if persistErr := r.persist(repoDir, state); persistErr != nil {
+		if persistErr := persist(); persistErr != nil {
 			return errors.Join(cancelErr, persistErr)
 		}
 		return cancelErr
@@ -305,7 +308,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 		}
 		r.noteEnd(ctx, repoDir, state, chapter, true)
 		workFailure := fmt.Errorf("saga: chapter %d could not be worked: %w", chapter.Number, workErr)
-		if persistErr := r.persist(repoDir, state); persistErr != nil {
+		if persistErr := persist(); persistErr != nil {
 			return errors.Join(workFailure, persistErr)
 		}
 		return workFailure
@@ -329,7 +332,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 		// gates have passed.
 		status := chapter.Status
 		chapter.Status, chapter.Verification = StatusExecuting, ""
-		_ = r.persist(repoDir, state) // it says so itself
+		_ = persist() // it says so itself
 		chapter.Status = status
 	}
 	verifyErr := VerifyChapter(ctx, verifier, repoDir, state, index)
@@ -342,7 +345,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 		// What failed at its gates has been taken back, so there is nothing to go on with.
 		r.noteEnd(ctx, repoDir, state, chapter, chapter.Status == StatusExecuting)
 	}
-	if persistErr := r.persist(repoDir, state); persistErr != nil {
+	if persistErr := persist(); persistErr != nil {
 		if verifyErr != nil {
 			return errors.Join(verifyErr, persistErr)
 		}
@@ -393,10 +396,11 @@ func (r *SagaRunner) advanceToExecuting(chapter *Chapter) error {
 	return transitionChapter(chapter, StatusExecuting)
 }
 
-// planNext asks the planner for one more chapter, if there is a planner.
-func (r *SagaRunner) planNext(ctx context.Context, state *SagaState) (bool, error) {
+// planNext asks the planner for one more chapter, if there is a planner. A person can have
+// added one while it was thinking.
+func (r *SagaRunner) planNext(ctx context.Context, repoDir string, state *SagaState) error {
 	if r.Planner == nil {
-		return false, nil
+		return nil
 	}
 	before := r.spent()
 	title, err := r.Planner.Next(ctx, state.Goal, state.Chapters)
@@ -407,18 +411,19 @@ func (r *SagaRunner) planNext(ctx context.Context, state *SagaState) (bool, erro
 	if err != nil {
 		// Returning an error rather than stopping quietly: a planner that
 		// cannot answer is a broken saga, not a finished one.
-		return false, fmt.Errorf("saga: planning the next chapter: %w", err)
+		return fmt.Errorf("saga: planning the next chapter: %w", err)
 	}
+	r.takeEdits(ctx, repoDir, state)
 	if title == "" {
-		return false, nil
+		return nil
 	}
 	state.Chapters = append(state.Chapters, Chapter{
-		Number:  len(state.Chapters) + 1,
+		Number:  state.nextNumber(),
 		Title:   title,
 		Status:  StatusPending,
 		CostUSD: planned,
 	})
-	return true, nil
+	return nil
 }
 
 // noMoreWork distinguishes a finished goal from an exhausted plan.
@@ -450,7 +455,7 @@ func terminalSagaStop(state *SagaState) StopReason {
 // finishStop records only terminal whole-saga outcomes. Chapter and budget
 // state is already persisted at its mutation boundary; a budget stop remains
 // resumable and must not be mislabeled as terminal.
-func (r *SagaRunner) finishStop(repoDir string, state *SagaState, reason StopReason) (StopReason, error) {
+func (r *SagaRunner) finishStop(ctx context.Context, repoDir string, state *SagaState, reason StopReason) (StopReason, error) {
 	var status string
 	switch reason {
 	case StopGoalComplete:
@@ -464,7 +469,7 @@ func (r *SagaRunner) finishStop(repoDir string, state *SagaState, reason StopRea
 		return reason, nil
 	}
 	state.Status = status
-	if err := r.persist(repoDir, state); err != nil {
+	if err := r.persist(ctx, repoDir, state); err != nil {
 		return StopNone, err
 	}
 	return reason, nil
@@ -486,10 +491,11 @@ func nextChapter(state *SagaState) (int, bool) {
 // The artifact is a convenience for resuming; a chapter that ran and verified
 // has still happened, and turning a write failure into a chapter failure would
 // discard real work over a full disk.
-func (r *SagaRunner) persist(repoDir string, state *SagaState) error {
+func (r *SagaRunner) persist(ctx context.Context, repoDir string, state *SagaState) error {
 	if r.Write == nil {
 		return nil
 	}
+	r.takeEdits(ctx, repoDir, state)
 	if err := SaveSagaArtifact(repoDir, state, r.Write); err != nil {
 		r.say("warning: could not write SAGA.md: %v", err)
 		return &artifactPersistError{err: err}
