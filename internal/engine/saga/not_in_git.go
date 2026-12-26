@@ -3,8 +3,10 @@ package saga
 import (
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/engine"
@@ -58,14 +60,11 @@ func (c commandCheckpointer) keep(git, repoDir string, names []string) (tree str
 	room := int64(maxAllKept)
 	for _, name := range names {
 		size, may := mayKeep(filepath.Join(repoDir, filepath.FromSlash(name)))
-		if !may || size > min(maxKept, room) {
+		if _, is := onDisk(repoDir, name); !is || !may || size > min(maxKept, room) {
 			not = append(not, name)
 			continue
 		}
 		in, room = append(in, name), room-size
-	}
-	if len(in) == 0 {
-		return "", not, nil
 	}
 	const what = "keeping the files that are not in git"
 	if err := c.mustRun(git+"read-tree --empty", repoDir, what); err != nil {
@@ -116,8 +115,7 @@ func (c commandCheckpointer) nowOf(git, repoDir string, mark *ChapterMark) (now 
 		if err != nil {
 			return now, err
 		}
-		// When a chapter goes on, what it had made before that is in there too.
-		for _, name := range subtract(differ, subtract(kept, mark.untracked())) {
+		for _, name := range differ {
 			if on, is := onDisk(repoDir, name); is && !strings.HasSuffix(on, "/") {
 				now.changed = append(now.changed, name)
 			} else {
@@ -154,51 +152,171 @@ func (m *ChapterMark) keeps() error {
 	return nil
 }
 
-// putBackNotInGit has them as they were at the mark, and returns those that it wrote, and
-// those that kolk may not. What it writes over can have been the person's, or that of a
-// program of theirs, so it keeps a copy of that, and says so.
-func (c commandCheckpointer) putBackNotInGit(repoDir string, mark *ChapterMark) (files, locked []string, err error) {
+// putBackNotInGit has them as they were at the mark. With the last attempt those that are
+// different since stay. What it writes over can have been the person's, or that of a program
+// of theirs, so it keeps a copy of that, and says so.
+func (c commandCheckpointer) putBackNotInGit(repoDir string, mark *ChapterMark, last *attempt) (back takenBack, err error) {
 	if err := mark.keeps(); err != nil || len(mark.Untracked) == 0 {
-		return nil, nil, err
+		return back, err
+	}
+	git, done, err := c.ownFiles(repoDir)
+	if err != nil {
+		return back, err
+	}
+	defer done()
+	now, err := c.nowOf(git, repoDir, mark)
+	if err != nil {
+		return back, err
+	}
+	if last != nil {
+		now.lost = nil // it can have been the person
+		for _, names := range []*[]string{&now.gone, &now.changed} {
+			*names = slices.DeleteFunc(*names, func(name string) bool {
+				if last.didTo[name] && !last.sinceTo[name] && !last.inTheWay(repoDir, name) {
+					return false
+				}
+				if last.didTo[name] {
+					back.kept = append(back.kept, name)
+				}
+				return true
+			})
+		}
+	}
+	was, not, err := c.keep(git, repoDir, now.changed)
+	if err != nil {
+		return back, err
+	}
+	var lock func()
+	back.locked, back.files, lock = unlock(repoDir, append(now.gone, subtract(now.changed, not)...))
+	defer lock()
+	if len(back.files) > 0 {
+		const what = "putting back the files that are not in git"
+		if err := c.mustRun(git+"read-tree "+mark.Kept, repoDir, what); err != nil {
+			return back, err
+		}
+		if err := c.inParts(git+"checkout-index -f -- ", back.files, repoDir, what); err != nil {
+			return back, err
+		}
+	}
+	changed := subtract(back.files, now.gone)
+	c.sayWayBack("The chapter had changed files of yours that are not in git, and they are as they were again", "what it had in them", was, changed)
+	c.tell("The chapter has changed files of yours that are not in git, and they stay like that, because kolk can keep no copy of what is in them: %s", not)
+	c.tell(noCopy, now.lost)
+	return back, nil
+}
+
+// noteNotInGit notes down how an attempt leaves them.
+func (c commandCheckpointer) noteNotInGit(repoDir string, mark *ChapterMark) (now notInGit, err error) {
+	if err := mark.keeps(); err != nil || mark.Kept == "" {
+		return now, err
+	}
+	git, done, err := c.ownFiles(repoDir)
+	if err != nil {
+		return now, err
+	}
+	defer done()
+	if now, err = c.nowOf(git, repoDir, mark); err != nil {
+		return now, err
+	}
+	mark.KeptAfter, _, err = c.keep(git, repoDir, subtract(mark.untracked(), []string{sagaArtifactName}))
+	return now, err
+}
+
+// lastToNotInGit is what the last attempt did to them, but for those that are as they were
+// at the mark again, and what is different since.
+func (c commandCheckpointer) lastToNotInGit(repoDir string, mark *ChapterMark) (did, since map[string]bool, err error) {
+	if mark.KeptAfter == "" {
+		return nil, nil, nil // there were none, or kolk did not note them down then
 	}
 	git, done, err := c.ownFiles(repoDir)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer done()
-	now, err := c.nowOf(git, repoDir, mark)
+	now, _, err := c.keep(git, repoDir, subtract(mark.untracked(), []string{sagaArtifactName}))
 	if err != nil {
 		return nil, nil, err
 	}
-	was, not, err := c.keep(git, repoDir, now.changed)
+	differ := func(one, other string) map[string]bool {
+		names, wrong := c.between(repoDir, one, other)
+		if wrong != nil {
+			err = wrong
+		}
+		in := map[string]bool{}
+		for _, name := range names {
+			in[name] = true
+		}
+		return in
+	}
+	did, since = differ(mark.Kept, mark.KeptAfter), differ(mark.KeptAfter, now)
+	still := differ(mark.Kept, now)
+	maps.DeleteFunc(did, func(name string, _ bool) bool { return !still[name] })
+	return did, since, err
+}
+
+// withoutNotInGit has a new mark say that those which an attempt changed are as they were when
+// that began. It adds to kept what is different since.
+func (c commandCheckpointer) withoutNotInGit(repoDir string, mark, old *ChapterMark, last *attempt, kept []string) ([]string, error) {
+	inBase, err := c.names("git ls-tree -r -z --name-only "+mark.base(), repoDir, "going on")
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	locked, files, lock := unlock(repoDir, append(now.gone, subtract(now.changed, not)...))
-	defer lock()
-	if len(files) > 0 {
-		const what = "putting back the files that are not in git"
-		if err := c.mustRun(git+"read-tree "+mark.Kept, repoDir, what); err != nil {
-			return nil, nil, err
-		}
-		if err := c.inParts(git+"checkout-index -f -- ", files, repoDir, what); err != nil {
-			return nil, nil, err
+	var its []string
+	did := slices.Sorted(maps.Keys(last.didTo))
+	open := subtract(did, inBase) // the others the person has staged, or committed, since
+	for _, name := range did {
+		if last.sinceTo[name] || last.inTheWay(repoDir, name) || !slices.Contains(open, name) {
+			kept = append(kept, name)
+		} else {
+			its = append(its, name)
 		}
 	}
-	changed := subtract(files, now.gone)
-	c.sayWayBack("The chapter had changed files of yours that are not in git, and they are as they were again", "what it had in them", was, changed)
-	c.tell("The chapter has changed files of yours that are not in git, and they stay like that, because kolk can keep no copy of what is in them: %s", not)
-	c.tell(noCopy, now.lost)
-	return files, locked, nil
+	untracked := subtract(append(subtract(mark.untracked(), its), its...), []string{sagaArtifactName})
+	if len(untracked) == 0 {
+		mark.Kept = "" // it has what the attempt made
+		return kept, nil
+	}
+	mark.remember(untracked)
+	git, done, err := c.ownFiles(repoDir)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	if mark.Kept, _, err = c.keep(git, repoDir, untracked); err != nil || len(its) == 0 {
+		return kept, err
+	}
+	if err := c.inParts(git+"reset -q "+old.Kept+" -- ", its, repoDir, "going on"); err != nil {
+		return nil, err
+	}
+	tree, err := c.output(git+"write-tree", repoDir, "going on")
+	mark.Kept = strings.TrimSpace(tree)
+	return kept, err
+}
+
+// sayNotAsTheyWere is for an attempt that is not taken back. After a kill nobody can tell
+// what it did, and all that are different are named.
+func (c commandCheckpointer) sayNotAsTheyWere(repoDir string, mark *ChapterMark) {
+	did, _, err := c.lastToNotInGit(repoDir, mark)
+	if err != nil {
+		return
+	}
+	if now, err := c.notInGitNow(repoDir, mark); err == nil {
+		names := append(now.gone, now.changed...)
+		slices.Sort(names)
+		if mark.KeptAfter != "" {
+			names = slices.DeleteFunc(names, func(name string) bool { return !did[name] })
+		}
+		c.sayWayBack("Files of yours that are not in git are not as they were when the chapter began", "them as they were", mark.Kept, names)
+	}
 }
 
 const noCopy = "The chapter has deleted files of yours that are not in git, and kolk has no copy of them: %s"
 
-// sayNotInGit says what a chapter that has passed did to them.
-func (c commandCheckpointer) sayNotInGit(mark *ChapterMark, now notInGit) {
+// sayNotInGit says what a chapter did to them.
+func (c commandCheckpointer) sayNotInGit(mark *ChapterMark, now notInGit, andSo string) {
 	c.sayWayBack("The chapter has deleted files of yours that are not in git", "them again", mark.Kept, now.gone)
 	c.tell(noCopy, now.lost)
-	c.sayWayBack("The chapter has changed files of yours that are not in git, so they are not in its commit", "them as they were", mark.Kept, now.changed)
+	c.sayWayBack("The chapter has changed files of yours that are not in git"+andSo, "them as they were", mark.Kept, now.changed)
 }
 
 // sayWayBack names files, with the command that has them again as they are in a commit or a

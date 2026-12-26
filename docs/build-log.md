@@ -12171,3 +12171,24 @@ A file that the person wrote this morning and has not added to git is in one pla
 Of the deliberate breaks, nine were not caught at first. One showed a setting that nothing needs, and eight led to more cases. All 29 that are left are caught. Two shuffled `-race` runs of saga (458 s) and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`.
 
 `make check` exit 0 (10,701 tests; sandbox overhead min 3.2 ms; Intel Mac 93,824 bytes left, Linux 307,038).
+
+## 2026-12-26: the next attempt finds the files that git does not have
+
+Since the leaf before this one a rollback puts back the person's files that git does not have yet. A rollback is for a chapter whose checks fail. A chapter can also end in the middle, when its model fails, when the person stops it or at a limit, and then the next attempt takes back what the last one did. That one passed over such files. Real sessions with a mock model, where a chapter writes over `notes.txt` and deletes `todo.txt`:
+
+| the chapter | 1.3.7 | now |
+| --- | --- | --- |
+| its model fails | nothing is said of the two | both are named, with the commands that bring them back |
+| its model fails, and `/saga` again | the chapter's text, and no `todo.txt` | both as the person had them |
+| a limit, `/resume`, and its check fails | the check is not run; the chapter's text, and no `todo.txt` | both as the person had them |
+| a limit, `/resume`, and it passes | no check and no commit; nothing is said | both are named, and are not in the commit |
+
+**Whose change is it.** Days can be between two attempts, and `notes.txt` can be different again by then. So how an attempt leaves these files is noted down when it ends, as a second tree of git. From the three (at the mark, at the end of the attempt, now) kolk knows what the attempt did and what came later. The first goes back. A file with both stays and is named. When kolk was killed there is no second tree. Then nothing goes back, and all that are different are named with the command that brings them back.
+
+**One that goes on** gets a new mark, which has the files as they were before the attempt began and not as it left them. Otherwise its rollback would bring back the chapter's own text.
+
+**Found by the tests.** Mostly the only file that git does not have is the saga's own `SAGA.md`. A mark has no tree then, and an earlier state of this change compared the empty name with a tree, failed, and so took nothing back at all of a stopped attempt. No table had that case, and it is the most common one. The other: an attempt that had only deleted a file of more than 10 MB, of which there is no copy, ended without a word.
+
+Of the deliberate breaks, four were not caught at first. One had been run with the wrong test, and three led to more cases. All 25 are caught. Two shuffled `-race` runs of saga (519 s) and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`.
+
+`make check` exit 0 (10,851 tests; sandbox overhead min 2.9 ms; Intel Mac 81,472 bytes left, Linux 290,654).

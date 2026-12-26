@@ -245,7 +245,7 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	seen := slices.DeleteFunc(out, func(name string) bool { return !ignored.has(name) })
 	c.tell("Not in the commit, because git ignored it when the chapter began: %s", seen)
 	c.tell("Not in the commit, because there are files of yours in it: %s", around)
-	c.sayNotInGit(mark, now)
+	c.sayNotInGit(mark, now, ", so they are not in its commit")
 	slices.Sort(thrown)
 	c.sayWayBack("The chapter has taken out changes of yours that were in no commit", "them again", mark.Snapshot, thrown)
 	if !again {
@@ -495,13 +495,11 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 	if err := remove(untracked); err != nil {
 		return back, err
 	}
-	if last == nil {
-		files, locked, err := c.putBackNotInGit(repoDir, mark)
-		if err != nil {
-			return back, err
-		}
-		back.files, back.locked = append(back.files, files...), append(back.locked, locked...)
+	theirs, err := c.putBackNotInGit(repoDir, mark, last)
+	if err != nil {
+		return back, err
 	}
+	back.files, back.locked, back.kept = append(back.files, theirs.files...), append(back.locked, theirs.locked...), append(back.kept, theirs.kept...)
 	slices.Sort(back.kept)
 	back.kept = slices.Compact(back.kept)
 	announced, err := c.announced(repoDir, mark, inBase)

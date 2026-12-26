@@ -105,6 +105,8 @@ type attempt struct {
 	did, since map[string]bool
 	asStaged   bool
 	staged     []string
+	// The same for the person's files that are not in git. Those have trees of their own.
+	didTo, sinceTo map[string]bool
 }
 
 // alone reports whether a file is the attempt's, and as it left it.
@@ -150,6 +152,9 @@ func (c commandCheckpointer) lastAttempt(repoDir string, mark *ChapterMark) (*at
 		return nil, err
 	}
 	last := &attempt{did: map[string]bool{}, since: map[string]bool{}}
+	if last.didTo, last.sinceTo, err = c.lastToNotInGit(repoDir, mark); err != nil {
+		return nil, err
+	}
 	for _, name := range did {
 		last.did[name] = true
 	}
@@ -199,6 +204,10 @@ func (r *SagaRunner) noteEnd(ctx context.Context, repoDir string, state *SagaSta
 	if err != nil {
 		return
 	}
+	now, err := c.noteNotInGit(repoDir, mark)
+	if err != nil {
+		return
+	}
 	staged, _ := c.output("git write-tree", repoDir, "noting what is staged")
 	mark.After, mark.Staged, mark.Ended = tree, strings.TrimSpace(staged), place
 	var commits, in []string
@@ -208,15 +217,12 @@ func (r *SagaRunner) noteEnd(ctx context.Context, repoDir string, state *SagaSta
 		}
 	}
 	then := "The next attempt takes that back; commit what you want to keep"
-	if len(did) > 0 {
+	if len(did)+len(now.gone)+len(now.changed) > 0 {
 		in = append(in, "in your files")
 	}
 	if len(commits) > 0 {
 		in = append(in, "in commits: "+engine.SomeNames(commits))
 		then = "The next attempt takes that back, the commits as well; commit on top of them, or give them a branch, to keep them"
-	}
-	if len(in) == 0 {
-		return
 	}
 	switch {
 	case terminalSagaStop(state) != StopNone:
@@ -224,7 +230,11 @@ func (r *SagaRunner) noteEnd(ctx context.Context, repoDir string, state *SagaSta
 	case mark.Request != "":
 		then = "/resume goes on with it; a new attempt takes it back"
 	}
-	r.say("chapter %d: what it did so far is still %s. %s", chapter.Number, strings.Join(in, " and "), then)
+	if len(in) > 0 {
+		r.say("chapter %d: what it did so far is still %s. %s", chapter.Number, strings.Join(in, " and "), then)
+	}
+	c.say = r.say
+	c.sayNotInGit(mark, now, "")
 }
 
 // markGoingOn is the mark for the attempt that this wake is to go on with: how the files are
@@ -298,7 +308,7 @@ func (c commandCheckpointer) without(repoDir string, mark, old *ChapterMark) (ke
 		unstaged = subtract(unstaged, names)
 	}
 	if len(its)+len(unstaged) == 0 && !left {
-		return kept, nil
+		return c.withoutNotInGit(repoDir, mark, old, last, kept)
 	}
 
 	// The two trees of the new mark, with those files as they are in the old one's.
@@ -348,7 +358,7 @@ func (c commandCheckpointer) without(repoDir string, mark, old *ChapterMark) (ke
 		}
 	}
 	mark.remember(untracked)
-	return kept, nil
+	return c.withoutNotInGit(repoDir, mark, old, last, kept)
 }
 
 const cannotTell = "chapter %d: kolk cannot tell what the last attempt did from what you did. All of it stays, and no chapter commits it%s"
@@ -381,6 +391,7 @@ func (r *SagaRunner) takeBackLastAttempt(ctx context.Context, repoDir string, ch
 		// runs on what is there (V34.3e.3).
 		did, _ := c.between(repoDir, mark.base(), mark.After)
 		if !stopped && len(did) == 0 {
+			c.sayNotAsTheyWere(repoDir, mark)
 			return nil
 		}
 		changed, made, err := c.chapterPaths(repoDir, &ChapterMark{Untracked: mark.Untracked, Exact: mark.Exact})
@@ -390,9 +401,10 @@ func (r *SagaRunner) takeBackLastAttempt(ctx context.Context, repoDir string, ch
 		rest := subtract(did, subtract(did, append(changed, made...)))
 		if len(rest) > 0 {
 			r.say("chapter %d: resuming; HEAD moved since the chapter began, so its work stands. Not committed, and no chapter commits it: %s", chapter.Number, engine.SomeNames(rest))
-			return nil
+		} else {
+			r.say("chapter %d: resuming; HEAD moved since the chapter began, so its work stands", chapter.Number)
 		}
-		r.say("chapter %d: resuming; HEAD moved since the chapter began, so its work stands", chapter.Number)
+		c.sayNotAsTheyWere(repoDir, mark)
 		return nil
 	}
 	last, err := c.lastAttempt(repoDir, mark)
@@ -408,6 +420,7 @@ func (r *SagaRunner) takeBackLastAttempt(ctx context.Context, repoDir string, ch
 			slices.Sort(names)
 			r.say(cannotTell, chapter.Number, ": "+engine.SomeNames(slices.Compact(names)))
 		}
+		c.sayNotAsTheyWere(repoDir, mark)
 		return nil
 	}
 	back, err := c.takeBack(repoDir, mark, last)

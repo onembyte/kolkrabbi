@@ -93,7 +93,9 @@ type ChapterMark struct {
 	Snapshot  string   `json:"snapshot,omitempty"`
 	Untracked []string `json:"untracked,omitempty"`
 	// Kept is a tree of git with the text of those, but for what is large. No commit has it.
-	Kept string `json:"kept,omitempty"`
+	// KeptAfter has them as an attempt left them, like After.
+	Kept      string `json:"kept,omitempty"`
+	KeptAfter string `json:"keptAfter,omitempty"`
 	// Head is the commit the tree stood on when the mark was taken. A resume
 	// that finds HEAD elsewhere knows the chapter was committed and only its
 	// record was lost; rolling back to the snapshot then would revert the

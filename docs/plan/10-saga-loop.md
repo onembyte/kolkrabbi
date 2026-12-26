@@ -134,6 +134,10 @@ stateDiagram-v2
      chapter deleted or changed, and keeps a copy of what it writes over. When the chapter
      passes they are named, with the command that brings them back. Those that have no copy are
      named when they are gone.
+   - How an attempt left those files is noted down as well, and what it did to them is said when
+     it ends. The next attempt puts them back, and leaves and names the ones that are different
+     since. The mark of an attempt that goes on has them as they were before it began. After a
+     kill, or when the person has committed since, none is put back, and they are named.
    - A turn snapshot checkpoint is stored in `.kolk/checkpoints/` for independent `/rewind`.
 5. **Chapter Log & Stop Decision**:
    - The chapter's result, modified files, cost, and remaining tasks are appended to `SAGA.md`.

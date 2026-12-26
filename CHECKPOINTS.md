@@ -1700,6 +1700,15 @@ the shared full gate is GREEN.
   well, where the text was lost and a check that fails was not run; 29 deliberate breaks, all
   caught; two shuffled `-race` runs of two packages; both vets; `make check` exit 0 (10,701
   tests). Published tags untouched. Next: the same for a chapter that was stopped or goes on.
+- [x] **The next attempt at a chapter finds the person's files that git does not have,
+  2026-12-26.** Evidence: six states of such files, each with ten things that an attempt does to
+  them, for an attempt that failed and for one that goes on after a limit and then fails,
+  compared byte for byte with what was there; twelve things that the person does in between, for
+  both; what is said when an attempt ends, after a kill and after a commit of the person's; four
+  real sessions with a mock model, on 1.3.7's code as well, where the files were lost without a
+  word; 25 deliberate breaks, all caught; two shuffled `-race` runs of two packages; both vets;
+  `make check` exit 0 (10,851 tests). Published tags untouched. Next: what a chapter had moved,
+  and a rollback deletes.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

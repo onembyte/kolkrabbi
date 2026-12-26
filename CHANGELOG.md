@@ -222,6 +222,9 @@ Written by hand, from what was built and tested after 1.3.7.
   yet, when the chapter has deleted or changed them. Up to 1.3.7 those were lost, after
   `git clean -fd` for one. When the chapter passes, kolk names them, with the command that
   brings your text back. It keeps a copy of files up to 10 MB, and of 100 MB in all.
+- The same goes for a chapter that was stopped or whose model failed. kolk names those files at
+  once, and the next attempt puts them back first, but for what you have changed since. A chapter
+  that goes on after a limit, and then fails, is taken back with what it had done to them before.
 - A chapter that works only on such files has its checks run. Up to 1.3.7 it passed without them.
 - A saga leaves out of its commits what git ignored when the chapter began, your `.env` for
   one, and names it. Up to 1.3.7 a chapter that took a rule out of `.gitignore` had such files
