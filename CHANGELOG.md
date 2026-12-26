@@ -139,7 +139,8 @@ Written by hand, from what was built and tested after 1.3.7.
   killed at once, and a `git add` or `git commit` left its lock in your repository: git then
   refused to work there until you deleted `.git/index.lock`.
 - When you stop a turn that has just begun, the snapshots go on. Up to 1.3.7 the session had none
-  from then on, and said nothing.
+  from then on, and said nothing. Such a session has them again when you open it with this
+  version.
 - When kolk cannot take a snapshot of your project any more, because the disk is full for one, it
   says so in that turn, and why. Up to 1.3.7 it said nothing, and `/undo` then left what a
   command had changed as it was.

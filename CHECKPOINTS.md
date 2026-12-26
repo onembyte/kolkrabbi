@@ -1896,6 +1896,15 @@ the shared full gate is GREEN.
   `internal/cli` twice with the race detector; `make check` exit 0 (11,595 tests), 145,328 bytes
   left on an Intel Mac. Published tags untouched. Next: a lock that a killed kolk leaves in the
   store.
+- [x] **A session opens again after a lock was left in its store, 2026-12-26.** Evidence: a kolk
+  killed twelve times while git had the lock, which git removed each time by itself; four locks
+  that git takes, each left behind by an earlier time and then all four rewinds, for the turn
+  before and for a new one; a young lock and one that is a little older than a command may take,
+  both left alone; a store in which every file is a month old, which loses only the lock; 6
+  deliberate breaks, each caught; a real session with a stand-in model on both versions, in
+  which 1.3.7 has no snapshots; `internal/checkpoint` and `internal/cli` twice with the race
+  detector; `make check` exit 0 (11,614 tests), 145,328 bytes left on an Intel Mac. Published
+  tags untouched. Next: the turns before a failure of the store.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

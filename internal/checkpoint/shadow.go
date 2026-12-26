@@ -73,6 +73,7 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
+	s.removeOldLocks()
 
 	began, err := begin(ctx, dir, workTree)
 	if err != nil {
@@ -182,6 +183,21 @@ func begin(ctx context.Context, dir, workTree string) (bool, error) {
 		return true, err
 	}
 	return true, os.WriteFile(filepath.Join(dir, "info", "attributes"), []byte(shell.NoConversion), 0o600)
+}
+
+// removeOldLocks removes the locks of a git that was killed. Nothing could be recorded or
+// put back with one. Every command of kolk's is stopped after a time, so a lock that is
+// much older is in nobody's use.
+func (s *Shadow) removeOldLocks() {
+	for _, folder := range []string{s.dir, filepath.Join(s.dir, "refs", "heads")} {
+		entries, _ := os.ReadDir(folder) // a new store has none
+		for _, entry := range entries {
+			info, err := entry.Info()
+			if err == nil && strings.HasSuffix(entry.Name(), ".lock") && time.Since(info.ModTime()) > 2*shell.DefaultTimeout {
+				_ = os.Remove(filepath.Join(folder, entry.Name()))
+			}
+		}
+	}
 }
 
 // Snapshot records the whole work tree as it is now and returns the commit.

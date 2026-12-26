@@ -12492,3 +12492,13 @@ The store is not the only place where kolk runs git. A model that is stopped in 
 A command is asked first now, with all that it started. Whatever is still there after a second is killed. The wait ends when the last of the group is gone, so a cancelled turn ends about as fast as before: 20 ms after the cancel in that session, where it was 10.
 
 12 deliberate breaks, each caught. One was not at first: a turn that goes on while the store fails could be taken for one that was cancelled, and then an undo would have been sure of something that nobody knows. It has a test now. `make check` exit 0 (11,595 tests; sandbox overhead min 2.8 ms; Intel Mac 145,328 bytes left, Linux 360,286).
+
+## 2026-12-26: What does not leave a lock
+
+I had written down as the next thing that a kolk which is killed leaves a lock in its store. That was read and not run, and it is not so. I killed one twelve times while git had the lock. Git is a process of its own, went on, and removed the lock when it was done.
+
+The lock is there all the same in sessions that were stopped with Esc in 1.3.7 or before, and a machine that goes off can leave one. Those sessions were lost for good as far as snapshots go: each time they were opened the first turn failed on it. 1.3.7 did not say so, and `/undo` failed.
+
+Opening the store removes such a lock now. The question is only whose it is. No command that kolk runs there may take longer than two minutes, so one that is older than four is nobody's. A younger one stays, and the session says that it has no snapshots.
+
+6 deliberate breaks, each caught. The one that was not at first removed everything that is old, and not only the locks. All tests used stores that were some seconds old, so nothing was lost in them. There is one now with a store of a month ago. `make check` exit 0 (11,614 tests; sandbox overhead min 2.7 ms; Intel Mac 145,328 bytes left, Linux 360,286).
