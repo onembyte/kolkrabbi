@@ -141,8 +141,9 @@ is staged. So the store has a folder of objects of its own, `kept`, with what is
 in the person's last commit (2026-12-26). That costs some 30 ms at a snapshot after a change, and
 nothing when nothing changed; 2,000 staged files took a second, once. What is in the last commit is
 still only borrowed. It goes when the branch is moved, the reflog is emptied and `git gc --prune=now`
-runs. Before an undo writes over a file it asks whether it has what goes there, and if not the file
-stays and is named.
+runs. Before an undo writes over a file it has git read what goes there to its end, and if that is
+gone or damaged the file stays and is named. Asking whether git has it is not enough: git answers from
+the first line of an object, and a checkout removes the file before it finds the rest cut off.
 
 Two properties were verified rather than assumed, because both are the reason to do this at all:
 

@@ -146,7 +146,7 @@ func (s *Shadow) since(ctx context.Context, commit string) ([]heldFile, error) {
 func (s *Shadow) unchanged(ctx context.Context, f heldFile) (bool, error) {
 	before, err := s.version(ctx, f)
 	if err != nil {
-		if s.oneRemoved(ctx, f) {
+		if s.oneUnreadable(ctx, f) {
 			return false, nil
 		}
 		return false, err

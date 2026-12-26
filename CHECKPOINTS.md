@@ -1850,6 +1850,15 @@ the shared full gate is GREEN.
   and `internal/cli` twice with the race detector; `make check` exit 0 (11,435 tests), 157,840
   bytes left on an Intel Mac. Published tags untouched. Next: a damaged text in the store of the
   snapshots.
+- [x] **An undo reads what it will put back before it touches a file, 2026-12-26.** Evidence:
+  fourteen things that a turn and a person do with a file, each with its text gone and with it
+  damaged, by `/undo`, `/rewind` and both of all; five kinds of damage in six combinations of
+  small, empty and large texts; some gone and others damaged; `/undo task`; 20 deliberate
+  breaks, each caught; a real session with a stand-in model on both versions, in which 1.3.7
+  loses the file and stops; reading takes 0.24 s for 3,000 files and 8 ms for one;
+  `internal/checkpoint` and `internal/cli` twice with the race detector; `make check` exit 0
+  (11,543 tests), 153,632 bytes left on an Intel Mac. Published tags untouched. Next: files with
+  a very long name.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

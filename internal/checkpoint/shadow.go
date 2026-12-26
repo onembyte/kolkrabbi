@@ -517,6 +517,7 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, copies []Entry, mo
 	if err != nil {
 		return back, nil, err
 	}
+	comeBack := slices.DeleteFunc(slices.Clone(since), func(f heldFile) bool { return why[f.name] == Lost })
 	var stays, asTheyAre []string
 	changed = slices.Clone(back)
 	leave := slices.Sorted(maps.Keys(revealed))
@@ -527,7 +528,7 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, copies []Entry, mo
 			if !moved {
 				kept[f.name] = Elsewhere
 			}
-		} else if why[f.name] != "" && (locked[f.name] || f.kind != Created || !inTheWayOf(since, f.name)) {
+		} else if why[f.name] != "" && (locked[f.name] || f.kind != Created || !inTheWayOf(comeBack, f.name)) {
 			if !isOrIn(f.name, folders) { // then the folder is named
 				kept[f.name] = why[f.name]
 			}

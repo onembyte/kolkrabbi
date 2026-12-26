@@ -1,10 +1,13 @@
 package checkpoint
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/shell"
@@ -19,8 +22,12 @@ import (
 // nothing into the store that it can borrow.
 const keptFolder = "kept"
 
-// Removed is what an undo says of a file whose text git has removed all the same.
-const Removed = "git has removed what it was before the turn"
+// Lost is what an undo says of a file whose text git has removed all the same, or a disk has
+// damaged.
+const Lost = "what it was before the turn is gone or damaged"
+
+// onlyOne ends the reason why another file stays, when it has that text.
+const onlyOne = ", and there is no other copy"
 
 // keep copies them. It may fail: before an undo writes over a file it looks whether it has
 // what goes there.
@@ -66,44 +73,90 @@ func (s *Shadow) keep(ctx context.Context, tree string) {
 	s.kept = tree
 }
 
-// removed reports which of the texts that a snapshot holds of these files are gone.
-func (s *Shadow) removed(ctx context.Context, files ...heldFile) (map[string]bool, error) {
-	var ask strings.Builder
+// unreadable reports which of the texts that a snapshot holds of these files are gone or
+// damaged. It has git read each to its end: only then does it find that one is cut off, and
+// a checkout has removed the file by that time.
+func (s *Shadow) unreadable(ctx context.Context, files ...heldFile) (map[string]bool, error) {
+	var ask []string
 	for _, f := range files {
 		if f.blob != "" && f.mode != "160000" {
-			ask.WriteString(f.blob + "\n")
+			ask = append(ask, f.blob)
 		}
 	}
-	if ask.Len() == 0 {
-		return nil, nil
-	}
-	answer, err := s.answer(ctx, "git cat-file --batch-check", strings.NewReader(ask.String()))
-	gone := map[string]bool{}
-	for _, line := range strings.Split(answer, "\n") {
-		if blob, is := strings.CutSuffix(line, " missing"); is {
-			gone[blob] = true
+	lost := map[string]bool{}
+	for len(ask) > 0 {
+		read := textsRead{lost: lost}
+		result, err := s.sh.Run(ctx, shell.Cmd{Command: "git cat-file --batch", Dir: s.workTree, Env: s.gitEnv(), Stdin: strings.NewReader(strings.Join(ask, "\n") + "\n"), Stdout: &read})
+		if err == nil && result.OK() {
+			break
 		}
+		if err != nil || ctx.Err() != nil || read.left == 0 {
+			return nil, errors.New(failure(result, err))
+		}
+		// Git ends at a text that it cannot read on.
+		lost[ask[read.whole]] = true
+		ask = ask[read.whole+1:]
 	}
-	return gone, err
+	return lost, nil
 }
 
-// oneRemoved is for when reading them has failed: whether that is why.
-func (s *Shadow) oneRemoved(ctx context.Context, files ...heldFile) bool {
-	gone, err := s.removed(ctx, files...)
-	return err == nil && len(gone) > 0
+// textsRead takes what git cat-file --batch writes: a line about each text, the text and the
+// end of a line, or only a line when there is none.
+type textsRead struct {
+	line  []byte
+	left  int64 // what is still to come of a text
+	whole int   // how many it is done with
+	lost  map[string]bool
 }
 
-// lookAgain is removed, after git has looked at the files once more: when one of them was
+func (r *textsRead) Write(p []byte) (int, error) {
+	n := len(p)
+	for len(p) > 0 {
+		if r.left > 0 {
+			part := min(r.left, int64(len(p)))
+			if r.left, p = r.left-part, p[part:]; r.left == 0 {
+				r.whole++
+			}
+			continue
+		}
+		line, rest, ended := bytes.Cut(p, []byte("\n"))
+		r.line, p = append(r.line, line...), rest
+		if !ended {
+			break
+		}
+		name, about, _ := strings.Cut(string(r.line), " ") // "blob" and the size, or "missing"
+		r.line = nil
+		if about == "missing" {
+			r.lost[name] = true
+			r.whole++
+			continue
+		}
+		size, err := strconv.ParseInt(strings.TrimPrefix(about, "blob "), 10, 64)
+		if err != nil {
+			return 0, err
+		}
+		r.left = size + 1
+	}
+	return n, nil
+}
+
+// oneUnreadable is for when reading them has failed: whether that is why.
+func (s *Shadow) oneUnreadable(ctx context.Context, files ...heldFile) bool {
+	lost, err := s.unreadable(ctx, files...)
+	return err == nil && len(lost) > 0
+}
+
+// lookAgain is unreadable, after git has looked at the files once more: when one of them was
 // only moved, its text is there.
 func (s *Shadow) lookAgain(ctx context.Context, files []heldFile) (map[string]bool, error) {
-	gone, err := s.removed(ctx, files...)
-	if err != nil || len(gone) == 0 {
+	lost, err := s.unreadable(ctx, files...)
+	if err != nil || len(lost) == 0 {
 		return nil, err
 	}
 	if _, err := s.addAll(ctx); err != nil {
 		return nil, err
 	}
-	return s.removed(ctx, files...)
+	return s.unreadable(ctx, files...)
 }
 
 // makeKept makes the folder: git complains about one that is not there.

@@ -26,7 +26,7 @@ const nameTaken = ", and there is another one now"
 
 // Settled reports whether an undo of all can do no more about a file that was left.
 func Settled(why string) bool {
-	return slices.Contains([]string{Elsewhere, ClosedFolder, ClosedChanged, ClosedDeleted, Removed}, why) || strings.HasSuffix(why, nameTaken)
+	return slices.Contains([]string{Elsewhere, ClosedFolder, ClosedChanged, ClosedDeleted, Lost}, why) || strings.HasSuffix(why, nameTaken) || strings.HasSuffix(why, onlyOne)
 }
 
 // movedSince finds, among what differs from a snapshot and what differs from before, the

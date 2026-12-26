@@ -43,8 +43,8 @@ func (s *Shadow) takeOut(ctx context.Context, name string, steps []heldFile) (wh
 			after, err = s.version(ctx, step.after())
 		}
 		if err != nil {
-			if s.oneRemoved(ctx, step, step.after()) {
-				return Removed, nil
+			if s.oneUnreadable(ctx, step, step.after()) {
+				return Lost, nil
 			}
 			return "", err
 		}

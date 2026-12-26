@@ -12432,3 +12432,15 @@ What I did find is smaller. On this Mac, one snapshot that came while git was pa
 Two settings turn it off, one for a git before 2.29 and one for those since. It costs disk. The store of 12,000 files with a few bytes each takes 49 MB, a block for every file, where a pack takes 1.7 MB. Snapshots are no slower for it, and the store goes when the session goes.
 
 5 deliberate breaks, each caught. `make check` exit 0 (11,435 tests; sandbox overhead min 3.4 ms; Intel Mac 157,840 bytes left, Linux 372,574).
+
+## 2026-12-26: Having it is not the same as being able to read it
+
+Before an undo writes over a file it asks whether the store has what goes there. That was an earlier leaf of today, and it asked the wrong question. Git answers from the first line of an object. I cut one in half, and git said that it had it, with the right size.
+
+A checkout does things in this order: it removes the file, reads the text, and writes it. When the text ends too early git stops, and the file is gone. In a real session 1.3.7 did that, and the other file of the turn was not put back either.
+
+So git reads every text to its end first, and nobody keeps what it read. It stops at the first one that it cannot read on, so kolk asks again for those after it. For an undo of 3,000 files that is a quarter of a second.
+
+Then a test showed something that I had not asked. The turn had moved the file, and the text in the store was damaged. The undo said that it could not put the file back, which is right, and removed the one that the turn had made, which was the only good copy left. It was the same without any damage, after git had removed the text and the copy was more than a second old. That file stays now and says why.
+
+20 deliberate breaks, each caught. Three were not at first: two needed a test, and one showed a line that nothing needed. `make check` exit 0 (11,543 tests; sandbox overhead min 3.0 ms; Intel Mac 153,632 bytes left, Linux 364,382).

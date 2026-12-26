@@ -231,33 +231,38 @@ func TestAFileWithoutTheTurnsPartIsNotWritten(t *testing.T) {
 	}
 }
 
-// loses cuts off a text in the store's snapshots, as a damaged disk does, and returns what
-// makes it whole again.
-func loses(t *testing.T, store *Store, text string) (again func()) {
+// stopsAt has git fail when it is to give back one file, and returns what ends that.
+func stopsAt(t *testing.T, store, name string) (again func()) {
 	t.Helper()
-	cmd := exec.Command("git", "hash-object", "--stdin")
-	cmd.Stdin = strings.NewReader(text)
-	out, err := cmd.Output()
+	at := filepath.Join(store, "info", "attributes")
+	had, err := os.ReadFile(at)
 	if err != nil {
 		t.Fatal(err)
 	}
-	blob := strings.TrimSpace(string(out))
-	return cutsOff(t, filepath.Join(store.shadow.dir, "objects", blob[:2], blob[2:]))
-}
-
-func cutsOff(t *testing.T, at string) (again func()) {
-	t.Helper()
-	whole, err := os.ReadFile(at)
-	if err != nil {
-		t.Fatal(err)
+	for key, value := range map[string]string{"smudge": "false", "clean": "cat", "required": "true"} {
+		if out, err := exec.Command("git", "--git-dir="+store, "config", "filter.broken."+key, value).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
 	}
-	write := func(text []byte) {
-		if err := errors.Join(os.Chmod(at, 0o600), os.WriteFile(at, text, 0o600)); err != nil {
+	write := func(text string) {
+		if err := os.WriteFile(at, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	write(whole[:len(whole)-6])
-	return func() { write(whole) }
+	write(string(had) + "\n" + name + " filter=broken\n")
+	return func() { write(string(had)) }
+}
+
+// cutsOff cuts off an object, as a damaged disk does.
+func cutsOff(t *testing.T, at string) {
+	t.Helper()
+	whole, err := os.ReadFile(at)
+	if err == nil {
+		err = errors.Join(os.Chmod(at, 0o600), os.WriteFile(at, whole[:len(whole)-6], 0o600))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 // An undo that stops half-way says so and can be run again: nothing is forgotten.
@@ -277,7 +282,7 @@ func TestAnUndoThatStoppedCanBeRunAgain(t *testing.T) {
 	store.EndTurn(context.Background())
 	put(t, project, "a/both.txt", with(nine, "2", "kolk", "8", "MINE"))
 	put(t, project, "b/both.txt", with(other, "2", "kolk", "3", "again", "8", "MINE"))
-	again := loses(t, store, with(other, "2", "kolk"))
+	again := stopsAt(t, store.shadow.dir, "b/both.txt")
 	_, parted, _, err := store.RewindLastTurn(context.Background(), false)
 	if err == nil || !strings.Contains(err.Error(), "b/both.txt") || !slices.Equal(parted, []string{"a/both.txt"}) {
 		t.Fatalf("parted %q, %v", parted, err)

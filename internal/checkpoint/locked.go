@@ -29,17 +29,17 @@ func unlock(root string, names ...string) (locked map[string]bool, lock func()) 
 
 // whyStays says of each of these files that kolk may not change, or cannot put back, why it
 // stays. So does a new one with the text of another that may not go back: it can be all there
-// is of that.
+// is of that. When the snapshots have lost the text, so does one that was there before.
 func (s *Shadow) whyStays(ctx context.Context, files []heldFile, locked map[string]bool) (map[string]string, error) {
 	why, was := map[string]string{}, map[string]string{}
-	gone, err := s.lookAgain(ctx, files)
+	lost, err := s.lookAgain(ctx, files)
 	if err != nil {
 		return why, err
 	}
 	for _, f := range files {
 		if !locked[f.name] {
-			if gone[f.blob] {
-				why[f.name] = Removed
+			if lost[f.blob] {
+				why[f.name], was[f.blob] = Lost, f.name
 			}
 			continue
 		}
@@ -61,11 +61,14 @@ func (s *Shadow) whyStays(ctx context.Context, files []heldFile, locked map[stri
 	now, err := s.inIndex(ctx)
 	for _, f := range files {
 		from := was[now[f.name].blob]
-		if from == "" || f.kind != Created || why[f.name] != "" {
+		if from == "" || f.kind != Created && why[from] != Lost || why[f.name] != "" {
 			continue
 		}
 		if info, err := os.Lstat(s.absolute(f.name)); err == nil && info.Size() > 0 {
 			why[f.name] = "what " + from + " was before the turn" + notAllowed
+			if why[from] == Lost {
+				why[f.name] = "what " + from + " was before the turn" + onlyOne
+			}
 		}
 	}
 	return why, err
