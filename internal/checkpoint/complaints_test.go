@@ -74,7 +74,7 @@ func TestTheSnapshotsBorrowOnlyFromAFolderThatIsThere(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := strings.TrimSpace(string(text))
+		got := strings.TrimSpace(strings.TrimPrefix(string(text), "../kept\n"))
 		if real, err := filepath.EvalSymlinks(got); err == nil && got != "" {
 			got = real
 		}

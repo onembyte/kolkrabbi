@@ -2,6 +2,7 @@ package checkpoint
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"os"
 	"os/exec"
@@ -230,8 +231,8 @@ func TestAFileWithoutTheTurnsPartIsNotWritten(t *testing.T) {
 	}
 }
 
-// loses takes a text out of the store's snapshots, as a damaged disk does, and returns
-// what puts it there again.
+// loses cuts off a text in the store's snapshots, as a damaged disk does, and returns what
+// makes it whole again.
 func loses(t *testing.T, store *Store, text string) (again func()) {
 	t.Helper()
 	cmd := exec.Command("git", "hash-object", "--stdin")
@@ -241,14 +242,22 @@ func loses(t *testing.T, store *Store, text string) (again func()) {
 		t.Fatal(err)
 	}
 	blob := strings.TrimSpace(string(out))
-	at := filepath.Join(store.shadow.dir, "objects", blob[:2], blob[2:])
-	move := func(from, to string) {
-		if err := os.Rename(from, to); err != nil {
+	return cutsOff(t, filepath.Join(store.shadow.dir, "objects", blob[:2], blob[2:]))
+}
+
+func cutsOff(t *testing.T, at string) (again func()) {
+	t.Helper()
+	whole, err := os.ReadFile(at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(text []byte) {
+		if err := errors.Join(os.Chmod(at, 0o600), os.WriteFile(at, text, 0o600)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	move(at, at+".lost")
-	return func() { move(at+".lost", at) }
+	write(whole[:len(whole)-6])
+	return func() { write(whole) }
 }
 
 // An undo that stops half-way says so and can be run again: nothing is forgotten.

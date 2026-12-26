@@ -126,6 +126,11 @@ Written by hand, from what was built and tested after 1.3.7.
   turn stays.
 - `/undo` gives a file back its permission to be run, or takes it away again, when
   the turn changed that.
+- `/undo` and `/rewind` work after `git gc --prune=now`. kolk's snapshots borrow what your
+  repository has already, and that command removes what no commit has, such as an edit that
+  was staged and is not any more. 1.2.2 to 1.3.7 could then stop with an error, and the file
+  that was to be put back could be gone from your folder. kolk keeps its own copy of those
+  now. When a text is gone all the same, the file stays as it is and is named.
 - `/undo` and `/rewind` take back kolk's own edit of a file git ignores, such as
   `.env`. In a git repository, 1.2.2 to 1.3.7 kept no copy of one: `/undo` said "no
   file changes" and the earlier content was lost. What a `bash` command does to

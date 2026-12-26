@@ -145,7 +145,7 @@ func TestShadowReusesTheProjectsObjectStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading alternates: %v", err)
 	}
-	want := filepath.Join(project, ".git", "objects")
+	want := "../kept\n" + filepath.Join(project, ".git", "objects")
 	if strings.TrimSpace(string(content)) != want {
 		t.Errorf("alternates = %q, want %q", strings.TrimSpace(string(content)), want)
 	}

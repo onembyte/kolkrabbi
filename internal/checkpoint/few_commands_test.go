@@ -39,6 +39,44 @@ func TestAStoreIsMadeWithFewCommands(t *testing.T) {
 	}
 }
 
+// What git may remove is copied once, and nothing is asked about files that are as they were.
+func TestASnapshotTakesFewCommands(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git is required")
+	}
+	project, folder := newProject(t), t.TempDir()
+	store, err := OpenShadow(t.Context(), t.TempDir(), project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked := filepath.Join(folder, "asked")
+	exectest.Write(t, filepath.Join(folder, "git"), "#!/bin/sh\necho \"$*\" >> '"+asked+"'\nexec '"+git+"' \"$@\"\n")
+	t.Setenv("PATH", folder+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for i, step := range []struct {
+		what, does string
+		most       int
+		copies     bool
+	}{
+		{"as in the last commit", "true", 4, false},
+		{"the same again", "true", 3, false},
+		{"a new file", "echo new > new.txt", 5, false},
+		{"one is staged", "echo mine > kept.txt; '" + git + "' add kept.txt", 7, true},
+		{"the same with that", "true", 3, false},
+		{"another file", "echo again > new.txt", 5, false},
+	} {
+		sh(t, project, step.does)
+		_ = os.Remove(asked)
+		if _, err := store.Snapshot(t.Context(), i); err != nil {
+			t.Fatal(err)
+		}
+		said, _ := os.ReadFile(asked)
+		if n := strings.Count(string(said), "\n"); n > step.most || strings.Contains(string(said), "pack-objects") != step.copies {
+			t.Errorf("%s: it starts git %d times, and at most %d were expected:\n%s", step.what, n, step.most, said)
+		}
+	}
+}
+
 // The settings are written by kolk, and git has to read them as they are meant. They come
 // behind those that are there, and only once.
 func TestAStoreHasItsSettings(t *testing.T) {

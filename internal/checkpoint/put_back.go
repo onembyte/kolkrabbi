@@ -21,7 +21,7 @@ func (s *Shadow) putBack(ctx context.Context, commit string, files []heldFile, r
 	}
 	locked, lock := unlock(s.workTree, names...)
 	defer lock()
-	if left, err = s.whyLocked(ctx, files, locked); err != nil {
+	if left, err = s.whyStays(ctx, files, locked); err != nil {
 		return nil, left, err
 	}
 	for _, f := range files {

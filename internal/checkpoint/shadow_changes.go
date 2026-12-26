@@ -93,7 +93,15 @@ func (s *Shadow) since(ctx context.Context, commit string) ([]heldFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	fields, err := s.fields(ctx, "git diff"+compareOptions+shell.Quote(commit)+" --", nil)
+	compare := "git diff" + compareOptions + shell.Quote(commit) + " --"
+	fields, err := s.fields(ctx, compare, nil)
+	if err != nil {
+		// Git reads the old text of a file that was written since it last looked, and that
+		// can be gone. When it has looked again it compares without.
+		if _, err = s.addAll(ctx); err == nil {
+			fields, err = s.fields(ctx, compare, nil)
+		}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("checkpoint: comparing against the snapshot: %w", err)
 	}
@@ -138,6 +146,9 @@ func (s *Shadow) since(ctx context.Context, commit string) ([]heldFile, error) {
 func (s *Shadow) unchanged(ctx context.Context, f heldFile) (bool, error) {
 	before, err := s.version(ctx, f)
 	if err != nil {
+		if s.oneRemoved(ctx, f) {
+			return false, nil
+		}
 		return false, err
 	}
 	now, err := onDisk(s.absolute(f.name))

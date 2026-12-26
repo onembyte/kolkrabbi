@@ -135,6 +135,15 @@ Measured on this repository — 544 tracked files, a 222 MB `.git`, git 2.55.0, 
 The 148 KB is the alternates trick doing its job: blobs already in the project's object store are
 referenced, not rehashed. Without it, the first snapshot would copy the tree.
 
+What is borrowed is git's to remove: `git gc` drops what nothing leads to, after some weeks or, with
+`--prune=now`, at once. An edit that was staged when a turn began is such a thing as soon as another
+is staged. So the store has a folder of objects of its own, `kept`, with what is in a snapshot and not
+in the person's last commit (2026-12-26). That costs some 30 ms at a snapshot after a change, and
+nothing when nothing changed; 2,000 staged files took a second, once. What is in the last commit is
+still only borrowed. It goes when the branch is moved, the reflog is emptied and `git gc --prune=now`
+runs. Before an undo writes over a file it asks whether it has what goes there, and if not the file
+stays and is named.
+
 Two properties were verified rather than assumed, because both are the reason to do this at all:
 
 - **The shadow store sees a change made outside kolk.** A `sed -i` against `README.md` — the shape of

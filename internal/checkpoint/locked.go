@@ -27,12 +27,20 @@ func unlock(root string, names ...string) (locked map[string]bool, lock func()) 
 	return shell.Unlock(chmodFolder, root, names...)
 }
 
-// whyLocked says of each of these files that kolk may not change why it stays. So does a
-// new one with the text of another that cannot go back: it can be all there is of that.
-func (s *Shadow) whyLocked(ctx context.Context, files []heldFile, locked map[string]bool) (map[string]string, error) {
+// whyStays says of each of these files that kolk may not change, or cannot put back, why it
+// stays. So does a new one with the text of another that may not go back: it can be all there
+// is of that.
+func (s *Shadow) whyStays(ctx context.Context, files []heldFile, locked map[string]bool) (map[string]string, error) {
 	why, was := map[string]string{}, map[string]string{}
+	gone, err := s.lookAgain(ctx, files)
+	if err != nil {
+		return why, err
+	}
 	for _, f := range files {
 		if !locked[f.name] {
+			if gone[f.blob] {
+				why[f.name] = Removed
+			}
 			continue
 		}
 		why[f.name] = Locked

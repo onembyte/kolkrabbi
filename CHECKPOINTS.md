@@ -1823,6 +1823,14 @@ the shared full gate is GREEN.
   `internal/engine/saga` and `internal/cli` twice with the race detector; `make check` exit 0
   (11,187 tests), 170,176 bytes left on an Intel Mac. Published tags untouched. Next: `git gc
   --prune=now` in the person's repository, and what `/undo` does then.
+- [x] **`/undo` works after `git gc --prune=now`, 2026-12-26.** Evidence: twelve ways for a
+  project to have a text that no commit has, each with git's cleaning in the turn and after it,
+  for both kinds of undo with and without `all`; eleven ways for a text to be gone all the same,
+  in which every other file is put back; the number of times that a snapshot starts git; 19
+  deliberate breaks, each caught; a real session with a stand-in model on both versions, in
+  which 1.3.7 loses the file; `internal/checkpoint` and `internal/cli` twice with the race
+  detector; `make check` exit 0 (11,335 tests), 161,968 bytes left on an Intel Mac. Published
+  tags untouched. Next: a saga's mark after `git gc --prune=now`.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

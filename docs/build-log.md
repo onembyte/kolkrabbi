@@ -12390,3 +12390,19 @@ The real session found one mistake that no test had: a chapter that fails is tak
 The first full run was red, for a test and not for kolk: it made a commit in a repository inside the project and gave it no name to commit by. The tests are run without the settings of whoever runs them, so that this shows here and not on another machine.
 
 Twelve deliberate breaks, each caught. `make check` exit 0 (11,187 tests; sandbox overhead min 3.1 ms; Intel Mac 170,176 bytes left, Linux 388,958).
+
+## 2026-12-26: What is borrowed can be taken away
+
+The snapshots are cheap because they borrow. What git has already is not copied, and a first snapshot of a large project takes milliseconds. The plan calls that a trick, and it has a price that nobody had looked at: what is borrowed belongs to somebody else.
+
+Git removes what nothing leads to. An edit that is staged is safe for as long as it is staged. When a turn stages another one in its place, the first has no owner any more, but for a snapshot that git knows nothing of. `git gc` leaves such a thing alone for two weeks. With `--prune=now` it goes at once, and a model that tidies up may well say that.
+
+Then `/undo` did the worst it could: it removed the file, looked for the old text and found none.
+
+So there are two answers. The store has copies of its own of what is in a snapshot and not in the last commit, which is little, and is copied once. And an undo looks first. A file whose text is gone stays as it is, the others are put back, and kolk says which one it was.
+
+The breaks showed that the tests were kinder than they looked. Seven of nineteen were not caught at first. One passed on the build machine and failed on a Mac: git looks again into a file that is as new as its own list, and so it found by accident what the test had taken away. With an old date on the files that does not happen.
+
+What is in the last commit is still only borrowed. To lose that takes an amended branch, an empty reflog and `--prune=now`. kolk then says that it cannot read the snapshot, and nothing is touched.
+
+Nineteen deliberate breaks, each caught. `make check` exit 0 (11,335 tests; sandbox overhead min 3.1 ms; Intel Mac 161,968 bytes left, Linux 380,766).

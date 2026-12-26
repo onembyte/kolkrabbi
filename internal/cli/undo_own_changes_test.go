@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -413,9 +414,38 @@ func TestUndoAfterRewindTakesTheSameTurnOut(t *testing.T) {
 	onDisk(t, project, map[string]string{"early.txt": "by kolk\n", "kept.txt": "one\n"})
 }
 
-// loses takes a text out of the snapshots beside a project, as a damaged disk does, and
-// returns what puts it there again.
-func loses(t *testing.T, project, text string) (again func()) {
+// What git has removed stays as it is and is named, and nothing is said to bring it back.
+func TestUndoNamesWhatGitHasRemoved(t *testing.T) {
+	t.Parallel()
+	const left = "  kept.txt: git has removed what it was before the turn\n"
+	for command, want := range map[string]string{
+		"/undo":        "restored:\n  gone.txt\nleft as they are, with what the turn did to them still in them:\n" + left,
+		"/undo all":    "restored:\n  gone.txt\nleft as they are:\n" + left,
+		"/undo task 1": "restored:\n  gone.txt\n" + "left as they are, with what the subagent did to them still in them:\n" + left,
+	} {
+		t.Run(command, func(t *testing.T) {
+			t.Parallel()
+			run, store, project, _ := repositoryAgent(t)
+			store.BeginTurn(context.Background())
+			task := store.BeginTask(context.Background(), "one")
+			put(t, project, "kept.txt", "by a command\n")
+			put(t, project, "gone.txt", "by a command\n")
+			store.EndTask(context.Background(), task)
+			store.EndTurn(context.Background())
+			if err := os.Remove(objectOf(t, project, "one\n")); err != nil {
+				t.Fatal(err)
+			}
+			stdout, stderr, _ := run(command)
+			if !strings.HasSuffix(stdout, want) || stderr != "" {
+				t.Errorf("%q, want %q; stderr %q", stdout, want, stderr)
+			}
+			onDisk(t, project, map[string]string{"kept.txt": "by a command\n", "gone.txt": "last words\n"})
+		})
+	}
+}
+
+// objectOf is where the snapshots beside a project have a text.
+func objectOf(t *testing.T, project, text string) string {
 	t.Helper()
 	cmd := exec.Command("git", "hash-object", "--stdin")
 	cmd.Stdin = strings.NewReader(text)
@@ -424,14 +454,25 @@ func loses(t *testing.T, project, text string) (again func()) {
 		t.Fatal(err)
 	}
 	blob := strings.TrimSpace(string(out))
-	at := filepath.Join(storeBeside(project), "shadow.git", "objects", blob[:2], blob[2:])
-	move := func(from, to string) {
-		if err := os.Rename(from, to); err != nil {
+	return filepath.Join(storeBeside(project), "shadow.git", "objects", blob[:2], blob[2:])
+}
+
+// loses cuts off a text in the snapshots beside a project, as a damaged disk does, and
+// returns what makes it whole again.
+func loses(t *testing.T, project, text string) (again func()) {
+	t.Helper()
+	at := objectOf(t, project, text)
+	whole, err := os.ReadFile(at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(text []byte) {
+		if err := errors.Join(os.Chmod(at, 0o600), os.WriteFile(at, text, 0o600)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	move(at, at+".lost")
-	return func() { move(at+".lost", at) }
+	write(whole[:len(whole)-6])
+	return func() { write(whole) }
 }
 
 // An undo that stops half-way names all it has changed by then.
@@ -619,7 +660,7 @@ func TestUndoTaskThatStopsSaysWhatItDid(t *testing.T) {
 	again := loses(t, project, "before the task\n")
 	stdout, stderr, _ := run("/undo task 1")
 	again()
-	if stdout != "restored before it stopped:\n  a.txt\n" || !strings.HasPrefix(stderr, "undo failed: ") || !strings.Contains(stderr, "b.txt") {
+	if stdout != "restored before it stopped:\n  a.txt\n" || !strings.HasPrefix(stderr, "undo failed: checkpoint: restoring the snapshot: ") {
 		t.Errorf("stdout %q, stderr %q", stdout, stderr)
 	}
 	told := ag.Sess.GetMessages()

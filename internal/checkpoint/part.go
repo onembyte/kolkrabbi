@@ -38,11 +38,14 @@ func (s *Shadow) takeOut(ctx context.Context, name string, steps []heldFile) (wh
 	text, perm := now.Text, info.Mode().Perm()
 	for _, step := range slices.Backward(steps) {
 		before, err := s.version(ctx, step)
-		if err != nil {
-			return "", err
+		var after Version
+		if err == nil {
+			after, err = s.version(ctx, step.after())
 		}
-		after, err := s.version(ctx, step.after())
 		if err != nil {
+			if s.oneRemoved(ctx, step, step.after()) {
+				return Removed, nil
+			}
 			return "", err
 		}
 		// A file that the turn made or removed has no two versions to compare, and

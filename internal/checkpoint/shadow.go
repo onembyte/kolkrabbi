@@ -32,6 +32,7 @@ type Shadow struct {
 	workTree string // the project
 	sh       shell.Shell
 	closed   map[string]closedNames // by snapshot, as far as they were asked for
+	kept     string                 // the tree of the last snapshot that the store can do on its own
 }
 
 // gitEnv keeps every path out of the command line. The shell interprets
@@ -102,9 +103,12 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 		}
 	}
 	// Git complains with every answer about a folder that is gone.
-	borrowed := ""
+	borrowed := "../" + keptFolder + "\n"
+	if err := s.makeKept(); err != nil {
+		return nil, err
+	}
 	if info, err := os.Stat(objects); err == nil && info.IsDir() {
-		borrowed = objects + "\n"
+		borrowed += objects + "\n"
 	}
 	if err := os.WriteFile(filepath.Join(altDir, "alternates"), []byte(borrowed), 0o600); err != nil {
 		return nil, err
@@ -191,16 +195,29 @@ func (s *Shadow) Snapshot(ctx context.Context, turn int) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("checkpoint: staging the snapshot: %w", err)
 	}
-	_, err = s.fields(ctx, "git commit --quiet --allow-empty -F -", strings.NewReader(message+closed.inMessage()))
+	record := func() error {
+		_, err := s.fields(ctx, "git commit --quiet --allow-empty -F -", strings.NewReader(message+closed.inMessage()))
+		return err
+	}
+	if err = record(); err != nil {
+		// Git does not look into a file that is as it was, and what the store has of it can
+		// be gone. So it begins anew, once.
+		if _, again := s.fields(ctx, "git read-tree --empty", nil); again == nil {
+			if closed, again = s.addAll(ctx); again == nil {
+				err = record()
+			}
+		}
+	}
 	if err != nil {
 		return "", fmt.Errorf("checkpoint: recording the snapshot: %w", err)
 	}
-	head, err := s.answer(ctx, "git rev-parse HEAD", nil)
+	head, err := s.answer(ctx, "git rev-parse HEAD "+shell.Quote("HEAD^{tree}"), nil)
 	if err != nil {
 		return "", fmt.Errorf("checkpoint: reading the snapshot: %w", err)
 	}
-	commit := strings.TrimSpace(head)
+	commit, tree, _ := strings.Cut(strings.TrimSpace(head), "\n")
 	s.closed[commit] = closed
+	s.keep(ctx, tree)
 	return commit, nil
 }
 
@@ -496,7 +513,7 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, copies []Entry, mo
 	}
 	locked, lock := unlock(s.shadow.workTree, names...)
 	defer lock()
-	why, err := s.shadow.whyLocked(ctx, since, locked)
+	why, err := s.shadow.whyStays(ctx, since, locked)
 	if err != nil {
 		return back, nil, err
 	}
@@ -510,7 +527,7 @@ func (s *Store) rewindSnapshot(ctx context.Context, turn int, copies []Entry, mo
 			if !moved {
 				kept[f.name] = Elsewhere
 			}
-		} else if why[f.name] != "" && (locked[f.name] || !inTheWayOf(since, f.name)) {
+		} else if why[f.name] != "" && (locked[f.name] || f.kind != Created || !inTheWayOf(since, f.name)) {
 			if !isOrIn(f.name, folders) { // then the folder is named
 				kept[f.name] = why[f.name]
 			}
