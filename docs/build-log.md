@@ -12192,3 +12192,13 @@ Since the leaf before this one a rollback puts back the person's files that git 
 Of the deliberate breaks, four were not caught at first. One had been run with the wrong test, and three led to more cases. All 25 are caught. Two shuffled `-race` runs of saga (519 s) and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`.
 
 `make check` exit 0 (10,851 tests; sandbox overhead min 2.9 ms; Intel Mac 81,472 bytes left, Linux 290,654).
+
+## 2026-12-26: green here and red on GitHub
+
+`main` went to `7de893b`, 23 commits, and CI ran with git 2.56.1. What had failed for `52cf204`, where git's complaints were read as a part of its answers, passes. Two other tests failed. On the Mac there, two packages did not end in ten minutes as well; that is the next step.
+
+**Who commits.** A saga asks git who makes the commits before it asks a model for anything. A test for the planner makes a repository with no name and address in it. Where the name of the machine has a domain, git makes an address out of that and the user's name. GitHub's Linux machines have none, so git says that it does not know, and the saga rightly stopped. The test sets both now. So that the next one is seen here, `scripts/test.sh` runs with one git setting, that git may not guess, and with none of the person's own. With the old test it now says what CI said. All packages were run like that, and nothing else failed.
+
+**The session that had ended.** A test writes 200 times into the terminal interface to see that it draws only a few times. Its only key is the one that ends the session, and the writes went on beside it. With the race detector on a busy machine the session had ended before the first one. With a pause of 200 ms before the writes it fails every time. The writes are made in `Ready` now, which kolk calls before it reads the first key. Two breaks of the drawing itself, no pacing and nothing drawn at the end, are both caught.
+
+No production code changed. `make check` exit 0 (10,851 tests; sandbox overhead min 3.9 ms; Intel Mac 81,472 bytes left, Linux 290,654). Shuffled `-race` runs: the session tests twenty times, tui and cli twice.

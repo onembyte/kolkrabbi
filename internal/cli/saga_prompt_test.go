@@ -249,8 +249,11 @@ func TestTUIInlineSagaEscapeCancelsTheWakeAndRestoresPosture(t *testing.T) {
 func TestASecondWakeAsksThePlannerWhenEveryChapterIsDone(t *testing.T) {
 	isolateHome(t)
 	root := t.TempDir()
-	if out, err := exec.Command("git", "init", "--quiet", root).CombinedOutput(); err != nil {
-		t.Fatalf("git init: %v: %s", err, out)
+	// A saga asks who commits before it asks a model, and not every machine can guess that.
+	for _, args := range [][]string{{"init", "--quiet"}, {"config", "user.name", "Test"}, {"config", "user.email", "test@example.invalid"}} {
+		if out, err := exec.Command("git", append([]string{"-C", root}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %s: %v: %s", args[0], err, out)
+		}
 	}
 	t.Chdir(root)
 	afterChapterOne := &saga.SagaState{

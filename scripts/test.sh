@@ -21,6 +21,12 @@ cd "$(dirname "$0")/.."
 logdir="$(mktemp -d)"
 trap 'rm -rf "$logdir"' EXIT
 
+# The tests do not see the git settings of whoever runs them, and git does not
+# guess who commits. A CI machine has no settings and cannot guess: a test that
+# needs a name and an address says so itself, or it is green here and red there.
+printf '[user]\n\tuseConfigOnly = true\n' >"$logdir/gitconfig"
+export GIT_CONFIG_GLOBAL="$logdir/gitconfig" GIT_CONFIG_SYSTEM=/dev/null
+
 root_log="${KOLK_TEST_LOG:-$logdir/root.log}"
 mkdir -p "$(dirname "$root_log")"
 

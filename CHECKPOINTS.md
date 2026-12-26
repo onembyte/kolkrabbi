@@ -1709,6 +1709,15 @@ the shared full gate is GREEN.
   word; 25 deliberate breaks, all caught; two shuffled `-race` runs of two packages; both vets;
   `make check` exit 0 (10,851 tests). Published tags untouched. Next: what a chapter had moved,
   and a rollback deletes.
+- [x] **Two tests that failed only on GitHub's machines, 2026-12-26.** One needed a name and
+  address for a commit that git guesses on some machines, and one wrote to a session that could
+  have ended by then. Evidence: both reproduced on Linux first, the first with a git that may
+  not guess and the second with a pause before its first write; `scripts/test.sh` hides the git
+  settings of whoever runs it, and with the old test it says what CI said; every package run
+  like that, with no other failure; 2 deliberate breaks of the pacing, both caught; twenty
+  shuffled `-race` runs of the session tests, two of tui and cli; `make check` exit 0 (10,851
+  tests). No production code changed. Published tags untouched. Next: two packages that do not
+  end in ten minutes on GitHub's Mac; then what a chapter had moved, and a rollback deletes.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

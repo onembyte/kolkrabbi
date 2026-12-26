@@ -387,27 +387,24 @@ func writeRepaints(output *bytes.Buffer) int { return bytes.Count(output.Bytes()
 
 func TestRuntimeCoalescesAStreamFloodIntoAFewRepaints(t *testing.T) {
 	var output bytes.Buffer
-	runtime := NewRuntime(RuntimeOptions{
+	var runtime *Runtime
+	runtime = NewRuntime(RuntimeOptions{
 		Input: bytes.NewReader([]byte("\x04")), Output: &output,
 		Width: func() int { return 60 }, Height: func() int { return 12 },
+		// Two hundred writes is far more than one pacing window holds. Unpaced this
+		// paints two hundred frames; paced, the flood costs one repaint plus the
+		// window-close and shutdown flushes. They come before the key is read: that
+		// one ends the session, and what is written after it is shown nowhere.
+		Ready: func(context.Context) {
+			for range 200 {
+				if _, err := runtime.Write([]byte("token ")); err != nil {
+					t.Error(err)
+					return
+				}
+			}
+		},
 	})
-	done := make(chan error, 1)
-	go func() { done <- runtime.Run(context.Background()) }()
-
-	// Two hundred writes is far more than one pacing window holds. Unpaced this
-	// paints two hundred frames; paced, the flood costs one repaint plus the
-	// window-close and shutdown flushes.
-	var writeErr error
-	for range 200 {
-		if _, err := runtime.Write([]byte("token ")); err != nil {
-			writeErr = err
-			break
-		}
-	}
-	if writeErr != nil {
-		t.Fatal(writeErr)
-	}
-	if err := <-done; err != nil {
+	if err := runtime.Run(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if got := writeRepaints(&output); got > 10 {
