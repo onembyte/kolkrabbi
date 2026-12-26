@@ -12265,3 +12265,22 @@ Git ignores `.env`, so no commit of a saga had it. A chapter that gives its text
 **What it takes.** 0.1 s for 100,000 ignored names on this Mac: at most 20,000 are looked at and 1,000 are read, those in the fewest folders first.
 
 Of the first 30 deliberate breaks eight were not caught or did not build, and nine of the next. Five of them were code that is not needed, and that is gone; the others have a test now, but for one that only saves the reading of a large file. All 39 that are left are caught. Two shuffled `-race` runs of saga and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`. `make check` exit 0 (11,033 tests; sandbox overhead min 3.2 ms; Intel Mac 19,088 bytes left, Linux 229,214).
+
+## 2026-12-26: 205 KB from two lines
+
+The README promises 11 MiB, and an Intel Mac's binary had 19,088 bytes left. Since December 23 a release compiles kolk's own packages with `-l`: a small function is called, and not copied into each place that calls it. The packages of Go were compiled as usual.
+
+What each of ten of them gives on its own, in bytes: `crypto/tls` 114,720, `net/http` 86,464, `math/big` 32,768, `fmt` 28,608, `reflect` 28,320, `net` 16,400, `crypto/x509` 12,224, `encoding/json` 7,744, `encoding/asn1` and `os` nothing. The first two are taken. `fmt`, `reflect` and `encoding/json` are in every event, and the rest is small.
+
+What it costs, over TLS on one machine, the best of four runs of each, in turns:
+
+| | HTTP/1.1 | HTTP/2 |
+| --- | --- | --- |
+| a connection | +0.4 % | +1.2 % |
+| a small request | +7.5 % (3 microseconds) | +16.7 % (8 microseconds) |
+| a stream of 2,000 events | +8.1 % (0.5 ms) | +3.8 % (0.5 ms) |
+| 16 MB | +2.8 % | +3.1 % |
+
+A model takes some hundred milliseconds to begin.
+
+kolk's whole suite passes with all the flags of a release, and Go's own short tests of the two packages pass when they are compiled like that. Nine tests of `crypto/tls` failed at first. They were run from kolk's folder, and `go 1.25.0` in its `go.mod` leaves out two ways to exchange keys that are new in Go 1.26. The same nine fail there without the flag, and none fails in Go's own folder with it. `make check` exit 0 (11,033 tests; sandbox overhead min 2.8 ms; Intel Mac 224,384 bytes left, Linux 438,110).

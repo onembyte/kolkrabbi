@@ -42,9 +42,15 @@ if [ "$(printf '%s\n' "$compiled" | head -1)" = "$all" ]; then pass; else fail "
 for package in diff redact tui zstd; do
   if printf '%s\n' "$compiled" | grep -Fxq "github.com/onembyte/kolkrabbi/internal/$package="; then pass; else fail "internal/$package is compiled without copying functions, and is slower for it"; fi
 done
+# Two packages of Go itself are 200 KB smaller like that.
+for package in net/http crypto/tls; do
+  if printf '%s\n' "$compiled" | grep -Fxq "$package=-l"; then pass; else fail "$package is compiled with functions copied into their callers, and is larger for it"; fi
+done
 for line in $(printf '%s\n' "$compiled" | tail -n +2); do
-  folder="${line#github.com/onembyte/kolkrabbi/}"
-  if [ -d "$ROOT/${folder%=}" ]; then pass; else fail "release build has a line for $line, which is no package"; fi
+  package="${line%%=*}"
+  folder="${package#github.com/onembyte/kolkrabbi/}"
+  if [ "$folder" = "$package" ]; then folder="$(go env GOROOT)/src/$package"; else folder="$ROOT/$folder"; fi
+  if [ -d "$folder" ]; then pass; else fail "release build has a line for $line, which is no package"; fi
 done
 contains 'internal/buildinfo.version={{.Version}}' "release version is not stamped"
 contains 'internal/buildinfo.commit={{.FullCommit}}' "release commit is not stamped"

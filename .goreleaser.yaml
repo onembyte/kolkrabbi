@@ -24,6 +24,8 @@ builds:
     # Intel Mac's binary is 340 KB smaller, and turns, events and sessions take 0 to 9 %
     # longer, measured. The packages with a loop over every byte or line would take 10 to
     # 70 % longer, so they are compiled as usual. The last line that fits counts.
+    # The two packages of Go itself are 200 KB of that binary. A connection takes 1 %
+    # longer, a stream 4 to 8 % and a small request 3 to 8 microseconds, on one machine.
     # scripts/check-budgets.sh reads this list.
     gcflags:
       - github.com/onembyte/kolkrabbi/...=-l
@@ -31,6 +33,8 @@ builds:
       - github.com/onembyte/kolkrabbi/internal/redact=
       - github.com/onembyte/kolkrabbi/internal/tui=
       - github.com/onembyte/kolkrabbi/internal/zstd=
+      - net/http=-l
+      - crypto/tls=-l
     ldflags:
       - -s -w
       - -X github.com/onembyte/kolkrabbi/internal/buildinfo.version={{.Version}}

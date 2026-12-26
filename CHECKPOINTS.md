@@ -1750,6 +1750,14 @@ the shared full gate is GREEN.
   packages; both vets; `make check` exit 0 (11,033 tests). Published tags untouched. Next:
   bytes, because an Intel Mac's binary has 19,088 left; then an edit that a chapter throws away
   and then writes over.
+- [x] **A release compiles two packages of Go without copying small functions, 2026-12-26.**
+  Evidence: the size of an Intel Mac's binary for each of ten packages of Go; eight measurements
+  of connections, small requests, streams and large answers, both ways; the release check, which
+  failed before the two lines were there; Go's own short tests of both packages and kolk's whole
+  suite, compiled like that; the nine that failed at first fail without the flag as well, and
+  none does outside of this module; `make check` exit 0 (11,033 tests), 224,384 bytes left where
+  there were 19,088. Published tags untouched. Next: an edit that a chapter throws away and then
+  writes over.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
