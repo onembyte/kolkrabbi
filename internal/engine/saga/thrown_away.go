@@ -24,6 +24,7 @@ func (c commandCheckpointer) thrownAway(repoDir string, mark *ChapterMark, was s
 		return nil, nil, nil, err
 	}
 	left := subtract(changed, subtract(changed, edited))
+	left = subtract(left, []string{sagaArtifactName}) // kolk writes that anew, and keeps what is theirs in it
 	asIn := func(tree string) (same []string, err error) {
 		if tree == "" || len(left) == 0 {
 			return nil, nil

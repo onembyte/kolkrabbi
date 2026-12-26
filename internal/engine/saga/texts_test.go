@@ -37,7 +37,6 @@ func TestTextsOfSeveralLinesComeBack(t *testing.T) {
 				{Number: 2, Title: "two", Status: StatusFailed, Verification: text},
 				{Number: 3, Title: "three", Status: StatusPending},
 			},
-			OpenRisks: []string{"none"},
 		}
 		file := FormatSagaMarkdown(state)
 		got, err := ParseSagaMarkdown(file)
@@ -109,11 +108,15 @@ another note
 		t.Errorf("the goal is %q, not %q, in %+v", got.Goal, want, got)
 	}
 	want := []Chapter{
-		{Number: 1, Title: "one", Status: StatusFailed, Verification: "saga: quality gates failed — test: FAIL\n## Failures\nin app.go", Mark: &ChapterMark{Head: "abc"}, CostUSD: 0.5, DurationSec: 2},
-		{Number: 2, Title: "two", Status: StatusPending},
+		{Number: 1, Title: "one", Status: StatusFailed, Verification: "saga: quality gates failed — test: FAIL\n## Failures\nin app.go", Mark: &ChapterMark{Head: "abc"}, CostUSD: 0.5, DurationSec: 2, below: notes{"another note"}},
+		{Number: 2, Title: "two", Status: StatusPending, below: notes{"- **Of Tomorrow**: yes"}},
 	}
 	if !reflect.DeepEqual(got.Chapters, want) {
 		t.Errorf("the chapters are\n%+v, not\n%+v", got.Chapters, want)
+	}
+	theirs := map[string]*sectionNotes{"": {below: notes{"a note of theirs"}}, sectionChapters: {after: notes{"", "## Notes", "- **Status**: ours"}}}
+	if !reflect.DeepEqual(got.notes, theirs) {
+		t.Errorf("a person's are %+v and %+v", got.notesIn(""), got.notesIn(sectionChapters))
 	}
 }
 
@@ -221,6 +224,9 @@ func TestAGateThatSaysVeryMuchIsCut(t *testing.T) {
 		}
 		if asked := chapterPrompt(Chapter{Again: true, Verification: c.output}, "g", ""); !strings.Contains(asked, "\nThis is how it ended:\nthe first") || !strings.Contains(asked, "the last\n") || len(asked) > maxGateOutput+1000 {
 			t.Errorf("%s: the next attempt is asked %d bytes", name, len(asked))
+		}
+		if asked := chapterPrompt(Chapter{below: strings.Split(c.output, "\n")}, "g", ""); !strings.Contains(asked, "about it:\nthe first") || !strings.Contains(asked, "the last\n") || len(asked) > maxGateOutput+1000 {
+			t.Errorf("%s: about the chapter are %d bytes", name, len(asked))
 		}
 		if name == "lines" {
 			for i, is := range strings.Split(got, "\n") {

@@ -47,9 +47,6 @@ func TestSagaMarkdownRoundTrip(t *testing.T) {
 				DurationSec:  42,
 			},
 		},
-		OpenRisks: []string{
-			"Ensure Windows amd64 cross-compilation passes without gcc.",
-		},
 	}
 
 	markdown := saga.FormatSagaMarkdown(original)

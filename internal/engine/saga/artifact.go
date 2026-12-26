@@ -84,6 +84,8 @@ type Chapter struct {
 	// goes on where it stopped. They are for the worker, and in no file.
 	Again  bool `json:"-"`
 	GoesOn bool `json:"-"`
+	// below is what a person has written about it in SAGA.md.
+	below notes
 }
 
 // ChapterMark records the worktree at chapter start. Snapshot is a commit
@@ -221,6 +223,7 @@ func (m *ChapterMark) madeSince(repoDir string, files []string) (made, around []
 type AcceptanceCriterion struct {
 	Description string `json:"description"`
 	Done        bool   `json:"done"`
+	below       notes
 }
 
 type SagaState struct {
@@ -235,7 +238,9 @@ type SagaState struct {
 	MaxStrikes     int                   `json:"max_strikes,omitempty"`
 	Criteria       []AcceptanceCriterion `json:"criteria"`
 	Chapters       []Chapter             `json:"chapters"`
-	OpenRisks      []string              `json:"open_risks,omitempty"`
+	// notes is what else a person has written into SAGA.md, by section: "" is what comes before
+	// the first.
+	notes map[string]*sectionNotes
 }
 
 const DefaultMaxStrikes = 3
@@ -269,11 +274,14 @@ func RecordChapterSuccess(s *SagaState) error {
 
 const timeFormat = "2006-01-02 15:04:05"
 
+// gatesPassed is what a chapter says that is done.
+const gatesPassed = "quality gates passed"
+
 // The sections of SAGA.md.
 const (
 	sectionCriteria = "Acceptance Criteria"
 	sectionChapters = "Chapter Log"
-	sectionRisks    = "Open Risks & Notes"
+	sectionRisks    = "Open Risks & Notes" // it is all theirs
 )
 
 func FormatSagaMarkdown(s *SagaState) string {
@@ -308,20 +316,33 @@ func FormatSagaMarkdown(s *SagaState) string {
 		fmt.Fprintf(&b, "- **Strikes**: %d / %d\n\n", s.Strikes, maxStrikes)
 	}
 
-	if len(s.Criteria) > 0 {
+	head := s.notesIn("")
+	head.below.write(&b, true, "\n")
+	head.after.write(&b, true, "\n")
+
+	theirs := s.notesIn(sectionCriteria)
+	if len(s.Criteria)+len(theirs.below) > 0 {
 		b.WriteString("## " + sectionCriteria + "\n")
-		for _, c := range s.Criteria {
+		theirs.below.write(&b, false, "")
+		for i, c := range s.Criteria {
+			if i == 0 && len(theirs.below) > 0 {
+				b.WriteString("\n")
+			}
 			mark := " "
 			if c.Done {
 				mark = "x"
 			}
 			fmt.Fprintf(&b, "- [%s] %s\n", mark, c.Description)
+			c.below.write(&b, false, "")
 		}
 		b.WriteString("\n")
 	}
+	theirs.after.write(&b, true, "\n")
 
-	if len(s.Chapters) > 0 {
+	theirs = s.notesIn(sectionChapters)
+	if len(s.Chapters)+len(theirs.below) > 0 {
 		b.WriteString("## " + sectionChapters + "\n\n")
+		theirs.below.write(&b, true, "\n")
 		for _, ch := range s.Chapters {
 			fmt.Fprintf(&b, "### Chapter %d: %s\n", ch.Number, ch.Title)
 			fmt.Fprintf(&b, "- **Status**: %s\n", ch.Status)
@@ -347,17 +368,11 @@ func FormatSagaMarkdown(s *SagaState) string {
 			if ch.CostUSD > 0 || ch.DurationSec > 0 {
 				fmt.Fprintf(&b, "- **Cost**: $%.2f · %ds\n", ch.CostUSD, ch.DurationSec)
 			}
+			ch.below.write(&b, false, "")
 			b.WriteString("\n")
 		}
 	}
-
-	if len(s.OpenRisks) > 0 {
-		b.WriteString("## " + sectionRisks + "\n")
-		for _, r := range s.OpenRisks {
-			fmt.Fprintf(&b, "- %s\n", r)
-		}
-		b.WriteString("\n")
-	}
+	theirs.after.write(&b, true, "\n")
 
 	return b.String()
 }
@@ -370,131 +385,161 @@ func ParseSagaMarkdown(data string) (*SagaState, error) {
 
 	scanner := bufio.NewScanner(strings.NewReader(data))
 	scanner.Buffer(nil, len(data)+1) // a mark is one line, however many files it names
-	var currentSection string
-	var currentChapter *Chapter
+	var section, title string
+	var chapter *Chapter
 	var text textReader
+	titled, inTheirs := false, false // whether the title was there, and a section of theirs has begun
+	closeChapter := func() {
+		if chapter != nil {
+			if chapter.Status == "" { // a person has added it
+				chapter.Status = StatusPending
+			}
+			s.Chapters = append(s.Chapters, *chapter)
+			chapter = nil
+		}
+	}
+	// take keeps a line of a person's where it stands.
+	blank, apart := 0, false
+	take := func(line string) {
+		at := &s.place(section).below
+		switch {
+		case inTheirs:
+			at = &s.place(section).after
+		case chapter != nil:
+			at = &chapter.below
+		case section == sectionCriteria && len(s.Criteria) > 0:
+			at = &s.Criteria[len(s.Criteria)-1].below
+		}
+		at.add(line, blank, apart)
+		blank, apart = 0, false
+	}
 
 	for scanner.Scan() {
-		if text.goesOn(scanner.Text()) {
+		line := scanner.Text()
+		if text.goesOn(line) {
 			continue
 		}
-		line := strings.TrimSpace(scanner.Text())
-		if line == "" {
+		if strings.TrimSpace(line) == "" {
+			blank++
 			continue
 		}
-
-		if strings.HasPrefix(line, "# SAGA:") {
-			text.begin(&s.Goal, strings.TrimPrefix(line, "# SAGA:"))
-			continue
+		heading, isSection := strings.CutPrefix(line, "## ")
+		heading = strings.TrimSpace(heading)
+		own := true // the saga's
+		switch {
+		case strings.HasPrefix(line, "# SAGA:") && !titled:
+			titled, inTheirs = true, false
+			text.begin(&title, strings.TrimPrefix(line, "# SAGA:"))
+		case isSection && (heading == sectionCriteria || heading == sectionChapters):
+			closeChapter()
+			section, inTheirs = heading, false
+		case isSection:
+			inTheirs, own = true, false
+		case strings.HasPrefix(line, "### Chapter ") && (!inTheirs || section == sectionChapters):
+			closeChapter()
+			section, inTheirs = sectionChapters, false
+			number, name, _ := strings.Cut(strings.TrimPrefix(line, "### Chapter "), ":")
+			chapter = &Chapter{Title: strings.TrimSpace(name)}
+			chapter.Number, _ = strconv.Atoi(strings.TrimSpace(number))
+		default:
+			own = !inTheirs && s.readField(line, section, chapter, &text)
 		}
-
-		if strings.HasPrefix(line, "## ") {
-			if currentChapter != nil {
-				s.Chapters = append(s.Chapters, *currentChapter)
-				currentChapter = nil
-			}
-			currentSection = strings.TrimPrefix(line, "## ")
-			continue
-		}
-
-		if strings.HasPrefix(line, "### Chapter ") {
-			if currentChapter != nil {
-				s.Chapters = append(s.Chapters, *currentChapter)
-			}
-			chHeader := strings.TrimPrefix(line, "### Chapter ")
-			parts := strings.SplitN(chHeader, ":", 2)
-			num, _ := strconv.Atoi(strings.TrimSpace(parts[0]))
-			title := ""
-			if len(parts) > 1 {
-				title = strings.TrimSpace(parts[1])
-			}
-			currentChapter = &Chapter{
-				Number: num,
-				Title:  title,
-			}
-			continue
-		}
-
-		switch currentSection {
-		case "":
-			if strings.HasPrefix(line, "- **Goal**:") {
-				text.begin(&s.Goal, strings.TrimPrefix(line, "- **Goal**:"))
-			} else if strings.HasPrefix(line, "- **Started**:") {
-				val := strings.TrimSpace(strings.TrimPrefix(line, "- **Started**:"))
-				if t, err := time.Parse(timeFormat, val); err == nil {
-					s.Started = t
-				}
-			} else if strings.HasPrefix(line, "- **Status**:") {
-				val := strings.TrimSpace(strings.TrimPrefix(line, "- **Status**:"))
-				if idx := strings.Index(val, "("); idx != -1 {
-					s.Status = strings.TrimSpace(val[:idx])
-					inner := val[idx+1:]
-					if cidx := strings.Index(inner, "Chapter "); cidx != -1 {
-						setInts(numbersIn(inner[cidx:], "Chapter", "/"), &s.ActiveChapter, &s.MaxChapters)
-					}
-				} else {
-					s.Status = val
-				}
-			} else if strings.HasPrefix(line, "- **Cumulative Cost**:") {
-				val := strings.TrimSpace(strings.TrimPrefix(line, "- **Cumulative Cost**:"))
-				setFloats(numbersIn(val, "$", "/ $"), &s.CumulativeCost, &s.CostLimit)
-			} else if strings.HasPrefix(line, "- **Strikes**:") {
-				val := strings.TrimSpace(strings.TrimPrefix(line, "- **Strikes**:"))
-				setInts(numbersIn(val, "", "/"), &s.Strikes, &s.MaxStrikes)
-			}
-		case sectionCriteria:
-			if strings.HasPrefix(line, "- [") && len(line) > 5 {
-				done := line[3] == 'x' || line[3] == 'X'
-				desc := strings.TrimSpace(line[5:])
-				s.Criteria = append(s.Criteria, AcceptanceCriterion{
-					Description: desc,
-					Done:        done,
-				})
-			}
-		case sectionChapters:
-			if currentChapter != nil {
-				if strings.HasPrefix(line, "- **Status**:") {
-					currentChapter.Status = ChapterStatus(strings.TrimSpace(strings.TrimPrefix(line, "- **Status**:")))
-				} else if strings.HasPrefix(line, "- **Changes**:") {
-					changesStr := strings.TrimSpace(strings.TrimPrefix(line, "- **Changes**:"))
-					for _, c := range strings.Split(changesStr, ",") {
-						if tr := strings.TrimSpace(c); tr != "" {
-							currentChapter.Changes = append(currentChapter.Changes, tr)
-						}
-					}
-				} else if strings.HasPrefix(line, "- **Verification**:") {
-					text.begin(&currentChapter.Verification, strings.TrimPrefix(line, "- **Verification**:"))
-				} else if strings.HasPrefix(line, "- **Commit**:") {
-					val := strings.TrimSpace(strings.TrimPrefix(line, "- **Commit**:"))
-					currentChapter.Commit = strings.Trim(val, "`")
-				} else if strings.HasPrefix(line, "- **Mark**:") {
-					var mark ChapterMark
-					if err := json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(line, "- **Mark**:"))), &mark); err == nil {
-						currentChapter.Mark = &mark
-					}
-				} else if at, is := strings.CutPrefix(line, "- **At Work**:"); is {
-					var worked []span
-					if err := json.Unmarshal([]byte(at), &worked); err == nil {
-						currentChapter.Worked = worked
-					}
-				} else if strings.HasPrefix(line, "- **Cost**:") {
-					val := strings.TrimSpace(strings.TrimPrefix(line, "- **Cost**:"))
-					found := numbersIn(val, "$", "·")
-					setFloats(found[:min(1, len(found))], &currentChapter.CostUSD)
-					setInts(found[min(1, len(found)):], &currentChapter.DurationSec)
-				}
-			}
-		case sectionRisks:
-			if strings.HasPrefix(line, "- ") {
-				s.OpenRisks = append(s.OpenRisks, strings.TrimSpace(strings.TrimPrefix(line, "- ")))
-			}
+		if own {
+			blank, apart = 0, true
+		} else {
+			take(line)
 		}
 	}
 
 	text.end()
-	if currentChapter != nil {
-		s.Chapters = append(s.Chapters, *currentChapter)
-	}
-
+	closeChapter()
+	s.takeTitle(title)
 	return s, scanner.Err()
+}
+
+// takeTitle has the goal from the title of a file that says it nowhere else. Up to 1.3.7 all
+// of a goal's lines were in both.
+func (s *SagaState) takeTitle(title string) {
+	if s.Goal == "" {
+		s.Goal = title
+	} else if _, more, _ := strings.Cut(title, "\n"); more != "" && title != s.Goal {
+		below := &s.place("").below
+		*below = append(strings.Split(more, "\n"), *below...)
+	}
+}
+
+// readField takes a line that is the saga's own, and reports whether it was.
+func (s *SagaState) readField(line, section string, chapter *Chapter, text *textReader) bool {
+	field := func(name string) (value string, is bool) {
+		value, is = strings.CutPrefix(line, "- **"+name+"**:")
+		return strings.TrimSpace(value), is
+	}
+	switch {
+	case section == "":
+		if value, is := field("Goal"); is {
+			text.begin(&s.Goal, value)
+		} else if value, is := field("Started"); is {
+			if at, err := time.Parse(timeFormat, value); err == nil {
+				s.Started = at
+			}
+		} else if value, is := field("Status"); is {
+			status, inner, _ := strings.Cut(value, "(")
+			s.Status = strings.TrimSpace(status)
+			if i := strings.Index(inner, "Chapter "); i >= 0 {
+				setInts(numbersIn(inner[i:], "Chapter", "/"), &s.ActiveChapter, &s.MaxChapters)
+			}
+		} else if value, is := field("Cumulative Cost"); is {
+			setFloats(numbersIn(value, "$", "/ $"), &s.CumulativeCost, &s.CostLimit)
+		} else if value, is := field("Strikes"); is {
+			setInts(numbersIn(value, "", "/"), &s.Strikes, &s.MaxStrikes)
+		} else {
+			return false
+		}
+		return true
+	case section == sectionCriteria:
+		if !strings.HasPrefix(line, "- [") || len(line) <= 5 {
+			return false
+		}
+		s.Criteria = append(s.Criteria, AcceptanceCriterion{
+			Description: strings.TrimSpace(line[5:]),
+			Done:        line[3] == 'x' || line[3] == 'X',
+		})
+		return true
+	case chapter == nil:
+		return false
+	}
+	if value, is := field("Status"); is {
+		chapter.Status = ChapterStatus(value)
+	} else if value, is := field("Changes"); is {
+		for _, change := range strings.Split(value, ",") {
+			if change = strings.TrimSpace(change); change != "" {
+				chapter.Changes = append(chapter.Changes, change)
+			}
+		}
+	} else if value, is := field("Verification"); is {
+		if value == gatesPassed {
+			chapter.Verification = value // there is nothing more of it
+		} else {
+			text.begin(&chapter.Verification, value)
+		}
+	} else if value, is := field("Commit"); is {
+		chapter.Commit = strings.Trim(value, "`")
+	} else if value, is := field("Mark"); is {
+		var mark ChapterMark
+		if err := json.Unmarshal([]byte(value), &mark); err == nil {
+			chapter.Mark = &mark
+		}
+	} else if value, is := field("At Work"); is {
+		var worked []span
+		if err := json.Unmarshal([]byte(value), &worked); err == nil {
+			chapter.Worked = worked
+		}
+	} else if value, is := field("Cost"); is {
+		found := numbersIn(value, "$", "·")
+		setFloats(found[:min(1, len(found))], &chapter.CostUSD)
+		setInts(found[min(1, len(found)):], &chapter.DurationSec)
+	} else {
+		return false
+	}
+	return true
 }

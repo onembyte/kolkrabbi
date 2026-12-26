@@ -214,6 +214,12 @@ in, and what stands in is never read as a heading or a field. Of each gate that 
 12,000 bytes are kept, from the beginning and the end. The next attempt at the chapter is told
 them; the commit of one that passes does not have them.
 
+What is not the saga's own is a person's, and stays: a line in the header, below a criterion or
+in a chapter, and sections of their own, "Open Risks & Notes" too. It can move to the end of its
+part of the file. A person can add a chapter while the saga is in progress, and
+`### Chapter 4: a login form` is enough: without a status it is pending. The model is told what
+stands below it.
+
 ---
 
 ### 3. Stop Conditions & Safety Bounds

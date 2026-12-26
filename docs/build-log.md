@@ -12310,3 +12310,17 @@ Lines after the first stand four spaces in now, and what stands in is never read
 What a gate says can be a megabyte. The repair was asked all of it, which is more than many models take. It is at most 12,000 bytes for each gate now: a third from the beginning, where a compiler says what does not build, and the rest from the end, where a test run says what failed. The commit of a chapter that passes does not have the words of the attempt that failed.
 
 Of the first thirty deliberate breaks five were not caught and one did not build. That one was for a line which put the old reason back after the commit was made: nothing needs it, so it is gone. The first comparison with 1.3.7 proved nothing for the gate, because the gate itself had a syntax error; its output is in a script of its own now. `make check` exit 0 (11,073 tests; sandbox overhead min 2.9 ms; Intel Mac 203,424 bytes left, Linux 421,726).
+
+## 2026-12-26: A page that people can edit
+
+Plan 10 calls `SAGA.md` human-editable. kolk read the fields that it knows and wrote the file anew from them, so everything else was gone at the next wake: a note below a chapter, the points below a criterion, a section with links. A list inside "Open Risks & Notes" came back flat.
+
+A line that is not the saga's own is kept now where it stands: below its criterion, in its chapter, or in its section. The order within a chapter can change, because the fields come first. A section of the person's own comes after the one of the saga's that it stood behind. It cannot come between two chapters, or the next chapter that kolk adds would be in it.
+
+"Open Risks & Notes" had a field of its own in the code. kolk never writes one and never reads it for anything, so the field is gone and the section is the person's like any other. That was less code than to keep the lists in it whole.
+
+A chapter that a person had added by its title had no status, and no status was not one that is worked. 1.3.7 asked the model what comes next, and when that said nothing, the saga was complete, with the person's chapter still in it. Such a chapter is pending now, and the model is told what stands below the title.
+
+The real session found what no test had: kolk said that the chapter had "taken out changes of yours" in `SAGA.md`. That was kolk itself, which had written the file anew with the person's notes in it. The check is from this morning and was never released.
+
+Of the first thirty deliberate breaks eleven were not caught and one did not build. Two of those, and one more in the next round, were for code that nothing needed, which is gone; for the others there are tests now. `make check` exit 0 (11,078 tests; sandbox overhead min 2.8 ms; Intel Mac 199,104 bytes left, Linux 413,534).

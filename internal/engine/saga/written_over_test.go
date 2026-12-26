@@ -56,6 +56,7 @@ func TestEditsThatAChapterWroteOverAreNamed(t *testing.T) {
 		"its own file":          {twoEdits, "sed 's/^6$/its/' other.txt > t; mv t other.txt", "", ""},
 		"the same line again":   {"printf 'b\\n\\n\\n' > ten.txt; git add .; git commit -qm gaps; echo >> ten.txt", "printf 'b\\nits\\n\\n\\n\\n' > ten.txt", "", ""},
 		"the same line before":  {"printf 'a\\na\\na\\n' > ten.txt; git add .; git commit -qm same; printf 'a\\na\\n\\na\\n' > ten.txt", "printf 'a\\na\\na\\n\\na\\n' > ten.txt", "", ""},
+		"the saga's file":       {"seq 10 > SAGA.md; git add .; git commit -qm saga; sed 's/^3$/mine/' SAGA.md > t; mv t SAGA.md", "seq 10 | sed 's/^6$/its/' > SAGA.md", "", ""},
 		"no lines":              {"printf 'a\\0b\\n' > ten.txt; git add .; git commit -qm ten; printf 'a\\0mine\\n' > ten.txt", "git checkout -q -- ten.txt; printf 'its\\n' >> ten.txt", "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {

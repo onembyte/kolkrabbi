@@ -224,6 +224,11 @@ Written by hand, from what was built and tested after 1.3.7.
 - What a failed check said can no longer change a saga. It stands in `SAGA.md`, and a line in it
   such as `## Failures` made kolk forget the chapters after it; `- **Status**: done` made a failed
   chapter count as done.
+- What you write into `SAGA.md` yourself stays there: a note, a list below a criterion, a section
+  of your own. kolk deleted it the next time it wrote the file.
+- You can add a chapter to a saga in progress. A line `### Chapter 4: a login form` in `SAGA.md`
+  is enough, and what you write below it is for the model. Without a status line such a chapter
+  was never worked on.
 - The next attempt at a chapter is told why the last one failed, also when you have started kolk
   anew in between. Of what a check says, the model and `SAGA.md` get at most 12,000 bytes, from
   its beginning and its end.

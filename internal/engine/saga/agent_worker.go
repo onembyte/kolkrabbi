@@ -126,11 +126,15 @@ func chapterPrompt(chapter Chapter, goal, note string) string {
 			fmt.Fprintf(&b, "This is how it ended:\n%s\n", why)
 		}
 	}
+	about := shortened(strings.Join(chapter.below, "\n"))
+	if about != "" {
+		about = "What SAGA.md says about it:\n" + about + "\n"
+	}
 	fmt.Fprintf(&b, `
 This chapter (%d): %s
-
+%s
 Do only this chapter. Make the change, run whatever check proves it, and stop.
 The chapter's quality gates run after you finish and will reject work that does
-not build or pass its tests.`, chapter.Number, chapter.Title)
+not build or pass its tests.`, chapter.Number, chapter.Title, about)
 	return b.String()
 }

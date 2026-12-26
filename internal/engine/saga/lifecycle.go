@@ -64,7 +64,7 @@ func VerifyChapter(ctx context.Context, verifier *ChapterVerifier, repoDir strin
 	if err := RecordChapterSuccess(state); err != nil {
 		return err
 	}
-	chapter.Verification = "quality gates passed"
+	chapter.Verification = gatesPassed
 	chapter.Commit = commit
 	return nil
 }

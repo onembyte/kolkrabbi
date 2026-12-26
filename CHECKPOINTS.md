@@ -1773,6 +1773,15 @@ the shared full gate is GREEN.
   `internal/engine/saga` and `internal/cli` twice with the race detector; `make check` exit 0
   (11,073 tests), 203,424 bytes left on an Intel Mac. Published tags untouched. Next: what a
   person writes into `SAGA.md` stays there.
+- [x] **What a person writes into `SAGA.md` stays, and they can add a chapter, 2026-12-26.**
+  Evidence: a file with notes in every part of it, which comes back line by line; seven kinds of
+  additions at each line of another, most of them lost before; two chapters added by title,
+  worked in two wakes, with what stands below one in what the model is asked; 32 deliberate
+  breaks, each caught; a real session with a stand-in model on both versions, in which 1.3.7
+  calls the saga complete and deletes the notes; `internal/engine/saga` and `internal/cli` twice
+  with the race detector; `make check` exit 0 (11,078 tests), 199,104 bytes left on an Intel
+  Mac. Published tags untouched. Next: what a person writes into `SAGA.md` while a chapter is at
+  work.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
