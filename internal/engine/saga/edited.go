@@ -111,12 +111,26 @@ func (s *SagaState) keeps(now *SagaState) (names []string) {
 		names = append(names, "the limits")
 	}
 	met := s.met()
-	for _, c := range now.Criteria {
-		if c.Done != met[c.Description] {
-			return append(names, "the criteria that are met")
+	if slices.ContainsFunc(now.Criteria, func(c AcceptanceCriterion) bool { return c.Done != met[c.Description] }) {
+		names = append(names, "the criteria that are met")
+	}
+	for _, ch := range now.Chapters {
+		is, there := s.chapter(ch)
+		if there && is.isNew() && ch.Status != StatusPending || !there && ch.Status.known() && !ch.isNew() {
+			names = append(names, fmt.Sprintf("chapter %d (%s) as %s", ch.Number, ch.Title, ch.Status))
 		}
 	}
 	return names
+}
+
+// chapter is the one with the number and the title of another.
+func (s *SagaState) chapter(other Chapter) (*Chapter, bool) {
+	for i := range s.Chapters {
+		if s.Chapters[i].Number == other.Number && strings.TrimSpace(s.Chapters[i].Title) == other.Title {
+			return &s.Chapters[i], true
+		}
+	}
+	return nil, false
 }
 
 func (s *SagaState) met() map[string]bool {
@@ -141,15 +155,18 @@ func (s *SagaState) take(now *SagaState) {
 	}
 	s.Criteria = criteria
 	for _, ch := range now.Chapters {
+		if is, there := s.chapter(ch); there {
+			is.below = ch.below
+			continue
+		}
+		if ch.Status.known() && !ch.isNew() {
+			continue // only kolk says that of a chapter
+		}
 		i := slices.IndexFunc(s.Chapters, func(is Chapter) bool { return is.Number == ch.Number })
-		switch {
-		case i >= 0 && strings.TrimSpace(s.Chapters[i].Title) == ch.Title:
-			s.Chapters[i].below = ch.below
-		case !ch.isNew():
-		case i >= 0 && s.Chapters[i].isNew():
-			s.Chapters[i].Title, s.Chapters[i].below = ch.Title, ch.below
-		default:
-			s.Chapters = append(s.Chapters, Chapter{Number: s.nextNumber(), Title: ch.Title, Status: StatusPending, below: ch.below})
+		if i >= 0 && s.Chapters[i].isNew() {
+			s.Chapters[i].Title, s.Chapters[i].Status, s.Chapters[i].below = ch.Title, ch.Status, ch.below
+		} else {
+			s.Chapters = append(s.Chapters, Chapter{Number: s.nextNumber(), Title: ch.Title, Status: ch.Status, below: ch.below})
 		}
 	}
 }

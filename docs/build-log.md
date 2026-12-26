@@ -12352,3 +12352,15 @@ A test had held the old behaviour, with three written chapters, a limit of two a
 The message at a limit was the other half. It gave the number and nothing else, and each request after it ended with the same line. It names the line of `SAGA.md` that has the limit now, in the words that are in the file. A test holds the two together.
 
 Ten deliberate breaks, each caught. `make check` exit 0 (11,140 tests; sandbox overhead min 2.7 ms; Intel Mac 182,544 bytes left, Linux 401,246).
+
+## 2026-12-26: A word that kolk does not know
+
+A chapter in `SAGA.md` has a status, and a person who writes one down writes `todo`, `Pending` or `done`. None of those was a status to kolk. Such a chapter was not worked and not mentioned, and when the planner had no more ideas, the saga was called complete.
+
+Two of the three are easy: capitals do not matter now, and `done` is `completed`. The rest is not. `todo` asks for work and `later` asks for none, and a list of such words would be a guess with somebody's money. So a wake that finds one ends at once and says which chapter it is and what can be written instead. It costs nothing, because no model has been asked by then.
+
+That is a stop where there was none. A saga with `skipped` in it used to go on, and now it asks once. `aborted` is the word for that, and the message says so.
+
+`verifying` is a status that kolk itself gives a chapter while its gates run. In a file it can only mean that kolk was stopped there, and it was passed over like the others. It is worked again now.
+
+Eighteen deliberate breaks, each caught; one of them only after a chapter with the name of another was in a test. `make check` exit 0 (11,145 tests; sandbox overhead min 2.8 ms; Intel Mac 174,288 bytes left, Linux 393,054).

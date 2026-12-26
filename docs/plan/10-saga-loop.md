@@ -218,11 +218,14 @@ What is not the saga's own is a person's, and stays: a line in the header, below
 in a chapter, and sections of their own, "Open Risks & Notes" too. It can move to the end of its
 part of the file. A person can add a chapter while the saga is in progress, and
 `### Chapter 4: a login form` is enough: without a status it is pending. The model is told what
-stands below it.
+stands below it. A status counts in capitals too, and `done` is `completed`. With any other word
+kolk cannot tell whether the chapter is to be worked, so a wake ends before a model is asked and
+says which chapter it is and what can be written: `pending`, or `completed` or `aborted` to leave
+it.
 
 A person can write there while a chapter is at work, too: kolk looks at the file each time
-before it writes it. Notes, criteria and chapters are taken. The goal, the limits and which
-criteria are met are not, because a chapter could write them as well, and kolk says so. A line
+before it writes it. Notes, criteria and chapters are taken. The goal, the limits, which
+criteria are met and the status of a chapter are not, because a chapter could write them as well, and kolk says so. A line
 that is only gone comes back. A file that git has put back, with `git checkout` for one, is no
 edit. A chapter that was added while the next one was planned comes first.
 

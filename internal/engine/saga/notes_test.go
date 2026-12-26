@@ -243,3 +243,40 @@ func TestAChapterThatAPersonAdds(t *testing.T) {
 		}
 	}
 }
+
+// A person writes the status of a chapter in their own words. Those that kolk knows count in
+// any case. With another it cannot tell whether the chapter is to be worked, so it asks before
+// anything is paid for.
+func TestAStatusInOtherWords(t *testing.T) {
+	t.Parallel()
+	for word, c := range map[string]struct {
+		worked int
+		file   string
+	}{
+		"pending": {1, "completed"}, "Pending": {1, "completed"}, "": {1, "completed"}, "FAILED": {1, "completed"},
+		"done": {0, "completed"}, "Done": {0, "completed"}, "Completed": {0, "completed"}, "completed": {0, "completed"},
+		"aborted": {0, "aborted"}, "Blocked": {0, "blocked"},
+		// kolk was stopped in the middle of the gates.
+		"verifying": {1, "completed"},
+		"todo":      {-1, "todo"}, "later, with Ana": {-1, "later, with Ana"},
+	} {
+		dir := gitRepo(t)
+		file := "# SAGA: build it\n\n## Chapter Log\n\n### Chapter 1: one\n- **Status**: completed\n\n### Chapter 2: two\n- **Status**: " + word + "\n"
+		writeFile(t, dir, sagaArtifactName, file)
+		worker := &asks{do: func(int) error { writeFile(t, dir, "one.txt", "by\n"); return nil }}
+		planner := &plannerSpy{}
+		_, now, reason, err := wakesOn(t, dir, &SagaRunner{Worker: worker, Planner: planner})
+		if c.worked < 0 {
+			if err == nil || !strings.Contains(err.Error(), `chapter 2 in SAGA.md has the status "`+word+`"`) || !strings.Contains(err.Error(), `"pending"`) || len(worker.prompts)+planner.calls != 0 {
+				t.Errorf("%q: it ends with %s, %v, after %d and %d calls", word, reason, err, planner.calls, len(worker.prompts))
+			}
+			if now != file {
+				t.Errorf("%q: the file is\n%s", word, now)
+			}
+			continue
+		}
+		if err != nil || len(worker.prompts) != c.worked || !strings.Contains(now, "### Chapter 2: two\n- **Status**: "+c.file+"\n") {
+			t.Errorf("%q: it ends with %s, %v, after %d, and is\n%s", word, reason, err, len(worker.prompts), now)
+		}
+	}
+}

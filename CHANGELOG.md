@@ -232,6 +232,9 @@ Written by hand, from what was built and tested after 1.3.7.
 - You can add a chapter to a saga in progress. A line `### Chapter 4: a login form` in `SAGA.md`
   is enough, and what you write below it is for the model. Without a status line such a chapter
   was never worked on.
+- A chapter whose status in `SAGA.md` is a word that kolk does not know, such as `todo`, was
+  passed over without a word, and the saga could be called complete. kolk now says which chapter
+  it is and what to write, before a model is asked. `Pending` and `done` are understood.
 - When the last chapter that a saga's limit allows fails, it is tried again like any other. And
   when you write the chapters yourself, kolk works on as many as the limit allows; with 15 or
   more in `SAGA.md` it had worked on none.

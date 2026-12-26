@@ -131,6 +131,14 @@ func (r *SagaRunner) step(ctx context.Context, repoDir string, state *SagaState,
 	if reason := terminalSagaStop(state); reason != StopNone {
 		return r.finishStop(ctx, repoDir, state, reason)
 	}
+	// Only a person knows what they mean by a word of their own. Passed over, the chapter
+	// would be missing from a saga that says it is complete.
+	for _, ch := range state.Chapters {
+		if !ch.Status.known() {
+			return StopNone, fmt.Errorf("saga: chapter %d in SAGA.md has the status %q, which kolk does not know. Write %q to have it worked, or %q or %q to leave it",
+				ch.Number, ch.Status, StatusPending, StatusDone, StatusAborted)
+		}
+	}
 	if reason := r.Budget.Check(state, failures, elapsed); reason != StopNone {
 		return r.finishStop(ctx, repoDir, state, reason)
 	}

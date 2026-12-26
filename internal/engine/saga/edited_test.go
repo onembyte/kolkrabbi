@@ -138,8 +138,9 @@ func TestEachEditIsTaken(t *testing.T) {
 		"a criterion":           {"- [ ] it runs\n", "- [ ] it runs\n- [ ] on a phone\n", "- [ ] it runs\n- [ ] on a phone\n", "", ""},
 		"below a criterion":     {"- [ ] it runs\n", "- [ ] it runs\n  - in the dark\n", "- [ ] it runs\n  - in the dark\n", "", ""},
 		"a chapter":             {"## Notes\n", "### Chapter 3: three\nwith a page\n\n## Notes\n", "### Chapter 3: three\n- **Status**: pending\nwith a page\n", "", ""},
+		"one of the same name":  {"## Notes\n", "### Chapter 3: one\nagain\n\n## Notes\n", "### Chapter 3: one\n- **Status**: pending\nagain\n", "", ""},
 		"a chapter of a number": {"## Notes\n", "### Chapter 1: three\n\n## Notes\n", "### Chapter 3: three\n- **Status**: pending\n", "### Chapter 1: three", ""},
-		"one that is done":      {"## Notes\n", "### Chapter 3: three\n- **Status**: completed\n\n## Notes\n", "ask Ana\n", ": three", ""},
+		"one with another word": {"## Notes\n", "### Chapter 3: three\n- **Status**: later\nwith a page\n\n## Notes\n", "### Chapter 3: three\n- **Status**: later\nwith a page\n", "", ""},
 		"another title":         {"### Chapter 2: two\n", "### Chapter 2: a form\n", "### Chapter 2: a form\n- **Status**: pending\n", ": two", "Chapter 2: two"},
 		// An editor that was open before the chapter began has the file of that time.
 		"in an old copy": {"", "ask Ana\nand Bo\n", "ask Ana\nand Bo\n", "", ""},
@@ -230,6 +231,9 @@ func TestWhatIsNotTakenIsSaid(t *testing.T) {
 		"one is gone":    {"- [ ] it runs", "- [ ] it flies", ""},
 		"no strikes":     {"- **Strikes**: 0 / 3\n", "", ""},
 		"it is new":      {"- [ ] it runs", "- [ ] it runs\n- [x] all of it", "the criteria that are met"},
+		"one is done":    {"## Notes\n", "### Chapter 3: three\n- **Status**: completed\n\n## Notes\n", "chapter 3 (three) as completed"},
+		"one is left":    {"### Chapter 2: two\n- **Status**: pending\n", "### Chapter 2: two\n- **Status**: aborted\n", "chapter 2 (two) as aborted"},
+		"one is later":   {"### Chapter 2: two\n- **Status**: pending\n", "### Chapter 2: two\n- **Status**: later\n", "chapter 2 (two) as later"},
 		"a line gone":    {"of the first\n", "another\n", "of the first"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -256,7 +260,7 @@ func TestWhatIsNotTakenIsSaid(t *testing.T) {
 				t.Errorf("kolk says %q, and not %q", said, c.says)
 			}
 			state, err := ParseSagaMarkdown(file)
-			if err != nil || state.Goal != "build it" || state.CostLimit != 5 || state.MaxChapters != 15 || state.MaxStrikes != 3 || len(state.Criteria) == 0 || state.Criteria[len(state.Criteria)-1].Done || !strings.Contains(file, "- [ ] it runs\n") || !strings.Contains(file, "ask Ana\n") {
+			if err != nil || state.Goal != "build it" || state.CostLimit != 5 || state.MaxChapters != 15 || state.MaxStrikes != 3 || len(state.Criteria) == 0 || state.Criteria[len(state.Criteria)-1].Done || !strings.Contains(file, "- [ ] it runs\n") || !strings.Contains(file, "ask Ana\n") || strings.Contains(file, ": three") {
 				t.Errorf("it is\n%s", file)
 			}
 		})

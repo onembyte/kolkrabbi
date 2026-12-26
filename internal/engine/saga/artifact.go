@@ -25,6 +25,29 @@ const (
 	StatusAborted   ChapterStatus = "aborted"
 )
 
+// readStatus reads the status of a chapter, which a person can have written. A word that kolk
+// does not know stays as it is.
+func readStatus(word string) ChapterStatus {
+	status := ChapterStatus(strings.ToLower(word))
+	switch {
+	case status == "done":
+		return StatusDone
+	case status == StatusVerifying: // it was stopped in the middle, and the work is not checked
+		return StatusExecuting
+	case status.known():
+		return status
+	}
+	return ChapterStatus(word)
+}
+
+func (s ChapterStatus) known() bool {
+	switch s {
+	case StatusPending, StatusPlanning, StatusExecuting, StatusVerifying, StatusDone, StatusFailed, StatusBlocked, StatusAborted:
+		return true
+	}
+	return false
+}
+
 // Saga status values describe the lifecycle of the whole progression. Budget
 // limits are pauses, so they intentionally keep the resumable in-progress
 // value; completed and blocked are terminal and must not be reopened by a
@@ -509,7 +532,7 @@ func (s *SagaState) readField(line, section string, chapter *Chapter, text *text
 		return false
 	}
 	if value, is := field("Status"); is {
-		chapter.Status = ChapterStatus(value)
+		chapter.Status = readStatus(value)
 	} else if value, is := field("Changes"); is {
 		for _, change := range strings.Split(value, ",") {
 			if change = strings.TrimSpace(change); change != "" {
