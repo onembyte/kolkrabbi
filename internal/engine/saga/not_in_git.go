@@ -117,10 +117,11 @@ func mayKeep(path string) (size int64, may bool) {
 }
 
 // notInGit is what a chapter did to those files: which are gone, or have a folder in their
-// place, which have something else in them, and which are gone and in no mark.
-type notInGit struct{ gone, changed, lost []string }
+// place, and which have something else in them. Of those that are in no mark, lost are gone,
+// and written are no longer as large or as old.
+type notInGit struct{ gone, changed, lost, written []string }
 
-func (n notInGit) any() bool { return len(n.gone)+len(n.changed)+len(n.lost) > 0 }
+func (n notInGit) any() bool { return len(n.gone)+len(n.changed)+len(n.lost)+len(n.written) > 0 }
 
 func (c commandCheckpointer) nowOf(git, repoDir string, mark *ChapterMark) (now notInGit, err error) {
 	var kept []string
@@ -148,8 +149,15 @@ func (c commandCheckpointer) nowOf(git, repoDir string, mark *ChapterMark) (now 
 		}
 	}
 	for _, name := range subtract(mark.untracked(), append(kept, sagaArtifactName)) {
-		if _, is := onDisk(repoDir, name); !is && mark.Exact {
+		on, is := onDisk(repoDir, name)
+		was := mark.uncopied[name]
+		if (!is || on != name) && mark.Exact {
 			now.lost = append(now.lost, name)
+		} else if was != nil {
+			info, err := os.Lstat(filepath.Join(repoDir, filepath.FromSlash(name)))
+			if err == nil && (info.Size() != was.Size() || !info.ModTime().Equal(was.ModTime())) {
+				now.written = append(now.written, name)
+			}
 		}
 	}
 	return now, nil
@@ -229,6 +237,10 @@ func (c commandCheckpointer) putBackNotInGit(repoDir string, mark *ChapterMark, 
 	c.sayWayBack("The chapter had changed files of yours that are not in git, and they are as they were again", "what it had in them", was, changed)
 	c.tell("The chapter has changed files of yours that are not in git, and they stay like that, because kolk can keep no copy of what is in them: %s", not)
 	c.tell(noCopy, now.lost)
+	c.tell(noOldCopy, now.written)
+	for _, name := range now.written {
+		delete(mark.uncopied, name) // they have been told
+	}
 	back.lost = now.lost
 	return back, nil
 }
@@ -340,10 +352,15 @@ func (c commandCheckpointer) sayNotAsTheyWere(repoDir string, mark *ChapterMark)
 
 const noCopy = "The chapter has deleted files of yours that are not in git, and kolk has no copy of them: %s"
 
+// noOldCopy does not say by whom: only the date is known, and a program of the person's can
+// have written to such a file as well.
+const noOldCopy = "Files of yours that are not in git were written to while the chapter was at work. kolk has no copy of how they were, so they stay like that: %s"
+
 // sayNotInGit says what a chapter did to them.
 func (c commandCheckpointer) sayNotInGit(mark *ChapterMark, now notInGit, andSo string) {
 	c.sayWayBack("The chapter has deleted files of yours that are not in git", "them again", mark.Kept, now.gone)
 	c.tell(noCopy, now.lost)
+	c.tell(noOldCopy, now.written)
 	c.sayWayBack("The chapter has changed files of yours that are not in git"+andSo, "them as they were", mark.Kept, now.changed)
 }
 

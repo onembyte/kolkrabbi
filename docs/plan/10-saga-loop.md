@@ -147,7 +147,8 @@ stateDiagram-v2
      written in such a time counts as built, also when the person wrote it just then, and so
      does one that the chapter writes again with the same text.
    - The mark has a copy of the person's files that git does not have and does not ignore, byte
-     for byte, up to 10 MB for one and 100 MB for all. A rollback puts those back that the
+     for byte, up to 10 MB for one and 100 MB for all. Of the others it knows the size and the
+     date, so what became of those is said and cannot be put back. A rollback puts those back that the
      chapter deleted or changed, and keeps a copy of what it writes over. When the chapter
      passes they are named, with the command that brings them back. Those that have no copy are
      named when they are gone.

@@ -12376,3 +12376,17 @@ Two mistakes of this day came out with it. A real session ended a saga, and kolk
 The first full run of the tests was red. Five tests had `in_progress` with an underscore as the status of their saga, which kolk has never written, and nobody had noticed because nothing looked at that word. They have kolk's own word now, and the underscore is understood too, since a person can write it as easily as a test did. Only the tests of this change had been run before that, and not the whole package.
 
 Fourteen deliberate breaks, each caught. `make check` exit 0 (11,151 tests; sandbox overhead min 2.8 ms; Intel Mac 174,272 bytes left, Linux 393,054).
+
+## 2026-12-26: What cannot be put back can still be said
+
+kolk copies the person's new files before a chapter begins, up to 10 MB for one. A database or a recording is larger. When a chapter deleted such a file, kolk said so, and when a chapter wrote to it, kolk said nothing.
+
+It cannot have the old text. It can know that there was one: the size and the date of a file cost nothing to note. So it says that the file was written to and that it stays like that. It does not say that the chapter did it, because a server of the person's may have the same database open.
+
+A chapter that waits for a limit needed care. The size and the date are taken again when it goes on, so what the person writes in the meantime is not held against it.
+
+The real session found one mistake that no test had: a chapter that fails is taken back first and noted down afterwards, and both said it. There is a test for that now. One condition turned out to do nothing but harm. It was there to protect a repository that had been moved in, no test could show that it did, and without it kolk also notices a file in the place of a repository.
+
+The first full run was red, for a test and not for kolk: it made a commit in a repository inside the project and gave it no name to commit by. The tests are run without the settings of whoever runs them, so that this shows here and not on another machine.
+
+Twelve deliberate breaks, each caught. `make check` exit 0 (11,187 tests; sandbox overhead min 3.1 ms; Intel Mac 170,176 bytes left, Linux 388,958).

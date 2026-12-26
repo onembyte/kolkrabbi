@@ -1,7 +1,9 @@
 package saga
 
 import (
+	"context"
 	"maps"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -227,6 +229,138 @@ func TestWhatAMarkHasNoCopyOfIsSaid(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Of those a mark knows how large they were and when they were written, so that a person hears
+// of a change that nobody can undo.
+func TestAChangeWithoutACopyIsSaid(t *testing.T) {
+	t.Parallel()
+	const large = "dd if=/dev/zero of=large bs=1048576 count=0 seek=11 2>/dev/null; echo own > own.txt"
+	const written, lost = "Files of yours that are not in git were written to while the chapter was at work. kolk has no copy of how they were, so they stay like that: ", "The chapter has deleted files of yours that are not in git, and kolk has no copy of them: "
+	for name, c := range map[string]struct{ before, chapter, written, lost string }{
+		"more in it":       {large, "echo by >> large", "large", ""},
+		"less in it":       {large, "echo by > large", "large", ""},
+		"as much in it":    {large, "printf by | dd of=large conv=notrunc 2>/dev/null", "large", ""},
+		"an older one":     {large + "; mkdir ../old; cp large ../old/large; touch -t 202001010000 ../old/large", "mv ../old/large large", "large", ""},
+		"of the same date": {large, "touch -r large ../date; echo by >> large; touch -r ../date large", "large", ""},
+		"only read":        {large, "cat large > /dev/null", "", ""},
+		"another file":     {large, "echo by >> own.txt", "", ""},
+		"of many":          {"for i in 01 02 03 04 05 06 07 08 09 10 11 12; do dd if=/dev/zero of=large$i bs=1048576 count=0 seek=10 2>/dev/null; done", "echo by >> large12", "large12", ""},
+		"closed":           {"echo own > closed; chmod 000 closed", "chmod 600 closed; echo by >> closed", "closed", ""},
+		"a folder there":   {large, "rm large; mkdir large; echo by > large/by.txt", "", "large"},
+		"a file there":     {theirs["a repository"], "rm -rf own; echo by > own", "", "own/"},
+		"a repository":     {theirs["a repository"], "echo by > own/by.txt", "", ""},
+		"in a repository":  {theirs["a repository"], "cd own; git -c user.name=by -c user.email=by@example.invalid commit -q --allow-empty -m by", "", ""},
+		"one and the next": {large + "; cp large more", "echo by >> large; rm more", "large", "more"},
+	} {
+		for _, passes := range []bool{true, false} {
+			t.Run(name+map[bool]string{true: ", passes", false: ", fails"}[passes], func(t *testing.T) {
+				t.Parallel()
+				dir := filepath.Join(t.TempDir(), "project")
+				if err := os.Rename(gitRepo(t), dir); err != nil {
+					t.Fatal(err)
+				}
+				runs(t, dir, c.before)
+				writeFile(t, dir, sagaArtifactName, "the saga\n")
+				var said strings.Builder
+				checkpointer := saysIt(&said)
+				mark, err := checkpointer.MarkChapter(dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				runs(t, dir, c.chapter)
+				if changed, err := checkpointer.HasChanges(dir, &mark); err != nil || changed != (c.written+c.lost != "" || name == "another file") {
+					t.Errorf("it has changed something: %v, %v", changed, err)
+				}
+				runs(t, dir, "echo by > made.txt")
+				if passes {
+					_, err = checkpointer.CommitChapter(dir, 1, "one", &mark)
+				} else {
+					_, err = checkpointer.RollbackChapter(dir, &mark)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				for what, want := range map[string]string{written: c.written, lost: c.lost} {
+					_, got, _ := strings.Cut(said.String(), what)
+					if got, _, _ = strings.Cut(got, "\n"); got != want {
+						t.Errorf("not %q, it says %q", want, said.String())
+					}
+				}
+			})
+		}
+	}
+}
+
+// failsOnce is a chapter whose gates fail, and what is said of it.
+func failsOnce(t *testing.T, dir, chapter string) string {
+	t.Helper()
+	var said strings.Builder
+	state := &SagaState{Goal: "g", Status: SagaStatusInProgress, MaxStrikes: 5, Chapters: []Chapter{{Number: 1, Title: "one", Status: StatusPending}}}
+	runner := &SagaRunner{Runner: realRunner{}, Write: os.WriteFile, Out: &said, Detector: fixedDetector{{Name: "gate", Command: "false"}}}
+	runner.Worker = &worksAgain{do: []func() error{func() error { runs(t, dir, "echo by > made.txt; "+chapter); return nil }}}
+	if err := runner.RunChapter(context.Background(), dir, state, 0); err == nil {
+		t.Fatal("it passed")
+	}
+	return said.String()
+}
+
+// A repository that a chapter has brought in and staged stays when that is taken back. Git
+// had it as a file, and it is a folder, so it can seem to be gone.
+func TestARepositoryThatStaysIsNotGone(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "project")
+	if err := os.Rename(gitRepo(t), dir); err != nil {
+		t.Fatal(err)
+	}
+	runs(t, dir, "git clone -q . ../lib; touch -t 202001010000 ../lib/* ../lib; echo own > own.txt")
+	said := failsOnce(t, dir, "mv ../lib lib; git add -A")
+	if !strings.Contains(said, "lib") || strings.Contains(said, "The chapter has deleted files of yours") || readFile(t, dir, "lib/user.txt") == "<missing>" {
+		t.Errorf("it says %q", said)
+	}
+}
+
+// It is said when an attempt stops, and only by the one that did it: what was written while
+// a chapter waited is the person's own.
+func TestAChangeWithoutACopyIsSaidOnce(t *testing.T) {
+	t.Parallel()
+	const large, by, says = "dd if=/dev/zero of=large bs=1048576 count=0 seek=11 2>/dev/null", "echo by >> large", "were written to while the chapter was at work. kolk has no copy of how they were, so they stay like that: large"
+	for name, c := range map[string]struct {
+		first, person, second string
+		once, again           bool
+	}{
+		"by the first":    {by, "true", "true", true, false},
+		"by the person":   {"true", by, "true", false, false},
+		"by the second":   {"true", "true", by, false, true},
+		"by all of them":  {by, by, by, true, true},
+		"new, and larger": {"true", "cp large more", "echo by >> more", false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := gitRepo(t)
+			runs(t, dir, large)
+			said, err := pausedOnce(t, dir, "echo by > made.txt; "+c.first, c.person, c.second, "true", nil)
+			if err != nil || strings.Contains(said, says) != c.again {
+				t.Errorf("it goes on, with %v, and says %q", err, said)
+			}
+			if name == "new, and larger" && !strings.Contains(said, "so they stay like that: more") {
+				t.Errorf("it says %q", said)
+			}
+			for _, end := range []string{"failed", "stopped at a gate", "its gates fail"} {
+				dir = gitRepo(t)
+				runs(t, dir, large)
+				var once, again string
+				if end == "its gates fail" { // it is taken back at once
+					once = failsOnce(t, dir, c.first)
+				} else {
+					once, again = twice(t, dir, end, func() { runs(t, dir, c.first) }, func() { runs(t, dir, c.person) })
+				}
+				if got := strings.Count(once, says); (got == 1) != c.once || got > 1 || strings.Contains(again, "stay like that") {
+					t.Errorf("%s: it says %q, and then %q", end, once, again)
+				}
+			}
+		})
 	}
 }
 

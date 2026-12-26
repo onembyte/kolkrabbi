@@ -1815,6 +1815,14 @@ the shared full gate is GREEN.
   `internal/cli` twice with the race detector; `make check` exit 0 (11,151 tests), 174,272 bytes
   left on an Intel Mac. Published tags untouched. Next: a large file that git does not have,
   changed by a chapter.
+- [x] **A change to a file without a copy is said, 2026-12-26.** Evidence: fourteen things that
+  can happen to a file that is too large or closed, or to a repository, each in a chapter that
+  passes and in one that fails; five ways to share the writing between a chapter that waits and
+  the person, with four ways for an attempt to end; 12 deliberate breaks, each caught; a real
+  session with a stand-in model on both versions, in which 1.3.7 says nothing;
+  `internal/engine/saga` and `internal/cli` twice with the race detector; `make check` exit 0
+  (11,187 tests), 170,176 bytes left on an Intel Mac. Published tags untouched. Next: `git gc
+  --prune=now` in the person's repository, and what `/undo` does then.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -3,6 +3,9 @@ package saga
 import (
 	"context"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -96,8 +99,15 @@ func (c commandCheckpointer) MarkChapter(repoDir string) (ChapterMark, error) {
 			return ChapterMark{}, err
 		}
 		defer done()
-		if mark.Kept, _, err = c.keep(git, repoDir, untracked); err != nil {
+		var not []string
+		if mark.Kept, not, err = c.keep(git, repoDir, untracked); err != nil {
 			return ChapterMark{}, err
+		}
+		mark.uncopied = map[string]fs.FileInfo{}
+		for _, name := range not {
+			if info, err := os.Lstat(filepath.Join(repoDir, filepath.FromSlash(name))); err == nil && info.Mode().IsRegular() {
+				mark.uncopied[name] = info
+			}
 		}
 	}
 	return mark, nil

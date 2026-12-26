@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"path"
 	"slices"
 	"strconv"
@@ -170,6 +171,9 @@ type ChapterMark struct {
 	// chapter has git see them. There can be very many, so they are in no file: when an
 	// attempt has ended they are not in After, which says the same to the next one.
 	ignored []string
+	// uncopied are the untracked files that Kept does not have, as they were on disk. It is in
+	// no file: when an attempt has ended, that was said.
+	uncopied map[string]fs.FileInfo
 	// texts is what kolk knows of those by, under another name. It is in no file either.
 	texts []ignoredText
 	// waited are the chapter's files that the person may have changed while it waited, when
