@@ -52,7 +52,7 @@ func WriteBeneath(root, path string, data []byte, perm os.FileMode) error {
 	var fd int
 	var tmp string
 	for attempt := 0; ; attempt++ {
-		tmp = fmt.Sprintf(".%s.%d.%d.tmp", base, os.Getpid(), time.Now().UnixNano()+int64(attempt))
+		tmp = fmt.Sprintf(".%s.%d.%d.tmp", beginning(base), os.Getpid(), time.Now().UnixNano()+int64(attempt))
 		fd, err = unix.Openat(dirFd, tmp, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, uint32(perm.Perm()))
 		if err == nil {
 			break

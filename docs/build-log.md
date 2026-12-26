@@ -12444,3 +12444,15 @@ So git reads every text to its end first, and nobody keeps what it read. It stop
 Then a test showed something that I had not asked. The turn had moved the file, and the text in the store was damaged. The undo said that it could not put the file back, which is right, and removed the one that the turn had made, which was the only good copy left. It was the same without any damage, after git had removed the text and the copy was more than a second old. That file stays now and says why.
 
 20 deliberate breaks, each caught. Three were not at first: two needed a test, and one showed a line that nothing needed. `make check` exit 0 (11,543 tests; sandbox overhead min 3.0 ms; Intel Mac 153,632 bytes left, Linux 364,382).
+
+## 2026-12-26: A name with no room left
+
+This one had been on the list as something that I had read and not run. A file is written under a temporary name first, and then it takes its own. The temporary name was made from the whole of the other, with a dot, two numbers and an ending. A system takes 255 bytes, so for a file with 230 there was no room.
+
+It was easy to run and it was true. In a folder without git, 1.3.7 says "file name too long", and the undo is over. In a repository git writes most files, and kolk only those that both had changed or that git ignores.
+
+The temporary name begins with 64 bytes of the other now. That is enough to see whose it is, when a crash leaves one. The cut is never inside a letter, because a Mac does not take such a name.
+
+My first line for the changelog said that it happened to files that git ignores, or that both had changed. That is this version, which nobody has yet. In the real session 1.3.7 did not fail in a repository, because it puts the whole tree back with git, and it did fail without one. The line says that now.
+
+5 deliberate breaks, each caught. `make check` exit 0 (11,550 tests; sandbox overhead min 4.2 ms; Intel Mac 153,632 bytes left, Linux 364,382).

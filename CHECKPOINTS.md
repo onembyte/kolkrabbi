@@ -1859,6 +1859,15 @@ the shared full gate is GREEN.
   `internal/checkpoint` and `internal/cli` twice with the race detector; `make check` exit 0
   (11,543 tests), 153,632 bytes left on an Intel Mac. Published tags untouched. Next: files with
   a very long name.
+- [x] **A file with the longest name can be written, 2026-12-26.** Evidence: six names of 251 to
+  255 bytes, with letters of one, two and three bytes, written and replaced by both functions of
+  `internal/atomicfile`, with nothing left beside them; `/undo`, `/rewind` and both of all for a
+  file that both changed, one that git ignores and one that was deleted; 5 deliberate breaks,
+  each caught; a real session with a stand-in model on both versions, in which 1.3.7 stops
+  outside a repository; `internal/atomicfile`, `internal/checkpoint`, `internal/session` and
+  `internal/cli` twice with the race detector; `make check` exit 0 (11,550 tests), 153,632 bytes
+  left on an Intel Mac. Published tags untouched. Next: somebody else's file in a folder with
+  the sticky bit.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // DurabilityError means the replacement is already committed and visible,
@@ -86,7 +87,7 @@ func WriteWith(path string, data []byte, perm os.FileMode, opts WriteOptions) er
 
 	// The temp file must be in the same directory as the target: rename cannot
 	// cross a filesystem boundary, and /tmp very often is one.
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*.tmp")
+	tmp, err := os.CreateTemp(dir, "."+beginning(path)+".*.tmp")
 	if err != nil {
 		return fmt.Errorf("creating a temporary file next to %s: %w", path, err)
 	}
@@ -139,3 +140,11 @@ func WriteWith(path string, data []byte, perm os.FileMode, opts WriteOptions) er
 
 // WriteJSON is the shape almost every caller wants: marshal, then replace.
 // It exists so that a caller cannot accidentally truncate a good file and then
+
+// beginning is how the name of a temporary file starts: as that of the file it becomes, but
+// not with all of it, because a name can be as long as the system takes already. A letter is
+// not cut in two, which not every system takes either.
+func beginning(path string) string {
+	name := filepath.Base(path)
+	return strings.ToValidUTF8(name[:min(len(name), 64)], "")
+}

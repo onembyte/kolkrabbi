@@ -135,6 +135,8 @@ Written by hand, from what was built and tested after 1.3.7.
   was staged and is not any more. 1.2.2 to 1.3.7 could then stop with an error, and the file
   that was to be put back could be gone from your folder. kolk keeps its own copy of those
   now. When a text is gone all the same, the file stays as it is and is named.
+- `/undo` and `/rewind` put back files with very long names, of some 230 bytes and more. Outside
+  a git repository, 1.3.1 to 1.3.7 stopped with "file name too long".
 - `/undo` and `/rewind` read what they are going to put back before they touch a file. When a
   disk had damaged it, 1.2.2 to 1.3.7 removed the file first and then stopped with an error.
   Now that file stays as it is and is named, and the others are put back. If a command had
