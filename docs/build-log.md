@@ -12466,3 +12466,15 @@ It asks two more now: whether the folder has the sticky bit, and whether the fil
 I could not see an undo fail on this. That takes a file of a second user, and making one takes rights that I do not have on either machine. So the rule is tested with made-up owners, and the two functions that use it are asked about files that the system itself has in its shared folders. Those are looked at and never changed. That an undo stopped there before is what the code says, and not something that I saw.
 
 7 deliberate breaks, each caught. The first run missed one: the test for `Unlock` found no file of anybody else on Linux, where there were only folders, and was skipped. It takes folders as well now. `make check` exit 0 (11,553 tests; sandbox overhead min 3.2 ms; Intel Mac 149,488 bytes left, Linux 364,382).
+
+## 2026-12-26: Nobody was told
+
+The list said that the notice about snapshots that have stopped shows the first line of what git said, and that this can be the wrong one. That was so. With an old setting git begins with a complaint about it, and the reason comes after.
+
+It was the smaller half. The notice is made in the turn in which a snapshot fails, and only the start of a session ever printed it. I left a lock in the store between two turns of a real session, on this version and on 1.3.7. Neither said a word. The command of the second turn wrote over a file, and `/undo` left it like that. The words were there all the time, in a place that nobody looked at.
+
+The turn prints it now when it is new, before the model does anything. The reason is the first line that git marks as an error. The rest of the sentence says what an undo can still do, and since today also what it cannot.
+
+The same session showed two more things, which are next. When a person cancels a turn while its first snapshot is taken, that counts as a failure, and the session has no snapshots from then on. And after a failure the turns before it cannot be taken back either, because kolk lets go of the store that has them.
+
+11 deliberate breaks, each caught; one of them did not build at first and proved nothing until it did. `make check` exit 0 (11,561 tests; sandbox overhead min 2.7 ms; Intel Mac 149,424 bytes left, Linux 364,382).

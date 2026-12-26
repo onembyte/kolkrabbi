@@ -88,6 +88,9 @@ type Checkpointer interface {
 	BeginTurn(context.Context)
 	ResumeTurn(context.Context)
 	EndTurn(context.Context)
+	// Notice is what the person has to know about how much of the project the
+	// store can put back. It is empty when that is all of it.
+	Notice() string
 	Record(ctx context.Context, tool, path string) error
 	RewindLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error)
 	// NextRewind is how many turns of the conversation came after the one that

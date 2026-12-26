@@ -34,6 +34,7 @@ func (f *fakeCheckpointer) LastTurnTasks() []int {
 func (f *fakeCheckpointer) BeginTurn(context.Context)                         {}
 func (f *fakeCheckpointer) ResumeTurn(context.Context)                        {}
 func (f *fakeCheckpointer) EndTurn(context.Context)                           {}
+func (f *fakeCheckpointer) Notice() string                                    { return "" }
 func (f *fakeCheckpointer) Record(_ context.Context, tool, path string) error { return nil }
 
 // Per-task snapshots are orchestration's business; undo takes back whole turns

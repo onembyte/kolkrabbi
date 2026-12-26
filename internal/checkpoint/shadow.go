@@ -300,9 +300,10 @@ func (s *Store) Strategy() string {
 }
 
 // Notice is the one sentence a session prints when it could not snapshot the
-// whole tree, or stopped being able to. It is empty when the shadow store is
-// working, and it never changes after it is set: a fallback that re-announced
-// itself every turn would be noise about a decision already made.
+// whole tree, or stopped being able to: at the start, or in the turn that it
+// happens in. It is empty when the shadow store is working, and it never changes
+// after it is set: a fallback that re-announced itself every turn would be noise
+// about a decision already made.
 func (s *Store) Notice() string { return s.fellBack }
 
 // snapshotTurn is called from BeginTurn. A failure here is never fatal — it
@@ -316,7 +317,7 @@ func (s *Store) snapshotTurn(ctx context.Context, turn int) {
 	if err != nil {
 		s.shadow = nil
 		s.fellBack = "Whole-tree snapshots stopped working and this session will not retry them: " +
-			reasonOf(err) + ". `/undo` still restores kolk's own edits."
+			reasonOf(err) + ". `/undo` still restores kolk's own edits, but not what bash changes."
 		return
 	}
 	s.snapshots[turn] = commit
@@ -334,19 +335,34 @@ func (s *Store) snapshotTurn(ctx context.Context, turn int) {
 		delete(s.snapshots, turn)
 		delete(s.spans, turn)
 		s.fellBack = "The snapshot index could not be written, so this session will not snapshot " +
-			"the whole tree: " + reasonOf(err) + ". `/undo` still restores kolk's own edits."
+			"the whole tree: " + reasonOf(err) + ". `/undo` still restores kolk's own edits, but not what bash changes."
 	}
 }
 
-// reasonOf trims the layered prefixes off an error so the sentence a user reads
-// is about their machine rather than about our call stack.
+// reasonOf is the line of an error that says what went wrong, so the sentence a user
+// reads is about their machine rather than about our call stack. Git marks that line:
+// what it complains about comes before it, and what follows from it or could help after.
 func reasonOf(err error) string {
-	text := strings.TrimSpace(err.Error())
-	text = strings.TrimPrefix(text, "checkpoint: ")
-	if line, _, found := strings.Cut(text, "\n"); found {
-		text = line
+	text := strings.TrimPrefix(strings.TrimSpace(err.Error()), "checkpoint: ")
+	reason, _, _ := strings.Cut(text, "\n")
+	for line := range strings.Lines(text) {
+		if said, marked := failedOn(line); marked {
+			reason = said
+			break
+		}
 	}
-	return strings.TrimSpace(text)
+	return strings.TrimRight(reason, ". \r\n")
+}
+
+// failedOn is what git says in a line that it marks as an error, without the mark and
+// without what kolk put before it.
+func failedOn(line string) (said string, marked bool) {
+	for _, mark := range []string{"error: ", "fatal: "} {
+		if before, after, found := strings.Cut(line, mark); found && (before == "" || strings.HasSuffix(before, ": ")) {
+			return after, true
+		}
+	}
+	return "", false
 }
 
 // sinceButRevealed is since by the ignore rules that the snapshot has: without the

@@ -1876,6 +1876,15 @@ the shared full gate is GREEN.
   149,488 bytes left on an Intel Mac. Not run: an undo against a real file of another user,
   which takes a second user. Published tags untouched. Next: the notice that the snapshots have
   stopped.
+- [x] **A session says when its snapshots stop, and why, 2026-12-26.** Evidence: seven texts of
+  an error and what is taken from each; a store whose git complains about a setting and fails on
+  a lock; an agent whose store stops before, in the first and in the second turn, or never, with
+  the notice said once and before the model is asked; 11 deliberate breaks, each caught; a real
+  session with a stand-in model on both versions, in which 1.3.7 says nothing;
+  `internal/checkpoint`, `internal/engine` and `internal/cli` twice with the race detector;
+  `make check` exit 0 (11,561 tests), 149,424 bytes left on an Intel Mac. Published tags
+  untouched. Next: a cancelled turn does not stop the snapshots, and those before a failure can
+  be read.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

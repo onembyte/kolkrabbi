@@ -239,6 +239,9 @@ func (c *FakeCheckpointer) BeginTurn(context.Context) {
 func (c *FakeCheckpointer) ResumeTurn(context.Context) {}
 func (c *FakeCheckpointer) EndTurn(context.Context)    {}
 
+// Notice is empty: nothing is wrong with a store that keeps nothing.
+func (c *FakeCheckpointer) Notice() string { return "" }
+
 func (c *FakeCheckpointer) Record(_ context.Context, tool, path string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()

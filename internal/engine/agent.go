@@ -1561,10 +1561,15 @@ func (a *Agent) RunTurn(ctx context.Context, userInput string) (turnErr error) {
 	a.lastTurnID = xid.New(xid.Turn)
 	a.resetMainWork()
 	if a.Ckpt != nil {
+		known := a.Ckpt.Notice()
 		if resumed {
 			a.Ckpt.ResumeTurn(ctx)
 		} else {
 			a.Ckpt.BeginTurn(ctx)
+		}
+		// Said before the model does anything: from here on an undo has less to put back.
+		if notice := a.Ckpt.Notice(); notice != known {
+			fmt.Fprintln(a.Out, notice)
 		}
 	}
 	if a.Sess != nil {
