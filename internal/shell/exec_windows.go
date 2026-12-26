@@ -64,6 +64,9 @@ func command(ctx context.Context, c Cmd, wrap *sandboxWrap) (*exec.Cmd, error) {
 	return cmd, nil
 }
 
+// stopsAsAGroup does nothing here: a cancel ends the one process that kolk started.
+func stopsAsAGroup(*exec.Cmd) {}
+
 // groupChild is deliberately a no-op here, for exactly the reason command()
 // gives above: grouping on Windows needs a job object, and step 13 owns that.
 // A persistent provider child therefore leaks its own grandchildren on a

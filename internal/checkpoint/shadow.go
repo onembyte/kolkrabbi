@@ -314,6 +314,9 @@ func (s *Store) snapshotTurn(ctx context.Context, turn int) {
 		return
 	}
 	commit, err := s.shadow.Snapshot(ctx, turn)
+	if err != nil && ctx.Err() != nil {
+		return // the turn was cancelled: it does nothing, and the store is as good as before
+	}
 	if err != nil {
 		s.shadow = nil
 		s.fellBack = "Whole-tree snapshots stopped working and this session will not retry them: " +

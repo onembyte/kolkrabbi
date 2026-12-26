@@ -135,6 +135,11 @@ Written by hand, from what was built and tested after 1.3.7.
   was staged and is not any more. 1.2.2 to 1.3.7 could then stop with an error, and the file
   that was to be put back could be gone from your folder. kolk keeps its own copy of those
   now. When a text is gone all the same, the file stays as it is and is named.
+- A command that you stop with Esc can clean up after itself, for up to a second. Before, it was
+  killed at once, and a `git add` or `git commit` left its lock in your repository: git then
+  refused to work there until you deleted `.git/index.lock`.
+- When you stop a turn that has just begun, the snapshots go on. Up to 1.3.7 the session had none
+  from then on, and said nothing.
 - When kolk cannot take a snapshot of your project any more, because the disk is full for one, it
   says so in that turn, and why. Up to 1.3.7 it said nothing, and `/undo` then left what a
   command had changed as it was.

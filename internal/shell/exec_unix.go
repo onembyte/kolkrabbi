@@ -28,17 +28,38 @@ func command(ctx context.Context, c Cmd, wrap *sandboxWrap) (*exec.Cmd, error) {
 	cmd.Stdin = c.Stdin
 	cmd.Env = inheritedEnv(c.Dir, c.Env)
 
-	// Put the child in its own process group so a kill reaches everything it
-	// started. Without this, `npm test &` or a shell pipeline leaves orphans
-	// running after a cancelled turn — and in a long-lived daemon those
-	// accumulate until something runs out of file descriptors.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-
-	// Kill the group, not just the leader. exec.CommandContext's default
-	// Cancel only signals the direct child.
-	cmd.Cancel = func() error { return killGroup(cmd) }
-
+	stopsAsAGroup(cmd)
 	return cmd, nil
+}
+
+// stopsAsAGroup puts a one-shot child in its own process group and has a cancel
+// end all of it. Without this, `npm test &` or a shell pipeline leaves orphans
+// running after a cancelled turn — and in a long-lived daemon those accumulate
+// until something runs out of file descriptors. exec.CommandContext's default
+// Cancel only signals the direct child.
+func stopsAsAGroup(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return endGroup(cmd) }
+}
+
+// cleanUpGrace is how long a command that is stopped has to clean up. Most are gone
+// within milliseconds, and only one that does not leave takes all of it.
+const cleanUpGrace = time.Second
+
+// endGroup asks a child and all that it started to leave, and kills what is still there
+// after the grace. Killed at once a program cannot clean up: git leaves its lock, and then
+// no git works in that repository until somebody removes it.
+func endGroup(cmd *exec.Cmd) error {
+	if err := signalGroup(cmd, syscall.SIGTERM); err != nil {
+		return err
+	}
+	for end := time.Now().Add(cleanUpGrace); groupAlive(cmd); time.Sleep(2 * time.Millisecond) {
+		if time.Now().After(end) {
+			_ = killGroup(cmd)
+			break
+		}
+	}
+	return nil
 }
 
 // groupChild applies the same rule to a long-lived child that command() applies

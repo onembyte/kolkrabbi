@@ -12478,3 +12478,17 @@ The turn prints it now when it is new, before the model does anything. The reaso
 The same session showed two more things, which are next. When a person cancels a turn while its first snapshot is taken, that counts as a failure, and the session has no snapshots from then on. And after a failure the turns before it cannot be taken back either, because kolk lets go of the store that has them.
 
 11 deliberate breaks, each caught; one of them did not build at first and proved nothing until it did. `make check` exit 0 (11,561 tests; sandbox overhead min 2.7 ms; Intel Mac 149,424 bytes left, Linux 364,382).
+
+## 2026-12-26: Killed at once
+
+What I had seen was small. When a person cancels a turn while its first snapshot is taken, the session takes no more of them. It looked like one line: an error with a cancelled context is no error of the store.
+
+Before I wrote that line I cancelled a snapshot at forty moments. In 39 of them git left its `index.lock` in the store, and the next snapshot failed on that. The one line would have changed nothing.
+
+A command that was stopped got SIGKILL, and nobody can clean up after that. I tried three signals on `git add`, twelve times each: with SIGKILL the lock was left twelve times, with SIGTERM and SIGINT never, and git was gone within 3 ms.
+
+The store is not the only place where kolk runs git. A model that is stopped in a `git add` leaves the lock in the person's own repository, and their next command says that another git process seems to be running. That was so in 1.3.7, seen in a real session. The commands for a subagent's tree did the same, and there one waited for 30 seconds more, for a program that git had started and that held its output open.
+
+A command is asked first now, with all that it started. Whatever is still there after a second is killed. The wait ends when the last of the group is gone, so a cancelled turn ends about as fast as before: 20 ms after the cancel in that session, where it was 10.
+
+12 deliberate breaks, each caught. One was not at first: a turn that goes on while the store fails could be taken for one that was cancelled, and then an undo would have been sure of something that nobody knows. It has a test now. `make check` exit 0 (11,595 tests; sandbox overhead min 2.8 ms; Intel Mac 145,328 bytes left, Linux 360,286).

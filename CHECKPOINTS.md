@@ -1885,6 +1885,17 @@ the shared full gate is GREEN.
   `make check` exit 0 (11,561 tests), 149,424 bytes left on an Intel Mac. Published tags
   untouched. Next: a cancelled turn does not stop the snapshots, and those before a failure can
   be read.
+- [x] **A command that is stopped can clean up, and a cancelled turn does not stop the
+  snapshots, 2026-12-26.** Evidence: git with a slow filter stopped in the middle, by the shell
+  and by the commands for a subagent's tree, and the next git works; five commands that clean
+  up, one of them after its shell has gone and one when its time is over; three that do not
+  leave, killed; a turn cancelled before its first snapshot, in the middle of it and when it was
+  to go on, with undo and rewind before and after; 12 deliberate breaks, each caught; a real
+  session with a stand-in model on both versions, in which 1.3.7 leaves both locks;
+  `internal/shell`, `internal/checkpoint`, `internal/tools`, `internal/engine/...` and
+  `internal/cli` twice with the race detector; `make check` exit 0 (11,595 tests), 145,328 bytes
+  left on an Intel Mac. Published tags untouched. Next: a lock that a killed kolk leaves in the
+  store.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

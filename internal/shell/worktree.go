@@ -68,6 +68,7 @@ func git(ctx context.Context, dir string, stdin []byte, extra []string, args ...
 		argv = append(argv, "-c", setting[0]+"="+setting[1])
 	}
 	cmd := exec.CommandContext(ctx, "git", append(argv, args...)...)
+	stopsAsAGroup(cmd)
 	// It is about the tree at dir, wherever git started kolk itself.
 	cmd.Env = append(withoutGitPlace(inheritedEnv(dir, nil)), extra...)
 	if stdin != nil {

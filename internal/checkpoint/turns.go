@@ -112,6 +112,10 @@ func (s *Store) ResumeTurn(ctx context.Context) {
 			s.spans[s.turn] = []Span{{From: began}}
 		}
 		commit, err := s.shadow.Snapshot(ctx, s.turn)
+		if err != nil && ctx.Err() != nil { // cancelled: it does not go on, so it ended where it had
+			s.running = false
+			return
+		}
 		if err == nil && !begun {
 			s.snapshots[s.turn] = commit
 		}
