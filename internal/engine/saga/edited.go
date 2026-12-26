@@ -25,9 +25,10 @@ func (r *SagaRunner) takeEdits(ctx context.Context, repoDir string, state *SagaS
 	}
 	body, err := os.ReadFile(path)
 	ours := FormatSagaMarkdown(state)
-	if err != nil || strings.HasPrefix(ours, string(body)) {
+	if err != nil || string(body) == r.looked || strings.HasPrefix(ours, string(body)) {
 		return // it may be half written
 	}
+	r.looked = string(body)
 	now, err := ParseSagaMarkdown(string(body))
 	if err != nil || now.Goal == "" {
 		return
@@ -106,6 +107,10 @@ func (s *SagaState) keeps(now *SagaState) (names []string) {
 			name += " (" + engine.SomeNames(lines) + ")"
 		}
 		names = append(names, name)
+	}
+	// Every wake begins with a saga in progress. When it ends one, that is still in the file.
+	if now.Status != "" && now.Status != SagaStatusInProgress {
+		names = append(names, "the status")
 	}
 	if now.MaxChapters != s.MaxChapters || now.CostLimit != s.CostLimit || now.MaxStrikes != 0 && now.MaxStrikes != s.MaxStrikes {
 		names = append(names, "the limits")

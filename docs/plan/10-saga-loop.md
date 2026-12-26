@@ -221,11 +221,12 @@ part of the file. A person can add a chapter while the saga is in progress, and
 stands below it. A status counts in capitals too, and `done` is `completed`. With any other word
 kolk cannot tell whether the chapter is to be worked, so a wake ends before a model is asked and
 says which chapter it is and what can be written: `pending`, or `completed` or `aborted` to leave
-it.
+it. The same holds for the status of the saga: `completed` ends it, `in-progress` has it go on,
+and with `paused` nothing is worked until a person writes one of the two.
 
 A person can write there while a chapter is at work, too: kolk looks at the file each time
 before it writes it. Notes, criteria and chapters are taken. The goal, the limits, which
-criteria are met and the status of a chapter are not, because a chapter could write them as well, and kolk says so. A line
+criteria are met and the status of the saga or a chapter are not, because a chapter could write them as well, and kolk says so. A line
 that is only gone comes back. A file that git has put back, with `git checkout` for one, is no
 edit. A chapter that was added while the next one was planned comes first.
 

@@ -188,7 +188,10 @@ func TestAGoalOfSeveralLinesStands(t *testing.T) {
 // later /saga with "every acceptance criterion is met", and the only way out
 // was deleting the file by hand.
 func TestANewGoalAfterAFinishedSagaArchivesAndStartsFresh(t *testing.T) {
-	for _, status := range []string{saga.SagaStatusCompleted, saga.SagaStatusBlocked} {
+	for status, means := range map[string]string{
+		saga.SagaStatusCompleted: saga.SagaStatusCompleted, saga.SagaStatusBlocked: saga.SagaStatusBlocked,
+		"Done": saga.SagaStatusCompleted, // a person has ended it
+	} {
 		t.Run(status, func(t *testing.T) {
 			root, _ := projectTree(t)
 			old := &saga.SagaState{
@@ -210,7 +213,7 @@ func TestANewGoalAfterAFinishedSagaArchivesAndStartsFresh(t *testing.T) {
 			if opening.goal != "add dark mode" || opening.note != "" {
 				t.Fatalf("opening = %+v, want a fresh goal", opening)
 			}
-			if !strings.Contains(opening.notice, "archived") || !strings.Contains(opening.notice, status) {
+			if !strings.Contains(opening.notice, "archived") || !strings.Contains(opening.notice, means) {
 				t.Fatalf("notice = %q, want the archive and the old status named", opening.notice)
 			}
 

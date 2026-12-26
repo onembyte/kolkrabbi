@@ -280,3 +280,29 @@ func TestAStatusInOtherWords(t *testing.T) {
 		}
 	}
 }
+
+// The status of the whole saga can be a person's word as well. It is how they end one.
+func TestASagasStatusInOtherWords(t *testing.T) {
+	t.Parallel()
+	for word, want := range map[string]StopReason{
+		"in-progress (Chapter 1 / 15)": StopWake, "In Progress": StopWake, "in_progress": StopWake, "": StopWake,
+		"completed": StopGoalComplete, "Completed (Chapter 1 / 15)": StopGoalComplete, "done": StopGoalComplete, "Done (at last)": StopGoalComplete,
+		"blocked": StopDoomLoop, "BLOCKED": StopDoomLoop,
+		"paused": "", "given up (Chapter 1 / 15)": "",
+	} {
+		dir := gitRepo(t)
+		file := "# SAGA: build it\n\n- **Goal**: build it\n- **Status**: " + word + "\n\n## Chapter Log\n\n### Chapter 1: one\n- **Status**: pending\n"
+		writeFile(t, dir, sagaArtifactName, file)
+		worker := &asks{do: func(int) error { return nil }}
+		_, now, reason, err := wakesOn(t, dir, &SagaRunner{Worker: worker})
+		if reason != want || (err == nil) != (want != "") || (len(worker.prompts) == 1) != (want == StopWake) {
+			t.Errorf("%q: it ends with %q, %v, after %d", word, reason, err, len(worker.prompts))
+		}
+		if want != StopWake && now != file {
+			t.Errorf("%q: the file is\n%s", word, now)
+		}
+		if name, _, _ := strings.Cut(word, " ("); want == "" && (err == nil || !strings.Contains(err.Error(), `SAGA.md has the status "`+name+`"`) || !strings.Contains(err.Error(), `"in-progress"`) || !strings.Contains(err.Error(), `"completed"`)) {
+			t.Errorf("%q: it says %v", word, err)
+		}
+	}
+}

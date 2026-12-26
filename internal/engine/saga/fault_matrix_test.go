@@ -21,7 +21,7 @@ func TestAFailedVerificationLeavesNothingOfTheAttemptInTheNextCommit(t *testing.
 	repo := gitRepo(t)
 	ctx := context.Background()
 	head := strings.TrimSpace(gitOut(t, repo, "rev-parse", "HEAD"))
-	state := &SagaState{Goal: "make it work", Status: "in_progress", MaxStrikes: 3,
+	state := &SagaState{Goal: "make it work", Status: SagaStatusInProgress, MaxStrikes: 3,
 		Chapters: []Chapter{{Number: 1, Title: "first", Status: StatusPending}}}
 	gate := fixedDetector{{Name: "marker", Command: "test -f pass.marker"}}
 
@@ -59,7 +59,7 @@ func TestAPersistenceFailureAfterCommitDoesNotUndoTheCommittedChapterOnRestart(t
 	t.Parallel()
 	repo := gitRepo(t)
 	ctx := context.Background()
-	state := &SagaState{Goal: "make it work", Status: "in_progress", MaxStrikes: 3,
+	state := &SagaState{Goal: "make it work", Status: SagaStatusInProgress, MaxStrikes: 3,
 		Chapters: []Chapter{{Number: 1, Title: "first", Status: StatusPending}}}
 
 	writes := 0
@@ -115,7 +115,7 @@ func TestAPersistenceFailureAfterCommitOverADirtyTreeDoesNotRevertTheChapter(t *
 	repo := gitRepo(t)
 	ctx := context.Background()
 	writeFile(t, repo, "user.txt", "the user's uncommitted edit\n")
-	state := &SagaState{Goal: "make it work", Status: "in_progress", MaxStrikes: 3,
+	state := &SagaState{Goal: "make it work", Status: SagaStatusInProgress, MaxStrikes: 3,
 		Chapters: []Chapter{{Number: 1, Title: "first", Status: StatusPending}}}
 
 	writes := 0

@@ -235,6 +235,8 @@ Written by hand, from what was built and tested after 1.3.7.
 - A chapter whose status in `SAGA.md` is a word that kolk does not know, such as `todo`, was
   passed over without a word, and the saga could be called complete. kolk now says which chapter
   it is and what to write, before a model is asked. `Pending` and `done` are understood.
+- The same holds for the status of the saga itself. With `paused` there kolk worked on it, and
+  after `Done` a new request was still taken for a note to the old saga.
 - When the last chapter that a saga's limit allows fails, it is tried again like any other. And
   when you write the chapters yourself, kolk works on as many as the limit allows; with 15 or
   more in `SAGA.md` it had worked on none.

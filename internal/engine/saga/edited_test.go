@@ -227,8 +227,10 @@ func TestWhatIsNotTakenIsSaid(t *testing.T) {
 		"the strikes":    {" / 3\n", " / 9\n", "the limits"},
 		"the goal":       {"- **Goal**: build it", "- **Goal**: build a boat", "the goal (build a boat)"},
 		"below the goal": {"- **Goal**: build it", "- **Goal**: build it\nand a boat", "the goal (and a boat)"},
+		"it is over":     {"- **Status**: in-progress", "- **Status**: completed", "the status"},
 		"it is met":      {"- [ ] it runs", "- [x] it runs", "the criteria that are met"},
 		"one is gone":    {"- [ ] it runs", "- [ ] it flies", ""},
+		"no status":      {"- **Status**: in-progress (Chapter 1 / 15)\n", "", ""},
 		"no strikes":     {"- **Strikes**: 0 / 3\n", "", ""},
 		"it is new":      {"- [ ] it runs", "- [ ] it runs\n- [x] all of it", "the criteria that are met"},
 		"one is done":    {"## Notes\n", "### Chapter 3: three\n- **Status**: completed\n\n## Notes\n", "chapter 3 (three) as completed"},
@@ -264,6 +266,48 @@ func TestWhatIsNotTakenIsSaid(t *testing.T) {
 				t.Errorf("it is\n%s", file)
 			}
 		})
+	}
+}
+
+// kolk changes the status itself when a saga ends. The file has the old one then, and nobody
+// has written that.
+func TestTheEndOfASagaIsNoEdit(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		chapters, status string
+		reason           StopReason
+	}{
+		"it is complete": {"### Chapter 1: one\n- **Status**: completed\n", SagaStatusCompleted, StopGoalComplete},
+		"it is blocked":  {"### Chapter 1: one\n- **Status**: pending\n", SagaStatusBlocked, StopDoomLoop},
+	} {
+		dir := gitRepo(t)
+		writeFile(t, dir, sagaArtifactName, "# SAGA: build it\n\n- **Goal**: build it\n- **Status**: in-progress (Chapter 1 / 15)\n- **Strikes**: 2 / 3\n\n## Chapter Log\n\n"+c.chapters)
+		worker := &asks{do: func(int) error { return errors.New("busy") }}
+		said, file, reason, err := wakesOn(t, dir, &SagaRunner{Worker: worker, Planner: &plannerSpy{}, Budget: SagaBudget{DoomThreshold: 3}})
+		if reason != c.reason || err != nil || !strings.Contains(file, "- **Status**: "+c.status+" (") {
+			t.Errorf("%s: it ends with %q, %v, and is\n%s", name, reason, err, file)
+		}
+		if strings.Contains(said, sagaArtifactName) {
+			t.Errorf("%s: kolk says %q", name, said)
+		}
+	}
+}
+
+// What they change while the next chapter is planned is in the file until kolk writes it, and
+// is said once.
+func TestAnEditIsSaidOnce(t *testing.T) {
+	t.Parallel()
+	for name, title := range map[string]string{"there is another": "planned", "there is none": ""} {
+		dir := gitRepo(t)
+		file := "# SAGA: build it\n\n- **Goal**: build it\n- **Status**: in-progress (Chapter 1 / 15)\n\n## Chapter Log\n\n### Chapter 1: one\n- **Status**: completed\n"
+		writeFile(t, dir, sagaArtifactName, file)
+		worker := &asks{do: func(int) error { return nil }}
+		said, _, reason, err := wakesOn(t, dir, &SagaRunner{Worker: worker, Planner: plans{title: title, do: func() {
+			writeFile(t, dir, sagaArtifactName, strings.Replace(file, "in-progress (Chapter 1 / 15)", "completed (Chapter 1 / 99)", 1))
+		}}})
+		if err != nil || strings.Count(said, "That does not count for the status and the limits") != 1 || strings.Count(said, sagaArtifactName) != 1 {
+			t.Errorf("%s: it ends with %q, %v, and kolk says %q", name, reason, err, said)
+		}
 	}
 }
 

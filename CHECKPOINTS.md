@@ -1807,6 +1807,14 @@ the shared full gate is GREEN.
   says `todo`; `internal/engine/saga` and `internal/cli` twice with the race detector; `make
   check` exit 0 (11,145 tests), 174,288 bytes left on an Intel Mac. Published tags untouched.
   Next: the saga's own `Status` line.
+- [x] **The status of a saga is read as a person writes it, 2026-12-26.** Evidence: twelve ways
+  to write it, of which two end the wake before a model is asked; a saga that a person has ended
+  with `Done` is archived by the next request; the end of a saga is not taken for an edit, and
+  an edit is said once; 14 deliberate breaks, each caught; a real session with a stand-in model
+  on both versions, in which 1.3.7 works on a saga that is paused; `internal/engine/saga` and
+  `internal/cli` twice with the race detector; `make check` exit 0 (11,151 tests), 174,272 bytes
+  left on an Intel Mac. Published tags untouched. Next: a large file that git does not have,
+  changed by a chapter.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

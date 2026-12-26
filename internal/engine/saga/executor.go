@@ -103,6 +103,8 @@ type SagaRunner struct {
 	Saved func() string
 	// GoOn is the ID of a saved request, when this wake is to go on with that.
 	GoOn string
+	// looked is SAGA.md as takeEdits last saw it.
+	looked string
 }
 
 // step is one chapter attempt, and the only path to one.
@@ -131,8 +133,12 @@ func (r *SagaRunner) step(ctx context.Context, repoDir string, state *SagaState,
 	if reason := terminalSagaStop(state); reason != StopNone {
 		return r.finishStop(ctx, repoDir, state, reason)
 	}
-	// Only a person knows what they mean by a word of their own. Passed over, the chapter
-	// would be missing from a saga that says it is complete.
+	// Only a person knows what they mean by a word of their own. A saga that they have paused
+	// would go on, and one of its chapters would be missing when it says that it is complete.
+	if state.Status != "" && state.Status != SagaStatusInProgress {
+		return StopNone, fmt.Errorf("saga: SAGA.md has the status %q, which kolk does not know. Write %q to go on with the saga, or %q to end it",
+			state.Status, SagaStatusInProgress, SagaStatusCompleted)
+	}
 	for _, ch := range state.Chapters {
 		if !ch.Status.known() {
 			return StopNone, fmt.Errorf("saga: chapter %d in SAGA.md has the status %q, which kolk does not know. Write %q to have it worked, or %q or %q to leave it",

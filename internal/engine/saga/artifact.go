@@ -58,6 +58,19 @@ const (
 	SagaStatusBlocked    = "blocked"
 )
 
+// readSagaStatus is readStatus for the whole saga.
+func readSagaStatus(words string) string {
+	switch status := strings.ToLower(words); status {
+	case SagaStatusCompleted, SagaStatusBlocked, SagaStatusInProgress:
+		return status
+	case "done":
+		return SagaStatusCompleted
+	case "in progress", "in_progress":
+		return SagaStatusInProgress
+	}
+	return words
+}
+
 // ValidateTransition enforces valid chapter lifecycle progression per
 // docs/plan/10-saga-loop.md §1.
 func ValidateTransition(from, to ChapterStatus) error {
@@ -507,7 +520,7 @@ func (s *SagaState) readField(line, section string, chapter *Chapter, text *text
 			}
 		} else if value, is := field("Status"); is {
 			status, inner, _ := strings.Cut(value, "(")
-			s.Status = strings.TrimSpace(status)
+			s.Status = readSagaStatus(strings.TrimSpace(status))
 			if i := strings.Index(inner, "Chapter "); i >= 0 {
 				setInts(numbersIn(inner[i:], "Chapter", "/"), &s.ActiveChapter, &s.MaxChapters)
 			}

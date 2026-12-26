@@ -12364,3 +12364,15 @@ That is a stop where there was none. A saga with `skipped` in it used to go on, 
 `verifying` is a status that kolk itself gives a chapter while its gates run. In a file it can only mean that kolk was stopped there, and it was passed over like the others. It is worked again now.
 
 Eighteen deliberate breaks, each caught; one of them only after a chapter with the name of another was in a test. `make check` exit 0 (11,145 tests; sandbox overhead min 2.8 ms; Intel Mac 174,288 bytes left, Linux 393,054).
+
+## 2026-12-26: Paused
+
+The status of the whole saga had the same gap as that of a chapter. Only `completed` and `blocked`, written as kolk writes them, ended a saga. Somebody who wrote `paused` found that the next request worked on it and spent money, and somebody who wrote `Done` could not begin a new one: their next goal was taken for a note to the old saga.
+
+It is read the same way now, and with a word that kolk does not know nothing is worked until a person writes one that it does.
+
+Two mistakes of this day came out with it. A real session ended a saga, and kolk said that a person had changed the status. It had done that itself: the file still had the old word when it looked for edits. And an edit that was made while the next chapter was planned was said twice, because kolk looked at the same file two times before it wrote it. Neither was in a release. The first came from a session and not from a test, so there is a test for the end of a saga now, for both ways in which one ends.
+
+The first full run of the tests was red. Five tests had `in_progress` with an underscore as the status of their saga, which kolk has never written, and nobody had noticed because nothing looked at that word. They have kolk's own word now, and the underscore is understood too, since a person can write it as easily as a test did. Only the tests of this change had been run before that, and not the whole package.
+
+Fourteen deliberate breaks, each caught. `make check` exit 0 (11,151 tests; sandbox overhead min 2.8 ms; Intel Mac 174,272 bytes left, Linux 393,054).

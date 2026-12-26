@@ -15,7 +15,7 @@ func TestAChapterCommitHoldsOnlyTheChaptersOwnChanges(t *testing.T) {
 	repo := gitRepo(t)
 	writeFile(t, repo, "user.txt", "the user's uncommitted edit\n")
 	writeFile(t, repo, "user-notes.txt", "the user's untracked notes\n")
-	state := &SagaState{Goal: "make it work", Status: "in_progress", Chapters: []Chapter{{Number: 1, Title: "first", Status: StatusPending}}}
+	state := &SagaState{Goal: "make it work", Status: SagaStatusInProgress, Chapters: []Chapter{{Number: 1, Title: "first", Status: StatusPending}}}
 
 	if _, err := realRunnerFor(repo, &writingWorker{name: "real.txt"}).RunWake(context.Background(), repo, state); err != nil {
 		t.Fatalf("wake: %v", err)

@@ -50,7 +50,7 @@ func TestARetriedChapterStartsFromItsMarkNotFromAbandonedWork(t *testing.T) {
 	t.Parallel()
 	repo := gitRepo(t)
 	ctx := context.Background()
-	state := &SagaState{Goal: "make it work", Status: "in_progress", Chapters: []Chapter{{Number: 1, Title: "first", Status: StatusPending}}}
+	state := &SagaState{Goal: "make it work", Status: SagaStatusInProgress, Chapters: []Chapter{{Number: 1, Title: "first", Status: StatusPending}}}
 
 	// Wake one: the worker writes and is stopped.
 	stopped := &writingWorker{name: "abandoned.txt", err: context.Canceled}
