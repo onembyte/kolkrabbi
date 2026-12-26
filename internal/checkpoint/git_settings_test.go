@@ -2,6 +2,8 @@ package checkpoint
 
 import (
 	"context"
+	"crypto/sha1"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -81,5 +83,72 @@ func TestASnapshotDoesNotFollowThePersonsGitSettings(t *testing.T) {
 				_ = os.Remove(ran)
 			}
 		})
+	}
+}
+
+// tidiesUp has git tidy up a repository whenever it may, and at once. It guesses how many
+// objects there are from those in the folder 17, so textsIn17 has texts that it keeps there.
+var tidiesUp = [][2]string{
+	{"gc.auto", "1"}, {"gc.autoDetach", "false"}, {"maintenance.autoDetach", "false"},
+	{"maintenance.commit-graph.enabled", "true"}, {"maintenance.commit-graph.auto", "-1"},
+}
+
+// tidied is what git makes when it does.
+func tidied(t *testing.T, gitDir string) (made []string) {
+	t.Helper()
+	for _, name := range []string{"pack/*.pack", "info/commit-graph*"} {
+		names, err := filepath.Glob(filepath.Join(gitDir, "objects", filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		made = append(made, names...)
+	}
+	return made
+}
+
+func textsIn17(n int) (texts []string) {
+	for i := 0; len(texts) < n; i++ {
+		text := fmt.Sprintf("%d\n", i)
+		if sha1.Sum(fmt.Appendf(nil, "blob %d\x00%s", len(text), text))[0] == 0x17 {
+			texts = append(texts, text)
+		}
+	}
+	return texts
+}
+
+// Git tidies up after a commit when there is much in a repository. It then goes on by itself,
+// behind the session, and packs what the store looks for by its name. The person has not
+// asked for that, and cannot see where it is.
+func TestGitDoesNotTidyUpTheSnapshots(t *testing.T) {
+	t.Parallel()
+	gitOr(t, "git is required for the shadow store")
+	for _, kept := range []bool{true, false} {
+		project, dir := newProject(t), t.TempDir()
+		gitOut(t, dir, "init", "--quiet", "--bare", ".")
+		for _, setting := range tidiesUp {
+			gitOut(t, dir, "config", setting[0], setting[1])
+		}
+		store, err := OpenShadow(t.Context(), dir, project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !kept { // so that the test can tell
+			for _, setting := range append([][2]string{{"maintenance.auto", "true"}}, tidiesUp...) {
+				gitOut(t, dir, "config", "--replace-all", setting[0], setting[1])
+			}
+		}
+		for i, text := range textsIn17(4) {
+			put(t, project, fmt.Sprintf("%d.txt", i), text)
+			if _, err := store.Snapshot(t.Context(), i); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if made := tidied(t, dir); (len(made) == 0) != kept {
+			t.Errorf("with kolk's settings %v: %q", kept, made)
+		}
+		// Before 2.29 git asks this after a commit, and not whether it may.
+		if gitOut(t, dir, "gc", "--auto", "--quiet"); kept && len(tidied(t, dir)) > 0 {
+			t.Errorf("an older git makes %q", tidied(t, dir))
+		}
 	}
 }

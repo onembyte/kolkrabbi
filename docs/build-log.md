@@ -12420,3 +12420,15 @@ The other way is what a fetch does while it runs: the objects go into a pack, wi
 The first version was right and slow. Asked for a tree without the last commit, git leaves out nothing, and packs the whole project: 1.7 seconds for 20,000 files. When the tree of that commit is named as well, the pack has only what is different, in 40 to 70 milliseconds.
 
 21 deliberate breaks, each caught. The one that was not at first was a repository without a commit. `make check` exit 0 (11,433 tests; sandbox overhead min 2.9 ms; Intel Mac 157,872 bytes left, Linux 376,670).
+
+## 2026-12-26: The housekeeper nobody called
+
+Plan 32 says that there is no garbage collection in the store of the snapshots, because nobody can see it there or has asked for it. There was. Git starts it by itself after a commit, once a repository has some 6,700 loose objects, and the first snapshot of a project with thousands of files that are in no commit has that many.
+
+I expected lost undos and found none. With a clean-up of the store before every turn and every undo, three tests of `internal/checkpoint` failed, and those three look at the store's own files. Every other undo came out the same.
+
+What I did find is smaller. On this Mac, one snapshot that came while git was packing, or just after, took 4.6 seconds, where the others take 0.15. And a store that was deleted while git was at work in it was not gone: in two of six tries a part stayed, because git went on writing there. The same commit begins the tree of a subagent, and that one had git tidy up the person's own repository.
+
+Two settings turn it off, one for a git before 2.29 and one for those since. It costs disk. The store of 12,000 files with a few bytes each takes 49 MB, a block for every file, where a pack takes 1.7 MB. Snapshots are no slower for it, and the store goes when the session goes.
+
+5 deliberate breaks, each caught. `make check` exit 0 (11,435 tests; sandbox overhead min 3.4 ms; Intel Mac 157,840 bytes left, Linux 372,574).

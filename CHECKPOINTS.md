@@ -1840,6 +1840,16 @@ the shared full gate is GREEN.
   file; `internal/engine/saga` and `internal/cli` twice with the race detector; `make check`
   exit 0 (11,433 tests), 157,872 bytes left on an Intel Mac. Published tags untouched. Next:
   git's own housekeeping in the store of the snapshots.
+- [x] **Git does not tidy up behind kolk, 2026-12-26.** Evidence: a store and a repository that
+  git may tidy up after every commit, with kolk's settings and without, and what an older git
+  asks; every test of `internal/checkpoint` with a clean-up of the store before each turn and
+  each undo, in which only the three tests that look at the store's own files fail; the store
+  deleted at six moments while git was at work, of which two left a part of it; 5 deliberate
+  breaks, each caught; a real session with 12,000 new files on both versions, in which only
+  1.3.7 has git packing behind it; `internal/shell`, `internal/checkpoint`, `internal/engine`
+  and `internal/cli` twice with the race detector; `make check` exit 0 (11,435 tests), 157,840
+  bytes left on an Intel Mac. Published tags untouched. Next: a damaged text in the store of the
+  snapshots.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

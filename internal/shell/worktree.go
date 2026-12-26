@@ -45,12 +45,16 @@ var gitIdentity = []string{
 // with other line endings than theirs is noted down all the same. The order in which
 // they read a diff comes from a file, and without that file git compares nothing. An
 // index in two parts leaves one of them in their repository when kolk removes its own.
+// And git tidies up a repository after a commit of theirs, not after one that they do not
+// see: it goes on behind the session, and what kolk has noted down is rubbish to it.
 var OwnGitSettings = [][2]string{
 	{"commit.gpgSign", "false"},
 	{"core.hooksPath", "/dev/null"},
 	{"core.safecrlf", "false"},
 	{"core.splitIndex", "false"},
 	{"diff.orderFile", "/dev/null"},
+	{"gc.auto", "0"},
+	{"maintenance.auto", "false"},
 }
 
 // git runs one git command in dir with stdin, returning stdout, and on failure

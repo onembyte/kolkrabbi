@@ -126,6 +126,10 @@ Written by hand, from what was built and tested after 1.3.7.
   turn stays.
 - `/undo` gives a file back its permission to be run, or takes it away again, when
   the turn changed that.
+- git no longer tidies up behind a session because of what kolk asks it for. After the first
+  snapshot of a project with thousands of files that are in no commit, or when a subagent got
+  a tree of its own, it could go on packing in the background. A session that was deleted
+  just then could stay in part. Your own commits still have git tidy up as you have set it.
 - `/undo` and `/rewind` work after `git gc --prune=now`. kolk's snapshots borrow what your
   repository has already, and that command removes what no commit has, such as an edit that
   was staged and is not any more. 1.2.2 to 1.3.7 could then stop with an error, and the file

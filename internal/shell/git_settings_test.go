@@ -2,6 +2,8 @@ package shell
 
 import (
 	"context"
+	"crypto/sha1"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -176,5 +178,62 @@ func TestAMoveTakesThePersonsChangeAlong(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(repo, "a.txt")); err == nil {
 		t.Error("a.txt is still there")
+	}
+}
+
+// tidiesUp has git tidy up a repository whenever it may, and at once. It guesses how many
+// objects there are from those in the folder 17, so textsIn17 has texts that it keeps there.
+var tidiesUp = [][2]string{
+	{"gc.auto", "1"}, {"gc.autoDetach", "false"}, {"maintenance.autoDetach", "false"},
+	{"maintenance.commit-graph.enabled", "true"}, {"maintenance.commit-graph.auto", "-1"},
+}
+
+// tidied is what git makes when it does.
+func tidied(t *testing.T, gitDir string) (made []string) {
+	t.Helper()
+	for _, name := range []string{"pack/*.pack", "info/commit-graph*"} {
+		names, err := filepath.Glob(filepath.Join(gitDir, "objects", filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		made = append(made, names...)
+	}
+	return made
+}
+
+func textsIn17(n int) (texts []string) {
+	for i := 0; len(texts) < n; i++ {
+		text := fmt.Sprintf("%d\n", i)
+		if sha1.Sum(fmt.Appendf(nil, "blob %d\x00%s", len(text), text))[0] == 0x17 {
+			texts = append(texts, text)
+		}
+	}
+	return texts
+}
+
+// The tree of a task begins with a commit of kolk's, in the person's repository. Git may tidy
+// that up when they commit themselves.
+func TestATreeDoesNotTidyUpTheRepository(t *testing.T) {
+	t.Parallel()
+	repo, git := testRepo(t)
+	for i, text := range textsIn17(4) {
+		write(t, filepath.Join(repo, fmt.Sprintf("%d.txt", i)), text)
+	}
+	git("add", "-A")
+	for _, setting := range tidiesUp {
+		git("config", setting[0], setting[1])
+	}
+	dir, err := NewWorktreeIsolator(t.TempDir()).Isolate(t.Context(), repo, "t_one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if made := tidied(t, filepath.Join(repo, ".git")); len(made) > 0 {
+		t.Errorf("the tree is made, and so is %q", made)
+	}
+	if text := read(t, filepath.Join(dir, "0.txt")); text != textsIn17(1)[0] {
+		t.Errorf("the task has %q", text)
+	}
+	if git("commit", "-q", "-m", "theirs"); len(tidied(t, filepath.Join(repo, ".git"))) == 0 {
+		t.Error("their own commit does not tidy up, so this test cannot tell")
 	}
 }

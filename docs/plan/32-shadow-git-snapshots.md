@@ -167,7 +167,12 @@ Two properties were verified rather than assumed, because both are the reason to
 - **No background garbage collection.** `git gc` in a store the user cannot see, on a schedule they
   did not choose, is exactly the kind of surprise this project refuses elsewhere. The store is
   bounded by session deletion, and if that turns out not to be enough, the fix is a cap on snapshots
-  per session — a number, visible, in config — not a daemon.
+  per session — a number, visible, in config — not a daemon. Git starts one by itself after a commit
+  when there are some 6,700 loose objects, and up to 1.3.7 it did so here; the store could then not be
+  deleted while it ran. `gc.auto` and `maintenance.auto` are off for what kolk asks git for itself
+  (2026-12-26), in this store and for the tree of a subagent. The price is disk, for as long as the
+  session is there: 12,000 new files of a few bytes take 49 MB, a block for each, and 1.7 MB in a
+  pack. The commits of a person, a model or a saga follow the person's settings.
 - **Backups may hold secrets, and this is the policy for them** (V34.1c.3, 2026-09-05). A session
   edits `.env` files and key files like any other, and `/undo` needs their exact bytes, so the store
   keeps them: the copy store's `.bak` files are 0600 inside a 0700 directory, the shadow store's
