@@ -125,9 +125,10 @@ func (a *app) openSaga(text string) (sagaOpening, error) {
 		}
 		if !sagaFinished(existing) {
 			opening := sagaOpening{goal: existing.Goal, state: existing, path: path}
-			if !strings.EqualFold(strings.TrimSpace(text), strings.TrimSpace(existing.Goal)) {
+			// SAGA.md does not keep each space of a goal.
+			if !strings.EqualFold(strings.Join(strings.Fields(text), " "), strings.Join(strings.Fields(existing.Goal), " ")) {
 				opening.note = text
-				opening.notice = fmt.Sprintf("saga %q: continuing; your note for this wake: %q", existing.Goal, text)
+				opening.notice = fmt.Sprintf("saga %q: continuing; your note for this wake: %q", sagaName(existing.Goal), sagaName(text))
 			}
 			return opening, nil
 		}
@@ -136,7 +137,7 @@ func (a *app) openSaga(text string) (sagaOpening, error) {
 			return sagaOpening{}, archiveErr
 		}
 		notice = fmt.Sprintf("saga %q was %s; archived to %s. starting a new saga %q.",
-			existing.Goal, existing.Status, filepath.Base(archive), text)
+			sagaName(existing.Goal), existing.Status, filepath.Base(archive), sagaName(text))
 	case !os.IsNotExist(readErr):
 		return sagaOpening{}, fmt.Errorf("saga: read SAGA.md: %w", readErr)
 	}

@@ -325,8 +325,10 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	}
 	verifier.Save = func() {
 		// When kolk is killed before the commit is made, the next wake finds an attempt.
+		// The commit has that file, and nothing in it of how an earlier attempt failed: the
+		// gates have passed.
 		status := chapter.Status
-		chapter.Status = StatusExecuting
+		chapter.Status, chapter.Verification = StatusExecuting, ""
 		_ = r.persist(repoDir, state) // it says so itself
 		chapter.Status = status
 	}

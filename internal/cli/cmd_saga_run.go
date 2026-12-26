@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/onembyte/kolkrabbi/internal/atomicfile"
 	"github.com/onembyte/kolkrabbi/internal/engine"
@@ -77,7 +78,7 @@ func (a *app) runSagaLoop(ctx context.Context, agent *engine.Agent, opening saga
 		// instead of leaving a user with a bare provider or gate failure.
 		var paused *engine.PausedError
 		if errors.As(runErr, &paused) {
-			fmt.Fprintf(a.stdout, "saga %q: the chapter waits for the limit to lift, and that is no strike. /resume goes on with it.\n", state.Goal)
+			fmt.Fprintf(a.stdout, "saga %q: the chapter waits for the limit to lift, and that is no strike. /resume goes on with it.\n", sagaName(state.Goal))
 			return runErr
 		}
 		fmt.Fprintln(a.stdout, sagaWakeRetryMessage(state.Goal))
@@ -88,7 +89,7 @@ func (a *app) runSagaLoop(ctx context.Context, agent *engine.Agent, opening saga
 }
 
 func sagaWakeRetryMessage(goal string) string {
-	return fmt.Sprintf("saga %q: wake stopped before completion; include /saga in your next request to retry.", goal)
+	return fmt.Sprintf("saga %q: wake stopped before completion; include /saga in your next request to retry.", sagaName(goal))
 }
 
 // sagaWakeBudget carries every limit SAGA.md records into the wake. All of
@@ -117,28 +118,39 @@ func requireGitRepo(dir string) error {
 	}
 }
 
+// sagaName is what messages call a saga by: its goal, or how that begins when it has several
+// lines.
+func sagaName(goal string) string {
+	name, _, more := strings.Cut(strings.TrimSpace(goal), "\n")
+	if more {
+		name = strings.TrimSpace(name) + " ..."
+	}
+	return name
+}
+
 // sagaStopMessage says why the loop stopped, in the words the reason means.
 //
 // "goal-complete" and "no-work" are different endings and a run that conflated
 // them would report success for a plan that simply ran out.
 func sagaStopMessage(reason saga.StopReason, state *saga.SagaState) string {
+	name := sagaName(state.Goal)
 	switch reason {
 	case saga.StopGoalComplete:
-		return fmt.Sprintf("saga %q: every acceptance criterion is met. SAGA.md is finished; the next /saga request archives it and starts a new saga.", state.Goal)
+		return fmt.Sprintf("saga %q: every acceptance criterion is met. SAGA.md is finished; the next /saga request archives it and starts a new saga.", name)
 	case saga.StopNoWork:
-		return fmt.Sprintf("saga %q: no chapter left to work. Add chapters to SAGA.md to continue.", state.Goal)
+		return fmt.Sprintf("saga %q: no chapter left to work. Add chapters to SAGA.md to continue.", name)
 	case saga.StopWake:
-		return fmt.Sprintf("saga %q: wake complete at chapter %d. Include /saga in your next request for the next chapter.", state.Goal, state.ActiveChapter)
+		return fmt.Sprintf("saga %q: wake complete at chapter %d. Include /saga in your next request for the next chapter.", name, state.ActiveChapter)
 	case saga.StopMaxChapters:
-		return fmt.Sprintf("saga %q: stopped at the chapter limit (%d).", state.Goal, state.MaxChapters)
+		return fmt.Sprintf("saga %q: stopped at the chapter limit (%d).", name, state.MaxChapters)
 	case saga.StopCostLimit:
-		return fmt.Sprintf("saga %q: stopped at the cost limit ($%.2f spent).", state.Goal, state.CumulativeCost)
+		return fmt.Sprintf("saga %q: stopped at the cost limit ($%.2f spent).", name, state.CumulativeCost)
 	case saga.StopTimeout:
-		return fmt.Sprintf("saga %q: stopped at the time limit.", state.Goal)
+		return fmt.Sprintf("saga %q: stopped at the time limit.", name)
 	case saga.StopDoomLoop:
 		return fmt.Sprintf("saga %q: %s failures without progress. The last chapter's verification says why. SAGA.md is blocked; the next /saga request archives it and starts a new saga.",
-			state.Goal, doomLoopPhrase)
+			name, doomLoopPhrase)
 	default:
-		return fmt.Sprintf("saga %q: stopped.", state.Goal)
+		return fmt.Sprintf("saga %q: stopped.", name)
 	}
 }

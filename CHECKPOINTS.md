@@ -1765,6 +1765,14 @@ the shared full gate is GREEN.
   1.3.7 says nothing; `internal/engine/saga` twice with the race detector; `make check` exit 0
   (11,065 tests), 207,584 bytes left on an Intel Mac. Published tags untouched. Next: a second
   attempt is told why the first one failed.
+- [x] **The texts in `SAGA.md` come back whole, and the next attempt is told why the last one
+  failed, 2026-12-26.** Evidence: ten texts with lines that read as a part of the file, as goal
+  and as what a gate said, and a file as 1.3.7 wrote it, all of which came back wrong before;
+  two attempts with a restart in between, for a gate, a hook and a model that fails; 29
+  deliberate breaks, each caught; real sessions with a stand-in model on both versions;
+  `internal/engine/saga` and `internal/cli` twice with the race detector; `make check` exit 0
+  (11,073 tests), 203,424 bytes left on an Intel Mac. Published tags untouched. Next: what a
+  person writes into `SAGA.md` stays there.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

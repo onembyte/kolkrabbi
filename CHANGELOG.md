@@ -220,6 +220,13 @@ Written by hand, from what was built and tested after 1.3.7.
   then beside new ones of the chapter's, so you read a command that shows what is different and
   changes nothing. Where the chapter has written in the place of your change, or right beside it,
   kolk cannot tell, and says nothing of that change.
+- A saga keeps a goal of several lines. From its second chapter on, only the first line was left.
+- What a failed check said can no longer change a saga. It stands in `SAGA.md`, and a line in it
+  such as `## Failures` made kolk forget the chapters after it; `- **Status**: done` made a failed
+  chapter count as done.
+- The next attempt at a chapter is told why the last one failed, also when you have started kolk
+  anew in between. Of what a check says, the model and `SAGA.md` get at most 12,000 bytes, from
+  its beginning and its end.
 - A chapter that has deleted `SAGA.md`, with `git clean` for example, can be committed. kolk
   writes the file again first.
 - A saga that takes back a failed chapter also puts back your new files that git does not have

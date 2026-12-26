@@ -269,11 +269,19 @@ func RecordChapterSuccess(s *SagaState) error {
 
 const timeFormat = "2006-01-02 15:04:05"
 
+// The sections of SAGA.md.
+const (
+	sectionCriteria = "Acceptance Criteria"
+	sectionChapters = "Chapter Log"
+	sectionRisks    = "Open Risks & Notes"
+)
+
 func FormatSagaMarkdown(s *SagaState) string {
 	var b strings.Builder
 
-	fmt.Fprintf(&b, "# SAGA: %s\n\n", s.Goal)
-	fmt.Fprintf(&b, "- **Goal**: %s\n", s.Goal)
+	title, _, _ := strings.Cut(s.Goal, "\n")
+	fmt.Fprintf(&b, "# SAGA: %s\n\n", title)
+	fmt.Fprintf(&b, "- **Goal**: %s\n", textLines(s.Goal))
 	if !s.Started.IsZero() {
 		fmt.Fprintf(&b, "- **Started**: %s\n", s.Started.Format(timeFormat))
 	}
@@ -301,7 +309,7 @@ func FormatSagaMarkdown(s *SagaState) string {
 	}
 
 	if len(s.Criteria) > 0 {
-		b.WriteString("## Acceptance Criteria\n")
+		b.WriteString("## " + sectionCriteria + "\n")
 		for _, c := range s.Criteria {
 			mark := " "
 			if c.Done {
@@ -313,7 +321,7 @@ func FormatSagaMarkdown(s *SagaState) string {
 	}
 
 	if len(s.Chapters) > 0 {
-		b.WriteString("## Chapter Log\n\n")
+		b.WriteString("## " + sectionChapters + "\n\n")
 		for _, ch := range s.Chapters {
 			fmt.Fprintf(&b, "### Chapter %d: %s\n", ch.Number, ch.Title)
 			fmt.Fprintf(&b, "- **Status**: %s\n", ch.Status)
@@ -321,7 +329,7 @@ func FormatSagaMarkdown(s *SagaState) string {
 				fmt.Fprintf(&b, "- **Changes**: %s\n", strings.Join(ch.Changes, ", "))
 			}
 			if ch.Verification != "" {
-				fmt.Fprintf(&b, "- **Verification**: %s\n", ch.Verification)
+				fmt.Fprintf(&b, "- **Verification**: %s\n", textLines(ch.Verification))
 			}
 			if ch.Commit != "" {
 				fmt.Fprintf(&b, "- **Commit**: `%s`\n", ch.Commit)
@@ -344,7 +352,7 @@ func FormatSagaMarkdown(s *SagaState) string {
 	}
 
 	if len(s.OpenRisks) > 0 {
-		b.WriteString("## Open Risks & Notes\n")
+		b.WriteString("## " + sectionRisks + "\n")
 		for _, r := range s.OpenRisks {
 			fmt.Fprintf(&b, "- %s\n", r)
 		}
@@ -364,15 +372,19 @@ func ParseSagaMarkdown(data string) (*SagaState, error) {
 	scanner.Buffer(nil, len(data)+1) // a mark is one line, however many files it names
 	var currentSection string
 	var currentChapter *Chapter
+	var text textReader
 
 	for scanner.Scan() {
+		if text.goesOn(scanner.Text()) {
+			continue
+		}
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" {
 			continue
 		}
 
 		if strings.HasPrefix(line, "# SAGA:") {
-			s.Goal = strings.TrimSpace(strings.TrimPrefix(line, "# SAGA:"))
+			text.begin(&s.Goal, strings.TrimPrefix(line, "# SAGA:"))
 			continue
 		}
 
@@ -406,7 +418,7 @@ func ParseSagaMarkdown(data string) (*SagaState, error) {
 		switch currentSection {
 		case "":
 			if strings.HasPrefix(line, "- **Goal**:") {
-				s.Goal = strings.TrimSpace(strings.TrimPrefix(line, "- **Goal**:"))
+				text.begin(&s.Goal, strings.TrimPrefix(line, "- **Goal**:"))
 			} else if strings.HasPrefix(line, "- **Started**:") {
 				val := strings.TrimSpace(strings.TrimPrefix(line, "- **Started**:"))
 				if t, err := time.Parse(timeFormat, val); err == nil {
@@ -430,7 +442,7 @@ func ParseSagaMarkdown(data string) (*SagaState, error) {
 				val := strings.TrimSpace(strings.TrimPrefix(line, "- **Strikes**:"))
 				setInts(numbersIn(val, "", "/"), &s.Strikes, &s.MaxStrikes)
 			}
-		case "Acceptance Criteria":
+		case sectionCriteria:
 			if strings.HasPrefix(line, "- [") && len(line) > 5 {
 				done := line[3] == 'x' || line[3] == 'X'
 				desc := strings.TrimSpace(line[5:])
@@ -439,7 +451,7 @@ func ParseSagaMarkdown(data string) (*SagaState, error) {
 					Done:        done,
 				})
 			}
-		case "Chapter Log":
+		case sectionChapters:
 			if currentChapter != nil {
 				if strings.HasPrefix(line, "- **Status**:") {
 					currentChapter.Status = ChapterStatus(strings.TrimSpace(strings.TrimPrefix(line, "- **Status**:")))
@@ -451,7 +463,7 @@ func ParseSagaMarkdown(data string) (*SagaState, error) {
 						}
 					}
 				} else if strings.HasPrefix(line, "- **Verification**:") {
-					currentChapter.Verification = strings.TrimSpace(strings.TrimPrefix(line, "- **Verification**:"))
+					text.begin(&currentChapter.Verification, strings.TrimPrefix(line, "- **Verification**:"))
 				} else if strings.HasPrefix(line, "- **Commit**:") {
 					val := strings.TrimSpace(strings.TrimPrefix(line, "- **Commit**:"))
 					currentChapter.Commit = strings.Trim(val, "`")
@@ -472,13 +484,14 @@ func ParseSagaMarkdown(data string) (*SagaState, error) {
 					setInts(found[min(1, len(found)):], &currentChapter.DurationSec)
 				}
 			}
-		case "Open Risks & Notes":
+		case sectionRisks:
 			if strings.HasPrefix(line, "- ") {
 				s.OpenRisks = append(s.OpenRisks, strings.TrimSpace(strings.TrimPrefix(line, "- ")))
 			}
 		}
 	}
 
+	text.end()
 	if currentChapter != nil {
 		s.Chapters = append(s.Chapters, *currentChapter)
 	}

@@ -12296,3 +12296,17 @@ The two questions do not have the same measure. For the first, a change right be
 The file has lines of both now, so kolk does not offer `git restore`, which would take the chapter's out. It gives a `git diff` that has the person's in the lines with a minus. Where the chapter has written in the place of a change, or right beside it, kolk cannot tell, and says nothing.
 
 Eight of the first eighteen deliberate breaks were not caught, and tests were added for them. In three real sessions with a stand-in model (its check passes, it commits by itself, it waits for a limit) kolk names the file, and 1.3.7 does not. `make check` exit 0 (11,065 tests; sandbox overhead min 3.3 ms; Intel Mac 207,584 bytes left, Linux 429,918).
+
+## 2026-12-26: A file that is read line by line
+
+This began as a small thing. When a chapter fails, the next attempt was told that an earlier one "did not succeed", and not why, although the chapter keeps the reason. After a restart no conversation has it either.
+
+The reason goes into `SAGA.md`, and that is where it was lost. The file is read line by line, and each line begins with what it is. What a gate said was written as it came. Of a failed test only the first line came back. A line `## Failures` began a new section, so the chapter's mark and all chapters after it were gone. A line `- **Status**: done` was the chapter's status. No test had to be malicious for that: many print headings.
+
+The person's goal is in the same file. "Build the app", a list below it, `/saga`: the first chapter had all of it, and each one after that only "Build the app". 1.3.7 then said that the saga goes on with a note, when it was given the same words again.
+
+Lines after the first stand four spaces in now, and what stands in is never read as a heading or a field. An empty line stays empty, because some projects refuse a commit with spaces at the end of a line. A file that 1.3.7 wrote is read as far as it can be: a line that is nothing of the saga's own belongs to the text before it.
+
+What a gate says can be a megabyte. The repair was asked all of it, which is more than many models take. It is at most 12,000 bytes for each gate now: a third from the beginning, where a compiler says what does not build, and the rest from the end, where a test run says what failed. The commit of a chapter that passes does not have the words of the attempt that failed.
+
+Of the first thirty deliberate breaks five were not caught and one did not build. That one was for a line which put the old reason back after the commit was made: nothing needs it, so it is gone. The first comparison with 1.3.7 proved nothing for the gate, because the gate itself had a syntax error; its output is in a script of its own now. `make check` exit 0 (11,073 tests; sandbox overhead min 2.9 ms; Intel Mac 203,424 bytes left, Linux 421,726).

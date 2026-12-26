@@ -136,6 +136,53 @@ func TestAWakeNoteDoesNotReplaceTheGoal(t *testing.T) {
 	}
 }
 
+// A goal of several lines is the same goal at the next wake. Messages name it by the first.
+func TestAGoalOfSeveralLinesStands(t *testing.T) {
+	projectTree(t)
+	a := &app{stdout: &strings.Builder{}, stderr: &strings.Builder{}}
+	const goal = "build the app\n\n- a page  \n  - with a form\n   \n## Rules\nno cgo"
+	if _, err := a.openSaga(goal); err != nil {
+		t.Fatal(err)
+	}
+	for text, want := range map[string]string{
+		goal:                    "",
+		strings.ToUpper(goal):   "",
+		"build the app":         `saga "build the app ...": continuing; your note for this wake: "build the app"`,
+		"retry\nwith less text": `saga "build the app ...": continuing; your note for this wake: "retry ..."`,
+	} {
+		opening, err := a.openSaga(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if opening.notice != want || (opening.note == text) != (want != "") {
+			t.Errorf("for %q the note is %q, and it says %q", text, opening.note, opening.notice)
+		}
+		if got := strings.Join(strings.Fields(opening.goal), " "); got != strings.Join(strings.Fields(goal), " ") {
+			t.Errorf("the goal is %q", opening.goal)
+		}
+	}
+	opening, err := savedSaga()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, says := range []string{sagaWakeRetryMessage(opening.goal), sagaStopMessage(saga.StopWake, opening.state), sagaStopMessage(saga.StopDoomLoop, opening.state)} {
+		if !strings.HasPrefix(says, `saga "build the app ...": `) {
+			t.Errorf("it says %q", says)
+		}
+	}
+	opening.state.Status = saga.SagaStatusBlocked
+	if err := os.WriteFile(opening.path, []byte(saga.FormatSagaMarkdown(opening.state)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	opening, err = a.openSaga("another\napp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(opening.notice, `saga "build the app ..." was blocked; archived to SAGA.`) || !strings.HasSuffix(opening.notice, `. starting a new saga "another ...".`) {
+		t.Errorf("it says %q", opening.notice)
+	}
+}
+
 // A finished artifact is a restart boundary, and a request that lands on one
 // is asking for something new. Before this, a completed SAGA.md answered every
 // later /saga with "every acceptance criterion is met", and the only way out

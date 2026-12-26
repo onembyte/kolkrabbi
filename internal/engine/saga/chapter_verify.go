@@ -161,8 +161,8 @@ func allGatesPassed(results []GateResult) bool {
 	return len(results) > 0
 }
 
-// gateFailureOutput is what the repair turn is shown: the failing gates and
-// what they said, and nothing about the ones that passed.
+// gateFailureOutput is what the repair turn is shown, and what the next attempt
+// is: the failing gates and what they said, and nothing about the ones that passed.
 func gateFailureOutput(results []GateResult) string {
 	var b strings.Builder
 	for _, result := range results {
@@ -172,7 +172,7 @@ func gateFailureOutput(results []GateResult) string {
 		if b.Len() > 0 {
 			b.WriteString("\n")
 		}
-		fmt.Fprintf(&b, "%s: %s", result.Gate.Name, strings.TrimSpace(result.Output))
+		fmt.Fprintf(&b, "%s: %s", result.Gate.Name, shortened(result.Output))
 	}
 	return b.String()
 }

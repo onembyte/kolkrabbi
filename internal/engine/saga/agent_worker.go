@@ -120,8 +120,11 @@ func chapterPrompt(chapter Chapter, goal, note string) string {
 		fmt.Fprintf(&b, "Note from the user for this wake: %s\n", note)
 	}
 	if chapter.Again {
-		// The conversation still has that attempt in it.
+		// The conversation can still have that attempt in it, but not what its last gates said.
 		b.WriteString("An earlier attempt at this chapter did not succeed, and what it changed may be gone. Go by the files as they are now.\n")
+		if why := shortened(chapter.Verification); why != "" {
+			fmt.Fprintf(&b, "This is how it ended:\n%s\n", why)
+		}
 	}
 	fmt.Fprintf(&b, `
 This chapter (%d): %s

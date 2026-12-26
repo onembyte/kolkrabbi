@@ -3,7 +3,6 @@ package saga
 import (
 	"context"
 	"fmt"
-	"strings"
 )
 
 // VerifyChapter runs the active chapter's gates and applies the resulting
@@ -96,14 +95,9 @@ func verifyThroughPorts(ctx context.Context, verifier *ChapterVerifier, repoDir 
 	if result.Passed {
 		return result.Commit, nil
 	}
-	var failed []string
-	for _, run := range result.GateRuns {
-		if !run.Passed {
-			failed = append(failed, fmt.Sprintf("%s: %s", run.Gate.Name, strings.TrimSpace(run.Output)))
-		}
+	what := gateFailureOutput(result.GateRuns)
+	if what != "" {
+		what = " — " + what
 	}
-	if len(failed) == 0 {
-		return "", fmt.Errorf("saga: quality gates failed%s", stillThere(result.Left))
-	}
-	return "", fmt.Errorf("saga: quality gates failed — %s%s", strings.Join(failed, "; "), stillThere(result.Left))
+	return "", fmt.Errorf("saga: quality gates failed%s%s", what, stillThere(result.Left))
 }

@@ -209,6 +209,11 @@ stateDiagram-v2
 - Ensure Windows amd64 cross-compilation passes without gcc.
 ```
 
+The goal, and what a gate said, can have several lines. Those after the first stand four spaces
+in, and what stands in is never read as a heading or a field. Of each gate that failed, at most
+12,000 bytes are kept, from the beginning and the end. The next attempt at the chapter is told
+them; the commit of one that passes does not have them.
+
 ---
 
 ### 3. Stop Conditions & Safety Bounds
