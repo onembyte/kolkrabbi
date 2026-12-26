@@ -57,7 +57,7 @@ func TestATreeOfATaskLeavesTheRepositoryKolkWasStartedInAlone(t *testing.T) {
 				if err != nil || !result.OK() || result.Output != "" {
 					t.Errorf("in the task's tree: %q %s %v", result.Output, result.Failure, err)
 				}
-				if landed, err = o.iso.Land(context.Background(), repo, o.dir); err != nil {
+				if landed, err = o.iso.Land(context.Background(), repo, o.dir, nil); err != nil {
 					t.Error(err)
 				}
 				o.iso.Release(context.Background(), repo, o.dir)

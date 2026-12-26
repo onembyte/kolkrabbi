@@ -144,21 +144,42 @@ func (s *Store) saveManifest() error {
 	return atomicfile.Write(s.manifestPath(), b, 0o600)
 }
 
-// Record snapshots the current state of path before it is modified. Call it
-// after user confirmation but before the actual write/edit.
-func (s *Store) Record(ctx context.Context, tool, path string) error {
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		abs = path
-	}
-	if s.shadow != nil && !s.needsCopy(ctx, abs) {
+// Record copies each of these files that no snapshot has, before they are modified in one
+// go. Call it after user confirmation but before the actual write/edit. When one cannot be
+// copied there is no record of any.
+func (s *Store) Record(ctx context.Context, tool string, paths ...string) error {
+	need := s.needCopies(ctx, paths)
+	if len(need) == 0 {
 		return nil
 	}
+	had := len(s.entries)
+	var made []Entry
+	for _, abs := range need {
+		e, err := s.copyOf(tool, abs, len(paths) > 1)
+		if err != nil {
+			s.entries = s.entries[:had]
+			return err
+		}
+		if e.Existed {
+			s.entries = append(s.entries, e)
+		} else {
+			made = append(made, e)
+		}
+	}
+	// They go back from the last to the first. What is new goes away before anything is
+	// written: it can be a folder where a file was, or a file where a folder was.
+	s.entries = append(s.entries, made...)
+	return s.saveManifest()
+}
+
+// copyOf makes the entry of one file, with its copy. Of several files that change in one
+// go, one can take the place of the folder that the others were in.
+func (s *Store) copyOf(tool, abs string, several bool) (Entry, error) {
 	s.noteEarlier(abs)
 	content, err := os.ReadFile(abs)
 	existed := err == nil
-	if err != nil && !os.IsNotExist(err) {
-		return err
+	if err != nil && !os.IsNotExist(err) && (!several || !isGone(err) && !isFolder(abs)) {
+		return Entry{}, err
 	}
 	var mode os.FileMode
 	if existed {
@@ -171,11 +192,10 @@ func (s *Store) Record(ctx context.Context, tool, path string) error {
 	if existed {
 		e.Backup = fmt.Sprintf("%06d.bak", s.seq)
 		if err := os.WriteFile(filepath.Join(s.dir, e.Backup), content, 0o600); err != nil {
-			return err
+			return Entry{}, err
 		}
 	}
-	s.entries = append(s.entries, e)
-	return s.saveManifest()
+	return e, nil
 }
 
 // restoreEntries puts back every file that has a copy among these, newest first,
@@ -304,6 +324,9 @@ func restorePerm(path string, recorded os.FileMode) os.FileMode {
 // entry in place: `/undo` can be run again once the path is honest.
 func (s *Store) restore(e Entry, data []byte) error {
 	if s.root == "" {
+		if isFolder(e.Path) {
+			clearEmpty(e.Path)
+		}
 		return writeRestored(e.Path, data, e.Mode)
 	}
 	real := shell.RealPath(e.Path)
@@ -312,6 +335,9 @@ func (s *Store) restore(e Entry, data []byte) error {
 	}
 	if !beneath(s.root, real) {
 		return fmt.Errorf("checkpoint: %s resolves to %s, outside the project %s; refusing to write there", e.Path, real, s.root)
+	}
+	if isFolder(real) {
+		clearEmpty(real)
 	}
 	return atomicfile.WriteBeneath(s.root, real, data, restorePerm(real, e.Mode))
 }

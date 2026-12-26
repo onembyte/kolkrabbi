@@ -148,6 +148,10 @@ Written by hand, from what was built and tested after 1.3.7.
 - Outside a git repository, and after the snapshots stopped, kolk does not know what a command
   changed. `/undo`, `/rewind`, `/changes` and `/diff` say so now for a turn in which one ran. Up to
   1.3.7 `/undo` said "no file changes" there.
+- After the snapshots stopped, `/undo` brings back what a subagent wrote over. Up to 1.3.7 there was
+  no copy of those files, so an edit of yours that was in no commit was gone.
+- `/undo` brings back a file that is in git although an ignore rule covers it, when a subagent
+  changed it. Up to 1.3.7 it was left as the subagent had made it.
 - `/undo` and `/rewind` put back files with very long names, of some 230 bytes and more. Outside
   a git repository, 1.3.1 to 1.3.7 stopped with "file name too long".
 - `/undo` and `/rewind` read what they are going to put back before they touch a file. When a

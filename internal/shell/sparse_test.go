@@ -79,7 +79,7 @@ func TestATaskInASparseCheckout(t *testing.T) {
 				}
 				o.isolate(t)
 				o.does(t, c.does)
-				landed, err := o.iso.Land(context.Background(), repo, o.dir)
+				landed, err := o.iso.Land(context.Background(), repo, o.dir, nil)
 				want := before
 				switch {
 				case c.shared != "":

@@ -91,7 +91,8 @@ type Checkpointer interface {
 	// Notice is what the person has to know about how much of the project the
 	// store can put back. It is empty when that is all of it.
 	Notice() string
-	Record(ctx context.Context, tool, path string) error
+	// Record comes before a tool writes or deletes files, all of them in one go.
+	Record(ctx context.Context, tool string, paths ...string) error
 	RewindLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error)
 	// NextRewind is how many turns of the conversation came after the one that
 	// RewindLastTurn takes back, whether there is one, and whether files may stay
@@ -170,6 +171,8 @@ type Isolator interface {
 	// Resume verifies that a saved directory is still this task's worktree
 	// in this project. A missing or replaced tree must never fall back to root.
 	Resume(ctx context.Context, root, name, dir string) error
-	Land(ctx context.Context, root, dir string) (shell.Landing, error)
+	// Land gives keep the files of root that it is about to write or delete, and writes
+	// nothing when keep fails.
+	Land(ctx context.Context, root, dir string, keep func(files []string) error) (shell.Landing, error)
 	Release(ctx context.Context, root, dir string) (stays []string)
 }

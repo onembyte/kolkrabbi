@@ -144,8 +144,11 @@ func (s *Store) located(c Change) Change {
 
 func fromCopy(e *Entry) Change {
 	kind := Edited
-	if !e.Existed {
+	switch {
+	case !e.Existed:
 		kind = Created
+	case e.After == missing:
+		kind = Deleted
 	}
 	return Change{Turn: e.Turn, Kind: kind, Path: e.Path, Tool: e.Tool, entry: e}
 }

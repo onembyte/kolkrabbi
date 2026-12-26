@@ -38,7 +38,7 @@ func (f *fakeIsolator) Isolate(_ context.Context, root, name string) (string, er
 	return dir, nil
 }
 
-func (f *fakeIsolator) Land(_ context.Context, _, dir string) (shell.Landing, error) {
+func (f *fakeIsolator) Land(_ context.Context, _, dir string, _ func([]string) error) (shell.Landing, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.landed = append(f.landed, dir)

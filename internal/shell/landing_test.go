@@ -97,7 +97,7 @@ func TestNothingATaskDidIsLostWithoutAWord(t *testing.T) {
 			if c.stays {
 				c.want.Tree = o.dir
 			}
-			got, err := o.iso.Land(context.Background(), o.repo, o.dir)
+			got, err := o.iso.Land(context.Background(), o.repo, o.dir, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -124,7 +124,7 @@ func TestATaskCommitsInATreeOfACleanProject(t *testing.T) {
 	o := ownTree{repo: repo, iso: NewWorktreeIsolator(filepath.Join(t.TempDir(), "trees"))}
 	o.isolate(t)
 	o.does(t, "echo new > new.txt; git add new.txt; git commit -qm one")
-	if got, err := o.iso.Land(context.Background(), o.repo, o.dir); err != nil || got.Commits != 1 || got.Tree != "" {
+	if got, err := o.iso.Land(context.Background(), o.repo, o.dir, nil); err != nil || got.Commits != 1 || got.Tree != "" {
 		t.Errorf("landing %+v, %v", got, err)
 	}
 	if read(t, filepath.Join(o.repo, "new.txt")) != "new\n" {
@@ -157,7 +157,7 @@ func TestAProjectWithARepositoryInsideIt(t *testing.T) {
 		}
 	}
 	o.does(t, "echo new > new.txt")
-	if got, err := o.iso.Land(context.Background(), o.repo, o.dir); err != nil || got.Tree != "" || len(got.Nested) != 0 {
+	if got, err := o.iso.Land(context.Background(), o.repo, o.dir, nil); err != nil || got.Tree != "" || len(got.Nested) != 0 {
 		t.Errorf("landing %+v, %v", got, err)
 	}
 	if read(t, filepath.Join(o.repo, "new.txt")) != "new\n" || read(t, filepath.Join(o.repo, "full", "f.txt")) != "f\n" {
@@ -173,11 +173,11 @@ func TestWorkInASubmoduleIsNamed(t *testing.T) {
 	library, _ := testRepo(t)
 	ownTree{dir: o.repo}.does(t, "git submodule --quiet add '"+library+"' lib; git commit -qm lib -- lib .gitmodules")
 	o.isolate(t)
-	if got, err := o.iso.Land(context.Background(), o.repo, o.dir); err != nil || got.Tree != "" || len(got.Nested) != 0 {
+	if got, err := o.iso.Land(context.Background(), o.repo, o.dir, nil); err != nil || got.Tree != "" || len(got.Nested) != 0 {
 		t.Errorf("a submodule nobody touched: landing %+v, %v", got, err)
 	}
 	o.does(t, "echo new > lib/new.txt")
-	if got, err := o.iso.Land(context.Background(), o.repo, o.dir); err != nil || got.Tree != o.dir || !slices.Equal(got.Nested, []string{"lib"}) {
+	if got, err := o.iso.Land(context.Background(), o.repo, o.dir, nil); err != nil || got.Tree != o.dir || !slices.Equal(got.Nested, []string{"lib"}) {
 		t.Errorf("a file in the submodule: landing %+v, %v", got, err)
 	}
 	if read(t, filepath.Join(o.repo, "lib", "a.txt")) != "a\n" {
@@ -197,7 +197,7 @@ func TestATreeThatCannotBeReadStays(t *testing.T) {
 			t.Parallel()
 			o := newOwnTree(t)
 			o.does(t, does)
-			got, err := o.iso.Land(context.Background(), o.repo, o.dir)
+			got, err := o.iso.Land(context.Background(), o.repo, o.dir, nil)
 			if err == nil || !strings.Contains(err.Error(), o.dir) || got.Tree != o.dir {
 				t.Errorf("landing %+v, %v; want a refusal that says the work is in %s", got, err, o.dir)
 			}
@@ -214,7 +214,7 @@ func TestARefusedPatchStillNamesTheRest(t *testing.T) {
 	o := newOwnTree(t)
 	o.does(t, "echo theirs > a.txt; echo KEY=1 > .env; mkdir app; git init -q app; echo code > app/main.go")
 	write(t, filepath.Join(o.repo, "a.txt"), "moved on\n")
-	got, err := o.iso.Land(context.Background(), o.repo, o.dir)
+	got, err := o.iso.Land(context.Background(), o.repo, o.dir, nil)
 	if err == nil || !strings.Contains(err.Error(), "kept at ") {
 		t.Errorf("landing: %v, want a refusal with the patch kept", err)
 	}
@@ -236,7 +236,7 @@ func TestAResumedTreeOfAnEarlierVersionLands(t *testing.T) {
 	if err := o.iso.Resume(context.Background(), o.repo, "t_one", o.dir); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := o.iso.Land(context.Background(), o.repo, o.dir); err != nil || got.Commits != 1 {
+	if got, err := o.iso.Land(context.Background(), o.repo, o.dir, nil); err != nil || got.Commits != 1 {
 		t.Errorf("landing %+v, %v", got, err)
 	}
 	if read(t, filepath.Join(o.repo, "new.txt")) != "new\n" {
@@ -256,7 +256,7 @@ func TestWhereATreeStartedIsItsOwn(t *testing.T) {
 	o.does(t, "echo new > new.txt; git add new.txt; git commit -qm one")
 	ownTree{dir: other}.does(t, "echo other > other.txt")
 	for _, dir := range []string{o.dir, other} {
-		if _, err := o.iso.Land(context.Background(), o.repo, dir); err != nil {
+		if _, err := o.iso.Land(context.Background(), o.repo, dir, nil); err != nil {
 			t.Fatal(err)
 		}
 		o.iso.Release(context.Background(), o.repo, dir)

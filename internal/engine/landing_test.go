@@ -97,7 +97,7 @@ type stopped struct {
 	cancel context.CancelFunc
 }
 
-func (s stopped) Land(ctx context.Context, root, dir string) (shell.Landing, error) {
+func (s stopped) Land(ctx context.Context, root, dir string, keep func([]string) error) (shell.Landing, error) {
 	s.cancel()
 	return shell.Landing{Tree: dir}, ctx.Err()
 }

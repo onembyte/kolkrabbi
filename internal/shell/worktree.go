@@ -128,6 +128,9 @@ type treeWork struct {
 	// ignored and nested are what the patch cannot have: what git ignores, and the
 	// folders it takes for repositories of their own.
 	ignored, nested []string
+	// files are what the patch changes, writes or deletes that is a plain file, before or
+	// after it. others are links and submodules.
+	files, others []string
 }
 
 // takeTree reads a working tree through an index that begins as base. One that
@@ -180,8 +183,21 @@ func takeTree(ctx context.Context, dir, base string, own ownBytes) (treeWork, er
 	// names without their a/ and b/ or a text converted from the file, and git apply
 	// takes some of those for changes to other files.
 	taken.patch = run("diff-index", "--cached", "--patch", "--binary", "--find-renames", "--no-color", "--no-ext-diff", "--no-textconv", base, "--")
+	// Each entry is ":<mode before> <mode after> …" and then the name.
+	changed := zeroTerminated(run("diff-index", "--cached", "--raw", "-z", base, "--"))
+	for i := 0; i+1 < len(changed); i += 2 {
+		before, after, _ := strings.Cut(strings.TrimPrefix(changed[i], ":"), " ")
+		if isPlain(before) || before == "000000" && isPlain(after) {
+			taken.files = append(taken.files, changed[i+1])
+		} else {
+			taken.others = append(taken.others, changed[i+1])
+		}
+	}
 	return taken, index.err
 }
+
+// isPlain is whether a mode of git's, first in s, is that of a file with a text.
+func isPlain(s string) bool { return strings.HasPrefix(s, "100") }
 
 // addAll adds every change of a tree. In a sparse checkout git refuses a file outside
 // of what is checked out, unless it is told that the file is meant.

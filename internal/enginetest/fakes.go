@@ -227,6 +227,8 @@ type FakeCheckpointer struct {
 	// handles returned to EndTask.
 	Tasks []string
 	Ended []int
+	// RecordErr is what Record answers.
+	RecordErr error
 	// Seen are the turns that SawAll was said of.
 	Seen []int
 }
@@ -244,11 +246,13 @@ func (c *FakeCheckpointer) EndTurn(context.Context)    {}
 // Notice is empty: nothing is wrong with a store that keeps nothing.
 func (c *FakeCheckpointer) Notice() string { return "" }
 
-func (c *FakeCheckpointer) Record(_ context.Context, tool, path string) error {
+func (c *FakeCheckpointer) Record(_ context.Context, tool string, paths ...string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.Recorded = append(c.Recorded, tool+":"+path)
-	return nil
+	for _, path := range paths {
+		c.Recorded = append(c.Recorded, tool+":"+path)
+	}
+	return c.RecordErr
 }
 
 // BeginTask records the titles bracketed, so a test can assert which subagents

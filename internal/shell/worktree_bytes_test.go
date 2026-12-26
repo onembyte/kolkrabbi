@@ -97,7 +97,7 @@ func TestATaskHasTheBytesOfThePerson(t *testing.T) {
 
 func (o ownTree) land(t *testing.T) {
 	t.Helper()
-	left, err := o.iso.Land(context.Background(), o.repo, o.dir)
+	left, err := o.iso.Land(context.Background(), o.repo, o.dir, nil)
 	if err != nil || left.Tree != "" {
 		t.Fatalf("%+v: %v", left, err)
 	}
@@ -164,7 +164,7 @@ func TestTheLinesOfTwoTasksMeetInAFileWithReturns(t *testing.T) {
 	replace(trees[1], "15\r\n", "FIFTEEN\r\n")
 	replace(repo, "8\r\n", "mine\r\n")
 	for _, dir := range trees {
-		if _, err := iso.Land(context.Background(), repo, dir); err != nil {
+		if _, err := iso.Land(context.Background(), repo, dir, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -181,7 +181,7 @@ func TestTheLinesOfTwoTasksMeetInAFileWithReturns(t *testing.T) {
 	}
 	replace(dir, "ONE\r\n", "UNO\r\n")
 	replace(repo, "ONE\r\n", "EINS\r\n")
-	if _, err := iso.Land(context.Background(), repo, dir); err == nil {
+	if _, err := iso.Land(context.Background(), repo, dir, nil); err == nil {
 		t.Fatal("two changes to one line, and no refusal")
 	}
 	replace(repo, "EINS\r\n", "ONE\r\n")
@@ -239,7 +239,7 @@ fi
 		o.does(t, `echo theirs > changes.bin; printf 'theirs\r\n' > a.txt`)
 		write(t, filepath.Join(repo, mine), []string{"mine\x00", "mine\r\n"}[i])
 		before := filesOf(t, repo)
-		if _, err := o.iso.Land(context.Background(), repo, o.dir); err == nil {
+		if _, err := o.iso.Land(context.Background(), repo, o.dir, nil); err == nil {
 			t.Errorf("%s changed on both sides, and no refusal", mine)
 		}
 		if got := filesOf(t, repo); !equalFiles(got, before) {

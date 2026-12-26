@@ -116,7 +116,7 @@ type stoppedAfter struct {
 	cancel context.CancelFunc
 }
 
-func (s stoppedAfter) Land(ctx context.Context, _, _ string) (shell.Landing, error) {
+func (s stoppedAfter) Land(ctx context.Context, _, _ string, _ func([]string) error) (shell.Landing, error) {
 	s.cancel()
 	return shell.Landing{}, ctx.Err()
 }

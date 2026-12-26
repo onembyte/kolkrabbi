@@ -122,6 +122,8 @@ restored. "Kolk changed my files, kolk can put them back" is about kolk's change
 - Outside a repository each copy carries the fingerprint of the file at the turn's end, for the same rule.
 - Of a turn without a snapshot the store knows only its copies. The engine says at the end when nothing
   else ran in it, and the store keeps that. Of any other `/undo` and the lists say that it has no snapshot.
+- What a subagent did in a tree of its own is written to the project by git. The files that no snapshot
+  has are copied before that, all or none, and without the copies nothing is written.
 
 ### 3. What it costs, measured
 

@@ -46,9 +46,9 @@ type watched struct {
 	atLanding func(root, dir string)
 }
 
-func (w watched) Land(ctx context.Context, root, dir string) (shell.Landing, error) {
+func (w watched) Land(ctx context.Context, root, dir string, keep func([]string) error) (shell.Landing, error) {
 	w.atLanding(root, dir)
-	return w.WorktreeIsolator.Land(ctx, root, dir)
+	return w.WorktreeIsolator.Land(ctx, root, dir, keep)
 }
 
 func calls(name string, args map[string]string) enginetest.Step {

@@ -451,7 +451,7 @@ type Agent struct {
 	// has one sequence per task on the children board; the parent has one
 	// sequence per turn and never carries child coordinates.
 	// ranUnseen is set when something ran in this turn that can change files without
-	// preWrite: a command, a hook, a vendor's own tool, a subagent's tree that landed.
+	// preWrite: a command, a hook, a vendor's own tool, a link that a subagent changed.
 	ranUnseen atomic.Bool
 
 	mainWorkMu       sync.Mutex

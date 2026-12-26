@@ -93,22 +93,40 @@ func (o ownBytes) make(ctx context.Context, repo string) error {
 	return nil
 }
 
-// apply brings a patch of bytes to the files at root. What git-lfs keeps is in the patch
-// by the lines that name it, and git-lfs has to write those files.
-func (o ownBytes) apply(ctx context.Context, root string, patch []byte) error {
+// patchPart is a part of a patch, and what git has to be told to apply it.
+type patchPart struct {
+	text []byte
+	env  []string
+}
+
+// parts are what a landing applies. The files go to root byte for byte, as they are in the
+// tree. Those of git-lfs go through the person's repository, where git-lfs is set up.
+func (o ownBytes) parts(root string, patch []byte) []patchPart {
 	files, named := largeFilesApart(patch)
-	if len(files) > 0 && len(named) > 0 { // all of it fits, or nothing is written
-		if _, err := git(ctx, root, named, nil, "apply", "--check", "--whitespace=nowarn", "--binary", "-"); err != nil {
-			return err
+	return []patchPart{{files, []string{"GIT_DIR=" + string(o), "GIT_WORK_TREE=" + root}}, {named, nil}}
+}
+
+// applyParts writes all of the parts to root, or nothing. ready runs when it is known that
+// they fit, and before any of it is written.
+func applyParts(ctx context.Context, root string, parts []patchPart, ready func() error) error {
+	apply := func(how ...string) error {
+		for _, part := range parts {
+			if len(bytes.TrimSpace(part.text)) == 0 {
+				continue
+			}
+			if _, err := git(ctx, root, part.text, part.env, append([]string{"apply", "--whitespace=nowarn", "--binary"}, how...)...); err != nil {
+				return err
+			}
 		}
+		return nil
 	}
-	if len(files) > 0 {
-		here := []string{"GIT_DIR=" + string(o), "GIT_WORK_TREE=" + root}
-		if _, err := git(ctx, root, files, here, "apply", "--whitespace=nowarn", "--binary", "-"); err != nil {
-			return err
-		}
+	if err := apply("--check", "-"); err != nil {
+		return err
 	}
-	return ApplyPatch(ctx, root, named)
+	if err := ready(); err != nil {
+		return err
+	}
+	return apply("-")
 }
 
 // largeFilesApart takes the files that git-lfs keeps out of a patch.

@@ -33,7 +33,7 @@ func TestATreeWithLockedFoldersLandsAndGoes(t *testing.T) {
 			o := newOwnTree(t)
 			o.does(t, c.does)
 			t.Cleanup(func() { openFolders(o.dir) })
-			got, err := o.iso.Land(context.Background(), o.repo, o.dir)
+			got, err := o.iso.Land(context.Background(), o.repo, o.dir, nil)
 			if err != nil || got.Tree != "" || len(got.Closed) > 0 {
 				t.Fatalf("landing %+v, %v", got, err)
 			}
@@ -85,7 +85,7 @@ func TestAFolderThatCannotBeOpenedIsNamed(t *testing.T) {
 	o.isolate(t)
 	o.does(t, "echo new > in/theirs/x.txt; echo new > new.txt; chmod 000 in/theirs")
 	t.Cleanup(func() { _ = os.Chmod(filepath.Join(o.dir, "in", "theirs"), 0o700) })
-	got, err := o.iso.Land(context.Background(), o.repo, o.dir)
+	got, err := o.iso.Land(context.Background(), o.repo, o.dir, nil)
 	if err != nil || got.Tree != o.dir || !slices.Equal(got.Closed, []string{"in/theirs/"}) {
 		t.Errorf("landing %+v, %v", got, err)
 	}

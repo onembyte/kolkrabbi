@@ -777,8 +777,19 @@ func (a *Agent) landTask(ctx context.Context, tree *sync.Mutex, title, dir strin
 	if a.Ckpt != nil {
 		handle = a.Ckpt.BeginTask(ctx, title)
 	}
-	a.ranUnseen.Store(true)
-	landing, err := a.Isolator.Land(ctx, a.Root, dir)
+	landing, err := a.Isolator.Land(ctx, a.Root, dir, func(files []string) error {
+		if a.Ckpt == nil {
+			return nil
+		}
+		paths := make([]string, len(files))
+		for i, name := range files {
+			paths[i] = filepath.Join(a.Root, filepath.FromSlash(name))
+		}
+		return a.Ckpt.Record(ctx, "subagent", paths...)
+	})
+	if len(landing.Unkept) > 0 {
+		a.ranUnseen.Store(true)
+	}
 	if handle >= 0 {
 		a.Ckpt.EndTask(ctx, handle)
 	}

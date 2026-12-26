@@ -481,18 +481,35 @@ func (s *Shadow) RestoreTo(ctx context.Context, commit string, leave, stays, asT
 	return nil
 }
 
-// needsCopy reports whether the turn's snapshot is no help for the file at abs,
-// so that it has to be copied before it is written. That is a file git does not
+// needCopies are those of paths, made absolute, that the snapshot of this turn does not
+// hold, so that they have to be copied before they are written. That is a file git does not
 // add: one the project ignores, or one in a repository of its own inside it.
 // The snapshot is asked rather than the ignore rules, which the turn itself can
-// change. A file outside the project is never put back, so it needs no copy.
-func (s *Store) needsCopy(ctx context.Context, abs string) bool {
-	path, inside := s.inProject(shell.RealPath(abs))
-	if !inside {
-		return false
+// change. A file outside the project is never put back, so it needs no copy. Without a
+// snapshot all the others do, and outside of a repository every one.
+func (s *Store) needCopies(ctx context.Context, paths []string) (need []string) {
+	commit, taken := "", false
+	if s.shadow != nil {
+		commit, taken = s.snapshots[s.turn]
 	}
-	commit, taken := s.snapshots[s.turn]
-	return !taken || !s.shadow.holds(ctx, commit, path)
+	holds := func(name string) bool { return s.shadow.holds(ctx, commit, name) }
+	if taken && len(paths) > 1 {
+		all := s.shadow.names(ctx, commit)
+		holds = func(name string) bool { return all[name] }
+	}
+	for _, path := range paths {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			abs = path
+		}
+		if s.shadow != nil {
+			if name, inside := s.inProject(shell.RealPath(abs)); !inside || taken && holds(name) {
+				continue
+			}
+		}
+		need = append(need, abs)
+	}
+	return need
 }
 
 // inProject names a resolved path from the project root, the way git does.
@@ -509,6 +526,17 @@ func (s *Store) inProject(real string) (string, bool) {
 func (s *Shadow) holds(ctx context.Context, commit, path string) bool {
 	result, err := s.git(ctx, "git cat-file -e "+shell.Quote(commit+":"+path))
 	return err == nil && result.OK()
+}
+
+// names are all the files that one snapshot has: one question for many files. No answer
+// counts as none.
+func (s *Shadow) names(ctx context.Context, commit string) map[string]bool {
+	fields, _ := s.fields(ctx, "git ls-tree -r -z --name-only "+commit, nil)
+	names := make(map[string]bool, len(fields))
+	for _, name := range fields {
+		names[name] = true
+	}
+	return names
 }
 
 // rewindSnapshot puts the whole work tree back to the snapshot taken at the

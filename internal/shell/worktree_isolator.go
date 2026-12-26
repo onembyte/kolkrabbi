@@ -119,6 +119,8 @@ type Landing struct {
 	Nested []string
 	// Closed are the folders that kolk may not look into, with a slash at their end.
 	Closed []string
+	// Unkept are the links and submodules that it changed, which keep is not asked about.
+	Unkept []string
 	// Tree is the task's tree when it holds what is nowhere else, and has to stay for
 	// that: work of the task, or an ignored file that it moved in.
 	Tree string
@@ -128,20 +130,24 @@ type Landing struct {
 // that does not fit is refused as a whole; the work is kept beside the store as
 // a patch file, and the refusal names both the file git stopped at and where the
 // work is. Work that is in no patch stays in the tree.
-func (w WorktreeIsolator) Land(ctx context.Context, root, dir string) (Landing, error) {
+//
+// keep is given the files of root that are about to be written or deleted, by their names
+// in it, once it is known that all of it fits. When it fails nothing is written. It can
+// be nil.
+func (w WorktreeIsolator) Land(ctx context.Context, root, dir string, keep func(files []string) error) (Landing, error) {
 	closed := openFolders(dir)
 	// A tree without its mark is not the one that was made: a task that replaced
 	// the repository in it has a HEAD of its own, and nothing to compare with.
 	commits, err := git(ctx, dir, nil, nil, "rev-list", "--count", seedRef+"..HEAD")
 	var work treeWork
-	base, apply := seedRef, ApplyPatch
+	base, apart := seedRef, func(patch []byte) []patchPart { return []patchPart{{text: patch}} }
 	var own ownBytes
 	if err == nil {
 		own, err = bytesOf(ctx, dir)
 	}
 	if err == nil {
 		if start, err := os.ReadFile(own.start()); err == nil {
-			base, apply = strings.TrimSpace(string(start)), own.apply
+			base, apart = strings.TrimSpace(string(start)), func(patch []byte) []patchPart { return own.parts(root, patch) }
 		} else {
 			own = "" // an earlier version made the tree, with what git makes of the files
 		}
@@ -150,7 +156,7 @@ func (w WorktreeIsolator) Land(ctx context.Context, root, dir string) (Landing, 
 	if err != nil {
 		return Landing{Closed: closed, Tree: dir}, fmt.Errorf("%w; the task's work is still in %s", err, dir)
 	}
-	left := Landing{Ignored: work.ignored, Nested: work.nested, Closed: closed}
+	left := Landing{Ignored: work.ignored, Nested: work.nested, Closed: closed, Unkept: work.others}
 	left.Commits, _ = strconv.Atoi(strings.TrimSpace(string(commits)))
 	if len(work.nested)+len(closed) > 0 {
 		left.Tree = dir
@@ -160,7 +166,13 @@ func (w WorktreeIsolator) Land(ctx context.Context, root, dir string) (Landing, 
 	for i, name := range moved {
 		before[i] = written(filepath.Join(root, name))
 	}
-	if err := apply(ctx, root, work.patch); err != nil {
+	err = applyParts(ctx, root, apart(work.patch), func() error {
+		if keep == nil || len(work.files) == 0 {
+			return nil
+		}
+		return keep(work.files)
+	})
+	if err != nil {
 		kept := filepath.Join(w.store, filepath.Base(dir)+".patch")
 		if writeErr := os.WriteFile(kept, work.patch, 0o600); writeErr != nil {
 			left.Tree = dir

@@ -47,7 +47,7 @@ func TestAFileATaskMovedInKeepsItsDate(t *testing.T) {
 			t.Parallel()
 			o, does := besideTree(t)
 			does(c.does)
-			got, err := o.iso.Land(context.Background(), o.repo, o.dir)
+			got, err := o.iso.Land(context.Background(), o.repo, o.dir, nil)
 			if err != nil || got.Tree != "" {
 				t.Fatalf("%+v, %v", got, err)
 			}
@@ -102,7 +102,7 @@ func TestATreeWithAnIgnoredFileFromElsewhereStays(t *testing.T) {
 			t.Parallel()
 			o, does := besideTree(t)
 			does(c.does)
-			got, err := o.iso.Land(context.Background(), o.repo, o.dir)
+			got, err := o.iso.Land(context.Background(), o.repo, o.dir, nil)
 			if err != nil || !slices.Equal(got.Ignored, c.ignored) {
 				t.Fatalf("%+v, %v", got, err)
 			}
@@ -161,7 +161,7 @@ func TestATreeStaysWhenWhatWasMovedInDidNotFit(t *testing.T) {
 	o, does := besideTree(t)
 	does("mv $DOWN/logo.png .; echo changed > a.txt")
 	write(t, filepath.Join(o.repo, "a.txt"), "changed by somebody else\n")
-	if _, err := o.iso.Land(context.Background(), o.repo, o.dir); err == nil {
+	if _, err := o.iso.Land(context.Background(), o.repo, o.dir, nil); err == nil {
 		t.Fatal("it did fit")
 	}
 	if stays := o.iso.Release(context.Background(), o.repo, o.dir); !slices.Equal(stays, []string{"logo.png"}) || !there(filepath.Join(o.dir, "logo.png")) {
@@ -175,7 +175,7 @@ func TestAFileATaskMovedInThatIsTheSameChangesNothing(t *testing.T) {
 	t.Parallel()
 	o, does := besideTree(t)
 	does("cp a.txt $DOWN/same; touch -t 202001010000 $DOWN/same; mv $DOWN/same a.txt")
-	if _, err := o.iso.Land(context.Background(), o.repo, o.dir); err != nil {
+	if _, err := o.iso.Land(context.Background(), o.repo, o.dir, nil); err != nil {
 		t.Fatal(err)
 	}
 	if year := writtenIn(t, filepath.Join(o.repo, "a.txt")); year == 2020 {
@@ -188,7 +188,7 @@ func TestAFileATaskMovedInAndChangedIsNew(t *testing.T) {
 	t.Parallel()
 	o, does := besideTree(t)
 	does("mv $DOWN/logo.png .; echo more >> logo.png")
-	if _, err := o.iso.Land(context.Background(), o.repo, o.dir); err != nil {
+	if _, err := o.iso.Land(context.Background(), o.repo, o.dir, nil); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(filepath.Join(o.repo, "logo.png"))

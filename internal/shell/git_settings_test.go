@@ -85,7 +85,7 @@ func TestGitSettingsOfThePersonDoNotChangeWhatLands(t *testing.T) {
 				o.does(t, `printf 'one\n\nthree\nfour  \n' > sub/same.txt; printf 'ONE\n\nthree\n' > sub/other.txt; printf 'a\0b' > sub/new.bin
 					echo new > sub/new.txt; echo top > top.txt; mv sub/moves.txt sub/moved.txt`)
 				want := filesOf(t, o.dir)
-				if _, err := o.iso.Land(context.Background(), repo, o.dir); err != nil {
+				if _, err := o.iso.Land(context.Background(), repo, o.dir, nil); err != nil {
 					t.Fatal(err)
 				}
 				if got := filesOf(t, repo); !equalFiles(got, want) {
@@ -119,7 +119,7 @@ func TestATreeOfATaskLeavesNoPartOfAnIndex(t *testing.T) {
 	o := ownTree{repo: repo, iso: NewWorktreeIsolator(filepath.Join(t.TempDir(), "trees"))}
 	o.isolate(t)
 	o.does(t, "echo new > new.txt")
-	if _, err := o.iso.Land(context.Background(), repo, o.dir); err != nil {
+	if _, err := o.iso.Land(context.Background(), repo, o.dir, nil); err != nil {
 		t.Fatal(err)
 	}
 	if left, _ := filepath.Glob(filepath.Join(repo, ".git", "sharedindex.*")); len(left) > 0 {
@@ -144,7 +144,7 @@ func TestATreeOfATaskRunsNoHook(t *testing.T) {
 	o := ownTree{repo: repo, iso: NewWorktreeIsolator(filepath.Join(t.TempDir(), "trees"))}
 	o.isolate(t)
 	write(t, filepath.Join(o.dir, "new.txt"), "new\n")
-	if _, err := o.iso.Land(context.Background(), repo, o.dir); err != nil {
+	if _, err := o.iso.Land(context.Background(), repo, o.dir, nil); err != nil {
 		t.Fatal(err)
 	}
 	o.iso.Release(context.Background(), repo, o.dir)
@@ -170,7 +170,7 @@ func TestAMoveTakesThePersonsChangeAlong(t *testing.T) {
 	o.isolate(t)
 	o.does(t, "mv a.txt b.txt")
 	write(t, filepath.Join(repo, "a.txt"), "a\nand mine\n")
-	if _, err := o.iso.Land(context.Background(), repo, o.dir); err != nil {
+	if _, err := o.iso.Land(context.Background(), repo, o.dir, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := read(t, filepath.Join(repo, "b.txt")); got != "a\nand mine\n" {

@@ -2,9 +2,12 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/onembyte/kolkrabbi/internal/enginetest"
@@ -82,18 +85,53 @@ func TestTheStoreIsToldWhenATurnHidesNothing(t *testing.T) {
 	}
 }
 
-// What a subagent did in a tree of its own is written to the person's files by git.
-func TestWhatASubagentLandsIsUnseen(t *testing.T) {
+// What a subagent did in a tree of its own is written to the person's files by git. They
+// are recorded before that, but for a link, which has no text to keep.
+func TestWhatASubagentLandsIsRecorded(t *testing.T) {
 	t.Parallel()
-	srv := enginetest.New(calls("write_file", map[string]string{"path": "new.txt", "content": "new"}), enginetest.Step{Text: "done"})
+	for _, c := range []struct {
+		does   enginetest.Step
+		lands  string
+		unseen bool
+	}{
+		{does: calls("write_file", map[string]string{"path": "sub/a.txt", "content": "by a subagent"}), lands: "sub/a.txt"},
+		{does: calls("bash", map[string]string{"command": "ln -s sub/a.txt new"}), unseen: true},
+	} {
+		srv := enginetest.New(c.does, enginetest.Step{Text: "done"})
+		defer srv.Close()
+		a, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
+		store := &enginetest.FakeCheckpointer{}
+		a.Root, a.Ckpt = aProject(t), store
+		a.Isolator = watched{shell.NewWorktreeIsolator(filepath.Join(t.TempDir(), "trees")), func(string, string) {
+			a.ranUnseen.Store(false) // a command is noted when it runs
+		}}
+		if outcomes, err := a.runTasks(context.Background(), "one file", twoEdits()[:1]); err != nil || outcomes[0].Status != statusDone {
+			t.Fatalf("%+v, %v", outcomes, err)
+		}
+		var want []string
+		if c.lands != "" {
+			want = []string{"subagent:" + filepath.Join(a.Root, filepath.FromSlash(c.lands))}
+		}
+		if !slices.Equal(store.Recorded, want) || a.ranUnseen.Load() != c.unseen {
+			t.Errorf("recorded %q, noted %v; want %q, %v", store.Recorded, a.ranUnseen.Load(), want, c.unseen)
+		}
+	}
+}
+
+// A person's file is not written over when there can be no copy of it.
+func TestASubagentsWorkDoesNotLandWithoutACopy(t *testing.T) {
+	t.Parallel()
+	srv := enginetest.New(calls("write_file", map[string]string{"path": "sub/a.txt", "content": "by a subagent"}), enginetest.Step{Text: "done"})
 	defer srv.Close()
 	a, _, _, _ := newTestAgentInternal(t, srv, ModeAgent)
-	a.Root, a.Isolator = aProject(t), shell.NewWorktreeIsolator(filepath.Join(t.TempDir(), "trees"))
-	if _, err := a.runTasks(context.Background(), "one file", twoEdits()[:1]); err != nil {
-		t.Fatal(err)
+	a.Root, a.Ckpt = aProject(t), &enginetest.FakeCheckpointer{RecordErr: errors.New("the disk is full")}
+	a.Isolator = shell.NewWorktreeIsolator(filepath.Join(t.TempDir(), "trees"))
+	outcomes, err := a.runTasks(context.Background(), "one file", twoEdits()[:1])
+	if err != nil || outcomes[0].Status != statusFailed || !strings.Contains(outcomes[0].Reason, "the disk is full") {
+		t.Errorf("%+v, %v", outcomes, err)
 	}
-	if !there(filepath.Join(a.Root, "new.txt")) || !a.ranUnseen.Load() {
-		t.Errorf("landed: %v, noted: %v", there(filepath.Join(a.Root, "new.txt")), a.ranUnseen.Load())
+	if text, err := os.ReadFile(filepath.Join(a.Root, "sub", "a.txt")); err != nil || string(text) != "a\n" {
+		t.Errorf("the person has %q, %v", text, err)
 	}
 }
 

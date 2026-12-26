@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
 // Span is a stretch of time in which a turn ran, between two snapshots of the
@@ -239,6 +241,10 @@ func (s *Store) takeBack(ctx context.Context, turn int) (restored, parted []stri
 		}
 		if isOrIn(name, back) { // it had another name when the turn ended
 			return true
+		}
+		if e.Existed && isFolder(e.Path) && shell.RealPath(e.Path) == e.Real && !clearEmpty(e.Path) {
+			kept[s.shownAs(turn, e.Path)] = inTheWay
+			return false
 		}
 		// A file that is not there holds nobody's work, and its copy may be all
 		// that is left of it. One that changed while the turn waited has no

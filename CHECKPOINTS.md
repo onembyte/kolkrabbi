@@ -1926,6 +1926,17 @@ the shared full gate is GREEN.
   `internal/checkpoint`, `internal/engine` and `internal/cli` twice with the race detector;
   `make check` exit 0 (11,667 tests), 141,168 bytes left on an Intel Mac. Published tags
   untouched. Next: what a subagent lands in a turn without a snapshot.
+- [x] **What a subagent lands has a copy, 2026-12-26.** Evidence: a landing that edits, adds and
+  deletes files, that makes a folder of a file and a file of a folder, and that changes
+  permissions, each taken back with undo, rewind and one of all, with snapshots, after they
+  stopped and outside a repository; nine kinds of work of which the files are named before they
+  are written, links and submodules apart, and git-lfs; a landing that does not fit, and one
+  whose copy cannot be made, which write nothing and leave no record; a file that the person put
+  into the new folder; 27 deliberate breaks, each caught; real sessions with a stand-in model on
+  both versions, in which 1.3.7 loses an edit that is in no commit; `internal/shell`,
+  `internal/checkpoint`, `internal/engine` and `internal/cli` twice with the race detector;
+  `make check` exit 0 (11,764 tests), 128,768 bytes left on an Intel Mac. Published tags
+  untouched. Next: the other ways in which kolk ends a program.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

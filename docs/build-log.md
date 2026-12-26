@@ -12526,3 +12526,15 @@ The answers name no files, because there are none to name. A question gets the s
 A rewind of all is different where it has a snapshot to go back to. Then everything that came after is back as well, whoever did it, and there is nothing to add.
 
 26 deliberate breaks, each caught in the end. Two were not at first: a turn that goes on after a pause, and a rewind that finishes the one before it. One of my own tests wrote `a.txt` into the source folder, because a relative name is read from where the test runs. I saw it in `git status` after the gate had begun, and began that again. `make check` exit 0 (11,667 tests; sandbox overhead min 3.0 ms; Intel Mac 141,168 bytes left, Linux 352,094).
+
+## 2026-12-26: Kolk's own edits
+
+When the snapshots stop, kolk says that `/undo` still restores its own edits. For a subagent that was not so. It works in a tree of its own, where nothing needs a copy, and then git brings the work into the project in one go. Nobody made a copy there. The leaf before this one said that such a turn has files nobody knows of, which was honest and no help: the edit that was written over is gone all the same.
+
+So the landing names its files now, before it writes them. It asks git first whether everything fits, because a refused landing must not leave a list of files behind that it never touched. And when a copy cannot be made it does not land. The work is kept as a patch then, which is what happens to work that does not fit.
+
+A landing can do what a single edit never does, turn a file into a folder. Then the order counts when it is taken back. What is new goes away first, and the copies are written after that. The empty folder that is left in the place of a file is removed; one with a file of the person's in it stays, and the file is named.
+
+The same change helped where the snapshots work. A file that is in git although an ignore rule covers it is in no snapshot, and a subagent's change to it could not be taken back. 1.3.7 said "no file changes" of that.
+
+27 deliberate breaks, each caught in the end. One was not at first: without a snapshot git answered from what the store had last, and my tests had no turn before the failure. My first version also counted the files that need a copy where it had to count those that land. `make check` exit 0 (11,764 tests; sandbox overhead min 2.7 ms; Intel Mac 128,768 bytes left, Linux 339,806).
