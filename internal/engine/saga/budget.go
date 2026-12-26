@@ -70,8 +70,15 @@ func (b SagaBudget) Check(s *SagaState, consecutiveFailures int, elapsed time.Du
 		return StopGoalComplete
 	}
 
-	// 2. Chapter limit.
-	if len(s.Chapters) >= b.maxChapters() {
+	// 2. Chapter limit. One that waits, or has failed and is tried again, is not over yet:
+	// strikes and money end those.
+	over := 0
+	for _, ch := range s.Chapters {
+		if !ch.open() {
+			over++
+		}
+	}
+	if over >= b.maxChapters() {
 		return StopMaxChapters
 	}
 

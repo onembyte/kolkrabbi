@@ -478,12 +478,20 @@ func (r *SagaRunner) finishStop(ctx context.Context, repoDir string, state *Saga
 // nextChapter finds the first chapter still worth attempting.
 func nextChapter(state *SagaState) (int, bool) {
 	for i := range state.Chapters {
-		switch state.Chapters[i].Status {
-		case StatusPending, StatusPlanning, StatusExecuting, StatusFailed:
+		if state.Chapters[i].open() {
 			return i, true
 		}
 	}
 	return 0, false
+}
+
+// open reports whether a wake still works on it.
+func (c Chapter) open() bool {
+	switch c.Status {
+	case StatusPending, StatusPlanning, StatusExecuting, StatusFailed:
+		return true
+	}
+	return false
 }
 
 // persist writes SAGA.md, reporting a failure without losing the chapter.

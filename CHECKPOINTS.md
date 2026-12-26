@@ -1791,6 +1791,14 @@ the shared full gate is GREEN.
   `internal/engine/saga` and `internal/cli` twice with the race detector; `make check` exit 0
   (11,137 tests), 186,640 bytes left on an Intel Mac. Published tags untouched. Next: the limit
   of chapters counts those that are written, not those that were worked.
+- [x] **A saga's chapter limit counts the chapters that are over, 2026-12-26.** Evidence: the
+  last chapter allowed is tried again after it has failed; of three that are written, a limit of
+  two has two worked and leaves the third; both limits are said with their line of `SAGA.md`,
+  and raising them there counts; 10 deliberate breaks, each caught; a real session with a
+  stand-in model on both versions, in which 1.3.7 works on none of the three, also after the
+  limit is raised to three; `internal/engine/saga` and `internal/cli` twice with the race
+  detector; `make check` exit 0 (11,140 tests), 182,544 bytes left on an Intel Mac. Published
+  tags untouched. Next: a chapter in `SAGA.md` with a status that kolk does not know.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

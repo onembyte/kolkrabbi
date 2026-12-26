@@ -314,3 +314,32 @@ func TestAWakeParsesTheArtifactOnce(t *testing.T) {
 		t.Fatal("the first opening's parse was invalidated by a later read")
 	}
 }
+
+// At a limit the next request ends the same way until a person changes it, so the message says
+// where it stands, in the words of the file.
+func TestALimitIsSaidWithTheWayOn(t *testing.T) {
+	t.Parallel()
+	state := &saga.SagaState{Goal: "build it", ActiveChapter: 7, MaxChapters: 7, CostLimit: 2.5, CumulativeCost: 2.6}
+	file := saga.FormatSagaMarkdown(state)
+	for reason, words := range map[saga.StopReason][]string{
+		saga.StopMaxChapters: {"**Status**", "Chapter 7 / 7"},
+		saga.StopCostLimit:   {"**Cumulative Cost**", "$2.60 / $2.50 limit"},
+	} {
+		says := sagaStopMessage(reason, state)
+		if !strings.Contains(says, "SAGA.md") || !strings.Contains(says, "To go on") {
+			t.Errorf("%s: it says %q", reason, says)
+		}
+		for _, word := range words {
+			if !strings.Contains(file, word) || !strings.Contains(says, strings.Trim(word, "*")) {
+				t.Errorf("%s: %q is not in both:\n%s\n%s", reason, word, says, file)
+			}
+		}
+	}
+	raised, err := saga.ParseSagaMarkdown(strings.NewReplacer("7 / 7", "7 / 9", "$2.50 limit", "$4 limit").Replace(file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if budget := sagaWakeBudget(raised); budget.MaxChapters != 9 || budget.CostLimit != 4 {
+		t.Errorf("after it is raised there the budget is %+v", budget)
+	}
+}

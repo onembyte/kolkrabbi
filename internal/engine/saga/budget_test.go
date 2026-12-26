@@ -46,6 +46,21 @@ func TestBudgetDefaultMaxChapters(t *testing.T) {
 	}
 }
 
+// The limit counts the chapters that nobody works on any more.
+func TestBudgetMaxChaptersCountsWhatWasWorked(t *testing.T) {
+	t.Parallel()
+	budget := saga.SagaBudget{MaxChapters: 2}
+	for status, want := range map[saga.ChapterStatus]saga.StopReason{
+		saga.StatusPending: saga.StopNone, saga.StatusPlanning: saga.StopNone, saga.StatusExecuting: saga.StopNone, saga.StatusFailed: saga.StopNone,
+		saga.StatusDone: saga.StopMaxChapters, saga.StatusBlocked: saga.StopMaxChapters, saga.StatusAborted: saga.StopMaxChapters,
+	} {
+		s := &saga.SagaState{Chapters: []saga.Chapter{{Status: saga.StatusDone}, {Status: status}, {Status: saga.StatusPending}}}
+		if got := budget.Check(s, 0, 0); got != want {
+			t.Errorf("with one that is %s it is %q, not %q", status, got, want)
+		}
+	}
+}
+
 func TestBudgetCostLimitStops(t *testing.T) {
 	t.Parallel()
 	budget := saga.SagaBudget{CostLimit: 2.50}

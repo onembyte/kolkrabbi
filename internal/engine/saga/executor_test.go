@@ -468,15 +468,43 @@ func TestTheRunStopsAtTheChapterCeiling(t *testing.T) {
 	executor := executorFor(worker, dirtyRunner())
 	executor.Budget = SagaBudget{MaxChapters: 2}
 
-	reason, err := executor.RunWake(context.Background(), "/repo", state)
+	reason, err := wakes(t, executor, state)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	if reason != StopMaxChapters {
 		t.Fatalf("reason = %q, want max-chapters", reason)
 	}
-	if len(worker.worked) != 0 {
-		t.Fatalf("worked %v despite already being at the ceiling", worker.worked)
+	// A person has written three. The limit is for what is worked, so one is left.
+	if len(worker.worked) != 2 || state.Chapters[2].Status != StatusPending {
+		t.Fatalf("worked %v with a ceiling of 2", worker.worked)
+	}
+	if reason, err := executor.RunWake(context.Background(), "/repo", state); reason != StopMaxChapters || err != nil || len(worker.worked) != 2 {
+		t.Fatalf("the next wake ends with %q, %v, and worked %v", reason, err, worker.worked)
+	}
+}
+
+// The last chapter that the limit allows can fail like any other, and has another attempt.
+func TestTheLastChapterIsTriedAgain(t *testing.T) {
+	t.Parallel()
+	attempts := 0
+	worker := &asks{do: func(int) error {
+		if attempts++; attempts == 2 {
+			return errors.New("busy")
+		}
+		return nil
+	}}
+	executor := executorFor(worker, dirtyRunner())
+	executor.Planner = &plannerSpy{titles: []string{"a", "b", "c"}}
+	executor.Budget = SagaBudget{MaxChapters: 2, CostLimit: 100}
+	state := &SagaState{Goal: "g"}
+
+	reason, err := wakes(t, executor, state)
+	if reason != StopMaxChapters || err != nil {
+		t.Fatalf("it ends with %q, %v", reason, err)
+	}
+	if attempts != 3 || len(state.Chapters) != 2 || state.Chapters[1].Status != StatusDone {
+		t.Fatalf("after %d attempts the chapters are %+v", attempts, state.Chapters)
 	}
 }
 

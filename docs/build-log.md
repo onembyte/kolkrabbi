@@ -12338,3 +12338,17 @@ A `git checkout` or a `git stash` in a chapter puts an old `SAGA.md` back, which
 A rollback had put `SAGA.md` back with the other files, and kolk wrote it anew right after. That would have undone the edit, so a rollback leaves it alone now.
 
 Of forty deliberate breaks eleven were not caught at first and two did not build. For each there is a test now. `make check` exit 0 (11,137 tests; sandbox overhead min 2.9 ms; Intel Mac 186,640 bytes left, Linux 401,246).
+
+## 2026-12-26: What a limit counts
+
+A saga works on fifteen chapters at most, unless its file says otherwise. The check compared that with the number of chapters in the file. While kolk plans one chapter at a time the two are the same, except at the end: the fifteenth is in the file as soon as it is planned. When it failed, the next request found fifteen and stopped, and the chapter was never tried again.
+
+It showed when people could add chapters themselves. Somebody who writes down fifteen steps and asks kolk to begin was told that the limit is reached.
+
+The limit counts the chapters that are over now. A failed one is not over: three failures in a row end a saga, and so does the money.
+
+A test had held the old behaviour, with three written chapters, a limit of two and none worked. Its name says what it is for, that a run stops at the ceiling, and it still does, after two.
+
+The message at a limit was the other half. It gave the number and nothing else, and each request after it ended with the same line. It names the line of `SAGA.md` that has the limit now, in the words that are in the file. A test holds the two together.
+
+Ten deliberate breaks, each caught. `make check` exit 0 (11,140 tests; sandbox overhead min 2.7 ms; Intel Mac 182,544 bytes left, Linux 401,246).

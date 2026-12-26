@@ -142,9 +142,9 @@ func sagaStopMessage(reason saga.StopReason, state *saga.SagaState) string {
 	case saga.StopWake:
 		return fmt.Sprintf("saga %q: wake complete at chapter %d. Include /saga in your next request for the next chapter.", name, state.ActiveChapter)
 	case saga.StopMaxChapters:
-		return fmt.Sprintf("saga %q: stopped at the chapter limit (%d).", name, state.MaxChapters)
+		return fmt.Sprintf("saga %q: stopped at the chapter limit. To go on, raise it in SAGA.md, in the Status line: Chapter %d / %d.", name, state.ActiveChapter, state.MaxChapters)
 	case saga.StopCostLimit:
-		return fmt.Sprintf("saga %q: stopped at the cost limit ($%.2f spent).", name, state.CumulativeCost)
+		return fmt.Sprintf("saga %q: stopped at the cost limit. To go on, raise it in SAGA.md, in the Cumulative Cost line: $%.2f / $%.2f limit.", name, state.CumulativeCost, state.CostLimit)
 	case saga.StopTimeout:
 		return fmt.Sprintf("saga %q: stopped at the time limit.", name)
 	case saga.StopDoomLoop:

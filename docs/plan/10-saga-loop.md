@@ -241,6 +241,10 @@ A saga halts execution immediately upon hitting any of the following guardrails:
 | **Doom-Loop Detector**| 3 consecutive failed/no-progress chapters | `--max-failures N` | Stop; alert user |
 | **User Interrupt** | SIGINT (Ctrl+C) | — | Finish current command safely; park |
 
+The chapter limit counts the chapters that are over. One that waits to be worked, or that has
+failed and is tried again, is not. At the chapter or the cost limit the saga stays in progress,
+and a person goes on by raising the limit in `SAGA.md`; the message says in which line.
+
 #### 3.1 The Doom-Loop Detector
 If three consecutive chapters produce zero file changes, repeat identical error messages, or fail verification after internal repair attempts:
 1. The saga terminates execution to prevent runaway token expenditure.

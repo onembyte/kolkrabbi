@@ -232,6 +232,10 @@ Written by hand, from what was built and tested after 1.3.7.
 - You can add a chapter to a saga in progress. A line `### Chapter 4: a login form` in `SAGA.md`
   is enough, and what you write below it is for the model. Without a status line such a chapter
   was never worked on.
+- When the last chapter that a saga's limit allows fails, it is tried again like any other. And
+  when you write the chapters yourself, kolk works on as many as the limit allows; with 15 or
+  more in `SAGA.md` it had worked on none.
+- When a saga stops at its chapter or cost limit, kolk says where to raise it.
 - The next attempt at a chapter is told why the last one failed, also when you have started kolk
   anew in between. Of what a check says, the model and `SAGA.md` get at most 12,000 bytes, from
   its beginning and its end.
