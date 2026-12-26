@@ -62,8 +62,7 @@ func gitRepo(t *testing.T) string {
 		}
 	}
 	run("init", "--quiet", "--initial-branch=main")
-	run("config", "user.email", "test@example.invalid")
-	run("config", "user.name", "Test")
+	writeFile(t, dir, ".git/config", readFile(t, dir, ".git/config")+"[user]\n\tname = Test\n\temail = test@example.invalid\n")
 	writeFile(t, dir, "tracked.txt", "committed\n")
 	writeFile(t, dir, "user.txt", "committed\n")
 	run("add", "-A")

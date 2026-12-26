@@ -12202,3 +12202,24 @@ Of the deliberate breaks, four were not caught at first. One had been run with t
 **The session that had ended.** A test writes 200 times into the terminal interface to see that it draws only a few times. Its only key is the one that ends the session, and the writes went on beside it. With the race detector on a busy machine the session had ended before the first one. With a pause of 200 ms before the writes it fails every time. The writes are made in `Ready` now, which kolk calls before it reads the first key. Two breaks of the drawing itself, no pacing and nothing drawn at the end, are both caught.
 
 No production code changed. `make check` exit 0 (10,851 tests; sandbox overhead min 3.9 ms; Intel Mac 81,472 bytes left, Linux 290,654). Shuffled `-race` runs: the session tests twenty times, tui and cli twice.
+
+## 2026-12-26: fewer programs to start
+
+On GitHub's Mac two packages were stopped after ten minutes, which is what Go gives the tests of one. A longer limit alone would have hidden why. So every start of git was counted, on Linux with both packages beside each other:
+
+| package | git started before | now |
+| --- | --- | --- |
+| `internal/engine/saga` | 337,190 | 281,256 |
+| `internal/checkpoint` | 50,778 | 32,057 |
+
+A git takes 5 to 8 ms to start on a Mac. Turning off what it writes through to the disk changed nothing.
+
+**What kolk did itself.** For each of seven things that can be under way, a merge for one, a saga started a git to ask where that is noted down. It asks once now, for the folder. Where the repository keeps its things was four questions and is one. A new snapshot store had twelve settings and a git for each; they are written into its file in one go. For a person that is 23 ms and not 93 before the first turn on this Mac, against the code of yesterday; 1.3.7 had fewer settings.
+
+**What can go wrong with that.** One answer for four questions is split into lines, and the name of a folder can have a line end in it. Then kolk asks one by one, as before. In the file with settings, a quote or a backslash in a name means something. Both are in a table of six places where a repository can be. One deliberate break was not caught at first: without the setting for longer hashes the files still came back, but their objects were of the wrong kind for the repository. The test compares the length now. All 14 are caught.
+
+**The tests** make their repositories with two commands less each. A sample of the saga's takes 124 s here and not 150. How long the two packages take on GitHub's Mac is not known before it has run them, so the limit is thirty minutes now, for a test that hangs.
+
+**The child that was never killed.** One more test had failed there: a child that writes a line which is too long has to be killed, and "the killed child never exited". The test waited ten seconds for that line, which has 17 MB. Kolk reports the line only when the child is gone, so that message can only come when the wait has ended first and nobody has killed anything. The times say so as well: ten seconds, five more, and the five that closing it takes are the 20.01 of CI. With a child that begins late the old test says the same here. A first try, with a wait of a millisecond, did not: the line came in the five seconds after it. The test waits two minutes now, and says so when it is the wait that ended. Kolk itself did nothing wrong.
+
+Two shuffled `-race` runs of saga, checkpoint, shell and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`. `make check` exit 0 (10,861 tests; sandbox overhead min 2.6 ms; Intel Mac 77,408 bytes left, Linux 286,558).

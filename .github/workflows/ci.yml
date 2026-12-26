@@ -59,7 +59,7 @@ jobs:
       - name: race tests and root-module coverage, outside a git checkout
         run: |
           mv .git "$RUNNER_TEMP/kolk-git"
-          go test -race -coverprofile=coverage.out -count=1 ./...
+          go test -race -timeout 30m -coverprofile=coverage.out -count=1 ./...
       - name: coverage total
         run: go tool cover -func=coverage.out | tail -n 1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

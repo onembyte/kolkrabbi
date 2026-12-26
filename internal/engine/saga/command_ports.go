@@ -197,8 +197,9 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 		return err
 	}
 	defer done()
+	outside := c.outside(repoDir)
 	for _, index := range []ownIndex{{}, own} {
-		if err := c.put(index, gone, there, repoDir); err != nil {
+		if err := c.put(index, outside, gone, there, repoDir); err != nil {
 			return err
 		}
 	}
@@ -238,7 +239,7 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	// chapter's files already, as they were before the hook.
 	_ = c.inParts("git --literal-pathspecs reset -q -- ", append(gone, there...), repoDir, "commit")
 	_ = c.inParts("git --literal-pathspecs reset -q "+staged+" -- ", stray, repoDir, "commit")
-	_ = c.inParts("git --literal-pathspecs add "+c.outside(repoDir)+"-N -f -- ", announced, repoDir, "commit")
+	_ = c.announce(repoDir, announced, "commit")
 	out := subtract(append(subtract(stray, subtract(stray, indexed)), untracked...), mixed)
 	_, around := mark.madeSince(repoDir, out)
 	ignored := outsideOf(mark.ignored)
@@ -312,8 +313,8 @@ func (c commandCheckpointer) goneAndThere(repoDir string, changed, made []string
 }
 
 // put has the files of the tree in an index: the person's, or one of ownIndex.
-func (c commandCheckpointer) put(index ownIndex, gone, there []string, repoDir string) error {
-	git, outside := index.use+"git --literal-pathspecs ", c.outside(repoDir)
+func (c commandCheckpointer) put(index ownIndex, outside string, gone, there []string, repoDir string) error {
+	git := index.use + "git --literal-pathspecs "
 	// By force, because git will not forget what is neither in the last commit nor on disk.
 	if err := c.inParts(git+"rm "+outside+"-q -f --cached --ignore-unmatch -- ", gone, repoDir, "commit"); err != nil {
 		return err
@@ -522,7 +523,15 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 	if err != nil {
 		return back, err
 	}
-	return back, c.inParts("git --literal-pathspecs add "+c.outside(repoDir)+"-N -f -- ", announced, repoDir, "rollback")
+	return back, c.announce(repoDir, announced, "rollback")
+}
+
+// announce tells git of files again that the person had told it of, with git add -N.
+func (c commandCheckpointer) announce(repoDir string, files []string, what string) error {
+	if len(files) == 0 {
+		return nil
+	}
+	return c.inParts("git --literal-pathspecs add "+c.outside(repoDir)+"-N -f -- ", files, repoDir, what)
 }
 
 // announced are the files of a mark that the person had told git of, with git add -N, and

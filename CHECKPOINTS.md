@@ -1718,6 +1718,16 @@ the shared full gate is GREEN.
   shuffled `-race` runs of the session tests, two of tui and cli; `make check` exit 0 (10,851
   tests). No production code changed. Published tags untouched. Next: two packages that do not
   end in ten minutes on GitHub's Mac; then what a chapter had moved, and a rollback deletes.
+- [x] **A snapshot store and a chapter start fewer gits, 2026-12-26.** Two packages did not end
+  in ten minutes on GitHub's Mac, and what they do most is start git. Evidence: every start
+  counted on Linux before and after, 337,190 and 281,256 in saga, 50,778 and 32,057 in
+  checkpoint; tests that count the starts for a new store, one that is there, a mark, a
+  comparison, a rollback and a commit, red first; a repository in six kinds of places, with a
+  line end and quotes in the name of the folder, as a linked tree and with longer hashes; the
+  settings of a new store and of an earlier one read back by git; 14 deliberate breaks, all
+  caught; two shuffled `-race` runs of four packages; both vets; `make check` exit 0 (10,861
+  tests). Not seen on GitHub's Mac yet. Published tags untouched. Next: what a chapter had
+  moved, and a rollback deletes.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

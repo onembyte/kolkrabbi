@@ -55,14 +55,16 @@ func TestAChildKilledOnAFailedReadIsAHardExit(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = process.Close() }()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// The line is 17 MB, which takes a busy machine some time. When it is this that ends the
+	// wait nobody has killed the child, and what follows says nothing.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	if _, err := process.Next(ctx); err == nil {
-		t.Fatal("a line past the bound was accepted")
+	if _, err := process.Next(ctx); err == nil || ctx.Err() != nil {
+		t.Fatalf("a line past the bound was accepted, or it did not come: %v", err)
 	}
 	select {
 	case <-process.ExitedChan():
-	case <-time.After(5 * time.Second):
+	case <-time.After(25 * time.Second): // less than it sleeps
 		t.Fatal("the killed child never exited")
 	}
 	if !process.HardExit() {

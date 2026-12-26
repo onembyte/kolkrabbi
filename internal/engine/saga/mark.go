@@ -183,12 +183,12 @@ var underWay = []struct{ is, what string }{
 // have resolved so far. What is committed in a rebase or a bisect is gone from the branch
 // when they stop it.
 func nothingUnderWay(ctx context.Context, runner CommandRunner, repoDir string) error {
-	ask := "for it in"
+	ask := `at=$(git rev-parse --git-dir) || exit 0; for it in`
 	for _, one := range underWay {
 		ask += " " + one.is
 	}
 	c := commandCheckpointer{ctx: ctx, runner: runner}
-	found, err := c.output(ask+`; do test -e "$(git rev-parse --git-path $it)" && echo $it; done; true`, repoDir, "reading what is under way")
+	found, err := c.output(ask+`; do test -e "$at/$it" && echo $it; done; true`, repoDir, "reading what is under way")
 	if err != nil {
 		return err
 	}

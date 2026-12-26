@@ -45,7 +45,9 @@ while IFS= read -r gomod; do
   fi
 
   set +e
-  (cd "$dir" && go test -count=1 -v "$@" ./...) 2>&1 | tee "$log" >/dev/null
+  # The limit is there for a test that hangs. Go's own is ten minutes for a package, and
+  # those that work with git take longer than that on a small Mac.
+  (cd "$dir" && go test -count=1 -timeout 30m -v "$@" ./...) 2>&1 | tee "$log" >/dev/null
   rc=${PIPESTATUS[0]}
   set -e
 

@@ -2,6 +2,7 @@ package checkpoint
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -116,24 +117,46 @@ func OpenShadow(ctx context.Context, dir, workTree string) (*Shadow, error) {
 	// a large checkout. Nothing is compressed: a large file that a filter keeps out of
 	// the project's own repository is copied before the first turn, and compressing it
 	// takes four times as long.
-	var set []string
-	if began {
-		set = append(set, "git config core.excludesFile /dev/null") // begin has read it
-	}
-	for _, setting := range append([][2]string{
+	settings := append([][2]string{
 		{"core.autocrlf", "false"},
 		{"core.longpaths", "true"},
 		{"core.symlinks", "true"},
 		{"core.fsmonitor", "false"},
 		{"core.compression", "0"},
 		{"feature.manyFiles", "true"},
-	}, shell.OwnGitSettings...) {
-		set = append(set, "git config "+setting[0]+" "+shell.Quote(setting[1]))
+	}, shell.OwnGitSettings...)
+	if began {
+		settings = append(settings, [2]string{"core.excludesFile", "/dev/null"}) // begin has read it
 	}
-	if result, err := s.git(ctx, strings.Join(set, " && ")); err != nil || !result.OK() {
-		return nil, fmt.Errorf("checkpoint: configuring the shadow store: %s", failure(result, err))
+	if err := configure(filepath.Join(dir, "config"), settings); err != nil {
+		return nil, fmt.Errorf("checkpoint: configuring the shadow store: %w", err)
 	}
 	return s, nil
+}
+
+// configure writes settings behind those that git has made there, of which the last one
+// counts. Git itself writes one at a time, and each is a program to start.
+func configure(file string, settings [][2]string) error {
+	had, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	var missing strings.Builder
+	for _, setting := range settings {
+		section, name, _ := strings.Cut(setting[0], ".")
+		if line := fmt.Sprintf("[%s] %s = %s\n", section, name, setting[1]); !strings.Contains(string(had), line) {
+			missing.WriteString(line)
+		}
+	}
+	if missing.Len() == 0 {
+		return nil
+	}
+	end, err := os.OpenFile(file, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	_, err = end.WriteString("\n" + missing.String())
+	return errors.Join(err, end.Close())
 }
 
 // begin tells a new store how to take the files, and reports whether it is one. Each file

@@ -82,7 +82,7 @@ func (c commandCheckpointer) treeNow(repoDir string, mark *ChapterMark) (string,
 		name, _ = onDisk(repoDir, name)
 		return name == sagaArtifactName || strings.HasSuffix(name, "/")
 	})
-	if err := c.put(own, subtract(gone, []string{sagaArtifactName}), there, repoDir); err != nil {
+	if err := c.put(own, c.outside(repoDir), subtract(gone, []string{sagaArtifactName}), there, repoDir); err != nil {
 		return "", err
 	}
 	tree, err := c.output(own.use+"git write-tree", repoDir, "noting the files")
