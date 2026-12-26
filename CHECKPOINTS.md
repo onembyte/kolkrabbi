@@ -1868,6 +1868,14 @@ the shared full gate is GREEN.
   `internal/cli` twice with the race detector; `make check` exit 0 (11,550 tests), 153,632 bytes
   left on an Intel Mac. Published tags untouched. Next: somebody else's file in a folder with
   the sticky bit.
+- [x] **Somebody else's file in a shared folder is left alone, 2026-12-26.** Evidence: the rule
+  for six cases of who has the file, who has the folder and who asks; `IsLocked` and
+  `shell.Unlock` against files of the system in `/tmp` and `/var/tmp`, on a Mac and on Linux; 7
+  deliberate breaks, each caught; `internal/atomicfile`, `internal/shell`, `internal/checkpoint`
+  and `internal/engine/saga` twice with the race detector; `make check` exit 0 (11,553 tests),
+  149,488 bytes left on an Intel Mac. Not run: an undo against a real file of another user,
+  which takes a second user. Published tags untouched. Next: the notice that the snapshots have
+  stopped.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -12456,3 +12456,13 @@ The temporary name begins with 64 bytes of the other now. That is enough to see 
 My first line for the changelog said that it happened to files that git ignores, or that both had changed. That is this version, which nobody has yet. In the real session 1.3.7 did not fail in a repository, because it puts the whole tree back with git, and it did fail without one. The line says that now.
 
 5 deliberate breaks, each caught. `make check` exit 0 (11,550 tests; sandbox overhead min 4.2 ms; Intel Mac 153,632 bytes left, Linux 364,382).
+
+## 2026-12-26: Whose file it is
+
+A folder can be open to everybody and still have files that only their owner may remove. `/tmp` is like that, and a container can leave such a folder in a project. kolk asked one question before it put a file back, whether it may write to the folder, and there the answer is yes.
+
+It asks two more now: whether the folder has the sticky bit, and whether the file and the folder both belong to somebody else. Then the file stays as it is and is named, and the rest is put back, as with everything else that kolk may not change. Root may remove all of them, so for root nothing is different.
+
+I could not see an undo fail on this. That takes a file of a second user, and making one takes rights that I do not have on either machine. So the rule is tested with made-up owners, and the two functions that use it are asked about files that the system itself has in its shared folders. Those are looked at and never changed. That an undo stopped there before is what the code says, and not something that I saw.
+
+7 deliberate breaks, each caught. The first run missed one: the test for `Unlock` found no file of anybody else on Linux, where there were only folders, and was skipped. It takes folders as well now. `make check` exit 0 (11,553 tests; sandbox overhead min 3.2 ms; Intel Mac 149,488 bytes left, Linux 364,382).

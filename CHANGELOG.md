@@ -317,8 +317,9 @@ Written by hand, from what was built and tested after 1.3.7.
   Up to 1.3.7 that stopped at the first such file, and what the chapter had made stayed in
   your project without a word. Files that kolk may not change are named.
 - `/undo` and `/rewind` no longer stop half-way at a file that kolk may not change, such as
-  one in a folder that a container made as another user. They leave it, name it, and put
-  back the rest. A folder of your own that is read only is opened for the moment.
+  one in a folder that a container made as another user, or another user's file in a folder
+  that is shared as `/tmp` is. They leave it, name it, and put back the rest. A folder of your
+  own that is read only is opened for the moment.
 - A saga no longer deletes new files of yours when a chapter fails that had run
   `git add -A`. 1.3.1 to 1.3.7 took them for the chapter's, and nothing else had a copy.
 - A saga's commit has only what its chapter changed. Files you had staged were committed with
