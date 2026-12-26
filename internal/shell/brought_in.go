@@ -3,6 +3,7 @@ package shell
 import (
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -36,6 +37,22 @@ func broughtIn(root, dir string) (names []string) {
 		return nil
 	})
 	return names
+}
+
+// InInstalled returns what reports whether a file in root, by its name there, is in a folder
+// that a package manager keeps. Its files have old dates, and can be had again.
+func InInstalled(root string) func(name string) bool {
+	known := map[string]bool{".": false}
+	var in func(folder string) bool
+	in = func(folder string) bool {
+		is, asked := known[folder]
+		if !asked {
+			is = in(path.Dir(folder)) || installed(filepath.Join(root, filepath.FromSlash(folder)))
+			known[folder] = is
+		}
+		return is
+	}
+	return func(name string) bool { return in(path.Dir(strings.TrimSuffix(name, "/"))) }
 }
 
 // installed reports whether a package manager keeps the folder: npm, Python or Composer.

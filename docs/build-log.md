@@ -12223,3 +12223,25 @@ A git takes 5 to 8 ms to start on a Mac. Turning off what it writes through to t
 **The child that was never killed.** One more test had failed there: a child that writes a line which is too long has to be killed, and "the killed child never exited". The test waited ten seconds for that line, which has 17 MB. Kolk reports the line only when the child is gone, so that message can only come when the wait has ended first and nobody has killed anything. The times say so as well: ten seconds, five more, and the five that closing it takes are the 20.01 of CI. With a child that begins late the old test says the same here. A first try, with a wait of a millisecond, did not: the line came in the five seconds after it. The test waits two minutes now, and says so when it is the wait that ended. Kolk itself did nothing wrong.
 
 Two shuffled `-race` runs of saga, checkpoint, shell and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`. `make check` exit 0 (10,861 tests; sandbox overhead min 2.6 ms; Intel Mac 77,408 bytes left, Linux 286,558).
+
+## 2026-12-26: a chapter that moves a file
+
+A chapter that fails is taken back, and every file that was not there before is removed. A file that the chapter has moved is one of those. Real sessions with a mock model, where a chapter moves `.env` to `config/env`, a picture into the project, another one over `user.txt`, and a repository to another folder:
+
+| the chapter | 1.3.7 | now |
+| --- | --- | --- |
+| its check fails | all four are gone, and nothing is said | the first two and the repository stay and are named; `user.txt` is back, with the command that brings the picture back |
+| its model fails, and `/saga` again | nothing is taken back: `user.txt` has the picture in it, and nothing is said | the same; of the repository it says that you may have changed it |
+| a limit, `/resume`, and its check fails | the check is not run, and nothing is taken back | the same; the repository counts as yours |
+
+**How kolk can tell.** A file keeps its date when it is moved. A chapter writes nothing that is older than itself, so an older file was moved, copied with its date, or unpacked. When its text is in the mark, or in a file of the person's that is still there, it goes as before: a file of git that was moved comes back under its own name, and two of it would be wrong. Git may have the text with other line endings than the disk, so git is asked as well. Of a repository the dates in it count, but for its objects, which a clone shares with where it is from. What npm, Python or Composer install has old dates too, and goes.
+
+**Where it was lost besides.** The removal was not the only place. When git puts a file back it deletes what is there, also a whole folder that has the file's name, or a file that has the name of one of its folders, and ends with exit 0. So the picture is copied into git first, and when there is no copy, of a large file for one, the file is not put back.
+
+**Said once.** The real sessions showed two sentences that were not true after a rollback: that the chapter's work is still in the files, and that the next attempt takes it back. What stays is noted down as the person's now.
+
+**A hole, closed before it was committed.** The mark is in `SAGA.md`, which anybody can have written, and the name of the tree in it went into a command unchecked. A test with a command in that place showed that it ran. It is refused now, and the test stays.
+
+**Not recognised:** a copy with a new date of which the original was deleted, but for a repository. An empty file goes.
+
+Of the deliberate breaks one was not caught at first, a repository from outside of the project; it has a case now. A first run of them was worth nothing, because one test failed without any break. All 30 are caught. Two shuffled `-race` runs of saga, shell and cli, no race; `GOOS=windows` and `GOOS=darwin go vet`. `make check` exit 0 (10,969 tests; sandbox overhead min 3.1 ms; Intel Mac 52,368 bytes left, Linux 257,886).

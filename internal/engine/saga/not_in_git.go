@@ -178,8 +178,8 @@ func (m *ChapterMark) keeps() error {
 
 // putBackNotInGit has them as they were at the mark. With the last attempt those that are
 // different since stay. What it writes over can have been the person's, or that of a program
-// of theirs, so it keeps a copy of that, and says so.
-func (c commandCheckpointer) putBackNotInGit(repoDir string, mark *ChapterMark, last *attempt) (back takenBack, err error) {
+// of theirs, so it keeps a copy of that, and says so. What stays is not written over.
+func (c commandCheckpointer) putBackNotInGit(repoDir string, mark *ChapterMark, last *attempt, stays []string) (back takenBack, err error) {
 	if err := mark.keeps(); err != nil || len(mark.Untracked) == 0 {
 		return back, err
 	}
@@ -206,6 +206,9 @@ func (c commandCheckpointer) putBackNotInGit(repoDir string, mark *ChapterMark, 
 			})
 		}
 	}
+	free := notInTheWay(now.gone, stays)
+	c.sayWayBack("Files of yours that are not in git are not back, because something else stays in their place", "one again", mark.Kept, subtract(now.gone, free))
+	now.gone = free
 	was, not, err := c.keep(git, repoDir, now.changed)
 	if err != nil {
 		return back, err
@@ -226,6 +229,7 @@ func (c commandCheckpointer) putBackNotInGit(repoDir string, mark *ChapterMark, 
 	c.sayWayBack("The chapter had changed files of yours that are not in git, and they are as they were again", "what it had in them", was, changed)
 	c.tell("The chapter has changed files of yours that are not in git, and they stay like that, because kolk can keep no copy of what is in them: %s", not)
 	c.tell(noCopy, now.lost)
+	back.lost = now.lost
 	return back, nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"iter"
 	"maps"
 	"os"
 	"path"
@@ -402,12 +403,17 @@ func (c commandCheckpointer) RollbackChapter(repoDir string, mark *ChapterMark) 
 	if err == nil {
 		err = c.takeBackCommits(repoDir, mark)
 	}
+	if err == nil && len(back.stays)+len(back.lost) > 0 {
+		// What stays is the person's from now on, and of what is lost they have been told.
+		mark.remember(append(subtract(mark.untracked(), back.lost), back.stays...))
+	}
 	return back.locked, err
 }
 
 // takenBack is what became of the files that a chapter changed: those that are as they
-// were, those that kolk may not change, and those that may not be the chapter's alone.
-type takenBack struct{ files, locked, kept []string }
+// were, those that kolk may not change, and those that may not be the chapter's alone. Those
+// in stays the chapter has only moved, and those in lost were not in git and are gone.
+type takenBack struct{ files, locked, kept, stays, lost []string }
 
 // takeBack is RollbackChapter. With the last attempt it takes back what that did, and
 // nothing that is different since.
@@ -450,9 +456,16 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 	for _, name := range subtract(changed, subtract(changed, moved)) {
 		back.locked = append(back.locked, name+"/")
 	}
-	changed = subtract(changed, moved)
-	locked, rest, lock := unlock(repoDir, changed)
+	locked, rest, lock := unlock(repoDir, subtract(changed, moved))
 	defer lock()
+	rest, brought, err := c.clearFor(repoDir, mark, rest)
+	if err != nil {
+		return back, err
+	}
+	defer func() {
+		slices.Sort(brought)
+		c.tell(onlyMoved, slices.Compact(brought))
+	}()
 	back.files, back.locked = rest, append(back.locked, locked...)
 	// They are named one by one. For all of the tree git writes the person's own edits
 	// anew, which fails when kolk may not change one, and gives them other line endings.
@@ -477,6 +490,11 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 		}
 		locked, rest, lock := unlock(repoDir, own(there))
 		defer lock()
+		stays, err := c.onlyCopies(repoDir, mark, rest)
+		if err != nil {
+			return err
+		}
+		rest, brought, back.stays = subtract(rest, stays), append(brought, stays...), append(back.stays, stays...)
 		back.files, back.locked = append(back.files, rest...), append(back.locked, locked...)
 		return c.inParts("rm -rf -- ", rest, repoDir, "rollback")
 	}
@@ -496,11 +514,12 @@ func (c commandCheckpointer) takeBack(repoDir string, mark *ChapterMark, last *a
 	if err := remove(untracked); err != nil {
 		return back, err
 	}
-	theirs, err := c.putBackNotInGit(repoDir, mark, last)
+	theirs, err := c.putBackNotInGit(repoDir, mark, last, brought)
 	if err != nil {
 		return back, err
 	}
 	back.files, back.locked, back.kept = append(back.files, theirs.files...), append(back.locked, theirs.locked...), append(back.kept, theirs.kept...)
+	back.lost = theirs.lost
 	slices.Sort(back.kept)
 	back.kept = slices.Compact(back.kept)
 	announced, err := c.announced(repoDir, mark, inBase)
@@ -603,18 +622,29 @@ const maxNames = 64 << 10
 // inParts runs a command that ends in names of files, for as many of them at a time as fit.
 // There is nothing to run for none.
 func (c commandCheckpointer) inParts(command string, files []string, repoDir, what string) error {
-	for len(files) > 0 {
-		n, size := 0, 0
-		for n < len(files) && (n == 0 || size+len(files[n]) < maxNames) {
-			size += len(shell.Quote(files[n])) + 1
-			n++
-		}
-		if err := c.mustRun(command+quoteAll(files[:n]), repoDir, what); err != nil {
+	for part := range partsOf(files) {
+		if err := c.mustRun(command+quoteAll(part), repoDir, what); err != nil {
 			return err
 		}
-		files = files[n:]
 	}
 	return nil
+}
+
+// partsOf are files in parts that are short enough for one command.
+func partsOf(files []string) iter.Seq[[]string] {
+	return func(yield func([]string) bool) {
+		for len(files) > 0 {
+			n, size := 0, 0
+			for n < len(files) && (n == 0 || size+len(files[n]) < maxNames) {
+				size += len(shell.Quote(files[n])) + 1
+				n++
+			}
+			if !yield(files[:n]) {
+				return
+			}
+			files = files[n:]
+		}
+	}
 }
 
 // subtract returns the members of have that are not in except, in order.

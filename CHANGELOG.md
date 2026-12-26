@@ -226,6 +226,11 @@ Written by hand, from what was built and tested after 1.3.7.
   once, and the next attempt puts them back first, but for what you have changed since. A chapter
   that goes on after a limit, and then fails, is taken back with what it had done to them before.
 - A chapter that works only on such files has its checks run. Up to 1.3.7 it passed without them.
+- When a chapter fails that has moved a file of yours, the moved file is not deleted when it may
+  be the only copy: your `.env` under another name, a picture from another folder, a large file
+  or a repository inside the project. Up to 1.3.7 all of these were gone, and nothing said so.
+  Now they stay where the chapter has put them, and kolk names them. When one was put over a
+  file of the project, that file is back, and you read how to get the other one.
 - A saga leaves out of its commits what git ignored when the chapter began, your `.env` for
   one, and names it. Up to 1.3.7 a chapter that took a rule out of `.gitignore` had such files
   in its commit. When it had staged everything and then failed, they were deleted.

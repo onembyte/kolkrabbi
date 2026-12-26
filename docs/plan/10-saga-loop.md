@@ -138,6 +138,14 @@ stateDiagram-v2
      it ends. The next attempt puts them back, and leaves and names the ones that are different
      since. The mark of an attempt that goes on has them as they were before it began. After a
      kill, or when the person has committed since, none is put back, and they are named.
+   - A chapter can also move a file of the person's, or bring one in from outside of the project.
+     A file keeps its date then, so one that is older than the chapter is not its text. When
+     that text is neither in the mark nor in a file that is still there, a rollback leaves the
+     file where it is and names it, and from then on it is the person's. One that is in the
+     place of a file which goes back is kept as a copy in git first; without a copy it stays.
+     The same goes for a repository with something older in it, and for any that the chapter
+     made when one of the person's is gone. What a package manager installs has old dates too,
+     and goes. A copy with a new date, of which the original is deleted, is not recognised.
    - A turn snapshot checkpoint is stored in `.kolk/checkpoints/` for independent `/rewind`.
 5. **Chapter Log & Stop Decision**:
    - The chapter's result, modified files, cost, and remaining tasks are appended to `SAGA.md`.

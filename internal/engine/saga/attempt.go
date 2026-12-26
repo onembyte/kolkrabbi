@@ -249,6 +249,7 @@ func (r *SagaRunner) markGoingOn(ctx context.Context, repoDir string, chapter *C
 	if mark, err = c.MarkChapter(repoDir); err != nil {
 		return mark, false, &notBegunError{err: err}
 	}
+	mark.Since = chapter.Mark.Since
 	kept, err := c.without(repoDir, &mark, chapter.Mark)
 	if err != nil {
 		return mark, false, ctx.Err()

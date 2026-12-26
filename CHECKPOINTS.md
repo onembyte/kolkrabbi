@@ -1728,6 +1728,17 @@ the shared full gate is GREEN.
   caught; two shuffled `-race` runs of four packages; both vets; `make check` exit 0 (10,861
   tests). Not seen on GitHub's Mac yet. Published tags untouched. Next: what a chapter had
   moved, and a rollback deletes.
+- [x] **A rollback leaves what a chapter only moved, 2026-12-26.** Evidence: 22 things that a
+  chapter can have moved, from inside the project and from outside, each after a plain rollback,
+  for the next attempt after one that failed, and for one that goes on after a limit and fails;
+  13 that have to go all the same, because the text is somewhere else or was made by the
+  chapter; two of these 35 only after a plain rollback, because the next attempt leaves such
+  things alone anyway; what is said when the checks have failed, once, and nothing at the next
+  attempt; text in the place of a tree in the saga's file, which is not run; three real sessions
+  with a mock model, on 1.3.7's code as well, where all of it was gone without a word when the
+  check failed; 30 deliberate breaks, all caught; two shuffled `-race` runs of three packages;
+  both vets; `make check` exit 0 (10,969 tests). Published tags untouched. Next: a chapter that
+  passes with an ignored file under another name in its commit.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

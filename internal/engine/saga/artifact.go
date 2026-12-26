@@ -105,6 +105,9 @@ type ChapterMark struct {
 	Branch string `json:"branch,omitempty"`
 	// At is when the mark was taken, in seconds. A commit from before is not the chapter's.
 	At int64 `json:"at,omitempty"`
+	// Since is when the chapter began, in nanoseconds, also in the mark of one that goes on.
+	// What was last written before that is not its text. Marks up to 1.3.7 do not say it.
+	Since int64 `json:"since,omitempty"`
 	// Exact says that Untracked has every name as it is. In a mark of 1.3.7 or before
 	// the names have no spaces around them, and the list can end at a megabyte.
 	Exact bool `json:"exact,omitempty"`
