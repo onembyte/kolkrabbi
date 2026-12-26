@@ -171,7 +171,7 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	if err != nil {
 		return err
 	}
-	thrown, theirs, err := c.thrownAway(repoDir, mark, was, changed, inBase)
+	thrown, theirs, over, err := c.thrownAway(repoDir, mark, was, changed, inBase)
 	if err != nil {
 		return err
 	}
@@ -257,6 +257,7 @@ func (c commandCheckpointer) commitOwn(commit, repoDir string, mark *ChapterMark
 	c.sayNotInGit(mark, now, ", so they are not in its commit")
 	slices.Sort(thrown)
 	c.sayWayBack("The chapter has taken out changes of yours that were in no commit", "them again", mark.Snapshot, thrown)
+	c.sayHow("The chapter has taken out changes of yours in files that it has written in as well", "see yours, in the lines with a minus", "git diff ", mark.Snapshot, over)
 	if !again {
 		c.tell("The chapter has committed changes of yours as well, and kolk leaves its commits as they are "+stay+": %s", secret.named(mixed))
 		return nil

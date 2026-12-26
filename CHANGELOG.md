@@ -216,6 +216,10 @@ Written by hand, from what was built and tested after 1.3.7.
   `git checkout .`, `git stash` or `git reset --hard`, kolk says which files they were in, with
   the command that brings them back. Up to 1.3.7 they were gone without a word. Of a file that
   you had staged in part, the staged half was in the chapter's commit; it stays out now.
+- kolk also says so when the chapter has written in such a file afterwards. Your lines are gone
+  then beside new ones of the chapter's, so you read a command that shows what is different and
+  changes nothing. Where the chapter has written in the place of your change, or right beside it,
+  kolk cannot tell, and says nothing of that change.
 - A chapter that has deleted `SAGA.md`, with `git clean` for example, can be committed. kolk
   writes the file again first.
 - A saga that takes back a failed chapter also puts back your new files that git does not have

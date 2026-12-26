@@ -13,14 +13,15 @@ import (
 
 // thrownAway are the files in which the person had changes, and that are as in a commit now, or
 // as they were staged: the chapter has changed them, and not written them. It can have gone back
-// to was, an older commit. The staged ones have changes of the person's in them still.
-func (c commandCheckpointer) thrownAway(repoDir string, mark *ChapterMark, was string, changed, inBase []string) (names, staged []string, err error) {
+// to was, an older commit. The staged ones have changes of the person's in them still. In over
+// a change of the person's is gone, and there is something of the chapter's.
+func (c commandCheckpointer) thrownAway(repoDir string, mark *ChapterMark, was string, changed, inBase []string) (names, staged, over []string, err error) {
 	if !mark.isPlace() || len(changed) == 0 {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	edited, err := c.edited(repoDir, mark)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	left := subtract(changed, subtract(changed, edited))
 	asIn := func(tree string) (same []string, err error) {
@@ -37,21 +38,22 @@ func (c commandCheckpointer) thrownAway(repoDir string, mark *ChapterMark, was s
 	}
 	for _, tree := range []string{mark.began(), was} {
 		if _, err := asIn(tree); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 	if staged, err = asIn(mark.staged()); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	// Git checkout leaves a file with nothing in it when they had only told git of it.
 	announced, err := c.announced(repoDir, mark, subtract(left, subtract(left, inBase)))
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	for _, name := range announced {
 		if info, err := os.Lstat(filepath.Join(repoDir, filepath.FromSlash(name))); err == nil && info.Mode().IsRegular() && info.Size() == 0 {
 			names, staged = append(names, name), append(staged, name)
 		}
 	}
-	return names, staged, nil
+	over, err = c.writtenOver(repoDir, mark, was, subtract(left, names))
+	return names, staged, over, err
 }

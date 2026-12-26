@@ -350,6 +350,12 @@ func (c commandCheckpointer) sayNotInGit(mark *ChapterMark, now notInGit, andSo 
 // sayWayBack names files, with the command that has them again as they are in a commit or a
 // tree that git has for some weeks.
 func (c commandCheckpointer) sayWayBack(what, again, from string, names []string) {
+	c.sayHow(what, "have "+again, "git restore --source=", from, names)
+}
+
+// sayHow says something of files, and which command does what to them. It ends in from, a
+// commit or a tree.
+func (c commandCheckpointer) sayHow(what, to, command, from string, names []string) {
 	if len(names) == 0 || c.say == nil {
 		return
 	}
@@ -357,7 +363,7 @@ func (c commandCheckpointer) sayWayBack(what, again, from string, names []string
 	if said == names[0] {
 		file = shell.Quote(said)
 	} else {
-		again += ", for each file"
+		to += ", for each file"
 	}
-	c.say("%s: %s. git keeps a copy for some weeks. To have %s: git restore --source=%.12s -- %s", what, said, again, from, file)
+	c.say("%s: %s. git keeps a copy for some weeks. To %s: %s%.12s -- %s", what, said, to, command, from, file)
 }

@@ -137,6 +137,11 @@ stateDiagram-v2
      not read: such a one is known when it was moved, or when the original is still there. What
      a package manager installs does not count, nor a copy of less than 8 bytes. When an
      attempt ends without a commit, its mark has the names of the files that it left like that.
+   - When a chapter passes, edits of the person's that it has taken out are named: files that are
+     as in a commit again, or as they were staged, with the command that brings them back, and
+     files in which it has written after that, with one that shows both. For the second git is
+     asked at which lines the texts differ. A change of theirs is gone when the old lines are
+     there again and theirs are not. kolk puts none of it back by itself.
    - What a chapter builds is ignored as well, and that is not the person's. So `SAGA.md` says of
      each attempt from when to when it was at work. A file that git ignores and that was last
      written in such a time counts as built, also when the person wrote it just then, and so

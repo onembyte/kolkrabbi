@@ -1758,6 +1758,13 @@ the shared full gate is GREEN.
   none does outside of this module; `make check` exit 0 (11,033 tests), 224,384 bytes left where
   there were 19,088. Published tags untouched. Next: an edit that a chapter throws away and then
   writes over.
+- [x] **An edit that a chapter threw away and wrote over is named, 2026-12-26.** Evidence: a
+  table of what the person had against what a chapter did, seen failing first; 1,445 random
+  files with repeated lines in which the chapter left the person's lines alone, and none named;
+  eighteen deliberate breaks, each caught; three real sessions with a stand-in model, in which
+  1.3.7 says nothing; `internal/engine/saga` twice with the race detector; `make check` exit 0
+  (11,065 tests), 207,584 bytes left on an Intel Mac. Published tags untouched. Next: a second
+  attempt is told why the first one failed.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

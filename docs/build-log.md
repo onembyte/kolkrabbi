@@ -12284,3 +12284,15 @@ What it costs, over TLS on one machine, the best of four runs of each, in turns:
 A model takes some hundred milliseconds to begin.
 
 kolk's whole suite passes with all the flags of a release, and Go's own short tests of the two packages pass when they are compiled like that. Nine tests of `crypto/tls` failed at first. They were run from kolk's folder, and `go 1.25.0` in its `go.mod` leaves out two ways to exchange keys that are new in Go 1.26. The same nine fail there without the flag, and none fails in Go's own folder with it. `make check` exit 0 (11,033 tests; sandbox overhead min 2.8 ms; Intel Mac 224,384 bytes left, Linux 438,110).
+
+## 2026-12-26: An edit that is gone beside new lines
+
+A chapter that wants to begin anew runs `git checkout`, and the person's edits that were in no commit are gone. Since December 24 kolk names them, when the file is as in a commit again. When the chapter then wrote a line of its own in the file, it was as in no commit, and nobody said anything.
+
+Git says at which lines two texts differ. For each change of the person's kolk asks two things now. Are the old lines there again, so that the file does not differ from the commit at that place? And are the person's lines out of the file, so that it differs there from what they had? Each alone is wrong. A chapter that writes in the person's own lines takes them out, and has not thrown them away. And in a file with repeated lines git has a choice of where to show an insertion, so the first alone would have named 186 of 1,445 random files in which the chapter had not touched the person's lines. Both together named none.
+
+The two questions do not have the same measure. For the first, a change right beside the person's counts as in the same place, because git shows both as one. For the second it does not: with that, ten of the 1,445 were named.
+
+The file has lines of both now, so kolk does not offer `git restore`, which would take the chapter's out. It gives a `git diff` that has the person's in the lines with a minus. Where the chapter has written in the place of a change, or right beside it, kolk cannot tell, and says nothing.
+
+Eight of the first eighteen deliberate breaks were not caught, and tests were added for them. In three real sessions with a stand-in model (its check passes, it commits by itself, it waits for a limit) kolk names the file, and 1.3.7 does not. `make check` exit 0 (11,065 tests; sandbox overhead min 3.3 ms; Intel Mac 207,584 bytes left, Linux 429,918).
