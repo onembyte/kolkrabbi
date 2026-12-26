@@ -307,9 +307,13 @@ func (s *Store) UseShadow(ctx context.Context, workTree string) {
 	s.shadow = shadow
 }
 
+// taking reports whether turns are captured in the shadow store. One that has failed is
+// still read: what it holds of the turns before is as good as it was.
+func (s *Store) taking() bool { return s.shadow != nil && !s.stopped }
+
 // Strategy reports which store is capturing turns.
 func (s *Store) Strategy() string {
-	if s.shadow != nil {
+	if s.taking() {
 		return StrategyShadow
 	}
 	return StrategyCopy
@@ -326,7 +330,7 @@ func (s *Store) Notice() string { return s.fellBack }
 // costs this session its whole-tree snapshots and nothing else, and the copy
 // store carries on underneath.
 func (s *Store) snapshotTurn(ctx context.Context, turn int) {
-	if s.shadow == nil {
+	if !s.taking() {
 		return
 	}
 	commit, err := s.shadow.Snapshot(ctx, turn)
@@ -334,9 +338,9 @@ func (s *Store) snapshotTurn(ctx context.Context, turn int) {
 		return // the turn was cancelled: it does nothing, and the store is as good as before
 	}
 	if err != nil {
-		s.shadow = nil
+		s.stopped = true
 		s.fellBack = "Whole-tree snapshots stopped working and this session will not retry them: " +
-			reasonOf(err) + ". `/undo` still restores kolk's own edits, but not what bash changes."
+			reasonOf(err) + ". From now on `/undo` restores kolk's own edits, but not what bash changes."
 		return
 	}
 	s.snapshots[turn] = commit
@@ -350,11 +354,11 @@ func (s *Store) snapshotTurn(ctx context.Context, turn int) {
 	// The commit is worthless without the index that names it: a snapshot the
 	// manifest does not record is one no rewind can ever find.
 	if err := s.saveManifest(); err != nil {
-		s.shadow = nil
+		s.stopped = true
 		delete(s.snapshots, turn)
 		delete(s.spans, turn)
 		s.fellBack = "The snapshot index could not be written, so this session will not snapshot " +
-			"the whole tree: " + reasonOf(err) + ". `/undo` still restores kolk's own edits, but not what bash changes."
+			"the whole tree: " + reasonOf(err) + ". From now on `/undo` restores kolk's own edits, but not what bash changes."
 	}
 }
 

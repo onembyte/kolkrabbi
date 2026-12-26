@@ -85,6 +85,7 @@ type Store struct {
 	// one. nil means this session captures turns by copying files before they
 	// are written, which misses everything `bash` does.
 	shadow    *Shadow
+	stopped   bool // the shadow store has failed, and takes no more snapshots
 	fellBack  string
 	snapshots map[int]string
 	spans     map[int][]Span

@@ -56,7 +56,7 @@ func (s *Store) BeginTurn(ctx context.Context) {
 	s.standing = append(s.standing, s.turn)
 	s.snapshotTurn(ctx, s.turn)
 	s.running = true
-	if s.shadow == nil { // a snapshot is recorded as it is taken
+	if !s.taking() { // a snapshot is recorded as it is taken
 		_ = s.saveManifest()
 	}
 }
@@ -106,7 +106,7 @@ func (s *Store) ResumeTurn(ctx context.Context) {
 			s.entries[i].After = afterOwnChange
 		}
 	}
-	if s.shadow != nil {
+	if s.taking() {
 		began, begun := s.snapshots[s.turn]
 		if begun && len(s.spans[s.turn]) == 0 {
 			s.spans[s.turn] = []Span{{From: began}}

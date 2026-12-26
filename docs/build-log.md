@@ -12502,3 +12502,15 @@ The lock is there all the same in sessions that were stopped with Esc in 1.3.7 o
 Opening the store removes such a lock now. The question is only whose it is. No command that kolk runs there may take longer than two minutes, so one that is older than four is nobody's. A younger one stays, and the session says that it has no snapshots.
 
 6 deliberate breaks, each caught. The one that was not at first removed everything that is old, and not only the locks. All tests used stores that were some seconds old, so nothing was lost in them. There is one now with a store of a month ago. `make check` exit 0 (11,614 tests; sandbox overhead min 2.7 ms; Intel Mac 145,328 bytes left, Linux 360,286).
+
+## 2026-12-26: A store that takes nothing more can still be read
+
+The plan says that a session whose store fails goes on with copies until it ends. The code did that by forgetting the store. So the turns from before the failure went with it: `/undo` said that this session can no longer read the store that holds them, and the store was there and in order. 1.3.7 does the same, seen in a real session.
+
+The two are separate now. The store is kept and read, and nothing is recorded in it any more. That is one field, and five places that ask whether snapshots are taken. All others only read.
+
+Reading needs no lock of git's, so `/undo` works while the thing that stopped the snapshots is still there. Putting back a whole tree does need one. Then git's reason is what the person sees. I had said that nothing is changed in that case, and it is not quite so: `.env`, when kolk has a copy of it, is put back before git is asked. The same command does the rest once the store is free.
+
+One thing had to be said differently. `/changes` can name again who else changed a file, and it said "you or another program" where a command of kolk's own may have done it, in a turn that has no snapshot. It says "something other than kolk's own edits" there.
+
+10 deliberate breaks, each caught. One was not at first: a turn after the failure was not on record until it ended, or edited a file, and a kolk that is killed does neither. There was code for it and no test. `make check` exit 0 (11,627 tests; sandbox overhead min 3.7 ms; Intel Mac 145,296 bytes left, Linux 356,190).

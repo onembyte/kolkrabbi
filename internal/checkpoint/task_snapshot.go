@@ -45,14 +45,14 @@ const (
 
 // BeginTask snapshots the tree before a writing subagent starts and returns a
 // handle for EndTask. The handle is -1 when nothing was captured: no shadow
-// store, or a snapshot that failed. Nothing here can fail a run — a subagent
+// store, one that has failed, or a snapshot that fails now. Nothing here can fail a run — a subagent
 // that cannot be rewound individually still runs, and the turn's own snapshot
 // still covers it.
 //
 // Only writing subagents are worth this. Research and explain change no files,
 // so a snapshot for one would record a tree identical to the last.
 func (s *Store) BeginTask(ctx context.Context, title string) int {
-	if s.shadow == nil {
+	if !s.taking() {
 		return -1
 	}
 	commit, err := s.shadow.Snapshot(ctx, s.turn)

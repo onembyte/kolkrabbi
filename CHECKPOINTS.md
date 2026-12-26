@@ -1905,6 +1905,16 @@ the shared full gate is GREEN.
   which 1.3.7 has no snapshots; `internal/checkpoint` and `internal/cli` twice with the race
   detector; `make check` exit 0 (11,614 tests), 145,328 bytes left on an Intel Mac. Published
   tags untouched. Next: the turns before a failure of the store.
+- [x] **The turns before a failure of the store can be taken back, 2026-12-26.** Evidence: a
+  store that fails as a turn begins, with trouble that lasts and trouble that is over, and then
+  undo and rewind, of the turn's part and of all; an undo of all that is refused while the store
+  is held and works later; a record that could not be written; no snapshot after that for a
+  turn, for one that goes on or for a subagent, and a turn on record in which kolk is killed;
+  the list of changes and one subagent taken back; 10 deliberate breaks, each caught; a real
+  session with a stand-in model on both versions, in which 1.3.7 refuses the turn before;
+  `internal/checkpoint`, `internal/engine` and `internal/cli` twice with the race detector;
+  `make check` exit 0 (11,627 tests), 145,296 bytes left on an Intel Mac. Published tags
+  untouched. Next: what `/undo` says of a turn that has no snapshot.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

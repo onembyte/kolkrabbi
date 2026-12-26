@@ -143,7 +143,8 @@ Written by hand, from what was built and tested after 1.3.7.
   version.
 - When kolk cannot take a snapshot of your project any more, because the disk is full for one, it
   says so in that turn, and why. Up to 1.3.7 it said nothing, and `/undo` then left what a
-  command had changed as it was.
+  command had changed as it was. `/undo` still takes back the turns before that one, which
+  1.3.7 refused, and `/changes` lists them.
 - `/undo` and `/rewind` put back files with very long names, of some 230 bytes and more. Outside
   a git repository, 1.3.1 to 1.3.7 stopped with "file name too long".
 - `/undo` and `/rewind` read what they are going to put back before they touch a file. When a

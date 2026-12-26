@@ -211,6 +211,9 @@ func (s *Store) sinceFirst(ctx context.Context) ([]Change, error) {
 		c := t.change()
 		if t.also && !copied[name] {
 			c.Also = ByAnother
+			if slices.ContainsFunc(s.standing, func(turn int) bool { return turn > t.turn && s.snapshots[turn] == "" }) {
+				c.Also = BySomethingElse // that turn ran commands, for all anybody knows
+			}
 		}
 		changes = append(changes, c)
 	}

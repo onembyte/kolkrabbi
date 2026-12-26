@@ -27,7 +27,7 @@ last property was verified rather than assumed (§3).
 | A git repository, `git` present and able to run the probe | **shadow** | the only one that sees `bash` |
 | A git repository, `git` missing or the probe fails | copy | fail closed, never fail the turn |
 | Not a repository | copy | there is no object store to be cheap against |
-| The shadow store errors, ever | copy, for the rest of the session; the turn says so, and why | a snapshot layer that breaks turns is worse than one that misses some |
+| The shadow store errors, ever | copy, for the rest of the session; the turn says so, and why. What the store has of earlier turns is still read | a snapshot layer that breaks turns is worse than one that misses some |
 
 The repository test is the one item 13's path jail already does to find the project root, so the two
 cannot disagree about what the project is.
