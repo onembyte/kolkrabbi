@@ -275,6 +275,7 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 		return err
 	}
 	chapter.Mark = &mark
+	r.hold(ctx, repoDir, chapter.Number, &mark)
 	chapter.Worked = append(chapter.Worked, span{at, at})
 	worked := func() { chapter.Worked[len(chapter.Worked)-1][1] = time.Now().UnixNano() }
 	// Persist the in-flight marker before the worker can mutate the repository.
@@ -358,6 +359,8 @@ func (r *SagaRunner) RunChapter(ctx context.Context, repoDir string, state *Saga
 	if verifyErr != nil {
 		// What failed at its gates has been taken back, so there is nothing to go on with.
 		r.noteEnd(ctx, repoDir, state, chapter, chapter.Status == StatusExecuting)
+	} else {
+		r.hold(ctx, repoDir, chapter.Number, &ChapterMark{})
 	}
 	if persistErr := persist(); persistErr != nil {
 		if verifyErr != nil {

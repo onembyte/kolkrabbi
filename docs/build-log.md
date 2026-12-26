@@ -12406,3 +12406,17 @@ The breaks showed that the tests were kinder than they looked. Seven of nineteen
 What is in the last commit is still only borrowed. To lose that takes an amended branch, an empty reflog and `--prune=now`. kolk then says that it cannot read the snapshot, and nothing is touched.
 
 Nineteen deliberate breaks, each caught. `make check` exit 0 (11,335 tests; sandbox overhead min 3.1 ms; Intel Mac 161,968 bytes left, Linux 380,766).
+
+## 2026-12-26: A note that nobody can clean away
+
+The leaf before this one asked what `/undo` does when git has cleaned up. A saga has the same question, and the answer was worse. What a saga notes down of the person's files when a chapter begins is made of git objects too. No branch leads to them, so to git they are rubbish.
+
+A chapter that ran `git gc --prune=now` could not be committed any more, and not be taken back. The person's edit that it had written over was in the note, and only there.
+
+There are two ways to have git keep something. The usual one is to give it a name, a ref. That is one command, and it survives everything. It is also in `git log --all`, and when I pushed everything to another repository with `--mirror`, the person's uncommitted edit and their draft were there. Nobody who starts a saga has agreed to that.
+
+The other way is what a fetch does while it runs: the objects go into a pack, with a small file beside it that says to keep it. I tried seven ways of cleaning up, and it stayed through all of them. It has no name, so nothing shows it and nothing sends it. When the chapter is over the small file goes, and git does with the pack what it does with anything else.
+
+The first version was right and slow. Asked for a tree without the last commit, git leaves out nothing, and packs the whole project: 1.7 seconds for 20,000 files. When the tree of that commit is named as well, the pack has only what is different, in 40 to 70 milliseconds.
+
+21 deliberate breaks, each caught. The one that was not at first was a repository without a commit. `make check` exit 0 (11,433 tests; sandbox overhead min 2.9 ms; Intel Mac 157,872 bytes left, Linux 376,670).

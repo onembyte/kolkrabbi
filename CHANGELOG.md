@@ -292,6 +292,11 @@ Written by hand, from what was built and tested after 1.3.7.
   stays as it is, and you read which one. Up to 1.3.7 nothing was said.
 - A saga can commit a chapter that put a link in the place of a folder while you had changes
   of your own.
+- A saga can take a chapter back after git has cleaned up. What kolk notes down of your files
+  is in no commit, so git removed it after some weeks, and at once when a chapter ran
+  `git gc --prune=now`. Up to 1.3.7 an edit of yours that such a chapter had written over was
+  gone. git is told to keep it now, for as long as the chapter needs it. None of it is in
+  `git log --all`, or in a push of everything.
 - A saga leaves alone what you did after a chapter was stopped. When you went on with it,
   1.3.1 to 1.3.7 deleted the files you had made since and undid your edits. Now only what
   the chapter did is taken back. A file that you both changed stays, and is named.

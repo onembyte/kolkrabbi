@@ -221,6 +221,11 @@ func (r *SagaRunner) noteEnd(ctx context.Context, repoDir string, state *SagaSta
 			return
 		}
 	}
+	if terminalSagaStop(state) == StopNone {
+		r.hold(ctx, repoDir, chapter.Number, mark)
+	} else {
+		r.hold(ctx, repoDir, chapter.Number, &ChapterMark{})
+	}
 	then := "The next attempt takes that back; commit what you want to keep"
 	if len(did)+len(now.gone)+len(now.changed) > 0 {
 		in = append(in, "in your files")

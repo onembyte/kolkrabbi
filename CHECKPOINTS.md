@@ -1831,6 +1831,15 @@ the shared full gate is GREEN.
   which 1.3.7 loses the file; `internal/checkpoint` and `internal/cli` twice with the race
   detector; `make check` exit 0 (11,335 tests), 161,968 bytes left on an Intel Mac. Published
   tags untouched. Next: a saga's mark after `git gc --prune=now`.
+- [x] **Git keeps a chapter's mark, 2026-12-26.** Evidence: twenty states of the person's files,
+  each with a chapter that passes and one that fails, with git's cleaning and without, and the
+  outcome is the same; the seventeen things that a person does between two attempts, with git's
+  cleaning after them; a chapter that goes on; two working trees of one repository, and packs of
+  others, which stay; seven kinds of cleaning tried by hand; 21 deliberate breaks, each caught;
+  a real session with a stand-in model on both versions, in which 1.3.7 loses an edit and a new
+  file; `internal/engine/saga` and `internal/cli` twice with the race detector; `make check`
+  exit 0 (11,433 tests), 157,872 bytes left on an Intel Mac. Published tags untouched. Next:
+  git's own housekeeping in the store of the snapshots.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -22,23 +22,24 @@ const (
 	maxAllKept = 100 << 20 // and all of them together
 )
 
-// ownFiles makes a folder that git takes for a repository, with no more in it than that, and
-// returns how a git command begins that is to use it, and what removes it. In the person's,
-// git holds what it makes of a file, with other line endings for one. Here it holds the file.
-// How their disk keeps names and permissions is in their settings, so those are read.
-func (c commandCheckpointer) ownFiles(repoDir string) (git string, done func(), err error) {
-	const what = "reading the files that are not in git"
-	ask := []string{"--absolute-git-dir", "--git-path objects", "--git-common-dir", "--show-object-format"}
-	said, err := c.output("git rev-parse "+strings.Join(ask, " "), repoDir, what)
+// places are where a repository has its things: what is of this working tree alone, its
+// objects, and what all its working trees share.
+type places struct{ own, objects, common, hash string }
+
+const whereIsIt = "git rev-parse --absolute-git-dir --git-path objects --git-common-dir --show-object-format"
+
+func (c commandCheckpointer) places(repoDir string) (places, error) {
+	const what = "reading where the repository is"
+	said, err := c.output(whereIsIt, repoDir, what)
 	if err != nil {
-		return "", nil, err
+		return places{}, err
 	}
 	at := strings.Split(strings.TrimSuffix(said, "\n"), "\n")
-	if len(at) != len(ask) { // there is a line end in the name of a folder
+	if len(at) != 4 { // there is a line end in the name of a folder
 		at = nil
-		for _, one := range ask {
+		for _, one := range []string{"--absolute-git-dir", "--git-path objects", "--git-common-dir", "--show-object-format"} {
 			if said, err = c.output("git rev-parse "+one, repoDir, what); err != nil {
-				return "", nil, err
+				return places{}, err
 			}
 			at = append(at, strings.TrimSuffix(said, "\n"))
 		}
@@ -48,14 +49,27 @@ func (c commandCheckpointer) ownFiles(repoDir string) (git string, done func(), 
 			continue
 		}
 		if at[i], err = filepath.Abs(filepath.Join(repoDir, name)); err != nil {
-			return "", nil, fmt.Errorf("saga: %s failed: %w", what, err)
+			return places{}, fmt.Errorf("saga: %s failed: %w", what, err)
 		}
 	}
-	own, config := filepath.Join(at[0], "kolk-chapter-files"), ""
-	if at[3] == "sha256" {
+	return places{at[0], at[1], at[2], at[3]}, nil
+}
+
+// ownFiles makes a folder that git takes for a repository, with no more in it than that, and
+// returns how a git command begins that is to use it, and what removes it. In the person's,
+// git holds what it makes of a file, with other line endings for one. Here it holds the file.
+// How their disk keeps names and permissions is in their settings, so those are read.
+func (c commandCheckpointer) ownFiles(repoDir string) (git string, done func(), err error) {
+	at, err := c.places(repoDir)
+	if err != nil {
+		return "", nil, err
+	}
+	const what = "reading the files that are not in git"
+	own, config := filepath.Join(at.own, "kolk-chapter-files"), ""
+	if at.hash == "sha256" {
 		config = "[core]\n\trepositoryFormatVersion = 1\n[extensions]\n\tobjectFormat = sha256\n"
 	}
-	config += "[include]\n\tpath = \"" + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(filepath.Join(at[2], "config")) + "\"\n"
+	config += "[include]\n\tpath = \"" + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(filepath.Join(at.common, "config")) + "\"\n"
 	done = func() { _ = os.RemoveAll(own) }
 	done() // what a kolk that was killed has left
 	for _, folder := range []string{"refs", "info"} {
@@ -70,7 +84,7 @@ func (c commandCheckpointer) ownFiles(repoDir string) (git string, done func(), 
 		}
 	}
 	quoted := shell.Quote(own)
-	git = "GIT_DIR=" + quoted + " GIT_WORK_TREE=. GIT_INDEX_FILE=" + shell.Quote(filepath.Join(own, "index")) + " GIT_OBJECT_DIRECTORY=" + shell.Quote(at[1]) + " git --literal-pathspecs"
+	git = "GIT_DIR=" + quoted + " GIT_WORK_TREE=. GIT_INDEX_FILE=" + shell.Quote(filepath.Join(own, "index")) + " GIT_OBJECT_DIRECTORY=" + shell.Quote(at.objects) + " git --literal-pathspecs"
 	for _, set := range append([][2]string{{"core.fsmonitor", "false"}}, shell.OwnGitSettings...) {
 		git += " -c " + set[0] + "=" + set[1]
 	}

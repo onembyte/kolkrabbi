@@ -46,6 +46,9 @@ type cancellingStatusRunner struct {
 
 func (r *cancellingStatusRunner) Run(_ context.Context, command, _ string) (CommandResult, error) {
 	r.asked = append(r.asked, command)
+	if command == whereIsIt {
+		return CommandResult{Output: "/repo/.git\n.git/objects\n.git\nsha1\n"}, nil
+	}
 	if command == "git status --porcelain" {
 		r.cancel()
 		return CommandResult{Output: " M main.go\n"}, nil
@@ -446,13 +449,13 @@ func TestAWakePersistsExecutingWithoutAStrikeWhenVerificationIsCancelled(t *test
 	if reason != StopNone || state.Chapters[0].Status != StatusExecuting || state.Strikes != 0 || writes == 0 {
 		t.Fatalf("reason=%q chapter=%q strikes=%d writes=%d; want cancelled executing state without strike", reason, state.Chapters[0].Status, state.Strikes, writes)
 	}
-	// Whether a merge is under way, who commits, the chapter mark (V34.3c) and then the
-	// status check; nothing that writes to the repository before cancellation.
+	// Whether a merge is under way, who commits, the chapter mark (V34.3c), where git would
+	// be told to keep that, and then the status check; nothing that writes to the repository before cancellation.
 	if len(runner.asked) == 0 || !strings.Contains(runner.asked[0], "MERGE_HEAD") {
 		t.Fatalf("the first command is not about a merge: %v", runner.asked)
 	}
 	runner.asked = runner.asked[1:]
-	want := whoCommits + "|" + markScript + "|git ls-files -z --others --exclude-standard|git ls-files -z --others --ignored --exclude-standard|git status --porcelain"
+	want := whoCommits + "|" + markScript + "|git ls-files -z --others --exclude-standard|git ls-files -z --others --ignored --exclude-standard|" + whereIsIt + "|git status --porcelain"
 	if got := strings.Join(runner.asked, "|"); got != want {
 		t.Fatalf("commands before cancellation = %v, want the mark and then only the status check", runner.asked)
 	}

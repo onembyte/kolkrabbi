@@ -156,6 +156,12 @@ stateDiagram-v2
      it ends. The next attempt puts them back, and leaves and names the ones that are different
      since. The mark of an attempt that goes on has them as they were before it began. After a
      kill, or when the person has committed since, none is put back, and they are named.
+   - All of that is git objects that nothing in the repository leads to, and git removes those:
+     after two weeks, and at once with `git gc --prune=now`. So they are in a pack with a `.keep`
+     file beside it, from the mark until the chapter has passed or the saga is blocked, and git
+     leaves such a pack alone (2026-12-26). A ref would do it too, but it shows in
+     `git log --all`, and `git push --mirror` sends it, with what the person has not committed.
+     The last commit is not in the pack: the branch or its log has git keep that.
    - A chapter can also move a file of the person's, or bring one in from outside of the project.
      A file keeps its date then, so one that is older than the chapter is not its text. When
      that text is neither in the mark nor in a file that is still there, a rollback leaves the
