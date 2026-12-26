@@ -94,13 +94,19 @@ type Checkpointer interface {
 	Record(ctx context.Context, tool, path string) error
 	RewindLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error)
 	// NextRewind is how many turns of the conversation came after the one that
-	// RewindLastTurn takes back, and whether there is one.
-	NextRewind(ctx context.Context, all bool) (after int, found bool)
+	// RewindLastTurn takes back, whether there is one, and whether files may stay
+	// changed that the store knows nothing of.
+	NextRewind(ctx context.Context, all bool) (after int, found, unseen bool)
 	UndoLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error)
 	Unfinished() bool
 	// LastTurnTasks are the numbers of the subagents that worked in the turn that
 	// UndoLastTurn takes back.
 	LastTurnTasks() []int
+	// SawAll says, before EndTurn, that nothing in the turn can have changed files but
+	// what went through Record. LastTurnUnseen is set when the turn that UndoLastTurn
+	// takes back may have, and there is no snapshot of it.
+	SawAll()
+	LastTurnUnseen() bool
 	// BeginTask and EndTask bracket one writing subagent, so a task that makes
 	// a mess can be taken back without touching the tasks around it (A33.8).
 	// A store that cannot snapshot the whole tree returns -1 and does nothing,

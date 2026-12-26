@@ -41,21 +41,24 @@ func (s *Store) RewindLastTurn(ctx context.Context, all bool) (restored, parted 
 }
 
 // NextRewind is how many turns of the conversation came after the one that
-// RewindLastTurn takes back, and whether there is one.
-func (s *Store) NextRewind(ctx context.Context, all bool) (after int, found bool) {
+// RewindLastTurn takes back, and whether there is one. Unseen is set when that turn,
+// or one after it, may have changed files that nothing is known of, and that will be as
+// they are. A rewind of all has them back too, when it has a snapshot to go back to.
+func (s *Store) NextRewind(ctx context.Context, all bool) (after int, found, unseen bool) {
 	turn := s.lastChanged(ctx)
+	commit := s.snapshots[turn]
 	if all && s.left != nil {
-		turn = s.left.Turn
+		turn, commit = s.left.Turn, s.left.Commit
 	}
 	if turn < 0 {
-		return 0, false
+		return 0, false, s.Unseen()
 	}
 	for _, standing := range s.standing {
 		if standing > turn {
 			after++
 		}
 	}
-	return after, true
+	return after, true, (!all || commit == "") && s.unseenSince(turn)
 }
 
 // UndoLastTurn is RewindLastTurn for the last turn of the conversation, which is
@@ -242,7 +245,12 @@ func (s *Store) forget(turn int, left bool) error {
 		aside.Moved = moved
 		s.left, copies = aside, nil
 	}
-	maps.DeleteFunc(s.snapshots, func(t int, _ string) bool { return t >= turn })
+	for t := range s.snapshots {
+		if t >= turn {
+			s.seen = append(s.seen, t) // the snapshot had all that it changed
+			delete(s.snapshots, t)
+		}
+	}
 	maps.DeleteFunc(s.spans, func(t int, _ []Span) bool { return t >= turn })
 	s.entries = slices.DeleteFunc(s.entries, func(e Entry) bool { return e.Turn == turn })
 	for i := range s.tasks {

@@ -83,7 +83,11 @@ func providerProgressStep(event provider.ProgressEvent) string {
 // and not yet finished, and the last one finished. index -1 is the main
 // session. Resume reads it to know which vendor actions completed.
 func (a *Agent) journalVendorTool(index int, event provider.ProgressEvent) {
-	if event.Kind != provider.ProgressToolStarted && event.Kind != provider.ProgressToolFinished || event.ID == "" {
+	if event.Kind != provider.ProgressToolStarted && event.Kind != provider.ProgressToolFinished {
+		return
+	}
+	a.ranUnseen.Store(true)
+	if event.ID == "" {
 		return
 	}
 	a.executionMu.Lock()

@@ -174,7 +174,8 @@ func TestAPausedTurnGoesOnAsTheSameTurn(t *testing.T) {
 	log := &turnLog{}
 	var out bytes.Buffer
 	a := limitedAgent(t, &out, "off", "auto", nil, &answeringBackend{})
-	a.Ckpt = &loggedCheckpointer{log: log}
+	store := &loggedCheckpointer{log: log}
+	a.Ckpt = store
 	var paused *PausedError
 	if err := a.RunTurn(context.Background(), "finish"); !errors.As(err, &paused) {
 		t.Fatalf("RunTurn: %v, want a pause", err)
@@ -192,5 +193,10 @@ func TestAPausedTurnGoesOnAsTheSameTurn(t *testing.T) {
 	}
 	if seen := log.take(); len(seen) < 3 || !slices.Equal(seen[:3], []string{"resume", "model", "end"}) {
 		t.Errorf("after the pause: %q", seen)
+	}
+	// What ran before the pause can have been in another process, so only the first part
+	// is known to have hidden nothing.
+	if len(store.Seen) != 1 {
+		t.Errorf("the store is told %d times that the turn hides nothing", len(store.Seen))
 	}
 }

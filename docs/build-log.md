@@ -12514,3 +12514,15 @@ Reading needs no lock of git's, so `/undo` works while the thing that stopped th
 One thing had to be said differently. `/changes` can name again who else changed a file, and it said "you or another program" where a command of kolk's own may have done it, in a turn that has no snapshot. It says "something other than kolk's own edits" there.
 
 10 deliberate breaks, each caught. One was not at first: a turn after the failure was not on record until it ended, or edited a file, and a kolk that is killed does neither. There was code for it and no test. `make check` exit 0 (11,627 tests; sandbox overhead min 3.7 ms; Intel Mac 145,296 bytes left, Linux 356,190).
+
+## 2026-12-26: Nothing that I know of
+
+"undid the last turn: 4 messages, no file changes." That is what kolk said outside a repository of a turn in which a command had added a line to a file. It has no snapshot there, and what it meant was that it had nothing on record.
+
+The store cannot tell the two apart by itself, and the conversation cannot either: what a vendor's program does with its own tools is not in it, and neither is what a subagent does. The engine sees each of them. So it says at the end of a turn when nothing ran but kolk's own edits, and of all other turns without a snapshot the answer is that nobody knows. It is this way round because of the turns that never end. When kolk is killed nobody says anything, and then it must not sound as if all were well.
+
+The answers name no files, because there are none to name. A question gets the same short answer as before.
+
+A rewind of all is different where it has a snapshot to go back to. Then everything that came after is back as well, whoever did it, and there is nothing to add.
+
+26 deliberate breaks, each caught in the end. Two were not at first: a turn that goes on after a pause, and a rewind that finishes the one before it. One of my own tests wrote `a.txt` into the source folder, because a relative name is read from where the test runs. I saw it in `git status` after the gate had begun, and began that again. `make check` exit 0 (11,667 tests; sandbox overhead min 3.0 ms; Intel Mac 141,168 bytes left, Linux 352,094).

@@ -30,6 +30,9 @@ type UndoResult struct {
 	// Found and More are set when there was a turn for Rewind to take back, and when
 	// there is another one for the next.
 	Found, More bool
+	// Unseen is set when there is no snapshot of the turn, or of one that Rewind passed
+	// over, and something ran in it that can have changed files. Those are as they were.
+	Unseen bool
 }
 
 // Undo takes back the last turn: the files it changed and the conversation
@@ -51,9 +54,9 @@ func (a *Agent) Undo(ctx context.Context, all bool) (UndoResult, error) {
 		return UndoResult{}, fmt.Errorf("checkpointing is not enabled, so there is no file half to undo")
 	}
 	finished := all && a.Ckpt.Unfinished()
-	tasks := a.Ckpt.LastTurnTasks()
+	tasks, unseen := a.Ckpt.LastTurnTasks(), !finished && a.Ckpt.LastTurnUnseen()
 	restored, parted, kept, err := a.Ckpt.UndoLastTurn(ctx, all)
-	result := UndoResult{Files: restored, Parted: parted, Kept: kept, Finished: finished}
+	result := UndoResult{Files: restored, Parted: parted, Kept: kept, Finished: finished, Unseen: unseen}
 	if err != nil || finished {
 		return result, err
 	}

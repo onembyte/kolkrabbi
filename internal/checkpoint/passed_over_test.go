@@ -106,7 +106,7 @@ func TestARefusedRewindPastAQuestionCanBeSaidAgain(t *testing.T) {
 			if _, _, _, err := s.store.RewindLastTurn(context.Background(), false); !errors.As(err, &unknown) {
 				t.Fatalf("err %v, want a refusal", err)
 			}
-			if after, found := s.store.NextRewind(context.Background(), false); after != 1 || !found {
+			if after, found, _ := s.store.NextRewind(context.Background(), false); after != 1 || !found {
 				t.Errorf("the next rewind is for the turn %d from the end, %v", after, found)
 			}
 		}
@@ -119,7 +119,7 @@ func TestWhichTurnTheNextRewindIsFor(t *testing.T) {
 	eachWay(t, func(t *testing.T, s session) {
 		next := func(all bool, wantAfter int, wantFound bool) {
 			t.Helper()
-			if after, found := s.store.NextRewind(context.Background(), all); after != wantAfter || found != wantFound {
+			if after, found, _ := s.store.NextRewind(context.Background(), all); after != wantAfter || found != wantFound {
 				t.Errorf("all %v: %d turns after it, %v; want %d, %v", all, after, found, wantAfter, wantFound)
 			}
 		}

@@ -120,6 +120,8 @@ restored. "Kolk changed my files, kolk can put them back" is about kolk's change
   `all` puts it back or removes it. A file is watched by its size and time, as one that git ignores is.
   Anything else that git does not add still stops the snapshots, because an undo would delete it.
 - Outside a repository each copy carries the fingerprint of the file at the turn's end, for the same rule.
+- Of a turn without a snapshot the store knows only its copies. The engine says at the end when nothing
+  else ran in it, and the store keeps that. Of any other `/undo` and the lists say that it has no snapshot.
 
 ### 3. What it costs, measured
 

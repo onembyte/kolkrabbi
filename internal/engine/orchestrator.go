@@ -777,6 +777,7 @@ func (a *Agent) landTask(ctx context.Context, tree *sync.Mutex, title, dir strin
 	if a.Ckpt != nil {
 		handle = a.Ckpt.BeginTask(ctx, title)
 	}
+	a.ranUnseen.Store(true)
 	landing, err := a.Isolator.Land(ctx, a.Root, dir)
 	if handle >= 0 {
 		a.Ckpt.EndTask(ctx, handle)

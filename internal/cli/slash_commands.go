@@ -340,7 +340,7 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 		fmt.Fprintf(a.stdout, ", %d file(s) restored:\n", len(result.Files))
 	case len(result.Parted) > 0:
 		fmt.Fprintln(a.stdout, ".")
-	case len(result.Kept) > 0:
+	case len(result.Kept) > 0 || result.Unseen:
 		fmt.Fprintln(a.stdout, ", no files restored.")
 	default:
 		fmt.Fprintln(a.stdout, ", no file changes.")
@@ -349,6 +349,14 @@ func (a *app) slashUndo(ctx context.Context, ag *engine.Agent, arg string) {
 		fmt.Fprintln(a.stdout, "  "+shownName(p))
 	}
 	a.printLeft(result, "undo", all)
+	if result.Unseen {
+		a.printUnseen("that turn", "are as they were left, if there are any")
+	}
+}
+
+// printUnseen says of turns that have no snapshot what nobody can know.
+func (a *app) printUnseen(turns, and string) {
+	fmt.Fprintf(a.stdout, "\033[2mnote: kolk has no snapshot of %s. Files that a command or another program changed then %s.\033[0m\n", turns, and)
 }
 
 func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, arg string) {
@@ -368,6 +376,13 @@ func (a *app) slashRewind(ctx context.Context, ag *engine.Agent, arg string) {
 	if err != nil {
 		fmt.Fprintf(a.stderr, "rewind failed: %v\n", err)
 		return
+	}
+	if result.Unseen {
+		turns := "some turns"
+		if result.Found && result.After == 0 {
+			turns = "that turn"
+		}
+		defer a.printUnseen(turns, "are as they were left, if there are any")
 	}
 	if !result.Found {
 		fmt.Fprintln(a.stdout, "nothing to rewind.")

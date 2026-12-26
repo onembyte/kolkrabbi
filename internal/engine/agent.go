@@ -450,6 +450,10 @@ type Agent struct {
 	// mainWork serializes the parent turn's durable work ledger. Subagent work
 	// has one sequence per task on the children board; the parent has one
 	// sequence per turn and never carries child coordinates.
+	// ranUnseen is set when something ran in this turn that can change files without
+	// preWrite: a command, a hook, a vendor's own tool, a subagent's tree that landed.
+	ranUnseen atomic.Bool
+
 	mainWorkMu       sync.Mutex
 	mainWorkTurn     string
 	mainWorkSequence uint64
@@ -1286,6 +1290,7 @@ func (a *Agent) executeToolWith(ctx context.Context, tc provider.ToolCall, out i
 	defer stopWork()
 	toolCtx := ctx
 	if tc.Function.Name == "bash" {
+		a.ranUnseen.Store(true)
 		var cancel context.CancelFunc
 		toolCtx, cancel = context.WithTimeout(ctx, TimeoutForEffort(effort))
 		defer cancel()
@@ -1296,6 +1301,7 @@ func (a *Agent) executeToolWith(ctx context.Context, tc provider.ToolCall, out i
 		if g := guard(toolCtx, out); g != nil && !g(tools.Request{Tool: tc.Function.Name, Summary: "run " + tc.Function.Name, Detail: tc.Function.Arguments}) {
 			return "", fmt.Errorf("%s: not permitted", tc.Function.Name)
 		}
+		a.ranUnseen.Store(true)
 		result, handled, err := a.ExtraTools.Execute(toolCtx, tc.Function.Name, tc.Function.Arguments)
 		if handled {
 			return secret.Scrub(result), err
@@ -1309,7 +1315,13 @@ func (a *Agent) executeToolWith(ctx context.Context, tc provider.ToolCall, out i
 		preWrite = nil
 	}
 	options := a.toolOptions(root)
-	options.Guard, options.PreWrite, options.PostWrite = guard(toolCtx, out), preWrite, a.PostWrite
+	options.Guard, options.PreWrite = guard(toolCtx, out), preWrite
+	if a.PostWrite != nil {
+		options.PostWrite = func(tool, path string) {
+			a.ranUnseen.Store(true) // a hook is a command of the person's
+			a.PostWrite(tool, path)
+		}
+	}
 	if a.WorkLog != nil {
 		options.Report = func(report tools.ExecutionReport) {
 			work.Path, work.Diff = report.Path, report.Diff
@@ -1560,6 +1572,7 @@ func (a *Agent) RunTurn(ctx context.Context, userInput string) (turnErr error) {
 	}
 	a.lastTurnID = xid.New(xid.Turn)
 	a.resetMainWork()
+	a.ranUnseen.Store(resumed) // what ran before it stopped is not known here
 	if a.Ckpt != nil {
 		known := a.Ckpt.Notice()
 		if resumed {
@@ -1983,6 +1996,9 @@ func (a *Agent) endTurn(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), turnEndTimeout)
 	defer cancel()
+	if !a.ranUnseen.Load() {
+		a.Ckpt.SawAll()
+	}
 	a.Ckpt.EndTurn(ctx)
 }
 
@@ -1994,9 +2010,9 @@ func (a *Agent) Rewind(ctx context.Context, all bool) (UndoResult, error) {
 	}
 	var result UndoResult
 	var err error
-	result.After, result.Found = a.Ckpt.NextRewind(ctx, all)
+	result.After, result.Found, result.Unseen = a.Ckpt.NextRewind(ctx, all)
 	if result.Files, result.Parted, result.Kept, err = a.Ckpt.RewindLastTurn(ctx, all); err == nil {
-		_, result.More = a.Ckpt.NextRewind(ctx, all)
+		_, result.More, _ = a.Ckpt.NextRewind(ctx, all)
 	}
 	return result, err
 }

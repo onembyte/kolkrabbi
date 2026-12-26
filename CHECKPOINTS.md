@@ -1915,6 +1915,17 @@ the shared full gate is GREEN.
   `internal/checkpoint`, `internal/engine` and `internal/cli` twice with the race detector;
   `make check` exit 0 (11,627 tests), 145,296 bytes left on an Intel Mac. Published tags
   untouched. Next: what `/undo` says of a turn that has no snapshot.
+- [x] **kolk says when it does not know what a turn changed, 2026-12-26.** Evidence: turns that
+  hide nothing and turns of which that is not known, in a repository, outside one and after the
+  snapshots stopped, with undo, rewind and one of all before and after, a session that is opened
+  again, a turn in which kolk was killed and one that went on; nine kinds of turn in the engine,
+  of which a question, an edit of kolk's, a look at a folder and a vendor that only answers hide
+  nothing; a subagent's tree that landed; fifteen answers of `/undo`, `/rewind`, `/changes` and
+  `/diff`; 26 deliberate breaks, each caught; a real session outside a repository with a
+  stand-in model on both versions, in which 1.3.7 says "no file changes" of a changed file;
+  `internal/checkpoint`, `internal/engine` and `internal/cli` twice with the race detector;
+  `make check` exit 0 (11,667 tests), 141,168 bytes left on an Intel Mac. Published tags
+  untouched. Next: what a subagent lands in a turn without a snapshot.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

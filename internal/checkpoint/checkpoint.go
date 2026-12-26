@@ -72,6 +72,9 @@ type manifest struct {
 	// it has records.
 	Standing []int     `json:"standing,omitempty"`
 	Left     *leftover `json:"left,omitempty"`
+	// Seen are the turns of which it is known that they hide nothing: whatever they
+	// changed was recorded. A turn with a snapshot need not be here.
+	Seen []int `json:"seen,omitempty"`
 }
 
 type Store struct {
@@ -97,6 +100,7 @@ type Store struct {
 	// run took them (A33.8).
 	tasks    []TaskSnapshot
 	standing []int     // the turns the conversation still has
+	seen     []int     // the turns that hide nothing, see manifest
 	left     *leftover // what the last undo or rewind did not put back
 }
 
@@ -118,7 +122,7 @@ func Open(dir string) (*Store, error) {
 		return nil, fmt.Errorf("corrupt checkpoint manifest: %w", err)
 	}
 	s.turn, s.seq, s.entries, s.tasks = m.Turn, m.Seq, m.Entries, m.Tasks
-	s.standing, s.left = m.Standing, m.Left
+	s.standing, s.left, s.seen = m.Standing, m.Left, m.Seen
 	if m.Snapshots != nil {
 		s.snapshots = m.Snapshots
 	}
@@ -131,7 +135,7 @@ func Open(dir string) (*Store, error) {
 func (s *Store) manifestPath() string { return filepath.Join(s.dir, "manifest.json") }
 
 func (s *Store) saveManifest() error {
-	b, err := json.MarshalIndent(manifest{Turn: s.turn, Seq: s.seq, Entries: s.entries, Snapshots: s.snapshots, Spans: s.spans, Tasks: s.tasks, Standing: s.standing, Left: s.left}, "", " ")
+	b, err := json.MarshalIndent(manifest{Turn: s.turn, Seq: s.seq, Entries: s.entries, Snapshots: s.snapshots, Spans: s.spans, Tasks: s.tasks, Standing: s.standing, Left: s.left, Seen: s.seen}, "", " ")
 	if err != nil {
 		return err
 	}

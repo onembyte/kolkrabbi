@@ -122,6 +122,7 @@ func (s *Store) ResumeTurn(ctx context.Context) {
 		s.spans[s.turn] = append(s.spans[s.turn], Span{From: commit})
 		s.ignored = s.shadow.ignored(ctx, s.ignored, commit)
 	}
+	s.seen = slices.DeleteFunc(s.seen, func(turn int) bool { return turn == s.turn }) // it goes on
 	_ = s.saveManifest()
 }
 

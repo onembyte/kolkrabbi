@@ -30,7 +30,7 @@ var (
 		"saveState", "execution", "partialMain", "partialTask", "attemptBefore"}
 	keptFields = []string{"Options", "archiveMu", "turnDepth", "resumeClaims", "loadExtraOnce", "resumeMu", "resume", "resumeBase", "resumeStop",
 		"resumeClosed", "resumeDelivering", "resumeDeliveries", "mainWorkMu", "slotMu", "limitMu", "modelMu",
-		"planLimitsMu", "statsWarnOnce", "rulesMu", "executionMu", "sessMu", "resumeParent", "resumeRunning"}
+		"planLimitsMu", "statsWarnOnce", "rulesMu", "executionMu", "sessMu", "resumeParent", "resumeRunning", "ranUnseen"}
 )
 
 func TestEveryAgentFieldIsClassifiedForANewSession(t *testing.T) {

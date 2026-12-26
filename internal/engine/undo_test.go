@@ -21,6 +21,7 @@ type fakeCheckpointer struct {
 	left     bool // an undo before it left files
 	undone   int  // how many of the calls were for the conversation's turn
 	tasks    []int
+	unseen   bool // the turn that is still there has no snapshot
 }
 
 // LastTurnTasks is about the turn that is still there: after the undo it is another.
@@ -46,9 +47,11 @@ func (f *fakeCheckpointer) RewindLastTurn(_ context.Context, all bool) (restored
 	f.all = all
 	return f.restored, f.parted, f.kept, f.err
 }
-func (f *fakeCheckpointer) NextRewind(context.Context, bool) (after int, found bool) {
-	return 0, len(f.restored) > 0
+func (f *fakeCheckpointer) NextRewind(context.Context, bool) (after int, found, unseen bool) {
+	return 0, len(f.restored) > 0, f.unseen
 }
+func (f *fakeCheckpointer) SawAll()              {}
+func (f *fakeCheckpointer) LastTurnUnseen() bool { return f.unseen && f.calls == 0 }
 func (f *fakeCheckpointer) UndoLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
 	f.undone++
 	return f.RewindLastTurn(ctx, all)

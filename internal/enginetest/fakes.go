@@ -227,6 +227,8 @@ type FakeCheckpointer struct {
 	// handles returned to EndTask.
 	Tasks []string
 	Ended []int
+	// Seen are the turns that SawAll was said of.
+	Seen []int
 }
 
 func (c *FakeCheckpointer) BeginTurn(context.Context) {
@@ -270,8 +272,8 @@ func (c *FakeCheckpointer) RewindLastTurn(context.Context, bool) (restored, part
 	return c.RewoundPaths, nil, nil, nil
 }
 
-func (c *FakeCheckpointer) NextRewind(context.Context, bool) (after int, found bool) {
-	return 0, len(c.RewoundPaths) > 0
+func (c *FakeCheckpointer) NextRewind(context.Context, bool) (after int, found, unseen bool) {
+	return 0, len(c.RewoundPaths) > 0, false
 }
 
 func (c *FakeCheckpointer) UndoLastTurn(ctx context.Context, all bool) (restored, parted []string, kept map[string]string, err error) {
@@ -281,6 +283,15 @@ func (c *FakeCheckpointer) UndoLastTurn(ctx context.Context, all bool) (restored
 func (c *FakeCheckpointer) Unfinished() bool { return false }
 
 func (c *FakeCheckpointer) LastTurnTasks() []int { return nil }
+
+// SawAll notes the turn that it is said of.
+func (c *FakeCheckpointer) SawAll() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.Seen = append(c.Seen, c.Turns)
+}
+
+func (c *FakeCheckpointer) LastTurnUnseen() bool { return false }
 
 // FakeClock returns a deterministic clock advancing on each call.
 func FakeClock(start time.Time, step time.Duration) func() time.Time {

@@ -33,6 +33,7 @@ const changesPerTurn = 40
 
 // printChanges lists what each turn changed.
 func (a *app) printChanges(ctx context.Context, store *checkpoint.Store) {
+	defer a.printUnlisted(store)
 	changes, err := store.Changes(ctx)
 	if !a.anyChanges(changes, err) {
 		return
@@ -66,6 +67,7 @@ func (a *app) printChanges(ctx context.Context, store *checkpoint.Store) {
 // not "should I keep this". Deciding that means reading the actual change, and
 // until now that meant leaving Kolkrabbi.
 func (a *app) printSessionDiff(ctx context.Context, store *checkpoint.Store, only string) {
+	defer a.printUnlisted(store)
 	changes, err := store.SessionChanges(ctx)
 	if !a.anyChanges(changes, err) {
 		return
@@ -86,6 +88,13 @@ func (a *app) printSessionDiff(ctx context.Context, store *checkpoint.Store, onl
 	}
 	if doubt := withoutEnd(changes); doubt != "" {
 		fmt.Fprintln(a.stdout, "\n"+doubt)
+	}
+}
+
+// printUnlisted says that there can be more changes than the ones that are known.
+func (a *app) printUnlisted(store *checkpoint.Store) {
+	if store.Unseen() {
+		a.printUnseen("some turns", "are not in this, if there are any")
 	}
 }
 
