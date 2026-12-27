@@ -77,6 +77,10 @@ func (b *hostBackend) StreamChat(ctx context.Context, model string, messages []p
 	if err != nil {
 		return provider.Message{}, provider.Meta{Model: model}, err
 	}
+	return b.streamFrom(ctx, client, addr, model, messages, tools, onToken)
+}
+
+func (b *hostBackend) streamFrom(ctx context.Context, client *provider.Client, addr, model string, messages []provider.Message, tools []provider.Tool, onToken func(string)) (provider.Message, provider.Meta, error) {
 	message, meta, err := client.StreamChat(ctx, model, messages, tools, onToken)
 	if err == nil {
 		// The model is loaded now, so the server can say what window it

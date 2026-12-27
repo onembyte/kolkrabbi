@@ -12654,3 +12654,13 @@ The first release since October, with 160 commits. CI was red when the owner ask
 The pages were a leaf of their own. The landing page still showed what 1.3.7 prints on a first start, and three others said that a session needs a key. I ran a first start and wrote down what it says. The release page is a list of commits, which tells nobody that a key could have gone to the wrong provider. It leads to the changelog now, where that comes first.
 
 The evidence is in `docs/october-release-checklist.md`.
+
+## 2026-12-27: thinking, it said
+
+A first message to a local model may have to wait for Ollama. The line said "thinking" all that time, which was not true: nobody had the message yet. A plain session and a one-line run said nothing, and after 15 seconds came the error.
+
+The one who knows is the route to the server, and it had no way to say it. The vendors' programs report what they are doing while they answer, so the route reports in the same way now: what it waits for, and that this is over. The engine puts it where a person looks, which is the line, or the conversation where there is no line. A subagent's row came for free.
+
+It says nothing in the first second. An installed Ollama is there in less than half of one, and a line that only flickers tells nobody anything.
+
+15 deliberate breaks, each caught. `make check` exit 0 (11,890 tests; sandbox overhead min 3.3 ms; Intel Mac 98,912 bytes left, Linux 311,134).

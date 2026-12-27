@@ -1784,7 +1784,10 @@ func (a *Agent) runLoop(ctx context.Context, userInput string) error {
 	maxRounds := MaxRoundsFor(a.Mode, a.Effort)
 	// A vendor-run main turn's own tool boundaries are journaled in every
 	// mode; agent mode also publishes them as parent work.
-	observeProvider := func(event provider.ProgressEvent) { a.journalVendorTool(-1, event) }
+	observeProvider := func(event provider.ProgressEvent) {
+		a.journalVendorTool(-1, event)
+		a.sayWaiting(event)
+	}
 	if a.Mode == ModeAgent {
 		observeProvider = a.mainProviderProgress(model, a.Effort)
 	}

@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/shell"
 )
 
@@ -672,10 +673,56 @@ func kept(name string) bool {
 type LazyHostBackend struct {
 	*hostBackend
 	starter *HostStarter
+	grace   time.Duration
 }
 
+// waitGrace is how long a message waits for the server before it says so. An installed one starts
+// in less than half a second, and nobody has to be told of that.
+const waitGrace = time.Second
+
 func NewLazyHostBackend(starter *HostStarter) *LazyHostBackend {
-	return &LazyHostBackend{hostBackend: newHostBackend(starter.Ensure), starter: starter}
+	return &LazyHostBackend{hostBackend: newHostBackend(starter.Ensure), starter: starter, grace: waitGrace}
+}
+
+// StreamChatObserved is StreamChat for whoever wants to know that a message waits for the server,
+// and when the model has it.
+func (b *LazyHostBackend) StreamChatObserved(ctx context.Context, model string, messages []provider.Message, tools []provider.Tool, onToken func(string), observe func(provider.ProgressEvent)) (provider.Message, provider.Meta, error) {
+	if observe == nil {
+		return b.StreamChat(ctx, model, messages, tools, onToken)
+	}
+	type server struct {
+		client *provider.Client
+		addr   string
+		err    error
+	}
+	found := make(chan server, 1)
+	go func() {
+		client, addr, err := b.ensureClient(ctx)
+		found <- server{client, addr, err}
+	}()
+	grace := time.NewTimer(b.grace)
+	defer grace.Stop()
+	var there server
+	select {
+	case there = <-found:
+	case <-grace.C:
+		observe(provider.ProgressEvent{Kind: provider.ProgressWaiting, Detail: b.waitsFor()})
+		if there = <-found; there.err == nil {
+			observe(provider.ProgressEvent{Kind: provider.ProgressWaiting})
+		}
+	}
+	if there.err != nil {
+		return provider.Message{}, provider.Meta{Model: model}, there.err
+	}
+	return b.streamFrom(ctx, there.client, there.addr, model, messages, tools, onToken)
+}
+
+// waitsFor does not say that a server is starting while it is being set up, or one that stayed is asked.
+func (b *LazyHostBackend) waitsFor() string {
+	if _, over := b.starter.Starting(); over != nil {
+		return "waiting for Ollama to start"
+	}
+	return "waiting for Ollama"
 }
 
 // Addr is where the server is, once started; empty before then.

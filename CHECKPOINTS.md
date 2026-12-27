@@ -2030,6 +2030,16 @@ the shared full gate is GREEN.
   page; installer, `kolk update` and `/update` from 1.3.7 on private copies; tap `5223984`. The
   start without a key, open since October, ships with it. Next: what is said while a message
   waits for Ollama.
+- [x] **A message that waits for Ollama says so, 2026-12-27.** Evidence: a server that is
+  starting and one that is being set up, with a second message waiting behind the first; one
+  that is there or starts at once, which says nothing; a wait that is interrupted and one that
+  kolk leaves; the activity line in chat and code mode, planning in agent mode with its record,
+  a subagent's row, and a plain session; 15 deliberate breaks, each caught; real sessions with
+  an Ollama that needs five seconds, one that hangs and one that starts at once, in the
+  full-screen interface, a plain session and a one-line run, where 1.4.0 says "thinking" or
+  nothing; `internal/local`, `internal/engine` and `internal/tui` twice with the race detector;
+  `make check` exit 0 (11,890 tests), 98,912 bytes left on an Intel Mac. Published tags
+  untouched. Next: what is said while Ollama loads the model.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"fmt"
+
 	"github.com/onembyte/kolkrabbi/internal/continuity"
 	"github.com/onembyte/kolkrabbi/internal/engine/subagent"
 	"github.com/onembyte/kolkrabbi/internal/provider"
@@ -33,6 +35,20 @@ func (a *Agent) mainProviderProgress(model, effort string) func(provider.Progres
 		if step := providerProgressStep(event); step != "" {
 			a.publishMainWork(protocol.WorkStateWorking, protocol.WorkPhaseProvider, step, model, effort)
 		}
+		a.sayWaiting(event)
+	}
+}
+
+// sayWaiting tells the person what a call waits for before the model has it: on the activity line
+// until that is over, and without such a line above the answer.
+func (a *Agent) sayWaiting(event provider.ProgressEvent) {
+	if event.Kind != provider.ProgressWaiting {
+		return
+	}
+	if detailer, ok := a.Work.(interface{ WorkDetail(string) }); ok {
+		detailer.WorkDetail(event.Detail)
+	} else if event.Detail != "" {
+		fmt.Fprintln(a.Out, event.Detail)
 	}
 }
 
@@ -41,6 +57,11 @@ func providerProgressStep(event provider.ProgressEvent) string {
 	name := subagent.CompactStep(secret.Scrub(event.Name))
 	safe := func(step string) string { return subagent.CompactStep(step) }
 	switch event.Kind {
+	case provider.ProgressWaiting:
+		if detail == "" {
+			return safe("waiting for the model")
+		}
+		return detail
 	case provider.ProgressMessage:
 		return safe("model is responding")
 	case provider.ProgressToolStarted:

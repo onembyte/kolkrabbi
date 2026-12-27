@@ -16,6 +16,9 @@ const (
 	ProgressLimit        ProgressKind = "limit"
 	ProgressWarning      ProgressKind = "warning"
 	ProgressStreamEnded  ProgressKind = "stream.ended"
+	// ProgressWaiting is a call that cannot reach its model yet: Detail says what it waits for,
+	// and is empty when that is over and the model has the call.
+	ProgressWaiting ProgressKind = "waiting"
 )
 
 // ProgressEvent is a scrubbed, provider-executed boundary. Detail is a short

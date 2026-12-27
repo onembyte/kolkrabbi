@@ -22,6 +22,11 @@ func TestActivityLineSaysWhatTheAgentIsDoing(t *testing.T) {
 	if got := runtime.Snapshot().Activity; !strings.Contains(got, "model is responding") || strings.Contains(got, "Reading file") {
 		t.Fatalf("a newer detail did not replace the older: %q", got)
 	}
+	// What a call waited for is there: the line is as it was without a detail.
+	runtime.WorkDetail("")
+	if got, want := runtime.Snapshot().Activity, activityLine(0, "working"); got != want {
+		t.Fatalf("without a detail the activity is %q, want %q", got, want)
+	}
 	stop()
 	if got := runtime.Snapshot().Activity; got != "" {
 		t.Fatalf("activity after the work ended = %q", got)

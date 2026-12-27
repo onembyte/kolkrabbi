@@ -10,6 +10,11 @@ Releases and prebuilt binaries: <https://github.com/onembyte/kolkrabbi/releases>
 
 ## [Unreleased]
 
+### Changed
+
+- A message that has to wait for Ollama says so after a second: on the line that
+  said "thinking", and above the answer in a plain session and a one-line run.
+
 ## [1.4.0] — 2026-12-27
 
 Written by hand, from what was built and tested after 1.3.7.
