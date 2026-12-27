@@ -12590,3 +12590,17 @@ I left the window of the agents as it is. It cuts lines too, but the oldest ones
 Two of the six deliberate breaks were not caught at first. One test compared a session with another that had the same fault, and no line in the other test was long enough to touch the panel. Both are caught now.
 
 6 deliberate breaks, each caught. `make check` exit 0 (11,825 tests; sandbox overhead min 3.0 ms; Intel Mac 136,880 bytes left, Linux 347,998).
+
+## 2026-12-27: a panel is not a yes
+
+I went to look at one sentence. On a narrow terminal `/localia serve` said that the panel is open, and there was none. In a real session it was the other way round: the panel had opened by itself, where nobody could see it, so the command closed it first.
+
+Then I tried the same command in a session without Ollama, and kolk began to look for the newest release of it. The panel wants a server, and the call that gives one also installs one. That call is right for somebody who chose a local model. There is a second one that installs nothing, made for sign-ins, with a comment that says why: nobody was asked. It fits here word for word.
+
+Two more came with the other sessions. A server of the person's own does not write to kolk, so the panel said "no output yet" for good, and now says that it does not come here. When Ollama cannot start, the command says so.
+
+The first gate was red, and not for this. The race detector had found a test from October that writes to the screen without its lock, while a timer paints the next frame 33 ms later. It takes a busy machine to see it. With frames every 0.2 ms it shows at once, and in no other test of the package. The code of kolk writes there without the lock once, before anybody else has the screen.
+
+What the command says comes in two parts, and that is on purpose. A server that is starting holds its state until it answers, so the first line comes at once, and the rest when it is known.
+
+14 deliberate breaks, each caught. `make check` exit 0 (11,842 tests; sandbox overhead min 2.8 ms; Intel Mac 132,656 bytes left, Linux 343,902).

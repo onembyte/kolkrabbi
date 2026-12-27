@@ -1977,6 +1977,15 @@ the shared full gate is GREEN.
   one shows it whole; `internal/tui` and `internal/cli` twice with the race detector; `make
   check` exit 0 (11,825 tests), 136,880 bytes left on an Intel Mac. Published tags untouched.
   Next: `/localia serve` on a terminal that is too narrow for the panel.
+- [x] **`/localia serve` says how things are, and never installs Ollama, 2026-12-27.** Evidence:
+  what it answers and what the panel then has, for a server that starts, one of the person's
+  own, none installed, one that does not start and one that has said why, with a setup that
+  fails the test when it is asked; that it does not wait for a server that is starting, and says
+  nothing after the session; the panel asked for on terminals that are too narrow, too short and
+  just large enough; 14 deliberate breaks, each caught; seven real sessions on each version,
+  this one and the commit before, with stand-ins for Ollama; `internal/tui` and `internal/cli`
+  twice with the race detector; `make check` exit 0 (11,842 tests), 132,656 bytes left on an
+  Intel Mac. Published tags untouched. Next: an Ollama that ends at once.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

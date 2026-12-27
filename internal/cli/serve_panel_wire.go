@@ -21,7 +21,7 @@ import (
 // satisfies it; tests hand in a recording fake.
 type servePanelScreen interface {
 	ShowServePanel(open bool)
-	ToggleServePanel() bool
+	ToggleServePanel() (open, room bool)
 	SetServeOutput(header string, lines []string)
 	Write(p []byte) (int, error)
 }
@@ -50,7 +50,7 @@ func (a *app) startServePanel(ctx context.Context, screen servePanelScreen, ag *
 		return
 	}
 	log := local.NewServeLog(0)
-	a.localRuntime.ServeOutput = log
+	a.localRuntime.ServeOutput, a.serveLog = log, log
 	go servePanelFeed(ctx, screen, log, a.localRuntime)
 	if !servePanelEagerStart(ag) {
 		return
@@ -66,7 +66,7 @@ func (a *app) startServePanel(ctx context.Context, screen servePanelScreen, ag *
 		if host.Managed && !host.KeptRunning && !a.localRuntime.Persistent {
 			screen.ShowServePanel(true)
 		}
-		screen.SetServeOutput(servePanelHeader(ctx, a.localRuntime), log.Snapshot())
+		showServer(ctx, screen, log, a.localRuntime)
 	}()
 }
 
@@ -78,15 +78,36 @@ func servePanelFeed(ctx context.Context, screen servePanelScreen, log *local.Ser
 		case <-ctx.Done():
 			return
 		case <-log.Changed():
-			screen.SetServeOutput(servePanelHeader(ctx, starter), log.Snapshot())
+			showServer(ctx, screen, log, starter)
 		}
 	}
+}
+
+// showServer puts the server's state and its last lines in the panel, and
+// returns both. A server that is starting holds its state until it answers, so
+// this waits for it: never call it where a person waits for the answer.
+func showServer(ctx context.Context, screen servePanelScreen, log *local.ServeLog, starter *local.HostStarter) (header string, lines []string) {
+	host := starter.Host(ctx)
+	if log != nil {
+		lines = log.Snapshot()
+	}
+	shown := lines
+	// Only a server that this session started writes to the panel.
+	if ours := host.Managed && !host.KeptRunning && !starter.Persistent; host.State == local.HostRunning && !ours {
+		shown = []string{"what it prints does not come here"}
+	}
+	header = serverState(host)
+	screen.SetServeOutput(header, shown)
+	return header, lines
 }
 
 // servePanelHeader is the panel's one state line, read from the starter the
 // same way /localia reads it. Nothing here starts or stops anything.
 func servePanelHeader(ctx context.Context, starter *local.HostStarter) string {
-	host := starter.Host(ctx)
+	return serverState(starter.Host(ctx))
+}
+
+func serverState(host local.Host) string {
 	switch host.State {
 	case local.HostRunning:
 		if host.Managed {
@@ -111,13 +132,38 @@ func tuiServePanelCommand(ctx context.Context, screen servePanelScreen, a *app, 
 	if a.localRuntime == nil {
 		return false
 	}
-	if screen.ToggleServePanel() {
-		fmt.Fprint(screen, "serve panel open — the session's ollama serve, live on the right; /localia serve closes it\n")
-		go func() { _, _ = a.localRuntime.Ensure(ctx) }()
-	} else {
+	open, room := screen.ToggleServePanel()
+	switch {
+	case !open:
 		fmt.Fprint(screen, "serve panel closed\n")
+		return true
+	case room:
+		fmt.Fprint(screen, "serve panel open — the session's ollama serve, live on the right; /localia serve closes it\n")
+	default:
+		fmt.Fprintf(screen, "the serve panel needs a terminal of %d columns and %d rows, and shows once there is room\n", tui.ServePanelMinWidth, tui.ServePanelMinHeight)
 	}
+	go a.openServePanel(ctx, screen, room)
 	return true
+}
+
+// openServePanel starts the server for a panel that was opened, if one is
+// installed, and says how that went. It installs none: a panel is not a yes to
+// a download, and /localia setup is for that.
+func (a *app) openServePanel(ctx context.Context, screen servePanelScreen, room bool) {
+	_, err := a.localRuntime.EnsureInstalled(ctx)
+	if ctx.Err() != nil {
+		return
+	}
+	header, lines := showServer(ctx, screen, a.serveLog, a.localRuntime)
+	switch {
+	case err != nil && len(lines) == 0:
+		screen.ShowServePanel(false)
+		fmt.Fprintf(screen, "serve panel closed: %v\n", err)
+	case err != nil:
+		fmt.Fprintf(screen, "ollama serve: %v\n", err)
+	case !room:
+		fmt.Fprintf(screen, "ollama serve: %s\n", header)
+	}
 }
 
 // serveStateLine is `/localia serve` away from the interactive screen: no

@@ -132,6 +132,8 @@ type app struct {
 	// localRuntime is bound to this session's canonical project and lifetime.
 	// Every local surface consults it before default-port discovery.
 	localRuntime *local.HostStarter
+	// serveLog is what the server that this session started has printed lately.
+	serveLog *local.ServeLog
 	// Native installation is injected so no fixture can fetch or execute a release.
 	installLocalRuntime func(context.Context, string, func(local.RuntimeProgress)) (local.Host, error)
 	// managedSetupSupported says whether that installer has a build for this

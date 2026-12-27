@@ -15,6 +15,10 @@ const (
 	// the CLI side is already bounded; this is the second wall, so a caller
 	// cannot grow the frame's working set by feeding an unbounded slice.
 	maxServePanelLines = 50
+	// ServePanelMinWidth and ServePanelMinHeight are the smallest terminal with
+	// room for the panel beside the conversation.
+	ServePanelMinWidth  = agentWindowMinScreen
+	ServePanelMinHeight = 8
 	// servePanelMaxRows caps the column's share of the screen: a glanceable
 	// tail, never a wall of logs over the conversation.
 	servePanelMaxRows = 10
@@ -25,10 +29,13 @@ const (
 // more of it.
 func (m *Model) ShowServePanel(open bool) { m.serveOpen = open }
 
-// ToggleServePanel flips the column and reports its new state.
-func (m *Model) ToggleServePanel() bool {
-	m.serveOpen = !m.serveOpen
-	return m.serveOpen
+// ToggleServePanel flips the column and reports its new state, and whether the
+// terminal has room for it. Without room it is open from then on, and shows once
+// there is some: a panel that nobody can see is not closed by asking for it.
+func (m *Model) ToggleServePanel(width, height int) (open, room bool) {
+	room = width >= ServePanelMinWidth && servePanelBudget(height) > 0
+	m.serveOpen = !m.serveOpen || !room
+	return m.serveOpen, room
 }
 
 // SetServeOutput replaces the panel's state header and output tail. Both come
@@ -52,7 +59,7 @@ func servePanelBudget(height int) int {
 	if height <= 0 {
 		return servePanelMaxRows
 	}
-	if height < 8 {
+	if height < ServePanelMinHeight {
 		return 0
 	}
 	return min(servePanelMaxRows, height-6)
@@ -112,9 +119,9 @@ func (c *Controller) ShowServePanel(open bool) {
 }
 
 // ToggleServePanel flips the panel through the controller and reports its new
-// state.
-func (c *Controller) ToggleServePanel() bool {
-	return c.screen.ToggleServePanel()
+// state, and whether there is room for it.
+func (c *Controller) ToggleServePanel(width, height int) (open, room bool) {
+	return c.screen.ToggleServePanel(width, height)
 }
 
 // SetServeOutput routes the serve tail through the controller, which owns the

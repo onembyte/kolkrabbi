@@ -297,3 +297,48 @@ func TestTheConversationIsAsWideAsTheScreenWithoutAPanel(t *testing.T) {
 		})
 	}
 }
+
+// Where there is no room for the panel, asking for it never closes one that nobody can see.
+func TestThePanelIsNotClosedWhereItCannotBeSeen(t *testing.T) {
+	for name, tc := range map[string]struct {
+		width, height int
+		was           bool
+		open, room    bool
+	}{
+		"opens":                 {80, 8, false, true, true},
+		"closes":                {80, 8, true, false, true},
+		"too narrow, closed":    {79, 24, false, true, false},
+		"too narrow, open":      {79, 24, true, true, false},
+		"too short, open":       {100, 7, true, true, false},
+		"no height, so all fit": {100, 0, true, false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := NewController(Status{}, defaultDraftSize)
+			c.screen.SetServeOutput("running", []string{"one"})
+			c.ShowServePanel(tc.was)
+			open, room := c.ToggleServePanel(tc.width, tc.height)
+			if open != tc.open || room != tc.room {
+				t.Errorf("open %v, room %v", open, room)
+			}
+			if shown := panelRowCount(c.screen.viewRows(tc.width, max(tc.height, 0), 0)) > 0; shown != (tc.open && tc.room) {
+				t.Errorf("shown: %v", shown)
+			}
+			// It is there as soon as there is room for it.
+			if shown := panelRowCount(c.screen.viewRows(100, 24, 0)) > 0; shown != tc.open {
+				t.Errorf("shown on a larger screen: %v", shown)
+			}
+		})
+	}
+}
+
+func TestTheRuntimeKnowsWhetherThereIsRoomForThePanel(t *testing.T) {
+	for _, tc := range []struct {
+		width, height int
+		room          bool
+	}{{79, 24, false}, {100, 7, false}, {100, 24, true}, {0, 0, true}} {
+		r := NewRuntime(RuntimeOptions{Width: func() int { return tc.width }, Height: func() int { return tc.height }})
+		if open, room := r.ToggleServePanel(); !open || room != tc.room {
+			t.Errorf("%dx%d: open %v, room %v", tc.width, tc.height, open, room)
+		}
+	}
+}

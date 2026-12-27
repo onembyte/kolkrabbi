@@ -304,10 +304,7 @@ func (r *Runtime) Resize() {
 	if r.renderErr != nil {
 		return
 	}
-	width := r.width()
-	if width <= 0 {
-		width = defaultWidth
-	}
+	width, _ := r.sizeLocked()
 	r.renderer.Resized(width)
 	r.renderLocked()
 }
@@ -758,13 +755,14 @@ func (r *Runtime) ShowServePanel(open bool) {
 	r.renderLocked()
 }
 
-// ToggleServePanel flips the serve side panel and reports its new state.
-func (r *Runtime) ToggleServePanel() bool {
+// ToggleServePanel flips the serve side panel and reports its new state, and
+// whether the terminal has room for it.
+func (r *Runtime) ToggleServePanel() (open, room bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	open := r.controller.ToggleServePanel()
+	open, room = r.controller.ToggleServePanel(r.sizeLocked())
 	r.renderLocked()
-	return open
+	return open, room
 }
 
 // SetServeOutput replaces the serve panel's state header and output tail. The
@@ -932,13 +930,7 @@ func (r *Runtime) paintLocked() {
 	if r.closed {
 		return
 	}
-	width, height := r.width(), r.height()
-	if width <= 0 {
-		width = defaultWidth
-	}
-	if height <= 0 {
-		height = defaultHeight
-	}
+	width, height := r.sizeLocked()
 	// Order matters: what leaves the frame is printed above it in the same
 	// write, so a line is never on screen twice and never missing for a frame.
 	committed := r.controller.CommitOverflow(width, height)
@@ -978,10 +970,7 @@ func (r *Runtime) commitRestLocked() {
 	if r.renderErr != nil {
 		return
 	}
-	width := r.width()
-	if width <= 0 {
-		width = defaultWidth
-	}
+	width, _ := r.sizeLocked()
 	r.renderErr = r.renderer.Render(r.controller.Remaining(width), "")
 }
 

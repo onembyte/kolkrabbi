@@ -3,6 +3,9 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,6 +26,7 @@ type recordingServePanel struct {
 	mu       sync.Mutex
 	opened   []bool
 	toggles  int
+	narrow   bool
 	headers  []string
 	tails    [][]string
 	written  bytes.Buffer
@@ -36,11 +40,11 @@ func (r *recordingServePanel) ShowServePanel(open bool) {
 	r.opened = append(r.opened, open)
 }
 
-func (r *recordingServePanel) ToggleServePanel() bool {
+func (r *recordingServePanel) ToggleServePanel() (open, room bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.toggles++
-	return r.toggles%2 == 1
+	return r.narrow || r.toggles%2 == 1, !r.narrow
 }
 
 func (r *recordingServePanel) SetServeOutput(header string, lines []string) {
@@ -248,3 +252,110 @@ type fakeServeProcess struct{}
 
 func (fakeServeProcess) Close() error { return nil }
 func (fakeServeProcess) Pid() int     { return 4242 }
+
+func (r *recordingServePanel) text() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.written.String()
+}
+
+// What /localia serve answers, for each way in which an Ollama can be there or not. It starts one
+// that is installed, and never installs one: a panel is not a yes to a download.
+func TestLocaliaServeSaysHowTheServerIs(t *testing.T) {
+	t.Parallel()
+	const (
+		opened = "serve panel open — the session's ollama serve, live on the right; /localia serve closes it\n"
+		needs  = "the serve panel needs a terminal of 80 columns and 8 rows, and shows once there is room\n"
+	)
+	installed := local.Host{State: local.HostInstalled, Binary: "/opt/ollama"}
+	for name, tc := range map[string]struct {
+		host         local.Host
+		narrow       bool
+		start        error
+		prints       string
+		says, header string
+		lines        []string
+		closes       bool
+	}{
+		"started":               {host: installed, prints: "listening\n", says: opened, header: "running on 127.0.0.1:43114", lines: []string{"listening"}},
+		"started, no room":      {host: installed, narrow: true, says: needs + "ollama serve: running on 127.0.0.1:43114\n", header: "running on 127.0.0.1:43114", lines: []string{}},
+		"somebody else's":       {host: local.Host{State: local.HostRunning, Addr: "127.0.0.1:11434"}, says: opened, header: "running on 127.0.0.1:11434 · user's server, adopted", lines: []string{"what it prints does not come here"}},
+		"not installed":         {says: opened + "serve panel closed: ollama is not installed; open /localia for local model setup\n", header: "not installed", lines: []string{}, closes: true},
+		"does not start":        {host: installed, start: errors.New("no such file"), says: opened + "serve panel closed: starting /opt/ollama: no such file\n", header: "installed, not running", lines: []string{}, closes: true},
+		"has said why it fails": {host: installed, start: errors.New("exit status 1"), prints: "no space left\n", says: opened + "ollama serve: starting /opt/ollama: exit status 1\n", header: "installed, not running", lines: []string{"no space left"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, _, _ := newTestApp(t, "")
+			a.localRuntime = &local.HostStarter{
+				Discover: func(context.Context) local.Host { return tc.host },
+				Ready:    func(context.Context, string) bool { return true },
+				Port:     func() (int, error) { return 43114, nil },
+				Provision: func(context.Context, io.Writer) (local.Host, error) {
+					t.Error("it installs Ollama")
+					return local.Host{}, errors.New("refused")
+				},
+			}
+			a.localRuntime.Start = func(context.Context, string, []string, []string) (local.Process, error) {
+				if _, err := io.WriteString(a.localRuntime.ServeOutput, tc.prints); err != nil {
+					t.Error(err)
+				}
+				return fakeServeProcess{}, tc.start
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			screen := &recordingServePanel{narrow: tc.narrow}
+			a.startServePanel(ctx, screen, engine.New(engine.Options{Model: "mock/model"}))
+			if !tuiServePanelCommand(ctx, screen, a, "/localia serve") {
+				t.Fatal("not consumed")
+			}
+			waitUntil(t, "the whole answer", func() bool {
+				header, _ := screen.lastUpdate()
+				return header == tc.header && len(screen.text()) >= len(tc.says)
+			})
+			if got := screen.text(); got != tc.says {
+				t.Errorf("said %q, want %q", got, tc.says)
+			}
+			if header, lines := screen.lastUpdate(); header != tc.header || !slices.Equal(lines, tc.lines) {
+				t.Errorf("the panel has %q, %q", header, lines)
+			}
+			if closed := len(screen.shows()) > 0; closed != tc.closes {
+				t.Errorf("the panel was closed: %v", closed)
+			}
+		})
+	}
+}
+
+// A server that is starting holds its state for as long as that takes, and a setup for minutes.
+// The command does not wait for it.
+func TestLocaliaServeDoesNotWaitForTheServer(t *testing.T) {
+	t.Parallel()
+	a, _, _ := newTestApp(t, "")
+	held := make(chan struct{})
+	a.localRuntime = &local.HostStarter{Discover: func(context.Context) local.Host { <-held; return local.Host{} }}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	defer close(held)
+	answered := make(chan struct{})
+	screen := &recordingServePanel{}
+	go func() { tuiServePanelCommand(ctx, screen, a, "/localia serve"); close(answered) }()
+	select {
+	case <-answered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("it waits for the server")
+	}
+}
+
+// Nobody is told that a server could not start because the session has ended.
+func TestLocaliaServeSaysNothingAfterTheSession(t *testing.T) {
+	t.Parallel()
+	a, _, _ := newTestApp(t, "")
+	a.localRuntime = &local.HostStarter{Discover: func(context.Context) local.Host { return local.Host{} }}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	screen := &recordingServePanel{}
+	a.openServePanel(ctx, screen, true)
+	if got := screen.text(); got != "" || len(screen.shows()) != 0 {
+		t.Errorf("said %q, showed %v", got, screen.shows())
+	}
+}
