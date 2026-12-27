@@ -12604,3 +12604,13 @@ The first gate was red, and not for this. The race detector had found a test fro
 What the command says comes in two parts, and that is on purpose. A server that is starting holds its state until it answers, so the first line comes at once, and the rest when it is known.
 
 14 deliberate breaks, each caught. `make check` exit 0 (11,842 tests; sandbox overhead min 2.8 ms; Intel Mac 132,656 bytes left, Linux 343,902).
+
+## 2026-12-27: it had left long ago
+
+`ollama serve` on a full disk prints one line and ends. kolk had started it, and went on asking an address with nobody behind it, every 50 ms for 15 seconds. Then it said that Ollama never answered and that the person should check whether it can run on this machine. Ollama had told it. The line went to the null device, or to a panel that showed it when the 15 seconds were over.
+
+The process knows when it has left, so that part is one more case in a `select`. The words were the longer part. The last line is not always the reason: a Go program that crashes says why first and prints a trace after it. So the first line that begins with "Error:", "panic:" or "fatal error:" counts, and the last line only when there is none. One that says such a thing in the middle of a log line does not count. A server that is there and does not answer still has its 15 seconds, and an error it has printed is said too.
+
+My own measurement was wrong at first. It said that a plain session waits 40 seconds, with the old version and with the new one, and the new one had answered at once. The script looked for "error: " and there is a code for the color between the two. The same number for both should have told me sooner.
+
+19 deliberate breaks, each caught. `make check` exit 0 (11,858 tests; sandbox overhead min 3.7 ms; Intel Mac 120,224 bytes left, Linux 335,710).

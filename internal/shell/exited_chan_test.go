@@ -18,7 +18,7 @@ import (
 // parallel test touching the same grace would race on it.
 func TestExitedChanClosesWhenTheProcessIsReaped(t *testing.T) {
 	t.Run("managed", func(t *testing.T) {
-		process, err := StartManagedProcess(context.Background(), "sh", []string{"-c", "sleep 30"}, nil)
+		process, err := StartManagedProcess(context.Background(), "sh", []string{"-c", "sleep 30"}, nil, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

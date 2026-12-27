@@ -173,6 +173,9 @@ Written by hand, from what was built and tested after 1.3.7.
   the crashed one left running is ended. Up to 1.3.7 a session could be without its
   local model after that until kolk was started again. An Ollama that kolk stops has a
   second to clean up before it is killed.
+- When Ollama cannot start, a full disk for one, kolk says so at once and gives Ollama's
+  own reason. Up to 1.3.7 it waited 15 seconds, and then said only that Ollama had
+  never answered.
 - A provider's sign-in that is stopped with Ctrl-C, or that crashes, leaves the terminal
   as it was. Up to 1.3.7, in a session without the full-screen interface
   (`TERM=dumb`), what you typed after that could stay invisible, or the session did

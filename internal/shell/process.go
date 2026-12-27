@@ -23,14 +23,8 @@ type ManagedProcess struct {
 
 // StartManagedProcess starts an executable with exactly the supplied
 // environment. It is intended for isolated local runtimes, not user tools.
-func StartManagedProcess(ctx context.Context, executable string, args, env []string) (*ManagedProcess, error) {
-	return startRuntimeProcess(ctx, executable, args, env, false, nil)
-}
-
-// StartManagedProcessLogged is StartManagedProcess with the child's combined
-// stdout and stderr streamed to out — the live surface a managed runtime's
-// own terminal output belongs on. nil keeps the discarded default.
-func StartManagedProcessLogged(ctx context.Context, executable string, args, env []string, out io.Writer) (*ManagedProcess, error) {
+// Its stdout and stderr go to out; nil throws them away.
+func StartManagedProcess(ctx context.Context, executable string, args, env []string, out io.Writer) (*ManagedProcess, error) {
 	return startRuntimeProcess(ctx, executable, args, env, false, out)
 }
 
@@ -122,6 +116,10 @@ func (p *ManagedProcess) Exited() bool {
 // ExitedChan returns the close-once channel of the process's death, so a
 // caller can block for the exit instead of polling Exited.
 func (p *ManagedProcess) ExitedChan() <-chan struct{} { return p.exited }
+
+// HowItEnded is what the system has of the end, such as "exit status 1" or "signal: killed".
+// Ask it once ExitedChan is closed.
+func (p *ManagedProcess) HowItEnded() string { return p.cmd.ProcessState.String() }
 
 // Close asks the process and its workers to leave, kills what stays, and waits for the exit.
 // It is idempotent.

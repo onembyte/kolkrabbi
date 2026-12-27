@@ -14,7 +14,7 @@ import (
 // GPU.
 func TestManagedProcessCloseTakesTheWholeGroup(t *testing.T) {
 	t.Parallel()
-	process, err := StartManagedProcess(context.Background(), "sh", []string{"-c", "sleep 30; true"}, []string{"PATH=/usr/bin:/bin"})
+	process, err := StartManagedProcess(context.Background(), "sh", []string{"-c", "sleep 30; true"}, []string{"PATH=/usr/bin:/bin"}, nil)
 	if err != nil {
 		t.Skipf("cannot start sh: %v", err)
 	}

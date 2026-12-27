@@ -46,13 +46,13 @@ func TestDetachedRuntimeSurvivesParentExit(t *testing.T) {
 
 func TestManagedCloseDoesNotSignalAnAlreadyReapedPID(t *testing.T) {
 	t.Parallel()
-	finished, err := StartManagedProcess(context.Background(), "true", nil, []string{"PATH=/usr/bin:/bin"})
+	finished, err := StartManagedProcess(context.Background(), "true", nil, []string{"PATH=/usr/bin:/bin"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	waitErr := <-finished.done
 	finished.done <- waitErr
-	victim, err := StartManagedProcess(context.Background(), "sleep", []string{"10"}, []string{"PATH=/usr/bin:/bin"})
+	victim, err := StartManagedProcess(context.Background(), "sleep", []string{"10"}, []string{"PATH=/usr/bin:/bin"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

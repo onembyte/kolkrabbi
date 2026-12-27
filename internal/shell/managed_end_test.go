@@ -41,10 +41,10 @@ func eachServer(t *testing.T, script string, check func(t *testing.T, dir string
 	t.Helper()
 	for name, start := range map[string]func(ctx context.Context, args, env []string, out io.Writer) (*ManagedProcess, error){
 		"with its output in the panel": func(ctx context.Context, args, env []string, out io.Writer) (*ManagedProcess, error) {
-			return StartManagedProcessLogged(ctx, "sh", args, env, out)
+			return StartManagedProcess(ctx, "sh", args, env, out)
 		},
 		"with no panel": func(ctx context.Context, args, env []string, _ io.Writer) (*ManagedProcess, error) {
-			return StartManagedProcess(ctx, "sh", args, env)
+			return StartManagedProcess(ctx, "sh", args, env, nil)
 		},
 		"one that stays when kolk ends": func(ctx context.Context, args, env []string, _ io.Writer) (*ManagedProcess, error) {
 			return StartDetachedProcess(ctx, "sh", args, env)
@@ -91,6 +91,9 @@ func TestAServerThatCrashedHasLeft(t *testing.T) {
 	const says = "head -c 60000 /dev/zero | tr '\\0' x; echo it is broken"
 	eachServer(t, `sleep 300 & echo $! > pid; `+says+`; touch begun; exit 2`, func(t *testing.T, dir string, p *ManagedProcess, log *said) {
 		leaves(t, p, 5*time.Second)
+		if how := p.HowItEnded(); how != "exit status 2" {
+			t.Errorf("it ended with %q", how)
+		}
 		if worker := readPID(t, filepath.Join(dir, "pid")); worker <= 0 || !gone(t, worker) {
 			t.Errorf("its worker %d is still there", worker)
 		}
@@ -107,7 +110,7 @@ func TestAServerThatCrashedHasLeft(t *testing.T) {
 func TestAServerThatEndedHasLeftAtOnce(t *testing.T) {
 	t.Parallel()
 	for range 5 {
-		p, err := StartManagedProcessLogged(context.Background(), "sh", []string{"-c", "exit 2"}, []string{serverPath}, io.Discard)
+		p, err := StartManagedProcess(context.Background(), "sh", []string{"-c", "exit 2"}, []string{serverPath}, io.Discard)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1986,6 +1986,16 @@ the shared full gate is GREEN.
   this one and the commit before, with stand-ins for Ollama; `internal/tui` and `internal/cli`
   twice with the race detector; `make check` exit 0 (11,842 tests), 132,656 bytes left on an
   Intel Mac. Published tags untouched. Next: an Ollama that ends at once.
+- [x] **An Ollama that ends at once is not waited for, 2026-12-27.** Evidence: what the person
+  is told of a server that ended with a reason, with a trace after it, without a word, with
+  status 0, by a signal, with codes for a terminal and with a line of 5,000 letters, each with
+  and without the panel; of one that stays after the session; of one that is there and does not
+  answer, which still has its 15 seconds; and of a start that was cancelled. The command in the
+  message was run, from a folder with a space and a quote in its name. 19 deliberate breaks,
+  each caught; real sessions with stand-ins for Ollama, in the full screen, in a plain session
+  and with one line: at once, and 15 seconds with 1.3.7; `internal/shell`, `internal/local` and
+  `internal/cli` twice with the race detector; `make check` exit 0 (11,858 tests), 120,224 bytes
+  left on an Intel Mac. Published tags untouched. Next: the panel while a server is starting.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

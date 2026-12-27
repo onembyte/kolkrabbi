@@ -72,7 +72,8 @@ type HostStarter struct {
 	// Signal is the final explicit-stop action. Nil uses the platform process
 	// group signal; tests inject it so no real process is harmed.
 	Signal func(context.Context, int) error
-	// Start launches the process; nil means shell.StartManagedProcess.
+	// Start launches the process; nil means shell.StartManagedProcess, whose
+	// output goes to ServeOutput and is read for why a start failed.
 	Start StartFunc
 	// Ready reports whether the server at addr answers as Ollama; nil means
 	// the discovery probe.
@@ -262,15 +263,14 @@ func (h *HostStarter) ensure(ctx context.Context, setup bool) (string, error) {
 	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 
 	start := h.Start
+	words := &lastWords{}
 	if start == nil {
-		start = managedStart
+		var output io.Writer = words
 		if h.ServeOutput != nil {
-			// The production start with a live surface attached: the server's
-			// own output reaches the panel instead of the null device.
-			serveOutput := h.ServeOutput
-			start = func(ctx context.Context, executable string, args, env []string) (Process, error) {
-				return shell.StartManagedProcessLogged(ctx, executable, args, env, serveOutput)
-			}
+			output = io.MultiWriter(words, h.ServeOutput)
+		}
+		start = func(ctx context.Context, executable string, args, env []string) (Process, error) {
+			return shell.StartManagedProcess(ctx, executable, args, env, output)
 		}
 	}
 	if h.Persistent {
@@ -292,12 +292,14 @@ func (h *HostStarter) ensure(ctx context.Context, setup bool) (string, error) {
 		return "", fmt.Errorf("starting %s: %w", h.Binary, err)
 	}
 
-	if !h.waitReady(ctx, addr) {
+	if !h.waitReady(ctx, addr, process) {
+		// Asked before it is stopped: afterwards every server has ended.
+		ended := hasEnded(process)
 		_ = process.Close()
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		return "", fmt.Errorf("%s started but never answered on %s; check that Ollama can run on this machine", h.Binary, addr)
+		return "", h.notStarted(addr, process, ended, words)
 	}
 	if h.Persistent {
 		if err := h.publish(ctx, addr, process); err != nil {
@@ -346,7 +348,35 @@ func freeLoopbackPort() (int, error) {
 	return port, listener.Close()
 }
 
-func (h *HostStarter) waitReady(ctx context.Context, addr string) bool {
+// notStarted says why a server that kolk started is not there to be used.
+func (h *HostStarter) notStarted(addr string, process Process, ended bool, words *lastWords) error {
+	reason, last := words.said()
+	if !ended {
+		text := fmt.Sprintf("%s started but never answered on %s; check that Ollama can run on this machine", h.Binary, addr)
+		if reason != "" {
+			text += "; it said: " + reason
+		}
+		return errors.New(text)
+	}
+	how := ""
+	if p, ok := process.(interface{ HowItEnded() string }); ok {
+		how = " (" + p.HowItEnded() + ")"
+	}
+	if reason == "" {
+		reason = last
+	}
+	if reason == "" {
+		command := h.Binary
+		if strings.Contains(command, " ") {
+			command = shell.Quote(command)
+		}
+		return fmt.Errorf("%s ended before it answered%s; run `%s serve` to see why", h.Binary, how, command)
+	}
+	return fmt.Errorf("%s ended before it answered%s: %s", h.Binary, how, reason)
+}
+
+// waitReady reports whether the server answers in time. One that has ended is not waited for.
+func (h *HostStarter) waitReady(ctx context.Context, addr string, process Process) bool {
 	ready := h.Ready
 	if ready == nil {
 		ready = func(ctx context.Context, addr string) bool {
@@ -358,6 +388,10 @@ func (h *HostStarter) waitReady(ctx context.Context, addr string) bool {
 	if budget == 0 {
 		budget = hostReadyBudget
 	}
+	var ended <-chan struct{}
+	if p, ok := process.(interface{ ExitedChan() <-chan struct{} }); ok {
+		ended = p.ExitedChan()
+	}
 	deadline := time.Now().Add(budget)
 	for {
 		if ctx.Err() != nil {
@@ -366,10 +400,16 @@ func (h *HostStarter) waitReady(ctx context.Context, addr string) bool {
 		if ready(ctx, addr) {
 			return true
 		}
-		if ctx.Err() != nil || time.Now().After(deadline) {
+		if time.Now().After(deadline) {
 			return false
 		}
-		time.Sleep(50 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			return false
+		case <-ended:
+			return false
+		case <-time.After(50 * time.Millisecond):
+		}
 	}
 }
 
@@ -386,10 +426,6 @@ func (h *HostStarter) Close() error {
 		return nil
 	}
 	return h.process.Close()
-}
-
-func managedStart(ctx context.Context, executable string, args, env []string) (Process, error) {
-	return shell.StartManagedProcess(ctx, executable, args, env)
 }
 
 func detachedStart(ctx context.Context, executable string, args, env []string) (Process, error) {
@@ -494,8 +530,13 @@ func (h *HostStarter) host(ctx context.Context) Host {
 
 // An owned process that has exited can be replaced on the next request. Never
 // signal the old PID: Wait has already reaped it and it may have been reused.
+func hasEnded(process Process) bool {
+	p, ok := process.(interface{ Exited() bool })
+	return ok && p.Exited()
+}
+
 func (h *HostStarter) forgetExited() {
-	if process, ok := h.process.(interface{ Exited() bool }); ok && process.Exited() {
+	if hasEnded(h.process) {
 		h.process, h.addr, h.managed, h.version, h.missing, h.failure = nil, "", false, "", "", ""
 		h.unserved, h.missingVendor = "", ""
 	}

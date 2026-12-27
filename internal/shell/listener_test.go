@@ -25,7 +25,7 @@ func TestProcessOwnsOnlyItsExactLoopbackListener(t *testing.T) {
 	}
 	// PID+1 can be one of this process's thread IDs on Linux and share its
 	// descriptors. Use a real, live foreign process with no inherited listener.
-	child, err := StartManagedProcess(ctx, "sleep", []string{"10"}, []string{"PATH=/usr/bin:/bin"})
+	child, err := StartManagedProcess(ctx, "sleep", []string{"10"}, []string{"PATH=/usr/bin:/bin"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
