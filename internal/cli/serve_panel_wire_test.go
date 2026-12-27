@@ -359,3 +359,55 @@ func TestLocaliaServeSaysNothingAfterTheSession(t *testing.T) {
 		t.Errorf("said %q, showed %v", got, screen.shows())
 	}
 }
+
+// A server can take seconds until it answers, and says in between what it is doing. The panel
+// has that as it comes, and the state that follows without another word from the server.
+func TestThePanelShowsAServerThatIsStarting(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		answers bool
+		header  string
+	}{
+		"it answers":    {true, "running on 127.0.0.1:43114"},
+		"it never does": {false, "installed, not running"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			log, screen, over := local.NewServeLog(0), &recordingServePanel{}, make(chan struct{})
+			starter := &local.HostStarter{
+				Binary:      "/opt/ollama",
+				ServeOutput: log,
+				ReadyBudget: time.Nanosecond,
+				Port:        func() (int, error) { return 43114, nil },
+				Ready:       func(context.Context, string) bool { <-over; return tc.answers },
+				Discover:    func(context.Context) local.Host { return local.Host{State: local.HostInstalled, Binary: "/opt/ollama"} },
+				Start: func(context.Context, string, []string, []string) (local.Process, error) {
+					_, err := io.WriteString(log, "looking for a GPU\n")
+					return fakeServeProcess{}, err
+				},
+			}
+			go servePanelFeed(ctx, screen, log, starter)
+			ended := make(chan error, 1)
+			go func() { _, err := starter.Ensure(ctx); ended <- err }()
+			// Whatever happens, nobody waits for it after the test.
+			end := sync.OnceFunc(func() { close(over) })
+			defer end()
+			has := func(header string, lines ...string) func() bool {
+				return func() bool {
+					gotHeader, gotLines := screen.lastUpdate()
+					return gotHeader == header && slices.Equal(gotLines, lines)
+				}
+			}
+			waitUntil(t, "its first line", has("starting on 127.0.0.1:43114", "looking for a GPU"))
+			_, _ = io.WriteString(log, "found none\n")
+			waitUntil(t, "its second line", has("starting on 127.0.0.1:43114", "looking for a GPU", "found none"))
+			end()
+			waitUntil(t, "how it went", has(tc.header, "looking for a GPU", "found none"))
+			if err := <-ended; (err == nil) != tc.answers {
+				t.Errorf("the start: %v", err)
+			}
+		})
+	}
+}

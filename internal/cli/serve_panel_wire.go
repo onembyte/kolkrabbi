@@ -71,15 +71,23 @@ func (a *app) startServePanel(ctx context.Context, screen servePanelScreen, ag *
 }
 
 // servePanelFeed streams the server's log to the panel until the session
-// ends, refreshing the state header on every change.
+// ends, refreshing the state header on every change. What a server says while it
+// is starting is shown as it comes, and its state again once that is over.
 func servePanelFeed(ctx context.Context, screen servePanelScreen, log *local.ServeLog, starter *local.HostStarter) {
+	var addr string
+	var over <-chan struct{}
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-log.Changed():
-			showServer(ctx, screen, log, starter)
+		case <-over:
 		}
+		if addr, over = starter.Starting(); over != nil {
+			screen.SetServeOutput("starting on "+addr, log.Snapshot())
+			continue
+		}
+		showServer(ctx, screen, log, starter)
 	}
 }
 

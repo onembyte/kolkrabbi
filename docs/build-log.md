@@ -12614,3 +12614,13 @@ The process knows when it has left, so that part is one more case in a `select`.
 My own measurement was wrong at first. It said that a plain session waits 40 seconds, with the old version and with the new one, and the new one had answered at once. The script looked for "error: " and there is a code for the color between the two. The same number for both should have told me sooner.
 
 19 deliberate breaks, each caught. `make check` exit 0 (11,858 tests; sandbox overhead min 3.7 ms; Intel Mac 120,224 bytes left, Linux 335,710).
+
+## 2026-12-27: no output yet
+
+The panel beside the conversation is there to show what Ollama is doing. When Ollama takes long to start is when a person looks at it, and then it said "no output yet", with the output in memory. It drew two things in one go, the lines and the state, and to know the state it asked somebody who does not answer before the start is over.
+
+So there is a second question now, which is answered at once: is one starting, and where. The same answer has a channel that closes when the start is over. Without it the panel would say "starting" until Ollama prints another line, and an Ollama that has nothing to do prints none.
+
+Measuring it cost me ten minutes for nothing. The script waited until no process had `brk.sh` in its command, and its own command had that. It waits for the number of the process now.
+
+10 deliberate breaks, each caught. `make check` exit 0 (11,866 tests; sandbox overhead min 2.8 ms; Intel Mac 119,968 bytes left, Linux 335,710).

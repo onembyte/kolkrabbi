@@ -42,7 +42,8 @@ Written by hand, from what was built and tested after 1.3.7.
 - A session on a local model starts Ollama when it is not running, and shows what
   it prints in a panel beside the conversation, on a terminal of 80 columns or more;
   `/localia serve` opens and closes the panel, and starts an Ollama that is
-  installed. It never installs one.
+  installed. It never installs one. The panel has what Ollama prints from its first
+  line, also while it is still starting.
 - `kolk update` works outside a session, and `/pmodels-refresh` asks signed-in
   providers for their models again.
 - `mode` and `effort` can be saved with `/config set`, and a new session starts

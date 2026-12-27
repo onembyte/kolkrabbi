@@ -1996,6 +1996,15 @@ the shared full gate is GREEN.
   and with one line: at once, and 15 seconds with 1.3.7; `internal/shell`, `internal/local` and
   `internal/cli` twice with the race detector; `make check` exit 0 (11,858 tests), 120,224 bytes
   left on an Intel Mac. Published tags untouched. Next: the panel while a server is starting.
+- [x] **The panel has what Ollama prints while it is starting, 2026-12-27.** Evidence: the
+  panel's lines and state during a start that ends well and one that does not, and its state
+  afterwards without another line from the server; what the starter says before, during and
+  after a start that is answered, not answered, refused and given up, without waiting for it; 10
+  deliberate breaks, each caught; real sessions with an Ollama that takes five seconds and one
+  that hangs, on this version and the commit before, which has "(no output yet)" for as long as
+  the start takes; `internal/local` and `internal/cli` twice with the race detector; `make
+  check` exit 0 (11,866 tests), 119,968 bytes left on an Intel Mac. Published tags untouched.
+  Next: leaving kolk while an Ollama is starting.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -82,6 +83,9 @@ type HostStarter struct {
 	Port        func() (int, error)
 	ReadyBudget time.Duration
 
+	// starting is read without mu, which is held until the server answers.
+	starting atomic.Pointer[serverStart]
+
 	mu      sync.Mutex
 	process Process
 	addr    string
@@ -102,6 +106,31 @@ type HostStarter struct {
 	// unserved and missingVendor carry discovery's accelerator facts into a
 	// running runtime, so fit plans leave out a GPU it cannot use.
 	unserved, missingVendor string
+}
+
+// Starting returns the address of a server that this starter is waiting for, and
+// a channel that is closed when that is over. The channel is nil when there is no
+// such server. Host waits for one that is starting; this does not.
+func (h *HostStarter) Starting() (addr string, over <-chan struct{}) {
+	if now := h.starting.Load(); now != nil {
+		return now.addr, now.over
+	}
+	return "", nil
+}
+
+type serverStart struct {
+	addr string
+	over chan struct{}
+}
+
+// begins notes that a server is starting, and returns what notes that it is over.
+func (h *HostStarter) begins(addr string) (ends func()) {
+	now := &serverStart{addr: addr, over: make(chan struct{})}
+	h.starting.Store(now)
+	return func() {
+		h.starting.Store(nil)
+		close(now.over)
+	}
 }
 
 // Ensure returns the address of the server this starter owns, starting it on
@@ -263,6 +292,7 @@ func (h *HostStarter) ensure(ctx context.Context, setup bool) (string, error) {
 	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 
 	start := h.Start
+	defer h.begins(addr)()
 	words := &lastWords{}
 	if start == nil {
 		var output io.Writer = words
