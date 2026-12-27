@@ -74,7 +74,10 @@ closed to unknown. Twenty-two `/localia` command tests cover parity without a GP
   on Linux. macOS has no death signal and Windows has no job object yet, and the
   code says so; a server that outlives a killed kolk there is found by the next
   session and adopted read-only, which is the safe direction. The server's
-  lifetime is the session's, never the request that first asked for it.
+  lifetime is the session's, never the request that first asked for it. One that
+  crashes is replaced on the next request, and the workers it leaves are ended.
+  One that kolk stops is asked to leave, with its workers, and killed after a
+  second.
 - The model store is the host's. Plan 25's private store is dropped: a
   kolk-started server that cannot see the user's pulled models defeats the
   point of listing them. No model is pulled implicitly; a pull is an explicit

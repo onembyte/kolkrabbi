@@ -13,4 +13,4 @@ import (
 // child only, so runners it spawned may survive.
 func managedProcAttr() *syscall.SysProcAttr { return nil }
 
-func killManaged(cmd *exec.Cmd) error { return cmd.Process.Kill() }
+func endManaged(cmd *exec.Cmd) error { return cmd.Process.Kill() }

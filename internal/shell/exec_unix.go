@@ -53,11 +53,8 @@ func endGroup(cmd *exec.Cmd) error {
 	if err := signalGroup(cmd, syscall.SIGTERM); err != nil {
 		return err
 	}
-	for end := time.Now().Add(cleanUpGrace); groupAlive(cmd); time.Sleep(2 * time.Millisecond) {
-		if time.Now().After(end) {
-			_ = killGroup(cmd)
-			break
-		}
+	if !groupLeaves(cmd.Process.Pid) {
+		_ = killGroup(cmd)
 	}
 	return nil
 }
@@ -172,6 +169,17 @@ func signalGroup(cmd *exec.Cmd, sig syscall.Signal) error {
 // something is, the group's id is taken, so no signal to it can reach a stranger.
 func groupAlive(cmd *exec.Cmd) bool {
 	return cmd.Process != nil && syscall.Kill(-cmd.Process.Pid, 0) == nil
+}
+
+// groupLeaves waits for the grace until nothing of a group is there, and reports whether
+// that is so.
+func groupLeaves(group int) bool {
+	for end := time.Now().Add(cleanUpGrace); syscall.Kill(-group, 0) == nil; time.Sleep(2 * time.Millisecond) {
+		if time.Now().After(end) {
+			return false
+		}
+	}
+	return true
 }
 
 // killChild terminates a child and everything it started.

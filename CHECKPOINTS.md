@@ -1937,6 +1937,17 @@ the shared full gate is GREEN.
   `internal/checkpoint`, `internal/engine` and `internal/cli` twice with the race detector;
   `make check` exit 0 (11,764 tests), 128,768 bytes left on an Intel Mac. Published tags
   untouched. Next: the other ways in which kolk ends a program.
+- [x] **A crashed Ollama is started again, 2026-12-26.** Evidence: a server that crashes and
+  leaves a worker with its output, started in each of the three ways (for the panel, without
+  one, and one that stays when kolk ends), whose exit is noticed, whose worker is ended and
+  whose last lines are in the panel; one that left something outside its group; servers and
+  workers that clean up when they are stopped, and ones that do not leave, with the session and
+  when asked to; the turn after a crash, answered by a new server; 16 deliberate breaks, each
+  caught; real sessions with a stand-in for Ollama on both versions, in which 1.3.7 answers
+  nothing after the crash; `internal/shell`, `internal/local`, `internal/engine` and
+  `internal/cli` twice with the race detector; `make check` exit 0 (11,815 tests), 128,688 bytes
+  left on an Intel Mac. Not tried: a real Ollama that crashes. Published tags untouched. Next:
+  what a cancelled sign-in leaves behind.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

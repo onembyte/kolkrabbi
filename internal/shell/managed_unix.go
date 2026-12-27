@@ -16,4 +16,4 @@ func managedProcAttr() *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{Setpgid: true}
 }
 
-func killManaged(cmd *exec.Cmd) error { return killGroup(cmd) }
+func endManaged(cmd *exec.Cmd) error { return endGroup(cmd) }

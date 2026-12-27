@@ -12538,3 +12538,19 @@ A landing can do what a single edit never does, turn a file into a folder. Then 
 The same change helped where the snapshots work. A file that is in git although an ignore rule covers it is in no snapshot, and a subagent's change to it could not be taken back. 1.3.7 said "no file changes" of that.
 
 27 deliberate breaks, each caught in the end. One was not at first: without a snapshot git answered from what the store had last, and my tests had no turn before the failure. My first version also counted the files that need a copy where it had to count those that land. `make check` exit 0 (11,764 tests; sandbox overhead min 2.7 ms; Intel Mac 128,768 bytes left, Linux 339,806).
+
+## 2026-12-26: Waiting for the end of a pipe
+
+I had gone to see whether kolk is too rough when it stops `ollama serve`. It is, a little: it killed it at once. What I found on the way was worse, and it was about a server that stops by itself.
+
+kolk has code for that. When its server has left, the next message starts another. The code asks whether the process is done, and the answer came from `cmd.Wait`. Go waits there for the process and for the end of its output, when that output goes through a pipe of Go's own. It makes such a pipe even for `io.Discard`. A server that crashes leaves its worker, the worker has the same output, and the end never comes. So kolk went on sending messages to an address where nobody listened.
+
+This code had no test. Mine runs a server with a worker, and it failed on the first run. In a real session with 1.3.7 the first message had an answer, and none after the crash did.
+
+Output that nobody reads goes to the null device now. For the panel kolk has a pipe of its own. It waits for the process alone, ends what that left running, and then takes the last lines, because those say why it crashed. A program that went off on its own can still have the pipe; half a second is all that it gets.
+
+Stopping is as for commands now: asked first, killed after a second. A runtime that stays between sessions is stopped the same way, and kolk says that it is stopped when it is.
+
+I have not seen a real Ollama crash. The stand-in does what I expect one to do, and that is as far as this goes.
+
+16 deliberate breaks, each caught. Two did not build at first, and one had a test hang where it should fail, so the tests wait for a stop only so long now. `make check` exit 0 (11,815 tests; sandbox overhead min 2.8 ms; Intel Mac 128,688 bytes left, Linux 339,806).

@@ -7,13 +7,15 @@ import (
 	"os"
 	"os/exec"
 	"sync"
+	"time"
 )
 
 // ManagedProcess is a child process whose environment and lifecycle are
 // explicitly owned by Kolk.
 type ManagedProcess struct {
 	cmd    *exec.Cmd
-	done   chan error
+	left   chan struct{} // closed when the process has been reaped
+	done   chan error    // its result, once its workers have left too
 	exited chan struct{}
 	once   sync.Once
 	err    error
@@ -52,33 +54,56 @@ func startRuntimeProcess(ctx context.Context, executable string, args, env []str
 		cmd = exec.Command(path, args...)
 	}
 	cmd.Env = append([]string(nil), env...)
-	cmd.Stdout = io.Discard
-	cmd.Stderr = io.Discard
-	if out != nil && !detached {
-		cmd.Stdout = out
-		cmd.Stderr = out
-	}
 	// Its own process group, so stopping it stops the workers it spawned —
 	// an inference server forks runners, and a Kill on the parent alone
 	// leaves them holding the GPU. On Linux the group also dies with kolk.
 	cmd.SysProcAttr = managedProcAttr()
 	if detached {
 		cmd.SysProcAttr = detachedProcAttr()
-		// io.Discard creates parent-owned copier pipes in os/exec. A real file
-		// lets this child keep running after the parent and its goroutines exit.
-		null, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
-		if err != nil {
+	}
+	// Output that nobody reads goes to the null device, which is what os/exec takes when it
+	// is given nothing. The rest goes through a pipe of kolk's own. One of os/exec's would
+	// have Wait wait for its end, and that does not come while a worker has it.
+	var read, write *os.File
+	if out != nil && !detached {
+		if read, write, err = os.Pipe(); err != nil {
 			return nil, err
 		}
-		defer func() { _ = null.Close() }()
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = null, null, null
+		cmd.Stdout, cmd.Stderr = write, write
 	}
-	if err := cmd.Start(); err != nil {
+	err = cmd.Start()
+	if write != nil {
+		_ = write.Close()
+	}
+	if err != nil {
+		if read != nil {
+			_ = read.Close()
+		}
 		return nil, fmt.Errorf("starting managed process %s: %w", executable, err)
 	}
-	process := &ManagedProcess{cmd: cmd, done: make(chan error, 1), exited: make(chan struct{})}
+	process := &ManagedProcess{cmd: cmd, left: make(chan struct{}), done: make(chan error, 1), exited: make(chan struct{})}
+	copied := make(chan struct{})
 	go func() {
-		process.done <- cmd.Wait()
+		defer close(copied)
+		if read != nil {
+			_, _ = io.Copy(out, read)
+		}
+	}()
+	go func() {
+		err := cmd.Wait()
+		close(process.left)
+		// A server that crashed leaves its workers, with the memory that the next one needs.
+		_ = endManaged(cmd)
+		// What it said last is why it crashed. Something outside its group can have its
+		// output too, and that is not waited for longer than for a command.
+		select {
+		case <-copied:
+		case <-time.After(outputDrainTimeout):
+		}
+		if read != nil {
+			_ = read.Close()
+		}
+		process.done <- err
 		close(process.exited)
 	}()
 	return process, nil
@@ -98,22 +123,22 @@ func (p *ManagedProcess) Exited() bool {
 // caller can block for the exit instead of polling Exited.
 func (p *ManagedProcess) ExitedChan() <-chan struct{} { return p.exited }
 
-// Close terminates the process and waits for its exit. It is idempotent.
+// Close asks the process and its workers to leave, kills what stays, and waits for the exit.
+// It is idempotent.
 func (p *ManagedProcess) Close() error {
 	if p == nil {
 		return nil
 	}
 	p.once.Do(func() {
-		// Wait has already reaped this process. Its old PID/group may now
-		// belong to somebody else, so completion is checked before signalling.
-		select {
-		case <-p.done:
-			return
-		default:
-		}
 		var killErr error
-		if p.cmd.Process != nil {
-			killErr = killManaged(p.cmd)
+		select {
+		case <-p.left:
+			// Wait has already reaped this process. Its old PID/group may now
+			// belong to somebody else, so it is not signalled any more.
+		default:
+			if p.cmd.Process != nil {
+				killErr = endManaged(p.cmd)
+			}
 		}
 		waitErr := <-p.done
 		if killErr == nil {
