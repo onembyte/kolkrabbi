@@ -39,6 +39,11 @@ Releases and prebuilt binaries: <https://github.com/onembyte/kolkrabbi/releases>
 - When Ollama does not answer with its list of models, `/doctor`, `/localia`,
   `/localia add` and `/localia use` say so. They said that there were none, or
   nothing at all.
+- `/models` and the menu of models list what Ollama has without asking about each
+  model, from Ollama 0.34.1 on. An older one is asked about four at a time.
+- On a slow connection the models of Ollama's cloud were never all listed: kolk asked
+  about one after the other, stopped after five seconds, and began again from the
+  first one the next time. It asks about four at a time and remembers each answer.
 
 ## [1.4.0] — 2026-12-27
 

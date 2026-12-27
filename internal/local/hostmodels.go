@@ -29,6 +29,11 @@ const hostListBudget = 5 * time.Second
 // schemas — a ranker that guessed here would send tools to a model that 400s.
 var capabilitiesSince = [3]int{0, 6, 4}
 
+// listDescribesSince is the first Ollama whose list of models says of each what /api/show says. From
+// 0.30 on the list has capabilities too, but it did not read the chat template in the model's file,
+// so a model with tools could be without them there.
+var listDescribesSince = [3]int{0, 34, 1}
+
 // HostModel is one model the user's own Ollama serves, with what the server
 // itself says about it. Nothing here is inferred from the name.
 type HostModel struct {
@@ -112,6 +117,46 @@ type hostTag struct {
 		Quantization  string `json:"quantization_level"`
 		ContextLength int    `json:"context_length"`
 	} `json:"details"`
+	Capabilities []string `json:"capabilities"`
+}
+
+// model is what the row says. What the model can do is taken from a list that describes its models.
+func (t hostTag) model(describes bool) HostModel {
+	m := HostModel{
+		Name:          t.Name,
+		Digest:        t.Digest,
+		Size:          t.Size,
+		Family:        t.Details.Family,
+		Parameters:    t.Details.ParameterSize,
+		Quantization:  t.Details.Quantization,
+		ContextLength: t.Details.ContextLength,
+		Cloud:         t.RemoteHost != "",
+		RemoteHost:    t.RemoteHost,
+	}
+	// Ollama leaves the field out for a model that it could not read.
+	if describes && len(t.Capabilities) > 0 {
+		m.CapabilitiesKnown = true
+		m.Tools, m.Vision, m.Thinking = capabilities(t.Capabilities)
+	}
+	return m
+}
+
+// described says that nothing is left to ask about the model.
+func (m HostModel) described() bool { return m.CapabilitiesKnown && m.ContextLength > 0 }
+
+// capabilities finds those that matter to kolk among the names that Ollama has for them.
+func capabilities(names []string) (tools, vision, thinking bool) {
+	for _, name := range names {
+		switch strings.ToLower(name) {
+		case "tools":
+			tools = true
+		case "vision":
+			vision = true
+		case "thinking":
+			thinking = true
+		}
+	}
+	return tools, vision, thinking
 }
 
 // listTags is the server's own list, in its order. No list is an error, and never an empty one.
@@ -146,7 +191,8 @@ func tagNames(ctx context.Context, client *http.Client, base string) ([]string, 
 }
 
 // ListHostModels reads what the server at addr serves. One /api/tags, then
-// one /api/show per model not already cached by digest at cacheFile.
+// one /api/show for each model that the list does not describe and that is not
+// already cached by digest at cacheFile.
 //
 // A model whose show fails is still listed, with its capabilities unknown: the
 // user pulled it and can see it in `ollama list`, and a listing that dropped it
@@ -169,38 +215,45 @@ func ListHostModels(ctx context.Context, addr, cacheFile string) ([]HostModel, e
 		return nil, err
 	}
 
-	canSay := versionAtLeast(version, capabilitiesSince)
-	models := make([]HostModel, 0, len(listed))
-	changed := false
-	for _, entry := range listed {
-		if cached, hit := cache.Models[entry.Digest]; hit && entry.Digest != "" {
-			cached.Name = entry.Name // one model can have several names
-			models = append(models, cached)
+	canSay, describes := versionAtLeast(version, capabilitiesSince), versionAtLeast(version, listDescribesSince)
+	models := make([]HostModel, len(listed))
+	var open []int // the rows to ask about, one for each digest
+	asking := map[string]bool{}
+	for i, tag := range listed {
+		models[i] = tag.model(describes)
+		digest := tag.Digest
+		if _, remembered := cache.Models[digest]; remembered || asking[digest] || models[i].described() {
 			continue
 		}
-		model := HostModel{
-			Name:          entry.Name,
-			Digest:        entry.Digest,
-			Size:          entry.Size,
-			Family:        entry.Details.Family,
-			Parameters:    entry.Details.ParameterSize,
-			Quantization:  entry.Details.Quantization,
-			ContextLength: entry.Details.ContextLength,
-			Cloud:         entry.RemoteHost != "",
-			RemoteHost:    entry.RemoteHost,
+		asking[digest] = digest != ""
+		open = append(open, i)
+	}
+	answered := make([]bool, len(open))
+	sideBySide(len(open), func(n int) {
+		model := &models[open[n]]
+		shown, ok := showHostModel(ctx, client, base, model.Name)
+		if !ok {
+			return
 		}
-		if shown, ok := showHostModel(ctx, client, base, entry.Name); ok {
-			model.ContextLength = firstNonZero(shown.contextLength, model.ContextLength)
-			if canSay {
-				model.CapabilitiesKnown = shown.capabilitiesPresent
-				model.Tools, model.Vision, model.Thinking = shown.tools, shown.vision, shown.thinking
-			}
-			if entry.Digest != "" {
-				cache.Models[entry.Digest] = model
-				changed = true
-			}
+		answered[n] = true
+		model.ContextLength = firstNonZero(shown.contextLength, model.ContextLength)
+		if canSay {
+			model.CapabilitiesKnown = shown.capabilitiesPresent
+			model.Tools, model.Vision, model.Thinking = shown.tools, shown.vision, shown.thinking
 		}
-		models = append(models, model)
+	})
+	changed := false
+	for n, i := range open {
+		if answered[n] && models[i].Digest != "" {
+			cache.Models[models[i].Digest] = models[i]
+			changed = true
+		}
+	}
+	for i := range models {
+		if cached, hit := cache.Models[models[i].Digest]; hit && !models[i].described() {
+			cached.Name = models[i].Name // one model can have several names
+			models[i] = cached
+		}
 	}
 	if changed && cacheFile != "" {
 		saveHostCache(cacheFile, cache)
@@ -270,16 +323,7 @@ func requestShowHostModel(ctx context.Context, client *http.Client, base, name s
 	}
 	remoteHost := strings.TrimSpace(reply.RemoteHost)
 	shown := shownModel{contextLength: reply.Details.ContextLength, capabilitiesPresent: reply.Capabilities != nil, remote: remoteHost != "", remoteHost: remoteHost}
-	for _, capability := range reply.Capabilities {
-		switch strings.ToLower(capability) {
-		case "tools":
-			shown.tools = true
-		case "vision":
-			shown.vision = true
-		case "thinking":
-			shown.thinking = true
-		}
-	}
+	shown.tools, shown.vision, shown.thinking = capabilities(reply.Capabilities)
 	if shown.contextLength == 0 {
 		if arch, ok := reply.ModelInfo["general.architecture"]; ok {
 			var name string

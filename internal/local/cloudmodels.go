@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -31,8 +32,8 @@ func ListCloudModels(ctx context.Context, addr, version, cacheFile string, catal
 		cache = hostCatalogCache{Version: version, Models: map[string]HostModel{}}
 	}
 
-	models := make([]HostModel, 0, len(catalog))
-	changed := false
+	rows := make([]HostModel, 0, len(catalog))
+	var open []int // the rows that no answer is remembered for
 	seenAliases := make(map[string]struct{}, len(catalog))
 	for index, entry := range catalog {
 		name, err := boundedCloudCatalogName(entry.Name)
@@ -44,39 +45,41 @@ func ListCloudModels(ctx context.Context, addr, version, cacheFile string, catal
 			continue
 		}
 		seenAliases[alias] = struct{}{}
-		if entry.Digest != "" {
-			if cached, ok := cache.Models[entry.Digest]; ok && cached.Name == alias && cached.Cloud && cached.RemoteHost != "" {
-				cached.NotPulled = true
-				models = append(models, cached)
-				continue
-			}
-		}
-
-		shown, ok := showHostModel(ctx, client, "http://"+addr, alias)
-		if !ok || !shown.remote {
+		if cached, ok := cache.Models[entry.Digest]; ok && entry.Digest != "" && cached.Name == alias && cached.Cloud && cached.RemoteHost != "" {
+			cached.NotPulled = true
+			rows = append(rows, cached)
 			continue
 		}
-		model := HostModel{
+		open = append(open, len(rows))
+		rows = append(rows, HostModel{
 			Name: alias, Digest: entry.Digest, Size: entry.Size,
 			Family: entry.Family, Parameters: entry.Parameters,
-			Quantization: entry.Quantization, ContextLength: shown.contextLength,
-			CapabilitiesKnown: shown.capabilitiesPresent, Tools: shown.tools,
-			Vision: shown.vision, Thinking: shown.thinking, Cloud: true,
-			RemoteHost: shown.remoteHost, NotPulled: true,
+			Quantization: entry.Quantization, NotPulled: true,
+		})
+	}
+	sideBySide(len(open), func(n int) {
+		row := &rows[open[n]]
+		shown, ok := showHostModel(ctx, client, "http://"+addr, row.Name)
+		if !ok || !shown.remote {
+			return
 		}
-		if entry.Digest != "" {
-			cache.Models[entry.Digest] = model
+		row.ContextLength, row.CapabilitiesKnown = shown.contextLength, shown.capabilitiesPresent
+		row.Tools, row.Vision, row.Thinking = shown.tools, shown.vision, shown.thinking
+		row.Cloud, row.RemoteHost = true, shown.remoteHost
+	})
+	changed := false
+	for _, i := range open {
+		if rows[i].Cloud && rows[i].Digest != "" {
+			cache.Models[rows[i].Digest] = rows[i]
 			changed = true
 		}
-		models = append(models, model)
 	}
-	if err := ctx.Err(); err != nil {
-		return models, err
-	}
+	// Also when the time is over: what was not answered is asked the next time, and only that.
 	if changed && cacheFile != "" {
 		saveHostCache(cacheFile, cache)
 	}
-	return models, nil
+	models := slices.DeleteFunc(rows, func(m HostModel) bool { return !m.Cloud })
+	return models, ctx.Err()
 }
 
 // cloudModelAlias mirrors Ollama's source-selector normalization. A direct

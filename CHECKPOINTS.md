@@ -2090,6 +2090,19 @@ the shared full gate is GREEN.
   of the two systems and ends red; this tree with Go 1.26.12 has none; `make check` exit 0
   (11,931 tests). Not run on GitHub yet, because nothing is pushed. Published tags untouched.
   Next: `/models` asks Ollama about each model one after the other the first time.
+- [x] **`/models` does not ask about what Ollama's list says, and the cloud's models are all
+  listed, 2026-12-27.** Evidence: the tests seen failing first; 18 deliberate breaks caught,
+  three of them only after the tests had been made stricter; Ollama's own source read for every
+  release from 0.33.0 to 0.40.26: the list and `/api/show` use one function since 0.34.1; real
+  sessions against a stand-in with 18 names and 0.3 s for each question: with Ollama 0.40.26 5.0
+  s and 17 questions before, 0.0 s and 0 now; with 0.33.0 5.0 s and 17 before, 1.5 s and 17 now;
+  30 models of the cloud at 0.25 s each: 19 listed after 5.0 s, three times in a row, before;
+  all 30 in 2.0 s and then without a question now; `make check` exit 0 (11,937 tests), both vets
+  clean; the race run of this package failed once, in a test of `a96d4ce` that did not wait
+  until the question was at the server: the stand-in was never asked, so nothing waited there.
+  The test waits for that now, and six shuffled race runs are clean. Not tried with a real
+  Ollama. Published tags untouched. Next: `/localia direct` says that no runner lists the model
+  also when one did not answer.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

@@ -12736,3 +12736,15 @@ The first full run was red. A guard wants every workflow to take its Go from `go
 The new workflow has the same limit, and it is worst for this one: a release grows old in the months when nobody works on kolk. A workflow can keep itself alive by calling GitHub's interface, but it would need the right to write for that, only to get around a rule of the place. I left it and wrote it down where the next reader of the workflow sees it.
 
 `make check` exit 0 (11,931 tests; sandbox overhead min 2.9 ms; Intel Mac 77,376 bytes left, Linux 294,750).
+
+## 2026-12-27: a list that says almost the same
+
+`/models` asked Ollama about each installed model, one after the other, to learn whether it can use tools. Newer versions of Ollama put that in the list itself, so the questions looked superfluous. I nearly took the field wherever it is there.
+
+It has been there since 0.30. But up to 0.34.0 the list worked it out by itself, from less than `/api/show` reads: the chat template inside the model's file is not looked at. A model whose tools are declared only there is without them in the list, and kolk would have refused it in code mode. In 0.34.1 somebody rewrote the list on top of the same function, with a comment that the two cannot drift. So kolk believes the list from that version on, and asks an older server about four models at a time.
+
+The part for Ollama's cloud had the same loop, and there I found something worse. Those questions go on to ollama.com. After five seconds the function gave up, and it returned one line before it saved. With a quarter of a second for each answer it had 19 of the 30 models, and the next time it asked about the same 19 again. Nobody would have reported that: the list looked complete.
+
+The race run found a third thing, in a test of this morning. It ends a message while the model loads and then waits until the question has left the server. On a busy machine the message was over before the question got there, and the test waited ten seconds for something that never came. My gate ended with exit 0 all the same, because its last line asks only `make check`. The script that writes these notes reads the race run as well, and refused.
+
+`make check` exit 0 (11,937 tests; sandbox overhead min 2.9 ms; Intel Mac 68,704 bytes left, Linux 282,462).
