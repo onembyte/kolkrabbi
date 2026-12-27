@@ -33,6 +33,9 @@ const warmKeepAlive = "15m"
 // known after the first turn asks for it).
 type hostBackend struct {
 	addr func(context.Context) (string, error)
+	// grace is how long a message waits before it says what for, and silence how long the server
+	// may take to name the loaded models before that means that it is loading one.
+	grace, silence time.Duration
 
 	// ensureMu serializes address resolution, which can include a first-run
 	// runtime download. mu guards only the cached client and windows, so the
@@ -45,7 +48,7 @@ type hostBackend struct {
 }
 
 func newHostBackend(addr func(context.Context) (string, error)) *hostBackend {
-	return &hostBackend{addr: addr, windows: map[string]int{}}
+	return &hostBackend{addr: addr, grace: waitGrace, silence: loadSilence, windows: map[string]int{}}
 }
 
 // NewHostBackend is the route for a server that is already running.
@@ -77,11 +80,24 @@ func (b *hostBackend) StreamChat(ctx context.Context, model string, messages []p
 	if err != nil {
 		return provider.Message{}, provider.Meta{Model: model}, err
 	}
-	return b.streamFrom(ctx, client, addr, model, messages, tools, onToken)
+	return b.streamFrom(ctx, client, addr, model, messages, tools, onToken, nil)
 }
 
-func (b *hostBackend) streamFrom(ctx context.Context, client *provider.Client, addr, model string, messages []provider.Message, tools []provider.Tool, onToken func(string)) (provider.Message, provider.Meta, error) {
-	message, meta, err := client.StreamChat(ctx, model, messages, tools, onToken)
+// streamFrom asks the server at addr. With observe, the wait for the model to be loaded is said.
+func (b *hostBackend) streamFrom(ctx context.Context, client *provider.Client, addr, model string, messages []provider.Message, tools []provider.Tool, onToken func(string), observe func(provider.ProgressEvent)) (provider.Message, provider.Meta, error) {
+	end := func(bool) {}
+	hear := onToken
+	if observe != nil {
+		end = b.watchLoading(ctx, addr, model, observe)
+		hear = func(text string) {
+			end(true)
+			if onToken != nil {
+				onToken(text)
+			}
+		}
+	}
+	message, meta, err := client.StreamChat(ctx, model, messages, tools, hear)
+	end(err == nil)
 	if err == nil {
 		// The model is loaded now, so the server can say what window it
 		// actually runs it with. Once per model: the answer does not change
@@ -156,20 +172,10 @@ func effectiveWindow(ctx context.Context, addr, model string) int {
 	client := &http.Client{Timeout: hostWindowBudget}
 	base := "http://" + addr
 
-	if body, ok := hostGet(ctx, client, base+"/api/ps"); ok {
-		var loaded struct {
-			Models []struct {
-				Name          string `json:"name"`
-				Model         string `json:"model"`
-				ContextLength int    `json:"context_length"`
-			} `json:"models"`
-		}
-		if json.Unmarshal(body, &loaded) == nil {
-			for _, m := range loaded.Models {
-				if (m.Name == model || m.Model == model) && m.ContextLength > 0 {
-					return m.ContextLength
-				}
-			}
+	running, _ := runningModels(ctx, client, base)
+	for _, m := range running {
+		if m.is(model) && m.ContextLength > 0 {
+			return m.ContextLength
 		}
 	}
 	// Not loaded here. A cloud model never is; its window is what the proxy

@@ -23,7 +23,9 @@ Releases and prebuilt binaries: <https://github.com/onembyte/kolkrabbi/releases>
 ### Changed
 
 - A message that has to wait for Ollama says so after a second: on the line that
-  said "thinking", and above the answer in a plain session and a one-line run.
+  said "thinking", and above the answer in a plain session and a one-line run. It
+  says whether Ollama is starting or loading the model, which can take minutes
+  without a graphics card. Ollama tells the latter since 0.33.
 
 ### Fixed
 

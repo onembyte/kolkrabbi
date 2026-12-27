@@ -12688,3 +12688,15 @@ Beside it was a smaller one. What the server says about a model is remembered by
 My first try at a real session proved nothing. It printed no line at all, for the old one and the new one, and the run was green, because nothing looked at whether there were any. In a terminal the two differ as they should: none of 14, and 14.
 
 `make check` exit 0 (11,898 tests; sandbox overhead min 3.1 ms; Intel Mac 65,680 bytes left, Linux 278,366).
+
+## 2026-12-27: no answer is one, too
+
+Ollama does not say that it is loading a model. The first message to a large one can wait for minutes, and kolk said "thinking" all the while.
+
+There is a question that Ollama answers at any time: which models are loaded? I read in its source what it says to that during a load. At first the model is not in the list. Then the question gets no answer at all, because the list waits for the same lock as the loading. That is no feature of theirs, but it says what I wanted to know, and the answer comes at the very moment when the model is there. So kolk asks once and waits, and does not ask every second: each question would stay in Ollama until the end.
+
+I had told the owner that the version on their Mac was too old for that. I had only looked at the versions around it. It is the first one that has it.
+
+A test failed once in a full run and not again in twelve. The time that a loaded model has to say so was a quarter of another one, and in the tests that is a millisecond. The two are apart now. Of my deliberate breaks four did not build and one was not seen by any test. A break that does not build proves nothing, so the count begins when all of them do.
+
+`make check` exit 0 (11,916 tests; sandbox overhead min 2.7 ms; Intel Mac 53,040 bytes left, Linux 270,174).

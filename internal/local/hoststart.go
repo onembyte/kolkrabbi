@@ -673,19 +673,18 @@ func kept(name string) bool {
 type LazyHostBackend struct {
 	*hostBackend
 	starter *HostStarter
-	grace   time.Duration
 }
 
-// waitGrace is how long a message waits for the server before it says so. An installed one starts
-// in less than half a second, and nobody has to be told of that.
+// waitGrace is how long a message waits for the server, or for its model, before it says so. An
+// installed server starts in less than half a second, and nobody has to be told of that.
 const waitGrace = time.Second
 
 func NewLazyHostBackend(starter *HostStarter) *LazyHostBackend {
-	return &LazyHostBackend{hostBackend: newHostBackend(starter.Ensure), starter: starter, grace: waitGrace}
+	return &LazyHostBackend{hostBackend: newHostBackend(starter.Ensure), starter: starter}
 }
 
-// StreamChatObserved is StreamChat for whoever wants to know that a message waits for the server,
-// and when the model has it.
+// StreamChatObserved is StreamChat for whoever wants to know that a message waits for the server or
+// for its model, and when the model has it.
 func (b *LazyHostBackend) StreamChatObserved(ctx context.Context, model string, messages []provider.Message, tools []provider.Tool, onToken func(string), observe func(provider.ProgressEvent)) (provider.Message, provider.Meta, error) {
 	if observe == nil {
 		return b.StreamChat(ctx, model, messages, tools, onToken)
@@ -714,7 +713,7 @@ func (b *LazyHostBackend) StreamChatObserved(ctx context.Context, model string, 
 	if there.err != nil {
 		return provider.Message{}, provider.Meta{Model: model}, there.err
 	}
-	return b.streamFrom(ctx, there.client, there.addr, model, messages, tools, onToken)
+	return b.streamFrom(ctx, there.client, there.addr, model, messages, tools, onToken, observe)
 }
 
 // waitsFor does not say that a server is starting while it is being set up, or one that stayed is asked.

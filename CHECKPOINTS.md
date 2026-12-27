@@ -2056,6 +2056,14 @@ the shared full gate is GREEN.
   `/doctor`, this one 14 in each; `internal/local` and `internal/cli` twice with the race
   detector; `make check` exit 0 (11,898 tests), 65,680 bytes left on an Intel Mac. Not tried
   with a real Ollama. Published tags untouched. Next: what is said while Ollama loads the model.
+- [x] **A message says that Ollama loads the model, 2026-12-27.** Evidence: tests seen failing
+  first; 17 deliberate breaks caught; 24 real sessions of 1.4.0 and this one (full screen, plain
+  and one line) with a stand-in that behaves as the source of Ollama says: where the model has
+  to be loaded it is said after a second and until it is loaded, and never for a model that is
+  loaded or in the cloud, where 1.4.0 says "thinking" or nothing; `internal/local` and
+  `internal/engine` twice and `internal/cli` once with the race detector; `make check` exit 0
+  (11,916 tests), 53,040 bytes left on an Intel Mac. Not tried with a real Ollama. Published
+  tags untouched. Next: give bytes back.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted
