@@ -10,6 +10,8 @@ Releases and prebuilt binaries: <https://github.com/onembyte/kolkrabbi/releases>
 
 ## [Unreleased]
 
+## [1.4.0] — 2026-12-27
+
 Written by hand, from what was built and tested after 1.3.7.
 
 ### Security

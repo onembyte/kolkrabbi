@@ -56,8 +56,8 @@ Most of those models are already reachable through the OpenRouter gateway.
 ## What it does not have yet
 
 - No skills, no LSP. The execution sandbox is opt-in (`/sandbox on`) and off by default.
-- Starting a session still expects a gateway (OpenRouter) key, even when a Claude or
-  ChatGPT subscription is what answers the turns.
+- A one-line run still expects a gateway (OpenRouter) key, even when a Claude or
+  ChatGPT subscription is what answers it. An open session does not, from 1.4.0 on.
 - Windows is cross-built in CI but not supported. macOS and Linux are.
 - MCP servers reached over HTTP, or that need a sign-in, do not work yet.
 - `/undo` does not take back what a `bash` command did to files git ignores, or to any file outside

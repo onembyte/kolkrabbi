@@ -219,6 +219,24 @@ still precedes Brew in PATH. Use `"$(brew --prefix)/bin/kolk" --mode code`.
 No real vendor inference, fresh-key onboarding or universal model entitlement
 is claimed. Publication is closed; credential-free startup below is next.
 
+## v1.4.0 publication — 2026-12-27
+
+The owner asked for a release once CI passes. It has everything on `main` since
+v1.3.7; `CHANGELOG.md` says what that is for people who use kolk. New things are
+in it beside the fixes, so it is 1.4.0 and not 1.3.8. The start without a key,
+open since October, ships with it.
+
+- [x] Everything on `main` pushed and branch CI green before any page names the
+  version.
+- [x] Version, changelog heading, README, site and test floor; the landing page
+  shows what a first start prints now; the release page leads to the changelog.
+- [x] All four archives rehearsed from this tree with GoReleaser 2.17.1, and
+  every model name still listed (`make model-names`).
+- [ ] Branch CI green on the release commit, then the annotated tag.
+- [ ] Release CI green, and every published artifact authenticated.
+- [ ] Tap formula from the published checksums; installer and `kolk update` tried
+  on copies of their own.
+
 ## Next correctness checkpoint, before optional optimization
 
 Owner-directed UI follow-up (2026-10-07), Codex:

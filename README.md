@@ -20,7 +20,7 @@ Go, two dependencies, a single static binary under 11 MiB, milliseconds to start
 
 ```bash
 curl -fsSL https://kolkrabbi.francomichetti.com/install.sh | sh   # macOS and Linux
-kolk                                                              # starts a session when credentials are available
+kolk                                                              # opens a session, also without a key
 ```
 
 *Kolkrabbi* is Icelandic for octopus — *kol* ("coal") + *krabbi* ("crab").
@@ -105,7 +105,7 @@ token-based elsewhere.
 
 ```bash
 curl -fsSL https://kolkrabbi.francomichetti.com/install.sh | sh   # macOS and Linux, amd64 and arm64
-kolk                                                              # starts a session when credentials are available
+kolk                                                              # opens a session, also without a key
 ```
 
 Then, in the session:
@@ -116,10 +116,9 @@ Then, in the session:
 
 Once the session is open, `/key` handles key storage without a config edit.
 
-Known limitation up to 1.3.7: without an OpenRouter key, `kolk` exits before the
-in-session `/key` is reachable. A saved key or an `OPENROUTER_API_KEY` environment
-value, or a keyless compatible/local endpoint, is needed to open that first
-session. The next release opens the session without a key.
+From 1.4.0 the session opens without a key, so `/key` is the first thing you can type.
+Up to 1.3.7 `kolk` exits before that unless a key is saved, `OPENROUTER_API_KEY` is
+set or the endpoint needs none.
 
 Commands live **inside** the session: `kolk` opens one and `/key`, `/model`, `/config`,
 `/stats` and the rest work there. `kolk sessions`, `kolk serve`, `kolk uninstall`,
