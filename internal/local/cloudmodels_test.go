@@ -200,7 +200,7 @@ func TestListCloudModelsProbesDuplicateAliasesOnce(t *testing.T) {
 func TestListCloudModelsRejectsAnOversizedShowResponse(t *testing.T) {
 	t.Parallel()
 	server, _ := hostWithModels(t, "0.33.1", `{"models":[]}`, map[string]string{
-		"gpt-oss:120b-cloud": `{"remote_host":"https://ollama.com:443"}` + strings.Repeat(" ", hostShowMaxBodyBytes),
+		"gpt-oss:120b-cloud": `{"remote_host":"https://ollama.com:443"}` + strings.Repeat(" ", hostMaxBodyBytes),
 	})
 
 	models, err := ListCloudModels(context.Background(), addrOf(server), "0.33.1", "", []CloudCatalogModel{{Name: "gpt-oss:120b"}})

@@ -12676,3 +12676,15 @@ There are two lines now, one for each question. The release asks Go's vulnerabil
 I nearly believed a wrong proof. The check failed with Go 1.25.0, as it should. But it had not looked at kolk at all: the checker itself needs a newer Go. With 1.26.4 it runs, and lists 23. Had I not read the log, I would have written down that it works.
 
 `make check` exit 0 with Go 1.26.12 (11,890 tests; sandbox overhead min 3.6 ms; Intel Mac 65,680 bytes left, Linux 278,366).
+
+## 2026-12-27: nine models
+
+I was looking for a way to see whether Ollama is loading a model, and read the function that asks it things. It stopped after 4,096 bytes.
+
+That was written for the question "is this Ollama?", whose answer has a few words. Then the list of models used it too. One model takes some 440 bytes there, so up to eight fit. With nine the list ends in the middle, and half a list is no JSON: whoever had nine models had none. The tests had two.
+
+Beside it was a smaller one. What the server says about a model is remembered by its digest, with its name. A model that was pulled under two names has one digest, so the second name was never there, and the first one twice.
+
+My first try at a real session proved nothing. It printed no line at all, for the old one and the new one, and the run was green, because nothing looked at whether there were any. In a terminal the two differ as they should: none of 14, and 14.
+
+`make check` exit 0 (11,898 tests; sandbox overhead min 3.1 ms; Intel Mac 65,680 bytes left, Linux 278,366).

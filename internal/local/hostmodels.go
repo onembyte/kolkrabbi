@@ -24,8 +24,6 @@ const HostPrefix = "ollama/"
 // must not hold the picker hostage; a partial answer is reported as partial.
 const hostListBudget = 5 * time.Second
 
-const hostShowMaxBodyBytes = 1 << 20
-
 // capabilitiesSince is the first Ollama whose /api/show says what a model can
 // do. Before it nothing can be claimed, and a model with no claim gets no tool
 // schemas — a ranker that guessed here would send tools to a model that 400s.
@@ -148,6 +146,7 @@ func ListHostModels(ctx context.Context, addr, cacheFile string) ([]HostModel, e
 	changed := false
 	for _, entry := range listed.Models {
 		if cached, hit := cache.Models[entry.Digest]; hit && entry.Digest != "" {
+			cached.Name = entry.Name // one model can have several names
 			models = append(models, cached)
 			continue
 		}
@@ -231,12 +230,12 @@ func requestShowHostModel(ctx context.Context, client *http.Client, base, name s
 		} `json:"details"`
 		ModelInfo map[string]json.RawMessage `json:"model_info"`
 	}
-	body, err = io.ReadAll(io.LimitReader(response.Body, hostShowMaxBodyBytes+1))
+	body, err = io.ReadAll(io.LimitReader(response.Body, hostMaxBodyBytes+1))
 	if err != nil {
 		return shownModel{}, err
 	}
-	if len(body) > hostShowMaxBodyBytes {
-		return shownModel{}, fmt.Errorf("/api/show answer exceeds %d bytes", hostShowMaxBodyBytes)
+	if len(body) > hostMaxBodyBytes {
+		return shownModel{}, fmt.Errorf("/api/show answer exceeds %d bytes", hostMaxBodyBytes)
 	}
 	if err := json.Unmarshal(body, &reply); err != nil {
 		return shownModel{}, err

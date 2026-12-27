@@ -2049,6 +2049,13 @@ the shared full gate is GREEN.
   but Go 1.25.0; five packages with the race detector; `make check` exit 0 with Go 1.26.12
   (11,890 tests), 65,680 bytes left on an Intel Mac. Published tags untouched. Next: a release
   with this; then what is said while Ollama loads the model.
+- [x] **Every model that Ollama has is listed, 2026-12-27.** Evidence: tests seen failing first
+  (a list of nine models, 4,251 bytes, could not be read; two names of one model were listed as
+  one of them twice); six deliberate breaks caught; real plain sessions of 1.4.0 and this one
+  with a stand-in for Ollama: with 14 names 1.4.0 lists none in `/models`, `/localia add` and
+  `/doctor`, this one 14 in each; `internal/local` and `internal/cli` twice with the race
+  detector; `make check` exit 0 (11,898 tests), 65,680 bytes left on an Intel Mac. Not tried
+  with a real Ollama. Published tags untouched. Next: what is said while Ollama loads the model.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

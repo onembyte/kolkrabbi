@@ -25,6 +25,14 @@ Releases and prebuilt binaries: <https://github.com/onembyte/kolkrabbi/releases>
 - A message that has to wait for Ollama says so after a second: on the line that
   said "thinking", and above the answer in a plain session and a one-line run.
 
+### Fixed
+
+- With about nine or more models in Ollama, kolk could not read their list: `/models`
+  showed an error in its place, the menu did not know what each model can do, and
+  `/localia add` said that there were none. This affected 1.2.20 to 1.4.0.
+- A model with two names in Ollama, such as `llama3.2:latest` and `llama3.2:3b`, is
+  listed under both, and no longer under one of them only.
+
 ## [1.4.0] — 2026-12-27
 
 Written by hand, from what was built and tested after 1.3.7.

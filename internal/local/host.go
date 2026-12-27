@@ -157,6 +157,11 @@ func probeHost(ctx context.Context, addr string) (string, bool) {
 	return reply.Version, true
 }
 
+// hostMaxBodyBytes is the most that is read of one answer: room for more than two thousand models,
+// and an end for something else that answers at the address.
+const hostMaxBodyBytes = 1 << 20
+
+// hostGet is the whole answer, or none: a list that is cut off cannot be read at all.
 func hostGet(ctx context.Context, client *http.Client, url string) ([]byte, bool) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -170,8 +175,8 @@ func hostGet(ctx context.Context, client *http.Client, url string) ([]byte, bool
 	if response.StatusCode != http.StatusOK {
 		return nil, false
 	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, 4096))
-	if err != nil {
+	body, err := io.ReadAll(io.LimitReader(response.Body, hostMaxBodyBytes+1))
+	if err != nil || len(body) > hostMaxBodyBytes {
 		return nil, false
 	}
 	return body, true
