@@ -93,6 +93,14 @@ release-verifier-check: ## signed public assets, exact manifest, archives and ho
 model-names: ## ask OpenRouter whether every model named in the source is still listed (online, no key, not in check)
 	KOLK_LIVE_MODEL_NAMES=1 $(GO) test -count=1 -run '^TestEveryModelNameIsStillListed$$' ./internal/provider
 
+.PHONY: vulnerabilities
+vulnerabilities: ## ask vuln.go.dev whether kolk calls code with a known vulnerability (online, no key, not in check)
+	./scripts/check-vulnerabilities.sh
+
+.PHONY: oldest-go
+oldest-go: ## build kolk with the oldest Go that go.mod allows (fetches that Go once, not in check)
+	GOTOOLCHAIN=go$$(awk '$$1 == "go" {print $$2}' go.mod) CGO_ENABLED=0 $(GO) build -o /dev/null ./cmd/kolk
+
 # The version CI pins in .github/workflows/ci.yml. Keep the two in step:
 # scripts/test-workflow-pins.sh fails if the workflow stops naming an exact
 # version, and the install hint below should not send anyone to a different one.

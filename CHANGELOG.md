@@ -10,6 +10,16 @@ Releases and prebuilt binaries: <https://github.com/onembyte/kolkrabbi/releases>
 
 ## [Unreleased]
 
+### Security
+
+- Releases are built with Go 1.26.12. 1.4.0 and earlier releases were built with
+  Go 1.25.0, without the security fixes that Go has had since: its vulnerability
+  database lists 45 that are in code kolk calls. By their descriptions most let a
+  hostile server make kolk hang or use too much memory, and some are in how
+  certificates and TLS connections are checked. A release is not published any more
+  when the Go it is built with has a known vulnerability in code that kolk calls. If
+  you build kolk from its source, use a current Go.
+
 ### Changed
 
 - A message that has to wait for Ollama says so after a second: on the line that

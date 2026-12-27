@@ -52,6 +52,20 @@ for line in $(printf '%s\n' "$compiled" | tail -n +2); do
   if [ "$folder" = "$package" ]; then folder="$(go env GOROOT)/src/$package"; else folder="$ROOT/$folder"; fi
   if [ -d "$folder" ]; then pass; else fail "release build has a line for $line, which is no package"; fi
 done
+# A release is built with the Go that go.mod names as its toolchain, because every workflow takes
+# its Go from there. Without that line it is the oldest one that can build kolk, which has none
+# of the security fixes since: 1.4.0 and all before it were built like that.
+oldest="$(awk '$1 == "go" {print $2}' "$ROOT/go.mod")"
+named="$(awk '$1 == "toolchain" {print $2}' "$ROOT/go.mod")"
+if [[ "$named" =~ ^go1\.[0-9]+\.[0-9]+$ ]]; then pass; else fail "go.mod does not name the Go that a release is built with"; fi
+if [ -n "$named" ] && [ "$named" != "go$oldest" ] && [ "$(printf '%s\n' "$oldest" "${named#go}" | sort -V | tail -1)" = "${named#go}" ]; then pass; else fail "a release is built with the oldest Go that can build it"; fi
+for workflow in "$ROOT"/.github/workflows/*.yml; do
+  if [ "$(grep -c 'uses: actions/setup-go@' "$workflow")" -eq "$(grep -c 'go-version-file: go.mod$' "$workflow")" ] && ! grep -q 'go-version:' "$workflow"; then pass; else fail "${workflow##*/} does not take its Go from go.mod"; fi
+done
+contains_file "$ROOT/scripts/test-release-snapshot.sh" 'is not built with $named' "the rehearsal does not look at which Go the archives are built with"
+# Who installs kolk from its source may have an older Go, and the README says which.
+contains_file "$ROOT/README.md" "# Go ${oldest%.*}+" "the README does not say which Go can build kolk"
+contains_file "$CI" 'run: make oldest-go' "CI does not build kolk with the oldest Go that go.mod allows"
 contains 'internal/buildinfo.version={{.Version}}' "release version is not stamped"
 contains 'internal/buildinfo.commit={{.FullCommit}}' "release commit is not stamped"
 contains 'internal/buildinfo.date={{.Date}}' "release date is not stamped"

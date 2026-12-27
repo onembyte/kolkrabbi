@@ -2040,6 +2040,15 @@ the shared full gate is GREEN.
   nothing; `internal/local`, `internal/engine` and `internal/tui` twice with the race detector;
   `make check` exit 0 (11,890 tests), 98,912 bytes left on an Intel Mac. Published tags
   untouched. Next: what is said while Ollama loads the model.
+- [x] **A release is built with a current Go, 2026-12-27.** Evidence: the published 1.3.7 and
+  1.4.0 have the name of Go 1.25.0 in them, and Go's checker lists 45 vulnerabilities in what
+  kolk calls, built with that; with 1.25.14, the newest of that line, 16; with 1.26.12 none; the
+  new check fails with 1.26.4, where it lists 23, passes with 1.26.12, and refuses another Go
+  than the one that is named; six guards seen failing before the change; the four archives
+  rehearsed (25 checks), each with Go 1.26.12 in it; `go install` of a tagged copy with nothing
+  but Go 1.25.0; five packages with the race detector; `make check` exit 0 with Go 1.26.12
+  (11,890 tests), 65,680 bytes left on an Intel Mac. Published tags untouched. Next: a release
+  with this; then what is said while Ollama loads the model.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

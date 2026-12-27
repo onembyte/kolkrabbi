@@ -33,6 +33,9 @@ jobs:
       - name: Validate the release tag
         run: ./scripts/check-release-tag.sh
 
+      - name: Ask whether kolk calls code with a known vulnerability
+        run: make vulnerabilities
+
       - name: Run the complete repository gate
         run: make check
 

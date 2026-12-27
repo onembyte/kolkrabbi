@@ -136,6 +136,10 @@ jobs:
       - name: every action is pinned by commit SHA
         run: make workflow-pin-check
 
+      # Everything else here runs on the Go that a release is built with.
+      - name: the oldest Go that go.mod allows still builds kolk
+        run: make oldest-go
+
       # `go install <module>/cmd/x@version` hard-fails on a module with a
       # replace directive, which is exactly how kolk is meant to be installed.
       - name: no replace in the root go.mod

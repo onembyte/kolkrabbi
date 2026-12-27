@@ -12664,3 +12664,15 @@ The one who knows is the route to the server, and it had no way to say it. The v
 It says nothing in the first second. An installed Ollama is there in less than half of one, and a line that only flickers tells nobody anything.
 
 15 deliberate breaks, each caught. `make check` exit 0 (11,890 tests; sandbox overhead min 3.3 ms; Intel Mac 98,912 bytes left, Linux 311,134).
+
+## 2026-12-27: the oldest Go that works
+
+The sizes did not fit. A release had 420 KB left where my own builds had 100, from the same source. The reason was the Go that built it: 1.25.0, from August of last year.
+
+`go.mod` says which Go is the oldest that can build kolk. The workflows took their Go from there, so that number, which was meant for others, was the one that built every release. All the fixes to TLS, certificates and HTTP since then were not in it. My tests ran on a newer one, so nothing showed, and I published 1.4.0 without asking what had built it.
+
+There are two lines now, one for each question. The release asks Go's vulnerability database before it publishes, and the rehearsal looks into the programs for the name of the Go that made them.
+
+I nearly believed a wrong proof. The check failed with Go 1.25.0, as it should. But it had not looked at kolk at all: the checker itself needs a newer Go. With 1.26.4 it runs, and lists 23. Had I not read the log, I would have written down that it works.
+
+`make check` exit 0 with Go 1.26.12 (11,890 tests; sandbox overhead min 3.6 ms; Intel Mac 65,680 bytes left, Linux 278,366).

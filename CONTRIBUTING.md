@@ -21,7 +21,7 @@ add a `replace` to the root `go.mod`; it breaks `go install …@latest`.
 ```bash
 git clone https://github.com/onembyte/kolkrabbi
 cd kolkrabbi
-make build          # Go 1.25+, CGO_ENABLED=0
+make build          # Go 1.25+, CGO_ENABLED=0; fetches the Go that go.mod names
 ./scripts/test.sh   # fully offline: no API key, no network, no cost
 ```
 

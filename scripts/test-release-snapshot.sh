@@ -59,6 +59,7 @@ else
   fail "snapshot has no checksums.txt"
 fi
 
+named="$(awk '$1 == "toolchain" {print $2}' go.mod)"
 for archive in "${archives[@]}"; do
   name="$(basename "$archive")"
   expected="$(awk -v name="$name" '$2 == name {print $1}' dist/checksums.txt)"
@@ -67,6 +68,13 @@ for archive in "${archives[@]}"; do
     pass
   else
     fail "$name does not match checksums.txt"
+  fi
+  # The program has the name of the Go that built it. All of it is read, because a grep that
+  # stops at the first match would end tar with an error.
+  if [ -n "$named" ] && tar -xOzf "$archive" kolk | LC_ALL=C grep -aFc -- "$named" >/dev/null; then
+    pass
+  else
+    fail "$name is not built with $named"
   fi
 done
 
