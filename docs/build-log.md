@@ -12646,3 +12646,11 @@ The setting has to be the same everywhere, so it is in a file now that all runs 
 The Mac was the other half. The tests of a saga start git some 200,000 times, and 30 minutes were not enough there. A longer limit would have hidden that two tests of another package missed theirs because of the load. The saga's tests run in three parts beside each other instead. What nobody may notice is a test that is in no part, so a check compares the parts with all there is.
 
 `make check` exit 0 (11,878 tests). No production code changed.
+
+## 2026-12-27: 1.4.0
+
+The first release since October, with 160 commits. CI was red when the owner asked for it, and the release waited for that: a folder that git was still writing in, a Mac that was too slow for one package, and twice no Mac at all. None of it was kolk, and all of it had to be green before I could say so.
+
+The pages were a leaf of their own. The landing page still showed what 1.3.7 prints on a first start, and three others said that a session needs a key. I ran a first start and wrote down what it says. The release page is a list of commits, which tells nobody that a key could have gone to the wrong provider. It leads to the changelog now, where that comes first.
+
+The evidence is in `docs/october-release-checklist.md`.

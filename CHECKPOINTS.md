@@ -2025,6 +2025,11 @@ the shared full gate is GREEN.
   two of the tests, and none with them; five packages that use git run against 2.56.1; the
   guards seen failing first; `make check` exit 0 (11,878 tests). No production code changed.
   Next: CI on this, then 1.4.0.
+- [x] **v1.4.0 is published, 2026-12-27.** Evidence: branch CI 52073599794 and release
+  52075420193 green at `d621857`; the signature and all four archives verified from the public
+  page; installer, `kolk update` and `/update` from 1.3.7 on private copies; tap `5223984`. The
+  start without a key, open since October, ships with it. Next: what is said while a message
+  waits for Ollama.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

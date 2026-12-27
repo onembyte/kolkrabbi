@@ -232,10 +232,23 @@ open since October, ships with it.
   shows what a first start prints now; the release page leads to the changelog.
 - [x] All four archives rehearsed from this tree with GoReleaser 2.17.1, and
   every model name still listed (`make model-names`).
-- [ ] Branch CI green on the release commit, then the annotated tag.
-- [ ] Release CI green, and every published artifact authenticated.
-- [ ] Tap formula from the published checksums; installer and `kolk update` tried
+- [x] Branch CI green on the release commit, then the annotated tag.
+- [x] Release CI green, and every published artifact authenticated.
+- [x] Tap formula from the published checksums; installer and `kolk update` tried
   on copies of their own.
+
+Published: commit `d621857`, annotated tag `v1.4.0` (object `92f8683`). Branch CI
+52073599794, all nine jobs green; release 52075420193, verify and publish green:
+11,878 tests on Linux, the largest binary 11,112,480 bytes (Intel Mac, 421,856
+under the README's 11 MiB), cold start p50 1.6 ms, snapshot 21 checks.
+`scripts/verify-release.sh v1.4.0` with Cosign 3.0.6 passed on the public files:
+signature, four archives, and the build for this machine. Tap `5223984`: only the
+version and four digests differ, and they are those that GitHub has for the files.
+On private copies: a first install with the public installer, which is the one in
+the repository; 1.3.7 to 1.4.0 with it; `kolk update` when up to date; and
+`/update` in a session of 1.3.7, which left the same program as the first install.
+Not tried: `brew upgrade` on a machine, a real vendor turn, a real Ollama, and
+Linux outside of CI. No earlier tag was touched.
 
 ## Next correctness checkpoint, before optional optimization
 
