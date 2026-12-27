@@ -12700,3 +12700,15 @@ I had told the owner that the version on their Mac was too old for that. I had o
 A test failed once in a full run and not again in twelve. The time that a loaded model has to say so was a quarter of another one, and in the tests that is a millisecond. The two are apart now. Of my deliberate breaks four did not build and one was not seen by any test. A break that does not build proves nothing, so the count begins when all of them do.
 
 `make check` exit 0 (11,916 tests; sandbox overhead min 2.7 ms; Intel Mac 53,040 bytes left, Linux 270,174).
+
+## 2026-12-27: fifty-two functions that nobody calls
+
+An Intel Mac's binary had 53,040 bytes left under the 11 MiB of the README. I compared it with one that Go 1.25 makes from the same source: 352 KB of it came with Go 1.26, spread over everything, so there was nothing to take out in one place.
+
+The list of names had something else. 52 functions had names of more than 300 characters, all the same but for the end. The full export of a session puts it into a struct that has no name of its own, with the archives beside it. Go gives such a struct all methods of the session, and names each after the whole text of the struct. Nobody calls them. The export only wants the fields, so it takes the session as a type without methods now, and that is 28 KB.
+
+Before the change I wrote down what the export prints, in a test, and after it I had 1.4.0 and this one export the same three sessions: the same bytes.
+
+The next candidate was twice as large. Go's `strings` can be compiled without copying its small functions into their callers, for 61 KB. Drawing the screen and saving a session did not take longer. The filter that keeps keys off the screen took up to 41 % longer, and it reads every byte that a model or a command writes. That one stays as it is.
+
+`make check` exit 0 (11,917 tests; sandbox overhead min 2.7 ms; Intel Mac 81,488 bytes left, Linux 294,750).

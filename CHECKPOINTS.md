@@ -2064,6 +2064,15 @@ the shared full gate is GREEN.
   `internal/engine` twice and `internal/cli` once with the race detector; `make check` exit 0
   (11,916 tests), 53,040 bytes left on an Intel Mac. Not tried with a real Ollama. Published
   tags untouched. Next: give bytes back.
+- [x] **The program is 28 KB smaller, 2026-12-27.** Evidence: the text of a full export was
+  pinned in a test before the change, and passes before and after it; 7 deliberate breaks
+  caught, one of them only in a second run, because the first left out the test that covers it;
+  three sessions exported by 1.4.0 and this one, as JSON and as Markdown, one of them with a
+  damaged archive and a damaged journal: the same bytes, warnings and exit code; `internal/cli`
+  and `internal/session` with the race detector; `make check` exit 0 (11,917 tests), 81,488
+  bytes left on an Intel Mac. Compiling Go's `strings` without copies was measured and not
+  taken. Published tags untouched. Next: `/doctor` asks Ollama about each model only to count
+  them.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

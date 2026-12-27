@@ -316,6 +316,18 @@ func (a *app) forkSession(dir, id string) error {
 	return nil
 }
 
+// storedRecord is a session as it is stored, and no more: it has none of the session's methods. Go
+// would write each of them once more for the type that embeds it, some 20 KB of the program.
+type storedRecord session.Session
+
+// fullExport is what --json writes: the record, and after it what is kept beside the session.
+type fullExport struct {
+	*storedRecord
+	Compactions []session.ConversationArchive `json:"compactions,omitempty"`
+	Unreadable  []string                      `json:"unreadable_compactions,omitempty"`
+	Journals    []string                      `json:"unreadable_executions,omitempty"`
+}
+
 // exportSession writes a session out for a human or for another tool. Markdown
 // elides tool bodies, which are the bulk of a coding session and the least
 // readable part of it; --json is the stored record, unaltered.
@@ -340,12 +352,7 @@ func (a *app) exportSession(dir, id string, asJSON bool) error {
 		for _, err := range unreadable {
 			missing = append(missing, err.Error())
 		}
-		encoded, err := json.MarshalIndent(struct {
-			*session.Session
-			Compactions []session.ConversationArchive `json:"compactions,omitempty"`
-			Unreadable  []string                      `json:"unreadable_compactions,omitempty"`
-			Journals    []string                      `json:"unreadable_executions,omitempty"`
-		}{loaded, archives, missing, journals}, "", "  ")
+		encoded, err := json.MarshalIndent(fullExport{(*storedRecord)(loaded), archives, missing, journals}, "", "  ")
 		if err != nil {
 			return err
 		}

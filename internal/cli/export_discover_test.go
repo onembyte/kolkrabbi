@@ -3,9 +3,11 @@ package cli
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -227,5 +229,57 @@ func TestAnUnreadableStoreDirectoryWithholdsNothingElse(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), store) || !strings.Contains(errOut.String(), "could not be read") {
 		t.Errorf("the unreadable store is not named:\n%s\n%s", out.String(), errOut.String())
+	}
+}
+
+// A full export is the stored record as it is written, with the archives and what could not be read
+// after it.
+func TestAFullExportIsTheStoredRecord(t *testing.T) {
+	t.Parallel()
+	dirs, first := seedSessions(t)
+	first.Mode, first.Effort, first.Connector, first.ProviderState, first.TitleAuto = "agent", "high", "claude", "a-handle", true
+	export := func(want ...string) {
+		t.Helper()
+		if err := first.Save(); err != nil {
+			t.Fatal(err)
+		}
+		stored, err := loadSession(dirs.Sessions(), first.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		record, err := json.MarshalIndent(stored, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, out, _ := newTestApp(t, "")
+		if code := a.main(context.Background(), []string{"sessions", "export", first.ID, "--json"}); code != ExitOK {
+			t.Fatalf("export exit = %d", code)
+		}
+		rest, ok := strings.CutPrefix(out.String(), strings.TrimSuffix(string(record), "\n}"))
+		if !ok {
+			t.Fatalf("the export does not begin with the record:\n%s\n%s", out, record)
+		}
+		var keys []string
+		for _, line := range strings.Split(rest, "\n") {
+			if key, found := strings.CutPrefix(line, "  \""); found {
+				keys = append(keys, key[:strings.Index(key, "\"")])
+			}
+		}
+		if strings.Join(keys, ",") != strings.Join(want, ",") || !strings.HasSuffix(rest, "\n}\n") {
+			t.Errorf("after the record come %q, want %q:\n%s", keys, want, rest)
+		}
+	}
+	export()
+	archive, err := first.ArchiveMessages([]provider.Message{{Role: "user", Content: "the original goal"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	export("compactions")
+	if err := os.WriteFile(archive, []byte("not an archive"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	export("unreadable_compactions")
+	if n := reflect.TypeFor[*storedRecord]().NumMethod(); n != 0 {
+		t.Errorf("the record has %d methods, which Go writes again for the export", n)
 	}
 }
