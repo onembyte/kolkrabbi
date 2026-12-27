@@ -12554,3 +12554,15 @@ Stopping is as for commands now: asked first, killed after a second. A runtime t
 I have not seen a real Ollama crash. The stand-in does what I expect one to do, and that is as far as this goes.
 
 16 deliberate breaks, each caught. Two did not build at first, and one had a test hang where it should fail, so the tests wait for a stop only so long now. `make check` exit 0 (11,815 tests; sandbox overhead min 2.8 ms; Intel Mac 128,688 bytes left, Linux 339,806).
+
+## 2026-12-26: Ctrl-C reaches both
+
+The last program that kolk killed at once was the one that signs a person in. In the full-screen interface that hardly matters. The program has a terminal of its own there, Ctrl-C goes to it as a key, and it ends itself.
+
+Without that interface the program gets the person's terminal. Ctrl-C is a signal to everyone on it then, so the program begins to clean up at the same moment in which kolk kills it. My first stand-in was quick and put the terminal back in time, and only its lock stayed. One that takes 50 ms was too slow, and what I typed into kolk after that was not shown.
+
+The obvious thing was to ask it to leave, as kolk does with everything else since today. Here that would be wrong. It has been asked already, and a second signal stops a program that has no handler for that one in the middle of its cleaning up. So kolk sends nothing. It waits a second, and then it kills.
+
+That does not help with a program that crashes. So kolk notes how the terminal is set before it hands it over, and sets it that way again, however the program ended. Before, a crash in raw mode left a session that waited for the end of a line which could not come any more.
+
+7 deliberate breaks, each caught. `make check` exit 0 (11,823 tests; sandbox overhead min 2.8 ms; Intel Mac 128,624 bytes left, Linux 339,806).

@@ -34,6 +34,10 @@ const DefaultTimeout = 120 * time.Second
 // output without letting an intentional `nohup ... &` freeze an agent turn.
 const outputDrainTimeout = 500 * time.Millisecond
 
+// cleanUpGrace is how long a program that is stopped has to clean up. Most are gone
+// within milliseconds, and only one that does not leave takes all of it.
+const cleanUpGrace = time.Second
+
 // Cmd is one command to run. Command is a shell command line, not an argv:
 // models write shell, and pretending otherwise means reimplementing a parser
 // that is already installed on the machine.

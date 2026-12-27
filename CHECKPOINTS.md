@@ -1948,6 +1948,16 @@ the shared full gate is GREEN.
   `internal/cli` twice with the race detector; `make check` exit 0 (11,815 tests), 128,688 bytes
   left on an Intel Mac. Not tried: a real Ollama that crashes. Published tags untouched. Next:
   what a cancelled sign-in leaves behind.
+- [x] **A sign-in that is stopped leaves the terminal as it was, 2026-12-26.** Evidence: a
+  session on a terminal of its own that hands it to a program: one that hides what is typed and
+  cleans up when Ctrl-C comes, one that does not leave and is killed, and ones that crash, fail
+  or end well with the terminal set differently; the same cancel for a program on a terminal
+  that kolk made; 7 deliberate breaks, each caught; four real sessions with a stand-in for
+  `claude`, two on each version, in which 1.3.7 leaves the typing invisible after Ctrl-C and
+  answers nothing after a crash in raw mode; `internal/shell`, `internal/term` and
+  `internal/cli` twice with the race detector; `make check` exit 0 (11,823 tests), 128,624 bytes
+  left on an Intel Mac. Published tags untouched. Next: a sign-in where kolk cannot make a
+  terminal.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

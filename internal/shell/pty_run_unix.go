@@ -17,5 +17,6 @@ func commandOnPTY(ctx context.Context, path string, args []string, slave *os.Fil
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
+	cmd.Cancel = func() error { return endGroup(cmd) }
 	return cmd
 }

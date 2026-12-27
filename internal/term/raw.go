@@ -45,6 +45,17 @@ func EnterRaw(input *os.File) (func() error, error) {
 	})
 }
 
+// Keep remembers how a terminal is set, and returns what sets it that way again. A file
+// that is no terminal is left alone.
+func Keep(f *os.File) func() {
+	fd := int(f.Fd())
+	state, err := xterm.GetState(fd)
+	if err != nil {
+		return func() {}
+	}
+	return func() { _ = xterm.Restore(fd, state) }
+}
+
 func enterRawWith(
 	fd int,
 	makeRaw func(int) (any, error),

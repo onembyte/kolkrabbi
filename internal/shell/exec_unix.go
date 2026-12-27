@@ -42,10 +42,6 @@ func stopsAsAGroup(cmd *exec.Cmd) {
 	cmd.Cancel = func() error { return endGroup(cmd) }
 }
 
-// cleanUpGrace is how long a command that is stopped has to clean up. Most are gone
-// within milliseconds, and only one that does not leave takes all of it.
-const cleanUpGrace = time.Second
-
 // endGroup asks a child and all that it started to leave, and kills what is still there
 // after the grace. Killed at once a program cannot clean up: git leaves its lock, and then
 // no git works in that repository until somebody removes it.

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+
+	"github.com/onembyte/kolkrabbi/internal/term"
 )
 
 // Handover runs a provider-owned interactive login with the user's terminal
@@ -29,6 +31,12 @@ func Handover(ctx context.Context, executable string, args []string, dir string)
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
+	// Ctrl-C reaches the child as well as kolk, so it is on its way out already. It has the
+	// time that every other child has, and is killed after that.
+	cmd.Cancel = func() error { return nil }
+	cmd.WaitDelay = cleanUpGrace
+	// However it ended, the next line is typed on a terminal that is as it was.
+	defer term.Keep(os.Stdin)()
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("%s login exited unsuccessfully: %w", executable, err)
 	}
