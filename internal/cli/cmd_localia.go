@@ -173,8 +173,14 @@ func (a *app) runLocaliaWith(ctx context.Context, ag *engine.Agent, args []strin
 	// What is pulled, by the record that exists: a running server's own list,
 	// else the manifest tree the last pull left in the store.
 	fmt.Fprintln(a.stdout, "\nPULLED")
-	pulled := a.pulledModelNames(ctx)
-	if len(pulled) == 0 {
+	pulled, unlisted := a.pulledModelNames(ctx)
+	switch {
+	case unlisted != nil && len(pulled) == 0:
+		fmt.Fprintln(a.stdout, "  Ollama's list of models did not answer, and kolk finds none on the disk")
+		return nil
+	case unlisted != nil:
+		fmt.Fprintln(a.stdout, "  Ollama's list of models did not answer; found on the disk:")
+	case len(pulled) == 0:
 		fmt.Fprintln(a.stdout, "  nothing pulled yet; Kolkrabbi never pulls one on its own — `/localia pull <model>` asks first")
 		return nil
 	}
@@ -185,17 +191,16 @@ func (a *app) runLocaliaWith(ctx context.Context, ag *engine.Agent, args []strin
 }
 
 // pulledModelNames lists the host's pulled models: the server's own answer
-// when one runs, else the libraries the manifest tree records.
-func (a *app) pulledModelNames(ctx context.Context) []string {
+// when one runs, else the libraries the manifest tree records. The error is why a
+// running server did not list them.
+func (a *app) pulledModelNames(ctx context.Context) ([]string, error) {
 	var names []string
-	if a.discoverHost != nil && a.listHostModels != nil {
+	var unlisted error
+	if a.discoverHost != nil && a.listHostNames != nil {
 		if host := a.localHost(ctx); host.State == local.HostRunning {
-			if models, err := a.listHostModels(ctx, host.Addr, ""); err == nil {
-				for _, m := range models {
-					names = append(names, m.Name)
-				}
+			if names, unlisted = a.listHostNames(ctx, host.Addr); unlisted == nil {
 				sort.Strings(names)
-				return names
+				return names, nil
 			}
 		}
 	}
@@ -205,7 +210,7 @@ func (a *app) pulledModelNames(ctx context.Context) []string {
 		}
 	}
 	sort.Strings(names)
-	return names
+	return names, unlisted
 }
 
 // existingAncestor is the nearest directory of path that exists, so free disk

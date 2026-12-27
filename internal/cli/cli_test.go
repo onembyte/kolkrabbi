@@ -49,6 +49,7 @@ func newTestApp(t *testing.T, stdin string) (*app, *bytes.Buffer, *bytes.Buffer)
 		return local.Host{}, errors.New("native runtime setup is disabled in this fixture")
 	}
 	a.listHostModels = func(context.Context, string, string) ([]local.HostModel, error) { return nil, nil }
+	a.listHostNames = func(context.Context, string) ([]string, error) { return nil, nil }
 	a.listCloudCatalog = nil
 	a.listCloudModels = nil
 	a.signIn = func(context.Context, string) local.SignInState { return local.SignInState{} }

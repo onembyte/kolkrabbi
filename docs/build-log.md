@@ -12712,3 +12712,15 @@ Before the change I wrote down what the export prints, in a test, and after it I
 The next candidate was twice as large. Go's `strings` can be compiled without copying its small functions into their callers, for 61 KB. Drawing the screen and saving a session did not take longer. The filter that keeps keys off the screen took up to 41 % longer, and it reads every byte that a model or a command writes. That one stays as it is.
 
 `make check` exit 0 (11,917 tests; sandbox overhead min 2.7 ms; Intel Mac 81,488 bytes left, Linux 294,750).
+
+## 2026-12-27: sixty-three questions to count to sixty
+
+`/doctor` says how many models Ollama has. For that it asked for the list, and then about each model in it: what can you do, how long is your window. The answers were thrown away. `/localia` did the same to print the names. With sixty models that is sixty-three questions, and five seconds at most, because then the time was up.
+
+There is a function for the names alone now, and it asks once.
+
+While I was there I looked at what happens when the list does not come. kolk took that for an empty list: "0 model(s)" of an added server, and "it lists no models yet; pull one there". Who reads that pulls a model that is already there. No answer is an error now where the list is read, and each of the four places says that the list did not answer.
+
+I had written tests for three of the four and thought that was all. The real session showed the fourth: `/localia` looks on the disk when the server does not answer, and when it found nothing there either it said "nothing pulled yet".
+
+`make check` exit 0 (11,931 tests; sandbox overhead min 3.8 ms; Intel Mac 77,376 bytes left, Linux 294,750).

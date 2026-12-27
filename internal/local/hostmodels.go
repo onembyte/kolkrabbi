@@ -100,6 +100,51 @@ type hostCatalogCache struct {
 	Models  map[string]HostModel `json:"models"` // digest → detail
 }
 
+// hostTag is one row of /api/tags.
+type hostTag struct {
+	Name       string `json:"name"`
+	Size       uint64 `json:"size"`
+	Digest     string `json:"digest"`
+	RemoteHost string `json:"remote_host"`
+	Details    struct {
+		Family        string `json:"family"`
+		ParameterSize string `json:"parameter_size"`
+		Quantization  string `json:"quantization_level"`
+		ContextLength int    `json:"context_length"`
+	} `json:"details"`
+}
+
+// listTags is the server's own list, in its order. No list is an error, and never an empty one.
+func listTags(ctx context.Context, client *http.Client, base string) ([]hostTag, error) {
+	body, ok := hostGet(ctx, client, base+"/api/tags")
+	at := strings.TrimPrefix(base, "http://")
+	if !ok {
+		return nil, fmt.Errorf("ollama at %s did not answer /api/tags", at)
+	}
+	var listed struct {
+		Models []hostTag `json:"models"`
+	}
+	if err := json.Unmarshal(body, &listed); err != nil {
+		return nil, fmt.Errorf("ollama at %s answered /api/tags with something that is not a model list: %w", at, err)
+	}
+	return listed.Models, nil
+}
+
+// HostModelNames is what the models at addr are called. That is one question, where ListHostModels
+// asks about each model as well: use it wherever the names are enough.
+func HostModelNames(ctx context.Context, addr string) ([]string, error) {
+	return tagNames(ctx, &http.Client{Timeout: hostListBudget}, "http://"+addr)
+}
+
+func tagNames(ctx context.Context, client *http.Client, base string) ([]string, error) {
+	listed, err := listTags(ctx, client, base)
+	names := make([]string, 0, len(listed))
+	for _, tag := range listed {
+		names = append(names, tag.Name)
+	}
+	return names, err
+}
+
 // ListHostModels reads what the server at addr serves. One /api/tags, then
 // one /api/show per model not already cached by digest at cacheFile.
 //
@@ -119,32 +164,15 @@ func ListHostModels(ctx context.Context, addr, cacheFile string) ([]HostModel, e
 		cache = hostCatalogCache{Version: version, Models: map[string]HostModel{}}
 	}
 
-	tags, ok := hostGet(ctx, client, base+"/api/tags")
-	if !ok {
-		return nil, fmt.Errorf("ollama at %s did not answer /api/tags", addr)
-	}
-	var listed struct {
-		Models []struct {
-			Name       string `json:"name"`
-			Size       uint64 `json:"size"`
-			Digest     string `json:"digest"`
-			RemoteHost string `json:"remote_host"`
-			Details    struct {
-				Family        string `json:"family"`
-				ParameterSize string `json:"parameter_size"`
-				Quantization  string `json:"quantization_level"`
-				ContextLength int    `json:"context_length"`
-			} `json:"details"`
-		} `json:"models"`
-	}
-	if err := json.Unmarshal(tags, &listed); err != nil {
-		return nil, fmt.Errorf("ollama at %s answered /api/tags with something that is not a model list: %w", addr, err)
+	listed, err := listTags(ctx, client, base)
+	if err != nil {
+		return nil, err
 	}
 
 	canSay := versionAtLeast(version, capabilitiesSince)
-	models := make([]HostModel, 0, len(listed.Models))
+	models := make([]HostModel, 0, len(listed))
 	changed := false
-	for _, entry := range listed.Models {
+	for _, entry := range listed {
 		if cached, hit := cache.Models[entry.Digest]; hit && entry.Digest != "" {
 			cached.Name = entry.Name // one model can have several names
 			models = append(models, cached)

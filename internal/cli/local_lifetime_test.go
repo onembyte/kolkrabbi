@@ -97,14 +97,14 @@ func TestLocaliaPullAndChatShareTheSessionRuntime(t *testing.T) {
 	if starts.Load() != 1 {
 		t.Fatalf("pull and chat started %d servers", starts.Load())
 	}
-	a.listHostModels = func(_ context.Context, addr, _ string) ([]local.HostModel, error) {
+	a.listHostNames = func(_ context.Context, addr string) ([]string, error) {
 		if addr != strings.TrimPrefix(server.URL, "http://") {
 			t.Errorf("model list rediscovered a different server: %s", addr)
 		}
-		return []local.HostModel{{Name: "qwen2.5-coder:7b"}}, nil
+		return []string{"qwen2.5-coder:7b"}, nil
 	}
-	if got := a.pulledModelNames(ctx); len(got) != 1 {
-		t.Fatalf("models = %v", got)
+	if got, err := a.pulledModelNames(ctx); err != nil || len(got) != 1 {
+		t.Fatalf("models = %v, %v", got, err)
 	}
 	if err := backend.Close(); err != nil {
 		t.Fatal(err)

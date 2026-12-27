@@ -157,6 +157,8 @@ type app struct {
 	// listHostModels reads what that Ollama serves; injected for the same
 	// reason.
 	listHostModels func(ctx context.Context, addr, cacheFile string) ([]local.HostModel, error)
+	// listHostNames reads only what those models are called, which is one question.
+	listHostNames func(ctx context.Context, addr string) ([]string, error)
 	// listCloudCatalog reads the public Ollama Cloud metadata list without
 	// credentials; listCloudModels proves candidates through the local server.
 	// Both are separate seams so host rows remain useful when optional Cloud
@@ -236,6 +238,7 @@ func newApp() *app {
 	}
 	a.managedSetupSupported = local.ManagedSetupSupported
 	a.listHostModels = local.ListHostModels
+	a.listHostNames = local.HostModelNames
 	a.listCloudCatalog = local.ListCloudCatalog
 	a.listCloudModels = local.ListCloudModels
 	a.signIn = local.SignIn

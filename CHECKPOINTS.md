@@ -2073,6 +2073,15 @@ the shared full gate is GREEN.
   bytes left on an Intel Mac. Compiling Go's `strings` without copies was measured and not
   taken. Published tags untouched. Next: `/doctor` asks Ollama about each model only to count
   them.
+- [x] **The names of Ollama's models are one question, 2026-12-27.** Evidence: tests seen
+  failing first (63 questions for 60 models); 10 deliberate breaks caught; real sessions of
+  1.4.0 and this one with a stand-in: with eight names and 0.3 s for each question about a
+  model, `/doctor` and `/localia` took 2.1 s and now none that can be measured; with a list that
+  never comes, `/doctor`, `/localia` and `/localia add` say so, where 1.4.0 said "0 model(s)",
+  "nothing pulled yet" and "it lists no models yet"; `internal/local` twice and `internal/cli`
+  once with the race detector; `make check` exit 0 (11,931 tests), 77,376 bytes left on an Intel
+  Mac. Not tried with a real Ollama. Published tags untouched. Next: say when a vulnerability
+  becomes known after a release.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

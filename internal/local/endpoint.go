@@ -45,6 +45,8 @@ type Runtime struct {
 	Base    string
 	Version string
 	Models  []string
+	// Unlisted is why the models are not known, and nil when Models is all of them.
+	Unlisted error
 }
 
 // reservedEndpointNames cannot be taken: "ollama" is this machine's own
@@ -76,8 +78,9 @@ func Identify(ctx context.Context, addr string) (Runtime, error) {
 	defer cancel()
 	client := &http.Client{Timeout: perRequestBudget}
 
-	if version, models, ok := identifyOllama(ctx, client, root); ok {
-		return Runtime{Kind: KindOllama, Base: root + "/v1", Version: version, Models: models}, nil
+	if version, ok := identifyOllama(ctx, client, root); ok {
+		models, err := tagNames(ctx, client, root)
+		return Runtime{Kind: KindOllama, Base: root + "/v1", Version: version, Models: models, Unlisted: err}, nil
 	}
 
 	// The base the user pointed at is tried first, then the conventions.
@@ -108,33 +111,22 @@ func Identify(ctx context.Context, addr string) (Runtime, error) {
 }
 
 // identifyOllama asks for the handshake an Ollama gives and nothing else.
-func identifyOllama(ctx context.Context, client *http.Client, root string) (string, []string, bool) {
+func identifyOllama(ctx context.Context, client *http.Client, root string) (string, bool) {
 	body, ok := hostGet(ctx, client, root+"/")
 	if !ok || strings.TrimSpace(string(body)) != "Ollama is running" {
-		return "", nil, false
+		return "", false
 	}
 	body, ok = hostGet(ctx, client, root+"/api/version")
 	if !ok {
-		return "", nil, false
+		return "", false
 	}
 	var version struct {
 		Version string `json:"version"`
 	}
 	if json.Unmarshal(body, &version) != nil || version.Version == "" {
-		return "", nil, false
+		return "", false
 	}
-	var tags struct {
-		Models []struct {
-			Name string `json:"name"`
-		} `json:"models"`
-	}
-	names := []string{}
-	if body, ok := hostGet(ctx, client, root+"/api/tags"); ok && json.Unmarshal(body, &tags) == nil {
-		for _, model := range tags.Models {
-			names = append(names, model.Name)
-		}
-	}
-	return version.Version, names, true
+	return version.Version, true
 }
 
 // identifyOpenAI asks one base for its model list, and reports the status so

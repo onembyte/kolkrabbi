@@ -58,9 +58,7 @@ func TestDoctorCountsTheHostsModels(t *testing.T) {
 	a.discoverHost = func(context.Context) local.Host {
 		return local.Host{State: local.HostRunning, Addr: "127.0.0.1:11434", Version: "0.33.1"}
 	}
-	a.listHostModels = func(context.Context, string, string) ([]local.HostModel, error) {
-		return []local.HostModel{{Name: "a"}, {Name: "b"}, {Name: "c"}}, nil
-	}
+	a.listHostNames = func(context.Context, string) ([]string, error) { return []string{"a", "b", "c"}, nil }
 	if err := a.runDoctor(context.Background(), nil); err != nil {
 		t.Fatal(err)
 	}

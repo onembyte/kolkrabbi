@@ -214,10 +214,8 @@ func (a *app) doctorLocalModels(ctx context.Context) {
 	host := a.localHost(ctx)
 	switch host.State {
 	case local.HostRunning:
-		count := ""
-		if models, err := a.listHostModels(ctx, host.Addr, ""); err == nil {
-			count = fmt.Sprintf(", %d model(s)", len(models))
-		}
+		names, err := a.listHostNames(ctx, host.Addr)
+		count := ", " + modelCount(names, err)
 		if host.Managed {
 			lifetime := "Kolk's runtime"
 			if host.KeptRunning {
@@ -246,6 +244,15 @@ func (a *app) doctorLocalModels(ctx context.Context) {
 	a.doctorEndpoints(ctx)
 }
 
+// modelCount says how many models a server has, or that it did not say: an unanswered question is
+// not a server without models.
+func modelCount(names []string, unlisted error) string {
+	if unlisted != nil {
+		return "its list of models did not answer"
+	}
+	return fmt.Sprintf("%d model(s)", len(names))
+}
+
 // doctorEndpoints reports every local endpoint the user has added and
 // whether it answers now — the question someone asks doctor precisely when
 // a machine that used to be there has gone.
@@ -263,8 +270,8 @@ func (a *app) doctorEndpoints(ctx context.Context) {
 		if runtime, err := a.identifyEndpoint(ctx, addr); err != nil {
 			fmt.Fprintf(a.stdout, "  ✗ %s at %s does not answer: %v\n", endpoint.Name, addr, err)
 		} else {
-			fmt.Fprintf(a.stdout, "  ✓ %s at %s (%s, %d model(s)) — models are %s/<model>\n",
-				endpoint.Name, addr, runtime.Kind, len(runtime.Models), endpoint.Name)
+			fmt.Fprintf(a.stdout, "  ✓ %s at %s (%s, %s) — models are %s/<model>\n",
+				endpoint.Name, addr, runtime.Kind, modelCount(runtime.Models, runtime.Unlisted), endpoint.Name)
 		}
 		a.printSavedLogin(endpoint)
 	}

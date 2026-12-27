@@ -34,6 +34,11 @@ Releases and prebuilt binaries: <https://github.com/onembyte/kolkrabbi/releases>
   `/localia add` said that there were none. This affected 1.2.20 to 1.4.0.
 - A model with two names in Ollama, such as `llama3.2:latest` and `llama3.2:3b`, is
   listed under both, and no longer under one of them only.
+- `/doctor` and `/localia` no longer ask Ollama about each model, one after the
+  other, to count them or to list their names. That could take up to five seconds.
+- When Ollama does not answer with its list of models, `/doctor`, `/localia`,
+  `/localia add` and `/localia use` say so. They said that there were none, or
+  nothing at all.
 
 ## [1.4.0] — 2026-12-27
 

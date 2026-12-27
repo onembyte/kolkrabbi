@@ -61,7 +61,7 @@ func (a *app) addEndpoint(ctx context.Context, name, addr string) error {
 		fmt.Fprintf(a.stdout, " %s", runtime.Version)
 	}
 	fmt.Fprintf(a.stdout, ") at %s\n", runtime.Base)
-	printEndpointModels(a, name, runtime.Models)
+	printEndpointModels(a, name, runtime)
 	return nil
 }
 
@@ -90,13 +90,17 @@ func (a *app) printSavedLogin(endpoint config.Endpoint) {
 }
 
 // printEndpointModels shows what an endpoint serves, as the ids to use.
-func printEndpointModels(a *app, name string, models []string) {
-	if len(models) == 0 {
+func printEndpointModels(a *app, name string, runtime local.Runtime) {
+	if runtime.Unlisted != nil {
+		fmt.Fprintf(a.stdout, "  its list of models did not answer; `/localia use %s` asks again\n", name)
+		return
+	}
+	if len(runtime.Models) == 0 {
 		fmt.Fprintf(a.stdout, "  it lists no models yet; pull one there, then `/localia use %s`\n", name)
 		return
 	}
 	fmt.Fprintln(a.stdout, "  models:")
-	for _, model := range models {
+	for _, model := range runtime.Models {
 		fmt.Fprintf(a.stdout, "    %s/%s\n", name, model)
 	}
 	fmt.Fprintf(a.stdout, "  use one with: /localia use %s <model>\n", name)
@@ -168,7 +172,7 @@ func (a *app) useEndpoint(ctx context.Context, ag *engine.Agent, name, model str
 		if err != nil {
 			return err
 		}
-		printEndpointModels(a, name, runtime.Models)
+		printEndpointModels(a, name, runtime)
 		return nil
 	}
 	return a.pointSessionAt(ctx, ag, name+"/"+model)
