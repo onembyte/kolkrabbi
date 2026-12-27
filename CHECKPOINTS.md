@@ -1967,6 +1967,16 @@ the shared full gate is GREEN.
   `internal/cli` twice with the race detector; `make check` exit 0 (11,815 tests), 136,880 bytes
   left on an Intel Mac. Not tried: Windows itself. Published tags untouched. Next: the panel of
   `ollama serve` over the newest lines of the conversation.
+- [x] **The conversation is wrapped beside the panel of `ollama serve`, 2026-12-26.** Evidence:
+  a conversation in which each word has a number, as prose, lists and a quote, on four widths of
+  the screen, each word shown once and in order, with a word that fills its rows to the last
+  cell; the same one arriving line by line, where the scrollback at the end is what a session
+  without a panel has; the whole width with the panel closed, on a narrow screen and on a short
+  one; 6 deliberate breaks, each caught; six real sessions with a stand-in for Ollama on
+  terminals of 80, 100 and 140 columns, in which the last commit cuts a message on each and this
+  one shows it whole; `internal/tui` and `internal/cli` twice with the race detector; `make
+  check` exit 0 (11,825 tests), 136,880 bytes left on an Intel Mac. Published tags untouched.
+  Next: `/localia serve` on a terminal that is too narrow for the panel.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

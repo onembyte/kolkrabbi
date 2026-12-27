@@ -58,6 +58,16 @@ func servePanelBudget(height int) int {
 	return min(servePanelMaxRows, height-6)
 }
 
+// transcriptWidth is how wide the conversation is drawn. The panel stays open
+// and is beside the newest lines, so they are wrapped beside it. The agents
+// window is over the oldest ones, and only for as long as a run takes.
+func (m *Model) transcriptWidth(width, height int) int {
+	if len(m.servePanelLines(width, height)) == 0 {
+		return width
+	}
+	return width - agentWindowWidth(width) - 1
+}
+
 // servePanelLines is the column's rows, boxed and padded to the window width
 // so the left border lines up; nil when the panel is closed, the screen is too
 // narrow for two columns, or there is no room worth taking.

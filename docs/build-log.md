@@ -12578,3 +12578,15 @@ It could be done, with a read that can be interrupted. For the few who have no t
 The same session showed something else. The panel of `ollama serve` lay over the end of the message, and the words that said what to do were behind it. That is next.
 
 7 deliberate breaks, each caught. `make check` exit 0 (11,815 tests; sandbox overhead min 2.7 ms; Intel Mac 136,880 bytes left, Linux 347,998).
+
+## 2026-12-26: beside, not under
+
+The panel of `ollama serve` came with six tests, and one of them held the defect: it checked that the conversation is clipped to make room. So it was, with three dots at the end of each line that was too long, and those are the newest lines, because the panel is at the bottom.
+
+A conversation is there to be read, so it is wrapped beside the panel now, as if the screen were that much narrower. What scrolls away gets the whole width again: the scrollback has no panel, and somebody may want to copy from it.
+
+I left the window of the agents as it is. It cuts lines too, but the oldest ones, and only while the agents work. To wrap those would move the whole conversation when a run begins and again when it ends, and leave a hole at the top.
+
+Two of the six deliberate breaks were not caught at first. One test compared a session with another that had the same fault, and no line in the other test was long enough to touch the panel. Both are caught now.
+
+6 deliberate breaks, each caught. `make check` exit 0 (11,825 tests; sandbox overhead min 3.0 ms; Intel Mac 136,880 bytes left, Linux 347,998).

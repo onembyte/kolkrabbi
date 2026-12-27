@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -178,4 +180,120 @@ func panelRowCount(rows []viewRow) int {
 		}
 	}
 	return count
+}
+
+// told is a conversation in which each word has a number, in every shape that an answer has.
+func told(blocks int) (text string, words int) {
+	next := func(count int) string {
+		row := make([]string, count)
+		for i := range row {
+			row[i] = fmt.Sprintf("w%d", words)
+			words++
+		}
+		return strings.Join(row, " ")
+	}
+	var b strings.Builder
+	for range blocks {
+		fmt.Fprintf(&b, "%s\n\n- %s\n- %s\n\n1. %s\n\n> %s\n\n%s\n", next(40), next(30), next(3), next(25), next(30), next(1))
+	}
+	return b.String(), words
+}
+
+var numbered = regexp.MustCompile(`\bw(\d+)\b`)
+
+// inOrder fails unless rows have each word of the conversation once, one after another.
+func inOrder(t *testing.T, rows []string, words int) {
+	t.Helper()
+	var seen []string
+	for _, row := range rows {
+		for _, word := range numbered.FindAllStringSubmatch(stripANSI(row), -1) {
+			seen = append(seen, word[1])
+		}
+	}
+	for want := range max(words, len(seen)) {
+		if want >= len(seen) || seen[want] != strconv.Itoa(want) {
+			t.Fatalf("word %d of %d is missing or out of place, %d were shown", want, words, len(seen))
+		}
+	}
+}
+
+// The panel opens by itself, stays, and is beside the newest lines. They are wrapped there: when
+// they were cut, what kolk had just said could not be read.
+func TestTheServePanelHidesNothingOfTheConversation(t *testing.T) {
+	text, words := told(1)
+	for _, width := range []int{80, 100, 140, 220} {
+		t.Run(strconv.Itoa(width), func(t *testing.T) {
+			m := servePanelModel("running", "one", "two", "three")
+			// A word without end fills its rows to the last cell.
+			m.AppendTranscript(text + strings.Repeat("x", 3*width) + "\n")
+			rows := m.viewRows(width, 60, 0)
+			if panelRowCount(rows) != 4 {
+				t.Fatalf("the panel has %d rows", panelRowCount(rows))
+			}
+			var shown []string
+			for _, row := range rows {
+				if row.right != "" && cellWidth(row.text)+1+cellWidth(row.right) > width {
+					t.Errorf("no room for the panel beside %q", row.text)
+				}
+				shown = append(shown, row.text)
+			}
+			inOrder(t, shown, words)
+		})
+	}
+}
+
+// What has left the frame is in the scrollback, where there is no panel: it has the whole width
+// there, and it is there once.
+func TestWhatScrollsAwayFromTheServePanelIsWholeAndWide(t *testing.T) {
+	const width, height = 100, 24
+	text, words := told(4)
+	whole := NewController(Status{}, defaultDraftSize)
+	whole.AppendTranscript(text)
+	want := whole.Remaining(width)
+
+	c := NewController(Status{}, defaultDraftSize)
+	c.ShowServePanel(true)
+	c.screen.SetServeOutput("running", []string{"one", "two"})
+	var gone []string
+	for _, line := range strings.SplitAfter(text, "\n") {
+		c.AppendTranscript(line)
+		gone = append(gone, c.CommitOverflow(width, height)...)
+		view := strings.Split(c.RenderView(width, height), "\n")
+		if len(view) != height {
+			t.Fatalf("the frame has %d rows", len(view))
+		}
+	}
+	if len(gone) == 0 {
+		t.Fatal("nothing left the frame")
+	}
+	inOrder(t, append(append([]string{}, gone...), strings.Split(c.RenderView(width, height), "\n")...), words)
+	if got := append(gone, c.Remaining(width)...); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("the scrollback has\n%s\nwant\n%s", stripANSI(strings.Join(got, "\n")), stripANSI(strings.Join(want, "\n")))
+	}
+}
+
+// Without a panel on the screen the conversation has all of it.
+func TestTheConversationIsAsWideAsTheScreenWithoutAPanel(t *testing.T) {
+	text, _ := told(1)
+	for name, tc := range map[string]struct {
+		width, height int
+		open          bool
+	}{
+		"closed":        {100, 60, false},
+		"narrow screen": {70, 60, true},
+		"short screen":  {100, 7, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := servePanelModel("running", "one")
+			m.ShowServePanel(tc.open)
+			m.AppendTranscript(text)
+			rows, _, composer := m.layoutWithComposer(tc.width, tc.height, 0)
+			want := renderMarkdownStyled(text, tc.width)
+			for index := 1; index <= min(composer, len(want)); index++ {
+				if got := rows[composer-index]; got.text != want[len(want)-index].text || got.right != "" {
+					t.Fatalf("%d rows above the composer: %q, %q; want %q", index, got.text, got.right, want[len(want)-index].text)
+				}
+			}
+		})
+	}
 }

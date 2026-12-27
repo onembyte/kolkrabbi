@@ -555,7 +555,7 @@ func (m *Model) layoutWithComposer(width, height, cursor int) ([]viewRow, int, i
 		}
 	}
 
-	transcriptRows := renderMarkdownStyled(string(m.transcript), width)
+	transcriptRows := renderMarkdownStyled(string(m.transcript), m.transcriptWidth(width, height))
 	// Negative means unbounded: a caller that passed no height wants the whole
 	// transcript, and nothing should be committed out from under it.
 	budget := -1
@@ -604,12 +604,10 @@ func (m *Model) layoutWithComposer(width, height, cursor int) ([]viewRow, int, i
 	// rows. A transcript too short for both keeps the agents' glance and
 	// shows what fits of the panel's tail — the newest lines, always.
 	if serve := m.servePanelLines(width, height); len(serve) > 0 {
-		inner := width - agentWindowWidth(width) - 1
 		start := max(len(window), len(rows)-len(serve))
 		if available := len(rows) - start; available > 0 {
 			serve = serve[len(serve)-available:]
 			for index, row := range serve {
-				rows[start+index].text = clipLine(rows[start+index].text, inner)
 				rows[start+index].right = row.text
 				rows[start+index].rightStyle = row.style
 			}
@@ -660,7 +658,7 @@ func (m *Model) CommitOverflow(width, height int) []viewRow {
 	if budget < 0 {
 		return nil
 	}
-	rendered, boundaries := renderMarkdownStyledBlocks(string(m.transcript), width)
+	rendered, boundaries := renderMarkdownStyledBlocks(string(m.transcript), m.transcriptWidth(width, height))
 	if len(rendered) <= budget {
 		return nil
 	}
@@ -681,8 +679,10 @@ func (m *Model) CommitOverflow(width, height int) []viewRow {
 	}
 
 	offset := offsetAfterLines(m.transcript, cut.source)
-	committed := make([]viewRow, 0, cut.rendered)
-	for _, row := range rendered[:cut.rendered] {
+	// There is no panel in the scrollback, so what goes there has the whole width.
+	leaving := renderMarkdownStyled(string(m.transcript[:offset]), width)
+	committed := make([]viewRow, 0, len(leaving))
+	for _, row := range leaving {
 		committed = append(committed, viewRow{text: row.text, style: row.style})
 	}
 	m.transcript = m.transcript[:copy(m.transcript, m.transcript[offset:])]
