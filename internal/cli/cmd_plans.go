@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/onembyte/kolkrabbi/internal/local"
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/shell"
+	"github.com/onembyte/kolkrabbi/internal/term"
 )
 
 func (a *app) runPlans(ctx context.Context, args []string) error {
@@ -146,43 +148,24 @@ func (a *app) runPlanLogin(ctx context.Context, args []string) error {
 	// the frame is parked, the child draws on a pty kolk owns both ends of, and
 	// the session comes back when it exits. Nothing leaves the window the user
 	// is already looking at.
-	if a.loginInSession != nil {
-		return a.runConnectorLoginWith(ctx, dirs.ConnectorsFile(), selected, a.loginInSession)
-	}
-	// Failing that, the login moves to a terminal Kolkrabbi does not own — a
-	// window of its own when one can be opened, and the whole screen handed
-	// over when not.
-	if a.terminalOwned != nil && a.terminalOwned() {
-		if a.handoverWindow != nil {
-			fmt.Fprintf(a.stdout, "Signing in to %s — a separate terminal window is opening for %s.\n",
-				selected.Name, selected.Connector)
-			fmt.Fprintln(a.stdout, "Finish there (your browser will take it from here) and this session continues as it was.")
-			return a.runConnectorLoginWith(ctx, dirs.ConnectorsFile(), selected, a.handoverWindow)
+	run := a.loginInSession
+	if run == nil {
+		run = func(ctx context.Context, executable string, args []string) error {
+			return a.handover(ctx, executable, args, "")
 		}
-		// The session steps aside rather than sending the user to another
-		// terminal: the screen comes down, the provider's CLI gets the keyboard
-		// on a terminal nothing else is reading, and kolk comes back on the same
-		// session with the connector recorded. Three manual steps became none.
-		a.pendingLogin = &selected
-		fmt.Fprintf(a.stdout, "Signing in to %s — kolk will hand the keyboard to %s and come back to this session.\n",
-			selected.Name, selected.Connector)
-		return nil
 	}
-	return a.runConnectorLoginWith(ctx, dirs.ConnectorsFile(), selected, a.terminalHandover())
-}
-
-// terminalHandover is the runner for wherever this command currently owns the
-// terminal. The string result is the directory the login runs in, unused by
-// the plain handover but part of the same shape the window runner reports.
-func (a *app) terminalHandover() func(context.Context, string, []string) error {
-	return func(ctx context.Context, executable string, args []string) error {
-		return a.handover(ctx, executable, args, "")
+	err = a.runConnectorLoginWith(ctx, dirs.ConnectorsFile(), selected, run)
+	if errors.Is(err, term.ErrNoPTY) {
+		// The session cannot step aside for it: its last read of the keyboard is
+		// still waiting then, and takes the first line typed to the provider.
+		return fmt.Errorf("%w; sign in from a plain session instead: start kolk with TERM=dumb set, then /plogin %s %s", err, selected.Provider, selected.Name)
 	}
+	return err
 }
 
 // runConnectorLoginWith hands the vendor's login to the given runner and
 // records the connector afterwards. The runner owns the question of where the
-// user sees the login — a dedicated window, or a terminal kolk has cleared.
+// user sees the login — a terminal kolk made for it, or the one a plain session has.
 func (a *app) runConnectorLoginWith(ctx context.Context, connectorsFile string, selected provider.Plan, run func(context.Context, string, []string) error) error {
 	// The login subcommand, never the bare executable: running `claude` with no
 	// arguments opens Claude Code itself, which is how a person asking to sign

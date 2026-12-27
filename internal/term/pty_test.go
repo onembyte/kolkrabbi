@@ -3,6 +3,7 @@
 package term
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"strings"
@@ -105,5 +106,28 @@ func TestTheMasterIsUsable(t *testing.T) {
 	}
 	if _, err := os.Stat(pty.Slave.Name()); err != nil {
 		t.Errorf("slave %q does not exist: %v", pty.Slave.Name(), err)
+	}
+}
+
+// Whoever asked has another way then, and must be able to tell this from a login that failed.
+func TestAMissingPTYIsSaidSo(t *testing.T) {
+	broken := errors.New("open /dev/ptmx: no such file")
+	pipe := func() (*os.File, *os.File) {
+		read, write, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = read.Close(); _ = write.Close() })
+		return read, write
+	}
+	if _, err := openPTYWith(func() (*os.File, string, error) { return nil, "", broken }, 80, 24); !errors.Is(err, ErrNoPTY) || !errors.Is(err, broken) {
+		t.Errorf("no master: %v", err)
+	}
+	master, _ := pipe()
+	if _, err := openPTYWith(func() (*os.File, string, error) { return master, "/dev/no-such-pty", nil }, 80, 24); !errors.Is(err, ErrNoPTY) || !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("no slave: %v", err)
+	}
+	if err := master.Close(); err == nil {
+		t.Error("the master stays open")
 	}
 }

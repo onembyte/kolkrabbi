@@ -47,7 +47,7 @@ func TestARestartReleasesTheRuntimeThisSessionStarted(t *testing.T) {
 			return nil
 		}
 		ag := engine.New(engine.Options{Model: "mock/model", Mode: engine.ModeCode, Sess: session.New(t.TempDir(), "mock/model")})
-		a.finishSession(context.Background(), ag)
+		a.performRestart(ag)
 		if !execed {
 			t.Fatalf("persistent=%v: the restart never ran", persistent)
 		}
@@ -120,7 +120,7 @@ func TestARestartReleasesTheRunFirstAndOnlyOnce(t *testing.T) {
 		}
 		return errors.New("exec failed")
 	}
-	a.finishSession(context.Background(), ag)
+	a.performRestart(ag)
 	if !routeClosed || !saved {
 		t.Errorf("before exec: route closed=%v, last turn on disk=%v; want both", routeClosed, saved)
 	}

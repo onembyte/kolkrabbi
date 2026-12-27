@@ -175,6 +175,9 @@ Written by hand, from what was built and tested after 1.3.7.
   as it was. Up to 1.3.7, in a session without the full-screen interface
   (`TERM=dumb`), what you typed after that could stay invisible, or the session did
   not react to it. The sign-in also has a second to clean up now before it is killed.
+- Where kolk cannot make a terminal for a provider's sign-in, as in a container without
+  `/dev/pts`, it says how to sign in all the same: from a session without the
+  full-screen interface (`TERM=dumb`). Up to 1.3.7 it showed only the system's error.
 - A subagent on an OpenRouter or local model works in the git worktree it is given.
   In 1.3.1 to 1.3.7 its files and commands went to your own tree instead, at the
   same time as the other subagents', and `/undo task <n>` said that it had changed

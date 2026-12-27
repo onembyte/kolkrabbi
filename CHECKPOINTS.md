@@ -1958,6 +1958,15 @@ the shared full gate is GREEN.
   `internal/cli` twice with the race detector; `make check` exit 0 (11,823 tests), 128,624 bytes
   left on an Intel Mac. Published tags untouched. Next: a sign-in where kolk cannot make a
   terminal.
+- [x] **Where kolk cannot make a terminal for a sign-in, it says how to sign in, 2026-12-26.**
+  Evidence: a sign-in without a terminal and one that fails otherwise, with what is said, that
+  the session goes on and that nothing is recorded; both ways in which no terminal can be made,
+  with their reasons; 7 deliberate breaks, each caught; four real sessions with a stand-in for
+  `claude`, two on each version, with and without a terminal to give: 1.3.7 shows only the
+  system's error, and the way that is now named works; `internal/shell`, `internal/term` and
+  `internal/cli` twice with the race detector; `make check` exit 0 (11,815 tests), 136,880 bytes
+  left on an Intel Mac. Not tried: Windows itself. Published tags untouched. Next: the panel of
+  `ollama serve` over the newest lines of the conversation.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

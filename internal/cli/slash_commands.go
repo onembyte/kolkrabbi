@@ -38,15 +38,6 @@ func reports(label string, run func(a *app, ctx context.Context, args []string) 
 	})
 }
 
-// thenSignIn ends the session after a command that armed a sign-in, so the
-// provider CLI gets a terminal nobody else is reading; finishSession signs in
-// and comes back.
-func thenSignIn(run slashRun) slashRun {
-	return func(a *app, ctx context.Context, ag *engine.Agent, arg string) bool {
-		return run(a, ctx, ag, arg) || a.pendingLogin != nil
-	}
-}
-
 // setsTier is a permission tier typed as a command of its own.
 func setsTier(tier string) slashRun {
 	return stays(func(a *app, _ context.Context, ag *engine.Agent, _ string) { a.setPermission(ag, tier) })

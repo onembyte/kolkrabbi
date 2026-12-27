@@ -193,40 +193,19 @@ func TestRewindTakesBackFilesOnlyAndSaysSo(t *testing.T) {
 	}
 }
 
-// A sign-in needs the terminal and an update needs the process, so the command
-// that arms one ends the session. No other command does it on their behalf.
-func TestOnlyTheCommandThatArmedAHandoverEndsTheSession(t *testing.T) {
+// An update needs the process, so the command that arms one ends the session. No
+// other command does it on its behalf.
+func TestOnlyTheCommandThatArmedARestartEndsTheSession(t *testing.T) {
 	t.Parallel()
-	for name, tc := range map[string]struct {
-		arm         func(*app)
-		ends, stays []string
-	}{
-		"a sign-in": {
-			arm:   func(a *app) { a.pendingLogin = &provider.Plan{Name: "Claude Max"} },
-			ends:  []string{"/plans zzz", "/plogin zzz"},
-			stays: []string{"/stats", "/version", "/update"},
-		},
-		"a restart": {
-			arm:   func(a *app) { a.restartInto = "9.9.9" },
-			ends:  []string{"/update"},
-			stays: []string{"/update x", "/plans zzz", "/stats"},
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			a, ag, _ := replFixture(t, "")
-			tc.arm(a)
-			run := answersOf(t, a, ag)
-			for _, line := range tc.ends {
-				if _, _, ended := run(line); !ended {
-					t.Errorf("%s left the session running", line)
-				}
-			}
-			for _, line := range tc.stays {
-				if _, _, ended := run(line); ended {
-					t.Errorf("%s ended the session", line)
-				}
-			}
-		})
+	a, ag, _ := replFixture(t, "")
+	a.restartInto = "9.9.9"
+	run := answersOf(t, a, ag)
+	if _, _, ended := run("/update"); !ended {
+		t.Error("/update left the session running")
+	}
+	for _, line := range []string{"/update x", "/plans zzz", "/plogin zzz", "/stats", "/version"} {
+		if _, _, ended := run(line); ended {
+			t.Errorf("%s ended the session", line)
+		}
 	}
 }

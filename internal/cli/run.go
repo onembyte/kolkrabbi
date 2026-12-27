@@ -135,7 +135,7 @@ func (a *app) runDefault(ctx context.Context, args []string) (err error) {
 	a.attachInteractiveActivity(ag, true)
 	replErr := a.repl(ctx, ag)
 	if replErr == nil {
-		a.finishSession(ctx, ag)
+		a.performRestart(ag)
 	}
 	return replErr
 }

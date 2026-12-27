@@ -200,12 +200,7 @@ type app struct {
 	// restored, never from inside the slash handler: replacing the process
 	// image while the renderer owns a raw terminal leaves the shell unusable
 	// if anything goes wrong.
-	restartInto string
-	// pendingLogin is a provider sign-in a session asked for. It cannot run
-	// while the screen is up — the input pump owns the keyboard and would eat
-	// the provider CLI's keystrokes — so it runs once the screen is down, and
-	// the session is resumed afterwards.
-	pendingLogin   *provider.Plan
+	restartInto    string
 	replaceSelf    func(path string, args []string, env []string) error
 	executablePath func() (string, error)
 	// runReleased records that releaseRun has freed what the run holds, so
@@ -214,16 +209,10 @@ type app struct {
 	runReleased  bool
 	isStdinPiped func() bool
 	handover     func(context.Context, string, []string, string) error
-	// handoverWindow runs a provider login in a terminal window kolk opens
-	// itself, so a session never has to step down for its user to sign in.
-	// Nil means this kolk build has no such path and the screen-down flow
-	// below is the only way.
-	handoverWindow func(context.Context, string, []string) error
 	// loginInSession runs a provider login on a pty inside the running session,
 	// which is where a person asking to sign in expects it to happen. It is
-	// nil outside a TUI session, and preferred over every other runner when
-	// set: a window kolk opens is a second place to look, and on a stock macOS
-	// there is no emulator on PATH for it to open at all.
+	// nil outside a TUI session, where the provider gets this terminal instead.
+	// It returns term.ErrNoPTY where no pty can be made.
 	loginInSession func(context.Context, string, []string) error
 }
 
@@ -267,7 +256,6 @@ func newApp() *app {
 		return (stat.Mode() & os.ModeCharDevice) == 0
 	}
 	a.handover = shell.Handover
-	a.handoverWindow = shell.LoginWindow
 	return a
 }
 

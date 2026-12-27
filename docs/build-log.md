@@ -12566,3 +12566,15 @@ The obvious thing was to ask it to leave, as kolk does with everything else sinc
 That does not help with a program that crashes. So kolk notes how the terminal is set before it hands it over, and sets it that way again, however the program ended. Before, a crash in raw mode left a session that waited for the end of a line which could not come any more.
 
 7 deliberate breaks, each caught. `make check` exit 0 (11,823 tests; sandbox overhead min 2.8 ms; Intel Mac 128,624 bytes left, Linux 339,806).
+
+## 2026-12-26: a way back that nobody could take
+
+A comment in the code said what happens when kolk cannot make a terminal for a sign-in: it hands its own over. I had read that nothing does so. It was half true. The code was there, with tests that passed: the session ends, the provider gets the terminal, and kolk comes back. Only no build had been able to reach it since the sign-in moved into the session.
+
+So I connected the two, the tests were green, and a real session on a Linux without `/dev/ptmx` came down, showed the provider's question, and never got its answer. kolk reads the keyboard all the time. A read that has begun cannot be called back, so one was still waiting when the screen was down, and it took the first line that was typed. The tests could not see that, because in a test nobody types.
+
+It could be done, with a read that can be interrupted. For the few who have no terminal to give, a plain session does the same today: nothing reads there while the provider asks. So kolk says that, with the words to type, and the old way is gone, together with the search for a terminal window that came before it.
+
+The same session showed something else. The panel of `ollama serve` lay over the end of the message, and the words that said what to do were behind it. That is next.
+
+7 deliberate breaks, each caught. `make check` exit 0 (11,815 tests; sandbox overhead min 2.7 ms; Intel Mac 136,880 bytes left, Linux 347,998).

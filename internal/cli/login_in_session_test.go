@@ -4,6 +4,8 @@ package cli
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/onembyte/kolkrabbi/internal/provider"
 	"github.com/onembyte/kolkrabbi/internal/shell"
+	"github.com/onembyte/kolkrabbi/internal/term"
 	"github.com/onembyte/kolkrabbi/internal/tui"
 )
 
@@ -78,21 +81,14 @@ func (s *lockedScreen) String() string {
 	return s.text.String()
 }
 
-// The runner has to be preferred over every other path when a session is up,
-// because a window kolk opens is a second place to look — and on a stock macOS
-// there is no emulator binary on PATH for it to open at all, which is how a
-// login failed outright with "no terminal emulator found".
-func TestAnInSessionRunnerIsPreferredOverAWindow(t *testing.T) {
+// kolk asks for a terminal of its own first: the session stays, and nothing has to come back.
+func TestALoginInTheSessionIsRecorded(t *testing.T) {
 	t.Parallel()
 	dirs := isolateHome(t)
 	a, out, _ := newTestApp(t, "")
 	a.dirs = dirs
 
-	windowUsed, sessionUsed := false, false
-	a.handoverWindow = func(context.Context, string, []string) error {
-		windowUsed = true
-		return nil
-	}
+	sessionUsed := false
 	a.terminalOwned = func() bool { return true }
 	a.loginInSession = func(_ context.Context, executable string, args []string) error {
 		sessionUsed = true
@@ -108,13 +104,6 @@ func TestAnInSessionRunnerIsPreferredOverAWindow(t *testing.T) {
 	if !sessionUsed {
 		t.Error("the login did not run inside the session")
 	}
-	if windowUsed {
-		t.Error("a separate window was opened even though the session could host the login")
-	}
-	if a.pendingLogin != nil {
-		t.Error("the login was deferred to after the session ended")
-	}
-	// The connector is still recorded, exactly as the other runners do.
 	manifest, err := provider.LoadConnectors(dirs.ConnectorsFile())
 	if err != nil {
 		t.Fatal(err)
@@ -124,25 +113,33 @@ func TestAnInSessionRunnerIsPreferredOverAWindow(t *testing.T) {
 	}
 }
 
-// Without a session there is nothing to run inside, so the old paths must still
-// be reachable.
-func TestWithoutASessionTheWindowPathStillRuns(t *testing.T) {
+// Some machines have no terminal to give: Windows, a container without /dev/pts, or a Mac on
+// which all are taken. A plain session needs none, so that is what the person is told.
+func TestALoginSaysWhatToDoWhereNoTerminalCanBeMade(t *testing.T) {
 	t.Parallel()
-	dirs := isolateHome(t)
-	a, _, _ := newTestApp(t, "")
-	a.dirs = dirs
-	a.loginInSession = nil
-	a.terminalOwned = func() bool { return true }
-
-	windowUsed := false
-	a.handoverWindow = func(context.Context, string, []string) error {
-		windowUsed = true
-		return nil
-	}
-	if err := a.runPlanLogin(context.Background(), []string{"anthropic", "Claude", "Max"}); err != nil {
-		t.Fatalf("runPlanLogin: %v", err)
-	}
-	if !windowUsed {
-		t.Error("with no in-session runner, the window path was not used")
+	for name, tc := range map[string]struct {
+		err  error
+		says string
+	}{
+		"no terminal":       {fmt.Errorf("%w: open /dev/ptmx: no such file", term.ErrNoPTY), "plan login error: no terminal could be made for the login: open /dev/ptmx: no such file; sign in from a plain session instead: start kolk with TERM=dumb set, then /plogin anthropic Claude Max\n"},
+		"any other failure": {errors.New("claude login exited unsuccessfully: exit status 1"), "plan login error: claude login exited unsuccessfully: exit status 1\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, ag, _ := replFixture(t, "")
+			a.dirs = isolateConnectorState(t)
+			a.loginInSession = func(context.Context, string, []string) error { return tc.err }
+			a.handover = func(context.Context, string, []string, string) error {
+				t.Error("it got the keyboard while the session reads it")
+				return nil
+			}
+			_, said, ended := answersOf(t, a, ag)("/plogin anthropic Claude Max")
+			if said != tc.says || ended {
+				t.Errorf("said %q, ended: %v", said, ended)
+			}
+			if manifest, err := provider.LoadConnectors(a.dirs.ConnectorsFile()); err != nil || len(manifest.Connectors) != 0 {
+				t.Errorf("recorded though nobody signed in: %+v, %v", manifest.Connectors, err)
+			}
+		})
 	}
 }
