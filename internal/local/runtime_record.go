@@ -108,7 +108,9 @@ func (h *HostStarter) reusable(ctx context.Context) (string, error) {
 // default-server discovery. A stop hint is shown only for a process that
 // passes the same identity, Ollama heartbeat and listener-owner checks as stop.
 func (h *HostStarter) RecordedRuntime(ctx context.Context) string {
-	h.mu.Lock()
+	if h.mu.LockFor(ctx) != nil {
+		return ""
+	}
 	defer h.mu.Unlock()
 	record, err := h.stopRecord()
 	if err != nil || h.verifyStopTarget(ctx, record) != nil {

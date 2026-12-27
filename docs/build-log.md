@@ -12624,3 +12624,15 @@ So there is a second question now, which is answered at once: is one starting, a
 Measuring it cost me ten minutes for nothing. The script waited until no process had `brk.sh` in its command, and its own command had that. It waits for the number of the process now.
 
 10 deliberate breaks, each caught. `make check` exit 0 (11,866 tests; sandbox overhead min 2.8 ms; Intel Mac 119,968 bytes left, Linux 335,710).
+
+## 2026-12-27: everybody stood in line
+
+I wanted `/exit` to be quick while Ollama is starting. Closing the session waits for the lock that a start has, so I made closing end the start. After that a session without a local model left at once, and one on a local model still took 13 seconds.
+
+A dump of the stacks said why. The status line has a warning about where the model will run. For that it asks which cards the server cannot use, and that question waits in the same line. It is drawn after every command and every turn, so all of them stood there: `/exit`, `/help`, a message that was stopped with Ctrl-C. It even took the context off first, for a good reason of its own, so nothing could end it.
+
+A status line does not need the newest answer. It gets the last one now while somebody else has the starter. Everybody else can stop waiting: the lock takes a context.
+
+My first numbers for this were wrong again. The script typed `/exit` into an open menu, and pressed Ctrl-C twice where once was meant, so 1.3.7 looked as bad as this version. Measured properly it leaves at once: it starts Ollama with the first message, and the session that starts it by itself is newer. So nobody has had this in a release.
+
+15 deliberate breaks, each caught; one only after its test made sure that somebody was in the line first, and one only after that wait had a limit: the broken code hung the test instead of failing it. `make check` exit 0 (11,878 tests; sandbox overhead min 3.2 ms; Intel Mac 107,264 bytes left, Linux 319,326).

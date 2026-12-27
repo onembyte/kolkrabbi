@@ -60,6 +60,15 @@ func (a *app) bindLocalRuntime(cfg *config.Config, dirs paths.Dirs, root string)
 	}
 }
 
+// glanceLocalHost is localHost for what is drawn again and again: it does not
+// wait for a server that is starting or being set up.
+func (a *app) glanceLocalHost(ctx context.Context) local.Host {
+	if a.localRuntime != nil {
+		return a.localRuntime.Glance(ctx)
+	}
+	return a.localHost(ctx)
+}
+
 func (a *app) localHost(ctx context.Context) local.Host {
 	if a.localRuntime != nil {
 		return a.localRuntime.Host(ctx)

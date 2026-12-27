@@ -41,7 +41,8 @@ const hostReadyBudget = 15 * time.Second
 type HostStarter struct {
 	Binary  string
 	Environ []string
-	Out     io.Writer
+	// Out is set before the starter is used. SetOutput moves it after that.
+	Out io.Writer
 	// ServeOutput is the live surface the started server's own stdout and
 	// stderr are streamed to — the serve panel's tail. Only a server this
 	// session starts and owns can be piped: an adopted user server is not
@@ -83,10 +84,16 @@ type HostStarter struct {
 	Port        func() (int, error)
 	ReadyBudget time.Duration
 
-	// starting is read without mu, which is held until the server answers.
+	// These are read without mu, which is held until the server answers, or
+	// has been set up: the start under way, what was last observed, what ends
+	// the ensure that has mu, and that Close has been asked for.
 	starting atomic.Pointer[serverStart]
+	seen     atomic.Pointer[Host]
+	giveUp   atomic.Pointer[context.CancelFunc]
+	leaving  atomic.Bool
+	outMu    sync.Mutex // for Out, which a screen that goes away does not wait to give back
 
-	mu      sync.Mutex
+	mu      patientLock
 	process Process
 	addr    string
 	managed bool
@@ -149,13 +156,19 @@ func (h *HostStarter) EnsureInstalled(ctx context.Context) (string, error) {
 }
 
 func (h *HostStarter) ensure(ctx context.Context, setup bool) (string, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := h.mu.LockFor(ctx); err != nil {
 		return "", err
 	}
-	if h.closed {
+	defer h.mu.Unlock()
+	ctx, giveUp := context.WithCancel(ctx)
+	defer giveUp()
+	// In this order: Close says that it is leaving and then looks for this.
+	h.giveUp.Store(&giveUp)
+	if h.closed || h.leaving.Load() {
 		return "", errors.New("the session's ollama server was already stopped")
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
 	h.forgetExited()
 	if h.addr != "" {
@@ -183,7 +196,7 @@ func (h *HostStarter) ensure(ctx context.Context, setup bool) (string, error) {
 	incomplete, missing, failure := false, "", ""
 	unserved, missingVendor := "", ""
 	if h.Tidy != nil {
-		out := h.Out
+		out := h.output()
 		if out == nil {
 			out = io.Discard
 		}
@@ -232,8 +245,8 @@ func (h *HostStarter) ensure(ctx context.Context, setup bool) (string, error) {
 		var stalled *runtimeStalled
 		switch {
 		case errors.As(err, &stalled):
-			if h.Out != nil {
-				fmt.Fprintf(h.Out, "Localia: %s; this session starts its own and leaves that one alone\n", stalled.describe())
+			if out := h.output(); out != nil {
+				fmt.Fprintf(out, "Localia: %s; this session starts its own and leaves that one alone\n", stalled.describe())
 			}
 		case err != nil:
 			return "", err
@@ -245,7 +258,7 @@ func (h *HostStarter) ensure(ctx context.Context, setup bool) (string, error) {
 	}
 	if setup && (h.Binary == "" || incomplete) && h.Provision != nil {
 		before := h.Binary
-		host, err := h.Provision(ctx, h.Out)
+		host, err := h.Provision(ctx, h.output())
 		if err != nil {
 			// A cancellation passes through: it is not a net.Error, so it is
 			// never mistaken for an endpoint limit. A deadline is one, so only
@@ -339,12 +352,12 @@ func (h *HostStarter) ensure(ctx context.Context, setup bool) (string, error) {
 	}
 	h.process, h.addr, h.managed, h.missing, h.failure = process, addr, true, missing, failure
 	h.unserved, h.missingVendor = unserved, missingVendor
-	if h.Out != nil {
+	if out := h.output(); out != nil {
 		lifetime := "for this session; it stops when kolk exits"
 		if h.Persistent {
 			lifetime = "for this project; it stays running after kolk exits"
 		}
-		fmt.Fprintf(h.Out, "◆ started ollama serve (pid %d) on %s %s\n", pidOf(process), addr, lifetime)
+		fmt.Fprintf(out, "◆ started ollama serve (pid %d) on %s %s\n", pidOf(process), addr, lifetime)
 	}
 	return addr, nil
 }
@@ -444,8 +457,14 @@ func (h *HostStarter) waitReady(ctx context.Context, addr string, process Proces
 }
 
 // Close stops only this session's ephemeral server. Persistent and adopted
-// servers are left running. Failed startup is rolled back before publication.
+// servers are left running. Failed startup is rolled back before publication,
+// and so is one that is under way: Close ends that, and a setup, and does not
+// wait for them.
 func (h *HostStarter) Close() error {
+	h.leaving.Store(true)
+	if giveUp := h.giveUp.Load(); giveUp != nil {
+		(*giveUp)()
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
@@ -464,14 +483,43 @@ func detachedStart(ctx context.Context, executable string, args, env []string) (
 
 // SetOutput moves startup notices onto the active terminal surface safely.
 func (h *HostStarter) SetOutput(out io.Writer) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+	h.outMu.Lock()
+	defer h.outMu.Unlock()
 	h.Out = out
+}
+
+func (h *HostStarter) output() io.Writer {
+	h.outMu.Lock()
+	defer h.outMu.Unlock()
+	return h.Out
 }
 
 // Host observes the session's endpoint before looking at the user's default
 // server or a persistent record. It never starts a server or installs software.
+// It waits for a start or a setup that is under way, for as long as ctx lasts;
+// when that is over first the answer is empty, and says nothing.
 func (h *HostStarter) Host(ctx context.Context) Host {
+	if h.mu.LockFor(ctx) != nil {
+		return Host{}
+	}
+	defer h.mu.Unlock()
+	return h.observe(ctx)
+}
+
+// Glance is Host for what cannot wait, such as a status line. While somebody
+// else has the starter it returns what was last observed, or an empty Host.
+func (h *HostStarter) Glance(ctx context.Context) Host {
+	if h.mu.TryLock() {
+		defer h.mu.Unlock()
+		return h.observe(ctx)
+	}
+	if seen := h.seen.Load(); seen != nil {
+		return *seen
+	}
+	return Host{}
+}
+
+func (h *HostStarter) observe(ctx context.Context) Host {
 	host := h.host(ctx)
 	if h.CPUChosen != nil && h.CPUChosen() {
 		if host.UnservedVendor == "" && host.MissingCompanion != "" {
@@ -480,12 +528,11 @@ func (h *HostStarter) Host(ctx context.Context) Host {
 		host.MissingCompanion, host.CompanionFailure, host.AcceleratorNote = "", "", ""
 		host.CompanionVendor = ""
 	}
+	h.seen.Store(&host)
 	return host
 }
 
 func (h *HostStarter) host(ctx context.Context) Host {
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	if h.closed {
 		return Host{}
 	}

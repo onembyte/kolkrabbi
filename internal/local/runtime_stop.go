@@ -19,7 +19,9 @@ var ErrNoKeptRuntime = errors.New("no kept Localia runtime for this project")
 // with publication, refuses a stale PID or another listener, and never uses
 // the session's ordinary Close policy as authority to stop a kept process.
 func (h *HostStarter) StopKept(ctx context.Context) error {
-	h.mu.Lock()
+	if err := h.mu.LockFor(ctx); err != nil {
+		return err
+	}
 	defer h.mu.Unlock()
 	held, err := h.lockRegistry(ctx)
 	if err != nil {

@@ -661,7 +661,8 @@ func (a *app) localPlacementWarning(ctx context.Context, model string) string {
 	}
 	// The turn may have ended by cancellation. Placement is session state;
 	// using that canceled context would make a real GPU probe look absent.
-	hardware := a.usableHardware(context.WithoutCancel(ctx), existingAncestor(local.HostModelDir(a.environment())))
+	ctx = context.WithoutCancel(ctx)
+	hardware := usableOn(a.hardware(ctx, existingAncestor(local.HostModelDir(a.environment()))), a.glanceLocalHost(ctx))
 	// Disk room and RAM admission decide whether a pull can proceed; this
 	// footer asks only where the automatic choice would place the model.
 	hardware.DiskFree = local.Capacity{Bytes: math.MaxUint64, Known: true}

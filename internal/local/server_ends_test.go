@@ -91,10 +91,7 @@ func TestAServerThatEndsAtOnceIsNotWaitedFor(t *testing.T) {
 // A server that stays after the session has no pipe to it, so only how it ended is known.
 func TestAServerThatStaysAndEndsAtOnceIsNotWaitedFor(t *testing.T) {
 	t.Parallel()
-	state := t.TempDir()
-	if err := os.Chmod(state, 0o700); err != nil {
-		t.Fatal(err)
-	}
+	state := privateDir(t)
 	got := startOf(t, `echo "Error: no space left on device" >&2; exit 1`, func(h *HostStarter) {
 		h.Persistent, h.StateDir, h.Project = true, state, "/project"
 	})

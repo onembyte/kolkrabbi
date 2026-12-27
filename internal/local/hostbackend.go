@@ -37,7 +37,7 @@ type hostBackend struct {
 	// ensureMu serializes address resolution, which can include a first-run
 	// runtime download. mu guards only the cached client and windows, so the
 	// footer's per-tick window read never waits behind that download.
-	ensureMu   sync.Mutex
+	ensureMu   patientLock
 	mu         sync.Mutex
 	client     *provider.Client
 	clientAddr string
@@ -54,7 +54,9 @@ func NewHostBackend(addr string) *hostBackend {
 }
 
 func (b *hostBackend) ensureClient(ctx context.Context) (*provider.Client, string, error) {
-	b.ensureMu.Lock()
+	if err := b.ensureMu.LockFor(ctx); err != nil {
+		return nil, "", err
+	}
 	defer b.ensureMu.Unlock()
 	addr, err := b.addr(ctx)
 	if err != nil {

@@ -2005,6 +2005,18 @@ the shared full gate is GREEN.
   the start takes; `internal/local` and `internal/cli` twice with the race detector; `make
   check` exit 0 (11,866 tests), 119,968 bytes left on an Intel Mac. Published tags untouched.
   Next: leaving kolk while an Ollama is starting.
+- [x] **Nothing waits for an Ollama that is starting unless it needs one, 2026-12-27.**
+  Evidence: closing during a start, a start of one that would stay and a setup, with another
+  start waiting behind it; a start, a sign-in, a turn behind the warming of a model, a stop, the
+  state and the kept runtime, each given up while somebody else's start goes on and ends well;
+  the notices that move to another output meanwhile; the status line during a start, with what
+  was known before; `/localia` and `/localia serve` interrupted, which say nothing of the
+  server; 15 deliberate breaks, each caught; nine ways to leave in real sessions with an Ollama
+  that hangs, each under a second, where the commit before needs 13 seconds for three of them
+  and more than 20 for a fourth, and 1.3.7 needs under a second for all it has; `internal/local`
+  and `internal/cli` twice with the race detector; `make check` exit 0 (11,878 tests), 107,264
+  bytes left on an Intel Mac. Published tags untouched. Next: what is said while a message waits
+  for Ollama.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

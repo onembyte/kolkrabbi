@@ -147,8 +147,11 @@ func (a *app) runLocaliaWith(ctx context.Context, ag *engine.Agent, args []strin
 	}
 	fmt.Fprintf(a.stdout, "  change with: /config set %s <value>\n", config.LocalKeys[0])
 	if a.localRuntime != nil {
-		fmt.Fprintln(a.stdout, "\nRUNTIME")
 		host := a.localHost(ctx)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		fmt.Fprintln(a.stdout, "\nRUNTIME")
 		switch {
 		case host.State == local.HostRunning && !host.Managed:
 			fmt.Fprintf(a.stdout, "  %s · user managed; Kolk leaves it running\n", host.Addr)
@@ -311,8 +314,11 @@ func (a *app) hardware(ctx context.Context, modelDir string) local.Hardware {
 // less accelerators the local runtime cannot use (an AMD GPU with no ROCm
 // bundle for it), so a plan never says "gpu" beside a note saying "CPU".
 func (a *app) usableHardware(ctx context.Context, modelDir string) local.Hardware {
-	hardware := a.hardware(ctx, modelDir)
-	unusable := a.localHost(ctx).UnusableVendor()
+	return usableOn(a.hardware(ctx, modelDir), a.localHost(ctx))
+}
+
+func usableOn(hardware local.Hardware, host local.Host) local.Hardware {
+	unusable := host.UnusableVendor()
 	if unusable == "" {
 		return hardware
 	}

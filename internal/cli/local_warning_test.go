@@ -2,8 +2,11 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/onembyte/kolkrabbi/internal/config"
 	"github.com/onembyte/kolkrabbi/internal/local"
@@ -166,5 +169,80 @@ func TestNarrowTUIShowsCPUInActualPlacementWarnings(t *testing.T) {
 				t.Fatalf("48-column footer hides CPU in %q:\n%s", warning, view)
 			}
 		})
+	}
+}
+
+// The status line is drawn again after every command and every turn, so all of them would wait
+// with it for a server that is starting, /exit too. It says what it said before the start.
+func TestTheStatusLineDoesNotWaitForTheServer(t *testing.T) {
+	t.Parallel()
+	for name, known := range map[string]bool{"its state is known": true, "nobody has asked yet": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, ag, _ := replFixture(t, "")
+			ag.SetSessionModel("ollama/qwen2.5-coder:7b")
+			a.probeHardware = func(context.Context, string) local.Hardware {
+				return local.Hardware{Accelerators: []local.Accelerator{{Vendor: "amd", Name: "card", AvailableVRAM: local.Capacity{Bytes: 24 << 30, Known: true}}}}
+			}
+			begun := make(chan struct{})
+			begin := sync.OnceFunc(func() { close(begun) })
+			a.localRuntime = &local.HostStarter{
+				Discover: func(context.Context) local.Host {
+					return local.Host{State: local.HostInstalled, Binary: "/opt/ollama", UnservedVendor: "amd"}
+				},
+				Port: func() (int, error) { return 43118, nil },
+				Start: func(context.Context, string, []string, []string) (local.Process, error) {
+					return fakeServeProcess{}, nil
+				},
+				Ready:       func(ctx context.Context, _ string) bool { begin(); <-ctx.Done(); return false },
+				ReadyBudget: time.Hour,
+			}
+			before := ""
+			if known {
+				if before = a.tuiLocalStatus(context.Background(), ag, "ready", "~").LocalWarning; before == "" {
+					t.Fatal("a card that Ollama cannot use is not told")
+				}
+			}
+			ended := make(chan struct{})
+			go func() { defer close(ended); _, _ = a.localRuntime.Ensure(context.Background()) }()
+			<-begun
+			during := make(chan string, 1)
+			go func() { during <- a.tuiLocalStatus(context.Background(), ag, "ready", "~").LocalWarning }()
+			select {
+			case got := <-during:
+				if got != before {
+					t.Errorf("while it starts %q, before %q", got, before)
+				}
+			case <-time.After(5 * time.Second):
+				t.Error("it waits for the server")
+			}
+			_ = a.localRuntime.Close()
+			<-ended
+		})
+	}
+}
+
+// Whoever interrupts a question about the server is not told that there is none.
+func TestAnInterruptedQuestionSaysNothingOfTheServer(t *testing.T) {
+	t.Parallel()
+	for name, ask := range map[string]func(*app, context.Context) error{
+		"/localia":       func(a *app, ctx context.Context) error { return a.runLocalia(ctx, nil) },
+		"/localia serve": func(a *app, ctx context.Context) error { return a.serveStateLine(ctx) },
+	} {
+		a, out, _ := newTestApp(t, "")
+		held := make(chan struct{})
+		begun := make(chan struct{})
+		a.localRuntime = &local.HostStarter{Discover: func(context.Context) local.Host { close(begun); <-held; return local.Host{} }}
+		go func() { a.localRuntime.Host(context.Background()) }()
+		<-begun
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		if err := ask(a, ctx); !errors.Is(err, context.Canceled) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if got := out.String(); strings.Contains(got, "not installed") || strings.Contains(got, "RUNTIME") {
+			t.Errorf("%s said %q", name, got)
+		}
+		close(held)
 	}
 }

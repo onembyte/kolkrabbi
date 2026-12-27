@@ -181,7 +181,11 @@ func (a *app) serveStateLine(ctx context.Context) error {
 		fmt.Fprintln(a.stdout, "no local runtime in this session")
 		return nil
 	}
-	fmt.Fprintf(a.stdout, "ollama serve: %s\n", servePanelHeader(ctx, a.localRuntime))
+	header := servePanelHeader(ctx, a.localRuntime)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.stdout, "ollama serve: %s\n", header)
 	fmt.Fprintln(a.stdout, "in the interactive screen, /localia serve opens the live side panel")
 	return nil
 }
