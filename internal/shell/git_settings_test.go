@@ -184,7 +184,7 @@ func TestAMoveTakesThePersonsChangeAlong(t *testing.T) {
 // tidiesUp has git tidy up a repository whenever it may, and at once. It guesses how many
 // objects there are from those in the folder 17, so textsIn17 has texts that it keeps there.
 var tidiesUp = [][2]string{
-	{"gc.auto", "1"}, {"gc.autoDetach", "false"}, {"maintenance.autoDetach", "false"},
+	{"maintenance.auto", "true"}, {"gc.auto", "1"}, {"gc.autoDetach", "false"}, {"maintenance.autoDetach", "false"},
 	{"maintenance.commit-graph.enabled", "true"}, {"maintenance.commit-graph.auto", "-1"},
 }
 

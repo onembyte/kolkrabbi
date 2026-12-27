@@ -26,7 +26,8 @@ func newProject(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := config.WriteString("[user]\n\tname = Test\n\temail = test@example.invalid\n"); errors.Join(err, config.Close()) != nil {
+	// Git tidies up after a commit, and may still do so when the test deletes this.
+	if _, err := config.WriteString("[user]\n\tname = Test\n\temail = test@example.invalid\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n"); errors.Join(err, config.Close()) != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "kept.txt"), []byte("one\n"), 0o600); err != nil {

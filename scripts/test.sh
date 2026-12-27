@@ -21,14 +21,17 @@ cd "$(dirname "$0")/.."
 logdir="$(mktemp -d)"
 trap 'rm -rf "$logdir"' EXIT
 
-# The tests do not see the git settings of whoever runs them, and git does not
-# guess who commits. A CI machine has no settings and cannot guess: a test that
-# needs a name and an address says so itself, or it is green here and red there.
-printf '[user]\n\tuseConfigOnly = true\n' >"$logdir/gitconfig"
-export GIT_CONFIG_GLOBAL="$logdir/gitconfig" GIT_CONFIG_SYSTEM=/dev/null
+# The tests do not see the git settings of whoever runs them. The file says why
+# it has the ones it has.
+export GIT_CONFIG_GLOBAL="$PWD/scripts/test.gitconfig" GIT_CONFIG_SYSTEM=/dev/null
 
 root_log="${KOLK_TEST_LOG:-$logdir/root.log}"
 mkdir -p "$(dirname "$root_log")"
+
+# KOLK_TEST_PART has only a part of the root module run: scripts/test-part.sh.
+root_tests=()
+while IFS= read -r argument; do root_tests+=("$argument"); done < <(./scripts/test-part.sh ${KOLK_TEST_PART:+"$KOLK_TEST_PART"})
+if [ "${#root_tests[@]}" -eq 0 ]; then echo "no tests to run: ${KOLK_TEST_PART:-all}" >&2; exit 2; fi
 
 fail=0
 total=0
@@ -39,7 +42,9 @@ while IFS= read -r gomod; do
   echo "── ${dir#./} ──"
   if [ "$dir" = "." ]; then
     log="$root_log"
+    what=("${root_tests[@]}")
   else
+    what=(./...)
     n=$(( n + 1 ))
     log="$logdir/module-$n.log"
   fi
@@ -47,7 +52,7 @@ while IFS= read -r gomod; do
   set +e
   # The limit is there for a test that hangs. Go's own is ten minutes for a package, and
   # those that work with git take longer than that on a small Mac.
-  (cd "$dir" && go test -count=1 -timeout 30m -v "$@" ./...) 2>&1 | tee "$log" >/dev/null
+  (cd "$dir" && go test -count=1 -timeout 30m -v "$@" "${what[@]}") 2>&1 | tee "$log" >/dev/null
   rc=${PIPESTATUS[0]}
   set -e
 

@@ -86,6 +86,34 @@ if [ "$(grep -cE '^ +mv \.git ' "$ci")" -le 1 ]; then pass; else
   fail "more than one CI job runs without .git; one must stay a checkout"
 fi
 
+# After a commit a newer git tidies up behind the test that made it, and is
+# still writing when the test deletes its folder. Every run has the settings
+# that keep it from doing so, and not those of the machine.
+tests_git="$ROOT/scripts/test.gitconfig"
+for asked in user.useConfigOnly=true gc.auto=0 maintenance.auto=false; do
+  if [ "$(git config --file "$tests_git" "${asked%%=*}" 2>/dev/null)" = "${asked#*=}" ]; then pass; else
+    fail "the tests' git settings lack $asked"
+  fi
+done
+if grep -Fq 'export GIT_CONFIG_GLOBAL="$PWD/scripts/test.gitconfig" GIT_CONFIG_SYSTEM=/dev/null' "$ROOT/scripts/test.sh"; then pass; else
+  fail "scripts/test.sh does not give the tests their git settings"
+fi
+# On GitHub's Mac the tests are run in parts, one job each. What is in none of
+# them is not tested there, and nobody would see it.
+parts="$(sed -n '/^  test:/,/^  [a-z-]*:$/p' "$ci" | sed -n 's/.*os: macos-latest, part: "\([^"]*\)".*/\1/p')"
+in_parts="$(for part in $parts; do "$ROOT/scripts/test-part.sh" --list "$part" || echo "no such part: $part"; done | sort)"
+in_all="$("$ROOT/scripts/test-part.sh" --list | sort)"
+if [ -n "$in_all" ] && [ "$in_parts" = "$in_all" ]; then pass; else
+  fail "the parts of the Mac's test job are not all the tests, each once"
+  diff <(printf '%s\n' "$in_all") <(printf '%s\n' "$in_parts") | head -5 >&2
+fi
+if grep -Fq 'KOLK_TEST_PART: ${{ matrix.part }}' "$ci" && grep -Fq 'test-part.sh' "$ROOT/scripts/test.sh"; then pass; else
+  fail "the parts of the Mac's test job do not reach scripts/test.sh"
+fi
+if sed -n '/^  race-and-coverage:/,/^  guardrails:/p' "$ci" | grep -Fq 'GIT_CONFIG_GLOBAL: ${{ github.workspace }}/scripts/test.gitconfig'; then pass; else
+  fail "the race job does not give the tests their git settings"
+fi
+
 if [ "$failures" -eq 0 ]; then
   printf 'workflow pins: %d checks passed\n' "$checks"
 else

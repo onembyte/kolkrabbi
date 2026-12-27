@@ -2017,6 +2017,14 @@ the shared full gate is GREEN.
   and `internal/cli` twice with the race detector; `make check` exit 0 (11,878 tests), 107,264
   bytes left on an Intel Mac. Published tags untouched. Next: what is said while a message waits
   for Ollama.
+- [x] **Git does not tidy up behind a test, and the Mac's tests are in parts, 2026-12-27.**
+  Evidence: CI run 52063756953 at `9ca9725`, red on Ubuntu for 15 folders that could not be
+  deleted, and on the Mac for two of those, for the 30 minutes that a package has and for two
+  limits missed beside it; git 2.56.1 from its source, which still had its lock after 60 of 60
+  commits in a repository with a few packs, and after none with the settings; 118 repacks behind
+  two of the tests, and none with them; five packages that use git run against 2.56.1; the
+  guards seen failing first; `make check` exit 0 (11,878 tests). No production code changed.
+  Next: CI on this, then 1.4.0.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

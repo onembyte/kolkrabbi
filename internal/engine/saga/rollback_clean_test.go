@@ -62,7 +62,8 @@ func gitRepo(t *testing.T) string {
 		}
 	}
 	run("init", "--quiet", "--initial-branch=main")
-	writeFile(t, dir, ".git/config", readFile(t, dir, ".git/config")+"[user]\n\tname = Test\n\temail = test@example.invalid\n")
+	// Git tidies up after a commit, and may still do so when the test deletes this.
+	writeFile(t, dir, ".git/config", readFile(t, dir, ".git/config")+"[user]\n\tname = Test\n\temail = test@example.invalid\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n")
 	writeFile(t, dir, "tracked.txt", "committed\n")
 	writeFile(t, dir, "user.txt", "committed\n")
 	run("add", "-A")

@@ -12636,3 +12636,13 @@ A status line does not need the newest answer. It gets the last one now while so
 My first numbers for this were wrong again. The script typed `/exit` into an open menu, and pressed Ctrl-C twice where once was meant, so 1.3.7 looked as bad as this version. Measured properly it leaves at once: it starts Ollama with the first message, and the session that starts it by itself is newer. So nobody has had this in a release.
 
 15 deliberate breaks, each caught; one only after its test made sure that somebody was in the line first, and one only after that wait had a limit: the broken code hung the test instead of failing it. `make check` exit 0 (11,878 tests; sandbox overhead min 3.2 ms; Intel Mac 107,264 bytes left, Linux 319,326).
+
+## 2026-12-27: the folder that would not go
+
+The owner wants a release once CI is green, and CI was red. Fifteen tests had passed all they check and then could not delete their folder. Git tidies up after a commit, in the background, and GitHub's machines have a newer git than ours. That was my guess, and three tries did not show it: not with an older git told to tidy up always, not with 2.56.1 on one small commit, and not with a machine under load. A trace of what git starts by itself did: 118 repacks behind two of the tests. It needs a few small packs first. With those, git still had its lock after 60 of 60 commits; with two settings, after none.
+
+The setting has to be the same everywhere, so it is in a file now that all runs of the tests read. One test wants git to tidy up and had taken for granted that it does. It says so itself now.
+
+The Mac was the other half. The tests of a saga start git some 200,000 times, and 30 minutes were not enough there. A longer limit would have hidden that two tests of another package missed theirs because of the load. The saga's tests run in three parts beside each other instead. What nobody may notice is a test that is in no part, so a check compares the parts with all there is.
+
+`make check` exit 0 (11,878 tests). No production code changed.

@@ -1,0 +1,14 @@
+# The git settings of every test run: scripts/test.sh and the race job of CI
+# read this file and not the settings of the machine.
+[user]
+	# Git does not guess who commits. A CI machine cannot guess: a test that needs
+	# a name and an address says so itself, or it is green here and red there.
+	useConfigOnly = true
+
+# After a commit git may tidy up, and goes on when the commit has returned. Since
+# 2.54 a few small packs are enough. A test that deletes its folder then fails.
+# A test that is about this has settings of its own in its repository.
+[gc]
+	auto = 0
+[maintenance]
+	auto = false

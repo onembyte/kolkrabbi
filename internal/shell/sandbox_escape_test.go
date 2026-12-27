@@ -49,7 +49,8 @@ func newEscapeFixture(t *testing.T) escapeFixture {
 
 func sandboxed(t *testing.T, policy Sandbox, command string, env ...string) Result {
 	t.Helper()
-	res, err := New().Run(context.Background(), Cmd{Command: command, Sandbox: &policy, Env: env, Timeout: 90 * time.Second})
+	// One of the commands builds Go's own library, on a small Mac that has other work.
+	res, err := New().Run(context.Background(), Cmd{Command: command, Sandbox: &policy, Env: env, Timeout: 5 * time.Minute})
 	if err != nil {
 		t.Fatalf("Run aborted: %v", err)
 	}
