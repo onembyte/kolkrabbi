@@ -14,7 +14,12 @@ func TestRecoveryWarningSurvivesStatusAndTranscript(t *testing.T) {
 	}
 	notices.RecoveryWarning("warning: recovery save failed; restart recovery is not guaranteed")
 	r.SetStatus(Status{Model: "next", Lifecycle: "ready"})
-	r.Controller().AppendTranscript(strings.Repeat("new output\n", 100))
+	if _, err := io.WriteString(r, strings.Repeat("new output\n", 100)); err != nil {
+		t.Fatal(err)
+	}
+	// The next frame is painted from a timer, so the screen is read under its lock.
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	for _, size := range []struct{ w, h int }{{100, 24}, {70, 5}, {48, 4}} {
 		view := r.controller.screen.View(size.w, size.h)
 		if !strings.Contains(view, "warning: recovery save failed") {
