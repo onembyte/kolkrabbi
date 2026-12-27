@@ -1,0 +1,57 @@
+name: vulnerabilities
+
+# Whether the release that people have installed calls code with a known vulnerability, in Go or in a
+# module. A release is asked about once before it is published; what becomes known later nobody would
+# see. This asks again every week. It is about the published release and not about main: there the fix
+# can be in already, and the program that people have is without it. A red run says that a new release
+# is due.
+#
+# GitHub tells the person who last changed the schedule when a run fails. In a public repository it
+# turns a schedule off after 60 days without activity: the smoke workflow missed December 14 and 21,
+# 2026, that way. "Enable workflow" on its page turns it on again.
+on:
+  schedule:
+    - cron: "0 7 * * 4" # Thursdays, 07:00 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  released:
+    name: the published release
+    if: github.repository == 'onembyte/kolkrabbi'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Look up the published release
+        id: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          ./scripts/check-release-tag.sh "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the published release
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: refs/tags/${{ steps.published.outputs.tag }}
+          path: released
+
+      - name: Set up the Go that it was built with
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: released/go.mod
+
+      - name: Ask whether it calls code with a known vulnerability
+        env:
+          TAG: ${{ steps.published.outputs.tag }}
+        run: |
+          ./scripts/check-vulnerabilities.sh released || {
+            echo "::error::kolk $TAG, which people have installed, calls code with a known vulnerability, or could not be looked at. If a newer Go has the fix, publish a release that is built with it."
+            exit 1
+          }

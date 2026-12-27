@@ -130,6 +130,9 @@ jobs:
       - name: weekly live smoke workflow contract
         run: make smoke-workflow-check
 
+      - name: weekly question about the published release contract
+        run: make vulnerability-workflow-check
+
       - name: the plan's tick marks match its documents
         run: make plan-check
 

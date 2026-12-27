@@ -97,13 +97,14 @@ FAKE_GO
   cat >"$WORK/checker" <<'FAKE_CHECKER'
 #!/usr/bin/env bash
 echo "$GOOS $*" >>"$FAKE_ASKED"
+pwd -P >"$FAKE_ASKED.in"
 [ "$GOOS" != "${FAKE_FOUND_ON:-}" ] || { echo "Vulnerability #1 on $GOOS"; exit 3; }
 FAKE_CHECKER
   chmod +x "$WORK/bin/go" "$WORK/checker"
   ask() {
     : >"$WORK/asked"
     env PATH="$WORK/bin:$PATH" FAKE_ASKED="$WORK/asked" FAKE_CHECKER="$WORK/checker" FAKE_GOVERSION=go1.26.12 "$@" \
-      "$WORK/repo/scripts/check-vulnerabilities.sh" >"$WORK/said" 2>&1
+      "$WORK/repo/scripts/check-vulnerabilities.sh" ${of:+"$of"} >"$WORK/said" 2>&1
   }
   printf 'module x\n\ngo 1.25.0\n\ntoolchain go1.26.12\n' >"$WORK/repo/go.mod"
   if ask && [ "$(grep -v '@' "$WORK/asked" | sort | tr '\n' ',')" = "darwin ./cmd/kolk,linux ./cmd/kolk," ]; then pass; else fail "a program without vulnerabilities is not accepted on both systems: $(<"$WORK/said")"; fi
@@ -113,6 +114,14 @@ FAKE_CHECKER
   done
   if ! ask FAKE_FETCH_FAILS=1; then pass; else fail "nobody looked for vulnerabilities, and that is accepted"; fi
   if ! ask FAKE_GOVERSION=go1.26.4 && [ ! -s "$WORK/asked" ] && grep -q 'go1.26.4.*go1.26.12' "$WORK/said"; then pass; else fail "another Go than the one of a release is asked about"; fi
+  # Another program than its own: the published release, which can be built with another Go.
+  mkdir "$WORK/repo/released"
+  printf 'module x\n\ngo 1.25.0\n\ntoolchain go1.26.9\n' >"$WORK/repo/released/go.mod"
+  cd "$WORK/repo" || exit 1
+  if of=released ask FAKE_GOVERSION=go1.26.9 && [ "$(cat "$WORK/asked.in")" = "$(cd released && pwd -P)" ]; then pass; else fail "the published release is not what is asked about: $(<"$WORK/said")"; fi
+  if ! of=released ask && [ ! -s "$WORK/asked" ]; then pass; else fail "the published release is asked about with another Go than its own"; fi
+  if ! of=nowhere ask && [ ! -s "$WORK/asked" ]; then pass; else fail "without the published release the question is asked about something else"; fi
+  cd "$ROOT" || exit 1
   printf 'module x\n\ngo 1.25.0\n' >"$WORK/repo/go.mod"
   if ! ask && [ ! -s "$WORK/asked" ]; then pass; else fail "without a named Go the question is asked all the same"; fi
 else

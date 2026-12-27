@@ -2082,6 +2082,14 @@ the shared full gate is GREEN.
   once with the race detector; `make check` exit 0 (11,931 tests), 77,376 bytes left on an Intel
   Mac. Not tried with a real Ollama. Published tags untouched. Next: say when a vulnerability
   becomes known after a release.
+- [x] **A weekly run asks whether the published release calls code with a known vulnerability,
+  2026-12-27.** Evidence: both contracts seen failing first; 13 deliberate breaks of the
+  workflow, 2 of the script and 2 of the guard over all workflows caught; the shell steps of the
+  workflow run here as GitHub runs them: the look-up finds v1.4.0, whose tag is refused because
+  it names no Go, and with Go 1.26.4 named in it the last step lists 23 vulnerabilities for each
+  of the two systems and ends red; this tree with Go 1.26.12 has none; `make check` exit 0
+  (11,931 tests). Not run on GitHub yet, because nothing is pushed. Published tags untouched.
+  Next: `/models` asks Ollama about each model one after the other the first time.
 
 Owner: **Codex**. Independent verification: a separate review agent, per AGENTS.md.
 2026-10-07 continuation: the owner requested completion of the interrupted

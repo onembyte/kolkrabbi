@@ -12724,3 +12724,15 @@ While I was there I looked at what happens when the list does not come. kolk too
 I had written tests for three of the four and thought that was all. The real session showed the fourth: `/localia` looks on the disk when the server does not answer, and when it found nothing there either it said "nothing pulled yet".
 
 `make check` exit 0 (11,931 tests; sandbox overhead min 3.8 ms; Intel Mac 77,376 bytes left, Linux 294,750).
+
+## 2026-12-27: the check that was not there on Monday
+
+A release is asked for known vulnerabilities before it is published, and then never again. So I wrote a workflow that asks once a week. It asks about the published release: `main` can have the fix for weeks while the program that people installed is without it, and a check of `main` would be green all that time.
+
+There was a weekly workflow already, the smoke test. I looked at how its runs went, and two were missing. GitHub turns a schedule off in a public repository after 60 days without activity. The last push of the autumn was on October 8, the last run on December 7. Nobody had noticed, because a run that does not happen is not red. The push of December 22 turned it on again.
+
+The first full run was red. A guard wants every workflow to take its Go from `go.mod`, and this one takes it from that of the release. The guard was written so that no release is built with an old Go, and it is right for all the others, so it has one exception with a name and not a wider pattern.
+
+The new workflow has the same limit, and it is worst for this one: a release grows old in the months when nobody works on kolk. A workflow can keep itself alive by calling GitHub's interface, but it would need the right to write for that, only to get around a rule of the place. I left it and wrote it down where the next reader of the workflow sees it.
+
+`make check` exit 0 (11,931 tests; sandbox overhead min 2.9 ms; Intel Mac 77,376 bytes left, Linux 294,750).

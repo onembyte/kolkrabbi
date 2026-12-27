@@ -84,11 +84,12 @@ run it by hand. Revisit if signature verification ever becomes cheap in the stan
 | --- | --- |
 | `test` (ubuntu + macos) | the ordinary suite, every module. Windows is advisory until migration step 13. |
 | `race-and-coverage` (ubuntu) | full root-module race suite, coverage total and a 14-day uploaded report (O10.3–4, October 7). It moves `.git` away first, so this run is also the one outside a git checkout. |
-| `guardrails` | arch layering, purity, build tags, platforms, the mode surface, the site, the installer, the spec guard, `go.mod` tidiness and the no-`replace` rule, and the four workflow/release contracts. |
+| `guardrails` | arch layering, purity, build tags, platforms, the mode surface, the site, the installer, the spec guard, `go.mod` tidiness and the no-`replace` rule, and the five workflow/release contracts. |
 | `lint` | golangci-lint. |
 | `budgets` | binary size baseline + 10% ratchet and 20 MB absolute ceiling, cold-start p50 (30 ms hard / 20 ms soft), test-count floor and two-module dependency ceiling. |
 | `release` (tag only) | reruns `make check`, validates the tag, rehearses all four archives, publishes, then verifies what was published. |
 | `smoke` (weekly) | one real turn against a real provider. New in this item. |
+| `vulnerabilities` (weekly) | whether the published release calls code with a vulnerability that became known since (December 27, 2026). |
 
 ### 4. The weekly live smoke test
 
@@ -117,6 +118,20 @@ it drifting: the contract test extracts the `--model` argument, fails if it is n
 it is not present in the fallback catalogue. (Amended 2026-12-22: it was a dated `:free` model, which
 OpenRouter retired. The check kept the two names equal and could not see that both were dead;
 `make model-names` can.)
+
+### 5. The weekly question about the published release
+
+Added 2026-12-27. `.github/workflows/vulnerabilities.yml` runs Thursdays at 07:00 UTC and on demand.
+It looks up the latest published release, checks that tag out beside the scripts, sets up the Go that
+the tag names, and asks `scripts/check-vulnerabilities.sh` about it. `main` is not asked: once the fix
+is there, a check of `main` is green while the program that people have installed is without it. The
+job has no secret and no write permission, and `scripts/test-vulnerability-workflow.sh` holds that.
+
+A failed run is a mail from GitHub to the person who last changed the schedule, if their notification
+settings say so. Nothing else is told. **In a public repository GitHub turns a schedule off after 60
+days without activity**, and that is when a release grows old: the last push of autumn 2026 was on
+October 8, the smoke test ran on December 7 for the last time, and missed the 14th and the 21st. After
+a long pause look at the Actions page, or run `make vulnerabilities`.
 
 ## Build leaves
 

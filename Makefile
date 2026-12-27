@@ -54,7 +54,7 @@ fmt-check: ## fail if anything needs gofmt
 	@unformatted="$$(gofmt -l .)"; \
 	if [ -n "$$unformatted" ]; then echo "these files need gofmt:"; echo "$$unformatted"; exit 1; fi
 
-.PHONY: arch purity buildtags platforms budgets site surface installer spec release-check release-workflow-check release-verifier-check smoke-workflow-check plan-check workflow-pin-check
+.PHONY: arch purity buildtags platforms budgets site surface installer spec release-check release-workflow-check release-verifier-check smoke-workflow-check vulnerability-workflow-check plan-check workflow-pin-check
 arch: ## layering, dependency and naming rules
 	./scripts/check-arch.sh
 purity: ## the engine touches no OS
@@ -78,6 +78,9 @@ release-check: ## static archive, checksum and signing contract
 	./scripts/test-release.sh
 release-workflow-check: ## immutable tag-only release workflow and SemVer guard
 	./scripts/test-release-workflow.sh
+
+vulnerability-workflow-check: ## the weekly question about the published release stays weekly and read-only
+	./scripts/test-vulnerability-workflow.sh
 
 smoke-workflow-check: ## the weekly live smoke workflow stays opt-in, free and fork-proof
 	./scripts/test-smoke-workflow.sh
@@ -126,7 +129,7 @@ check: KOLK_TEST_LOG := $(CURDIR)/.kolk-test.log
 export KOLK_TEST_LOG
 
 .PHONY: check
-check: fmt-check vet test arch purity buildtags platforms lint budgets site surface installer spec release-check release-workflow-check release-verifier-check smoke-workflow-check plan-check workflow-pin-check ## everything CI runs
+check: fmt-check vet test arch purity buildtags platforms lint budgets site surface installer spec release-check release-workflow-check release-verifier-check smoke-workflow-check vulnerability-workflow-check plan-check workflow-pin-check ## everything CI runs
 
 .PHONY: workspace
 workspace: ## write a gitignored go.work so gopls sees every module

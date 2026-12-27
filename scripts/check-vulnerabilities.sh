@@ -2,8 +2,10 @@
 # Whether kolk calls code with a known vulnerability, in Go itself or in a module it uses, when it
 # is built with the Go that a release is built with. It asks vuln.go.dev, so it is online and not a
 # part of `make check`: a new entry there would turn a tree red that nobody has touched.
+#
+# usage: check-vulnerabilities.sh [folder]   another kolk than this one, as the published release
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "${1:-$(dirname "$0")/..}"
 
 readonly CHECKER=golang.org/x/vuln/cmd/govulncheck@v1.11.0
 

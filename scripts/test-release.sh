@@ -60,7 +60,9 @@ named="$(awk '$1 == "toolchain" {print $2}' "$ROOT/go.mod")"
 if [[ "$named" =~ ^go1\.[0-9]+\.[0-9]+$ ]]; then pass; else fail "go.mod does not name the Go that a release is built with"; fi
 if [ -n "$named" ] && [ "$named" != "go$oldest" ] && [ "$(printf '%s\n' "$oldest" "${named#go}" | sort -V | tail -1)" = "${named#go}" ]; then pass; else fail "a release is built with the oldest Go that can build it"; fi
 for workflow in "$ROOT"/.github/workflows/*.yml; do
-  if [ "$(grep -c 'uses: actions/setup-go@' "$workflow")" -eq "$(grep -c 'go-version-file: go.mod$' "$workflow")" ] && ! grep -q 'go-version:' "$workflow"; then pass; else fail "${workflow##*/} does not take its Go from go.mod"; fi
+  # The weekly question is about the published release, which has a go.mod of its own.
+  from=go.mod; if [ "${workflow##*/}" = vulnerabilities.yml ]; then from=released/go.mod; fi
+  if [ "$(grep -c 'uses: actions/setup-go@' "$workflow")" -eq "$(grep -c "go-version-file: $from\$" "$workflow")" ] && ! grep -q 'go-version:' "$workflow"; then pass; else fail "${workflow##*/} does not take its Go from $from"; fi
 done
 contains_file "$ROOT/scripts/test-release-snapshot.sh" 'is not built with $named' "the rehearsal does not look at which Go the archives are built with"
 # Who installs kolk from its source may have an older Go, and the README says which.
