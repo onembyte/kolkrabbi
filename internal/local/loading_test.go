@@ -288,6 +288,7 @@ func TestAMessageThatEndsWhileTheModelLoads(t *testing.T) {
 			if got := a.next(t); string(got.Kind)+":"+got.Detail != waits {
 				t.Fatalf("said %+v", got)
 			}
+			l.askedAgain(t, 1) // on a slow machine it is said before the question is at the server
 			tc.end(l, cancel)
 			if said, err := a.rest(t); !tc.want(err) || !slices.Equal(said, tc.said) {
 				t.Errorf("said %q, %v", said, err)
